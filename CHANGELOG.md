@@ -11,6 +11,13 @@ own format (a version heading linking the comparison, entries linking their
 commits) under the Keep a Changelog section names; a released section is not
 edited by hand.
 
+## [0.9.1](https://github.com/mavrovde/viafrei-database/compare/v0.9.0...v0.9.1) (2026-11-29)
+
+
+### Fixed
+
+* **release:** 36 mutation shards on measured costs, so each fits its 15-minute job ([#128](https://github.com/mavrovde/viafrei-database/issues/128)) ([bcf085c](https://github.com/mavrovde/viafrei-database/commit/bcf085cd458cd3ddbf5fa750d0d208518dc77f24))
+
 ## [0.9.0](https://github.com/mavrovde/viafrei-database/compare/v0.8.1...v0.9.0) (2026-11-29)
 
 
