@@ -186,6 +186,9 @@ revoke all on function control.family_holdings_refresh(text[]) from public;
 grant execute on function control.family_holdings_refresh(text[]) to viafrei_ingestor, viafrei_live_ingestor;
 grant usage on schema control to viafrei_ingestor, viafrei_live_ingestor;
 grant select on table control.family_holdings to api_reader;
+-- The API reads each dataset's checked_at (a dataset holding no family still says when it was counted); the
+-- query text and the reads stay the loaders' and this file's.
+grant select (dataset, checked_at) on table control.family_holdings_datasets to api_reader;
 
 comment on function control.family_holdings_refresh(text[]) is 'Recount the source families of every answer dataset that reads any of the given relations (every dataset when NULL) and replace their rows of control.family_holdings, in the caller''s transaction; returns the number of datasets recounted. Called by each loader after it wrote (0363, viafrei-api #169).';
 

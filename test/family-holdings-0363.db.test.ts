@@ -233,6 +233,9 @@ describe.skipIf(url === undefined)("0363 family holdings", () => {
       await c.query("set local role api_reader");
       expect((await c.query("select dataset, source_ref, ruled, checked_at from control.family_holdings")).rowCount).toBeGreaterThanOrEqual(0);
       expect((await refused(c, "select control.family_holdings_refresh(null)"))?.code).toBe("42501");
+      expect((await c.query("select dataset, checked_at from control.family_holdings_datasets")).rowCount).toBe(8);
+      expect((await refused(c, "select families from control.family_holdings_datasets limit 1"))?.code).toBe("42501");
+      expect((await refused(c, "select reads from control.family_holdings_datasets limit 1"))?.code).toBe("42501");
       await c.query("rollback to savepoint r");
       expect(
         await rows(

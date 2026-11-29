@@ -16,6 +16,8 @@ api_access	relation	live.refresh_askers	INSERT,SELECT
 api_access	relation	live.refresh_requests	INSERT,SELECT
 api_access	schema	access	USAGE
 api_access	schema	live	USAGE
+api_reader	column	control.family_holdings_datasets.checked_at	SELECT
+api_reader	column	control.family_holdings_datasets.dataset	SELECT
 api_reader	column	public.feed_runs.etag	SELECT
 api_reader	column	public.feed_runs.exchange_protocol	SELECT
 api_reader	column	public.feed_runs.feed_key	SELECT
