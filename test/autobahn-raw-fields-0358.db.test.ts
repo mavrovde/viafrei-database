@@ -14,14 +14,11 @@
  *   TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/empty npm run test:db
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { loadConfig } from "../src/config.js";
-import { DatabaseService } from "../src/service.js";
-import { DomainDb, endPool } from "./domain-db.js";
+import { DomainDb, rerunIsNoop } from "./domain-db.js";
 import { one, requireDb, rows, url } from "./schema-db.js";
 
 requireDb("0358 autobahn raw fields");
 
-const quiet = { info: () => undefined, warn: () => undefined, error: () => undefined };
 
 describe.skipIf(url === undefined)("0358 autobahn raw fields", () => {
   const t = new DomainDb(url ?? "postgresql://x@127.0.0.1/x", "rawfields0358");
@@ -119,16 +116,6 @@ describe.skipIf(url === undefined)("0358 autobahn raw fields", () => {
                         where attrelid = 'public.autobahn_events'::regclass and attname in ('is_blocked', 'average_speed', 'start_ts')) as cols,
                       (select array_agg(p.oid::regprocedure::text || md5(p.prosrc) order by p.proname) from pg_proc p
                         where p.proname in ('autobahn_raw_fields', 'autobahn_events_raw_fields_backfill', 'autobahn_events_reset_derived')) as fns`;
-    const before = await one(t.pool, q);
-    await t.pool.query("delete from schema_migrations where version = 358");
-    const svc = new DatabaseService({ config: loadConfig({ DATABASE_URL: t.url, DB_MIGRATE_LOCK_PAUSE_S: "1" }, "serve"), log: quiet });
-    try {
-      const run = await svc.migrate("cli");
-      expect(run.ok, run.lines.join("\n")).toBe(true);
-      expect(run.lines.filter((l) => l.startsWith("applying")).map((l) => l.split(" ")[1])).toEqual(["0358_autobahn_events_raw_fields.sql"]);
-    } finally {
-      await endPool(svc.pool, () => svc.close());
-    }
-    expect(await one(t.pool, q)).toEqual(before);
+    await rerunIsNoop(t, "0358_autobahn_events_raw_fields.sql", q);
   });
 });

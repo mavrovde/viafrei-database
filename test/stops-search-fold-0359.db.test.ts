@@ -14,7 +14,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadConfig } from "../src/config.js";
 import { DatabaseService } from "../src/service.js";
-import { DomainDb, endPool } from "./domain-db.js";
+import { DomainDb, endPool, rerunIsNoop } from "./domain-db.js";
 import { one, requireDb, rows, url } from "./schema-db.js";
 
 requireDb("0359 stops search fold");
@@ -122,17 +122,7 @@ describe.skipIf(url === undefined)("0359 stops search fold", () => {
                         where p.proname in ('stops_fill_search_fold', 'stops_search_fold_fill')) as fns,
                       (select count(*)::int from pg_trigger where tgname = 'stops_search_fold') as trg,
                       (select pg_get_indexdef('public.stops_search_fold_trgm'::regclass)) as idx`;
-    const before = await one(t.pool, q);
-    await t.pool.query("delete from schema_migrations where version = 359");
-    const svc = new DatabaseService({ config: loadConfig({ DATABASE_URL: t.url, DB_MIGRATE_LOCK_PAUSE_S: "1" }, "serve"), log: quiet });
-    try {
-      const run = await svc.migrate("cli");
-      expect(run.ok, run.lines.join("\n")).toBe(true);
-      expect(run.lines.filter((l) => l.startsWith("applying")).map((l) => l.split(" ")[1])).toEqual(["0359_stops_search_fold.sql"]);
-    } finally {
-      await endPool(svc.pool, () => svc.close());
-    }
-    expect(await one(t.pool, q)).toEqual(before);
+    await rerunIsNoop(t, "0359_stops_search_fold.sql", q);
   });
 
   it("run again over an INVALID index of its name, the file builds it again, valid", async () => {

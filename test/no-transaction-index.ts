@@ -45,3 +45,27 @@ export async function reapply(t: DomainDb, svc: DatabaseService, file: string): 
   expect(applying.map((l) => l.split(" ")[1])).toEqual([file]);
   expect(applying[0]).toMatch(/\(no transaction — see the file's -- no-transaction: note\)$/);
 }
+
+/**
+ * The re-run of a `-- no-transaction:` index file: it keeps the index (same oid); and when a concurrent build that
+ * failed part-way left an INVALID index of the name (`plant` inserts the row `failsOn` divides by zero on, `unplant`
+ * removes it), it builds it again, valid, as `indexRow` reads it.
+ */
+export async function reapplyKeepsAndRebuildsInvalid(
+  t: DomainDb,
+  svc: DatabaseService,
+  file: string,
+  o: { index: string; table: string; plant: string; failsOn: string; unplant: string; indexRow: () => Promise<unknown[]>; def: string },
+): Promise<void> {
+  const oid = async (): Promise<number> => (await t.pool.query<{ o: number }>("select $1::regclass::oid o", [`public.${o.index}`])).rows[0]!.o;
+  const first = await oid();
+  await reapply(t, svc, file);
+  expect(await oid()).toBe(first);
+  await t.pool.query(`drop index public.${o.index}`);
+  await t.pool.query(o.plant);
+  await expect(t.pool.query(`create index concurrently ${o.index} on public.${o.table} ((1 / (case when ${o.failsOn} then 0 else 1 end)))`)).rejects.toThrow(/division by zero/);
+  expect((await t.pool.query("select 1 from pg_index where indexrelid = to_regclass($1) and not indisvalid", [`public.${o.index}`])).rowCount).toBe(1);
+  await reapply(t, svc, file);
+  expect(await o.indexRow()).toEqual([{ def: o.def, valid: true }]);
+  await t.pool.query(o.unplant);
+}

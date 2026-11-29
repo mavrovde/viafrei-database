@@ -42,7 +42,7 @@
 --
 -- rollback:
 --   set lock_timeout = '3s';
---   (autobahn_events_reset_derived: re-create 0330's body)
+--   (autobahn_events_reset_derived: re-create 0330's body, with 0339's set search_path = pg_catalog, public, pg_temp)
 --   drop function if exists public.autobahn_events_raw_fields_backfill(timestamptz, timestamptz);
 --   drop function if exists public.autobahn_raw_fields(jsonb);
 --   alter table public.autobahn_events drop column if exists is_blocked, drop column if exists average_speed,
@@ -108,6 +108,8 @@ revoke all on function public.autobahn_events_raw_fields_backfill(timestamptz, t
 create or replace function public.autobahn_events_reset_derived()
 returns trigger
 language plpgsql
+-- 0339's pin, which a create or replace would otherwise drop
+set search_path = pg_catalog, public, pg_temp
 as $function$
 begin
   new.derived_starts_at := null;

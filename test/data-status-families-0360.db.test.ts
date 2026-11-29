@@ -14,14 +14,11 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type pg from "pg";
-import { loadConfig } from "../src/config.js";
-import { DatabaseService } from "../src/service.js";
-import { DomainDb, endPool } from "./domain-db.js";
+import { DomainDb, rerunIsNoop } from "./domain-db.js";
 import { one, refused, requireDb, rows, url } from "./schema-db.js";
 
 requireDb("0360 data status families");
 
-const quiet = { info: () => undefined, warn: () => undefined, error: () => undefined };
 
 type State = { ledger: "feed" | "ingest"; key: string; cadence?: number; success?: string | null; changed?: string | null; refused?: string | null };
 const plant = async (c: pg.ClientBase, states: readonly State[]): Promise<void> => {
@@ -189,16 +186,6 @@ describe.skipIf(url === undefined)("0360 data status families", () => {
   it("run again over its own result, the file is a no-op", async () => {
     const q = `select pg_get_viewdef('control.data_status'::regclass) as v,
                       (select array_agg(f::text order by f::text) from control.family_status_sources f) as m`;
-    const before = await one(t.pool, q);
-    await t.pool.query("delete from schema_migrations where version = 360");
-    const svc = new DatabaseService({ config: loadConfig({ DATABASE_URL: t.url, DB_MIGRATE_LOCK_PAUSE_S: "1" }, "serve"), log: quiet });
-    try {
-      const run = await svc.migrate("cli");
-      expect(run.ok, run.lines.join("\n")).toBe(true);
-      expect(run.lines.filter((l) => l.startsWith("applying")).map((l) => l.split(" ")[1])).toEqual(["0360_data_status_families.sql"]);
-    } finally {
-      await endPool(svc.pool, () => svc.close());
-    }
-    expect(await one(t.pool, q)).toEqual(before);
+    await rerunIsNoop(t, "0360_data_status_families.sql", q);
   });
 });

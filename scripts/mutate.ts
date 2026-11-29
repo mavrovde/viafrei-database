@@ -91,7 +91,7 @@ if (shard !== null) {
 // Every file a selected mutant plants into must be git HEAD's: an edited file would be "restored" to the edit,
 // and a mutant a killed run left behind would be taken for the original.
 const headOf = (f: string): string | null => {
-  const r = spawnSync("git", ["show", `HEAD:${f}`], { cwd: ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  const r = spawnSync("git", ["show", `HEAD:${f}`], { cwd: ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, env: { ...process.env, PATH: FIXED_PATH } });
   return r.status === 0 ? r.stdout : null;
 };
 const inRepo = (f: string): string => relative(ROOT, isAbsolute(f) ? f : join(ROOT, f));

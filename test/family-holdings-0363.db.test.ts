@@ -18,14 +18,11 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type pg from "pg";
-import { loadConfig } from "../src/config.js";
-import { DatabaseService } from "../src/service.js";
-import { DomainDb, endPool } from "./domain-db.js";
+import { DomainDb, rerunIsNoop } from "./domain-db.js";
 import { one, refused, requireDb, rows, url } from "./schema-db.js";
 
 requireDb("0363 family holdings");
 
-const quiet = { info: () => undefined, warn: () => undefined, error: () => undefined };
 
 const held = (c: pg.ClientBase, dataset: string): Promise<Record<string, unknown>[]> =>
   rows(c, "select source_ref, ruled from control.family_holdings where dataset = $1 order by source_ref", [dataset]);
@@ -251,16 +248,6 @@ describe.skipIf(url === undefined)("0363 family holdings", () => {
   it("run again over its own result, the file is a no-op", async () => {
     const q = `select (select array_agg(row(d.dataset, d.reads, d.families)::text order by d.dataset) from control.family_holdings_datasets d) ds,
                       (select array_agg(h.dataset || '/' || h.source_ref order by 1) from control.family_holdings h) hs`;
-    const before = await one(t.pool, q);
-    await t.pool.query("delete from schema_migrations where version = 363");
-    const svc = new DatabaseService({ config: loadConfig({ DATABASE_URL: t.url, DB_MIGRATE_LOCK_PAUSE_S: "1" }, "serve"), log: quiet });
-    try {
-      const run = await svc.migrate("cli");
-      expect(run.ok, run.lines.join("\n")).toBe(true);
-      expect(run.lines.filter((l) => l.startsWith("applying")).map((l) => l.split(" ")[1])).toEqual(["0363_family_holdings.sql"]);
-    } finally {
-      await endPool(svc.pool, () => svc.close());
-    }
-    expect(await one(t.pool, q)).toEqual(before);
+    await rerunIsNoop(t, "0363_family_holdings.sql", q);
   });
 });

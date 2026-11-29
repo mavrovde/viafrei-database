@@ -8,6 +8,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import pg from "pg";
+import { expect } from "vitest";
 import { loadConfig } from "../src/config.js";
 import { DatabaseService } from "../src/service.js";
 import { byCodeUnit } from "./generator-input.js";
@@ -56,6 +57,25 @@ export async function endPool(pool: pg.Pool, end: () => Promise<void> = () => po
   });
   await end();
   await closed;
+}
+
+/**
+ * Run again over its own result, `file` is a no-op: `probe` reads the same before and after its ledger row is
+ * deleted and the database is migrated again, and the run applies that file alone.
+ */
+export async function rerunIsNoop(t: DomainDb, file: string, probe: string): Promise<void> {
+  const log = { info: () => undefined, warn: () => undefined, error: () => undefined };
+  const before = (await t.pool.query(probe)).rows;
+  await t.pool.query("delete from schema_migrations where version = $1", [Number(file.slice(0, 4))]);
+  const svc = new DatabaseService({ config: loadConfig({ DATABASE_URL: t.url, DB_MIGRATE_LOCK_PAUSE_S: "1" }, "serve"), log });
+  try {
+    const run = await svc.migrate("cli");
+    expect(run.ok, run.lines.join("\n")).toBe(true);
+    expect(run.lines.filter((l) => l.startsWith("applying")).map((l) => l.split(" ")[1])).toEqual([file]);
+  } finally {
+    await endPool(svc.pool, () => svc.close());
+  }
+  expect((await t.pool.query(probe)).rows).toEqual(before);
 }
 
 export class DomainDb {

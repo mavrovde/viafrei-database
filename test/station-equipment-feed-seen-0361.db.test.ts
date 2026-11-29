@@ -12,7 +12,7 @@
  * Skipped without TEST_DATABASE_URL unless VF_REQUIRE_DB=1.
  */
 import { describe, expect, it } from "vitest";
-import { migratedSuite, reapply } from "./no-transaction-index.js";
+import { migratedSuite, reapplyKeepsAndRebuildsInvalid } from "./no-transaction-index.js";
 
 const url = process.env["TEST_DATABASE_URL"];
 
@@ -75,22 +75,16 @@ describe.skipIf(url === undefined)("0361 station equipment feed seen", () => {
   }, 120_000);
 
   it("run again keeps everything, outside a transaction; an INVALID index of its name is built again", async () => {
-    const oid = async (): Promise<number> => (await q<{ o: number }>("select 'public.station_equipment_state_feed_seen'::regclass::oid o"))[0]!.o;
-    const first = await oid();
-    await reapply(t, service(), FILE);
-    expect(await oid()).toBe(first);
-    await t.pool.query("drop index public.station_equipment_state_feed_seen");
     // A concurrent build that fails part-way leaves an INVALID index of the name: its expression divides by zero on one row.
-    await t.pool.query(`insert into station_equipment_state (equipment_id, status, state, status_since, last_seen_at, known_equipment, source_feed, source_publisher)
-      values ('boom', 'x', 'active', now(), now(), true, 'openstation_siri_fm', 'p')`);
-    await expect(
-      t.pool.query("create index concurrently station_equipment_state_feed_seen on public.station_equipment_state ((1 / (case when equipment_id = 'boom' then 0 else 1 end)))"),
-    ).rejects.toThrow(/division by zero/);
-    expect((await t.pool.query("select 1 from pg_index where indexrelid = to_regclass('public.station_equipment_state_feed_seen') and not indisvalid")).rowCount).toBe(1);
-    await reapply(t, service(), FILE);
-    expect(await q("select pg_get_indexdef(indexrelid) def, indisvalid valid from pg_index where indexrelid = 'public.station_equipment_state_feed_seen'::regclass")).toEqual([
-      { def: DEF, valid: true },
-    ]);
-    await t.pool.query("delete from station_equipment_state where equipment_id = 'boom'");
+    await reapplyKeepsAndRebuildsInvalid(t, service(), FILE, {
+      index: "station_equipment_state_feed_seen",
+      table: "station_equipment_state",
+      plant: `insert into station_equipment_state (equipment_id, status, state, status_since, last_seen_at, known_equipment, source_feed, source_publisher)
+        values ('boom', 'x', 'active', now(), now(), true, 'openstation_siri_fm', 'p')`,
+      failsOn: "equipment_id = 'boom'",
+      unplant: "delete from station_equipment_state where equipment_id = 'boom'",
+      indexRow: () => q("select pg_get_indexdef(indexrelid) def, indisvalid valid from pg_index where indexrelid = 'public.station_equipment_state_feed_seen'::regclass"),
+      def: DEF,
+    });
   });
 });

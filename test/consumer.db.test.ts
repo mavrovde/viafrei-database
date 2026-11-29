@@ -208,8 +208,22 @@ function carried(): { keyword: string; identity: string; text: string }[] {
   return out;
 }
 
+/**
+ * The 0303 statements a later migration replaced on purpose, with the migration whose own comment the object holds
+ * now. 0360 turned control.data_status into a fold of the ledgers and the families; 0303's text, which describes
+ * the ledgers alone, moved in substance to control.ledger_status.
+ */
+const SUPERSEDED: Readonly<Record<string, string>> = { "VIEW control.data_status": "0360_data_status_families.sql" };
+
+/** The text of `comment on <keyword> <identity> is '…';` in a migration (lower or upper case), '' unescaped. */
+function laterComment(file: string, key: string): string | undefined {
+  const sql = readFileSync(join(REPO, "db", "migrations", file), "utf8");
+  const at = [...sql.matchAll(/^comment on (view|table|column|function) (\S+) is '((?:[^']|'')*)';$/gim)].find((m) => `${(m[1] ?? "").toUpperCase()} ${m[2] ?? ""}` === key);
+  return at === undefined ? undefined : (at[3] ?? "").replace(/''/g, "'");
+}
+
 describe("2 — the original migrations' comments are in a database the baseline starts (0303)", () => {
-  it("every one of 0303's 740 statements is the description its object holds", async () => {
+  it("every one of 0303's 740 statements is the description its object holds, or the one a named later migration gave it", async () => {
     const stmts = carried();
     const sql = readFileSync(join(REPO, "db", "migrations", "0303_carried_comments.sql"), "utf8");
     expect(stmts).toHaveLength(740);
@@ -223,8 +237,20 @@ describe("2 — the original migrations' comments are in a database the baseline
       const id = x.type === "table constraint" ? x.identity.replace(/ on /, " ON ") : x.identity;
       held.set(`${kw} ${id}`, x.d);
     }
-    const wrong = stmts.filter((s) => held.get(`${s.keyword} ${s.identity}`) !== s.text).map((s) => `${s.keyword} ${s.identity}`);
+    const want = (s: { keyword: string; identity: string; text: string }): string | undefined => {
+      const k = `${s.keyword} ${s.identity}`;
+      const later = SUPERSEDED[k];
+      return later === undefined ? s.text : laterComment(later, k);
+    };
+    const wrong = stmts.filter((s) => held.get(`${s.keyword} ${s.identity}`) !== want(s)).map((s) => `${s.keyword} ${s.identity}`);
     expect(wrong).toEqual([]);
+    // each superseded statement is one of 0303's, its later text is found, and it differs from 0303's
+    for (const [k, file] of Object.entries(SUPERSEDED)) {
+      const s = stmts.find((x) => `${x.keyword} ${x.identity}` === k);
+      expect(s, k).toBeDefined();
+      expect(laterComment(file, k), k).toBeDefined();
+      expect(laterComment(file, k), k).not.toBe(s?.text);
+    }
   });
 
   it("carries the descriptions consumers read: transit_delays, feed_runs.status, deployments, the soft-delete columns", async () => {

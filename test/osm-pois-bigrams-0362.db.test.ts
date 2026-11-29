@@ -12,7 +12,7 @@
  * Skipped without TEST_DATABASE_URL unless VF_REQUIRE_DB=1.
  */
 import { describe, expect, it } from "vitest";
-import { migratedSuite, reapply } from "./no-transaction-index.js";
+import { migratedSuite, reapplyKeepsAndRebuildsInvalid } from "./no-transaction-index.js";
 
 const url = process.env["TEST_DATABASE_URL"];
 
@@ -99,20 +99,16 @@ describe.skipIf(url === undefined)("0362 osm pois bigrams", () => {
   }, 120_000);
 
   it("run again keeps everything, outside a transaction; an INVALID index of its name is built again", async () => {
-    const oid = async (): Promise<number> => (await q<{ o: number }>("select 'public.osm_pois_bigrams_gin'::regclass::oid o"))[0]!.o;
-    const first = await oid();
-    await reapply(t, service(), FILE);
-    expect(await oid()).toBe(first);
-    await t.pool.query("drop index public.osm_pois_bigrams_gin");
     // A concurrent build that fails part-way leaves an INVALID index of the name: its expression divides by zero on one row.
-    await t.pool.query(`insert into osm_pois (osm_type, osm_id, name, name_norm, category, category_value, geom, extract_date, source_id)
-      values ('node', 987654, 'boom', 'boom', 'amenity', 'cafe', st_setsrid(st_makepoint(9, 50), 4326)::geography, date '2026-11-01', 'osm')`);
-    await expect(
-      t.pool.query("create index concurrently osm_pois_bigrams_gin on public.osm_pois ((1 / (case when name_norm = 'boom' then 0 else 1 end)))"),
-    ).rejects.toThrow(/division by zero/);
-    expect((await t.pool.query("select 1 from pg_index where indexrelid = to_regclass('public.osm_pois_bigrams_gin') and not indisvalid")).rowCount).toBe(1);
-    await reapply(t, service(), FILE);
-    expect(await indexRow()).toEqual([{ def: DEF, valid: true }]);
-    await t.pool.query("delete from osm_pois where osm_id = 987654");
+    await reapplyKeepsAndRebuildsInvalid(t, service(), FILE, {
+      index: "osm_pois_bigrams_gin",
+      table: "osm_pois",
+      plant: `insert into osm_pois (osm_type, osm_id, name, name_norm, category, category_value, geom, extract_date, source_id)
+        values ('node', 987654, 'boom', 'boom', 'amenity', 'cafe', st_setsrid(st_makepoint(9, 50), 4326)::geography, date '2026-11-01', 'osm')`,
+      failsOn: "name_norm = 'boom'",
+      unplant: "delete from osm_pois where osm_id = 987654",
+      indexRow,
+      def: DEF,
+    });
   });
 });

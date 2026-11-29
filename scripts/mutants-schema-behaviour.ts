@@ -78,11 +78,15 @@ const REDEFINED_BY_0330: readonly string[] = ["public.road_events_live"];
 const CREATED_AFTER_BASELINE: Readonly<Record<string, string>> = {
   "public.charging_point_status_newest_live": join(ROOT, "db", "migrations", "0354_charging_point_status_newest.sql"),
 };
+// 0360 moved the baseline's control.data_status select, word for word, into control.ledger_status, which the new
+// data_status reads: a mutant of that select is planted in 0360, the definition a migrated database carries.
+const LEDGER_STATUS_0360 = readFileSync(join(ROOT, "db", "migrations", "0360_data_status_families.sql"), "utf8");
 const liveFile = (from: string): string => {
   const base = readFileSync(BASELINE, "utf8");
   const at = base.indexOf(from);
   const fn = base.lastIndexOf("CREATE FUNCTION", at);
-  return at >= 0 && REDEFINED_BY_0306.some((h) => base.startsWith(h, fn)) ? M0306 : BASELINE;
+  if (at >= 0 && REDEFINED_BY_0306.some((h) => base.startsWith(h, fn))) return M0306;
+  return base.lastIndexOf("CREATE VIEW control.data_status AS", at) > base.lastIndexOf(";\n", at) && LEDGER_STATUS_0360.includes(from) ? join(ROOT, "db", "migrations", "0360_data_status_families.sql") : BASELINE;
 };
 
 const ledgers: SchemaMutant[] = [
