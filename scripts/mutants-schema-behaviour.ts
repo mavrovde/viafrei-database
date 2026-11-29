@@ -521,11 +521,6 @@ const fold0306: SchemaMutant[] = [
 /** Migration 0322: the maintenance the applications ran, as functions and storage parameters of the schema. */
 const M0322 = join(ROOT, "db", "migrations", "0322_db_owned_maintenance.sql");
 const maintenance0322: SchemaMutant[] = [
-  { name: "0322: the untimed-trips build runs at the floor, not its whole budget", from: "when 'gtfs_untimed_trips' then '82MB'", to: "when 'gtfs_untimed_trips' then '16MB'" },
-  { name: "0322: the GTFS refresh refreshes nothing", from: "  perform set_config('work_mem', mem, true);\n  execute format('refresh materialized view concurrently public.%I', p_view);", to: "  perform set_config('work_mem', mem, true);" },
-  { name: "0322: the GTFS refresh runs on the caller's work_mem", from: "  perform set_config('work_mem', mem, true);\n", to: "" },
-  { name: "0322: the GTFS refresh takes any view", from: "  if mem is null then\n    raise exception 'gtfs_derived_refresh", to: "  if false then\n    raise exception 'gtfs_derived_refresh" },
-  { name: "0322: the GTFS refresh leaks its hash multiplier", from: "    SET hash_mem_multiplier TO '1'\n", to: "" },
   { name: "0322: the street refresh takes any view", from: "if p_view is null or p_view not in ('osm_street_tiles', 'osm_street_tiles_lo') then", to: "if p_view is null then" },
   { name: "0322: the street refresh refreshes nothing", from: "  end if;\n  execute format('refresh materialized view concurrently public.%I', p_view);\nend $$;\n\nCREATE FUNCTION public.analyze_after_load", to: "  end if;\nend $$;\n\nCREATE FUNCTION public.analyze_after_load" },
   { name: "0322: analyze_after_load analyses a table outside the loaded set", from: "where t is null or not (t = any (allowed));", to: "where t is null;" },
@@ -533,6 +528,25 @@ const maintenance0322: SchemaMutant[] = [
   { name: "0322: a reader may run the maintenance", from: "REVOKE ALL ON FUNCTION public.analyze_after_load(text[]) FROM PUBLIC;", to: "GRANT EXECUTE ON FUNCTION public.analyze_after_load(text[]) TO PUBLIC;" },
   { name: "0322: energy_page_keys vacuums on a share of the table again", from: "  autovacuum_vacuum_scale_factor = 0,", to: "  autovacuum_vacuum_scale_factor = 0.05," },
 ].map((m) => ({ ...m, file: M0322, tests: ["test/db-owned-maintenance.db.test.ts"] }));
+
+/**
+ * Migration 0357 defines gtfs_derived_refresh again (0322's body, its temp files logged, the view analyzed): no
+ * migrated database carries 0322's copy, so the function's mutants are planted in 0357's text.
+ */
+const M0357 = join(ROOT, "db", "migrations", "0357_gtfs_derived_refresh_temp_and_analyze.sql");
+const refresh0357: SchemaMutant[] = [
+  { name: "0322: the untimed-trips build runs at the floor, not its whole budget", from: "when 'gtfs_untimed_trips' then '82MB'", to: "when 'gtfs_untimed_trips' then '16MB'" },
+  { name: "0322: the GTFS refresh refreshes nothing", from: "  execute format('refresh materialized view concurrently public.%I', p_view);\n", to: "" },
+  { name: "0322: the GTFS refresh runs on the caller's work_mem", from: "  perform set_config('work_mem', mem, true);\n", to: "" },
+  { name: "0322: the GTFS refresh takes any view", from: "  if mem is null then\n    raise exception 'gtfs_derived_refresh", to: "  if false then\n    raise exception 'gtfs_derived_refresh" },
+  { name: "0322: the GTFS refresh leaks its hash multiplier", from: "    SET hash_mem_multiplier TO '1'\n", to: "" },
+  { name: "0357: the GTFS refresh leaves the view unanalyzed", from: "  execute format('analyze public.%I', p_view);\n", to: "" },
+  { name: "0357: the GTFS refresh logs no temp file", from: "    SET log_temp_files TO '0'\n", to: "" },
+  { name: "0357: the GTFS refresh logs only the large temp files", from: "    SET log_temp_files TO '0'\n", to: "    SET log_temp_files TO '1GB'\n" },
+  { name: "0357: the GTFS refresh logs no start line", from: "  raise log 'gtfs_derived_refresh: % start', p_view;\n", to: "" },
+  { name: "0357: the GTFS refresh logs no done line", from: "  raise log 'gtfs_derived_refresh: % done in % ms', p_view, round(extract(epoch from clock_timestamp() - started) * 1000);\n", to: "" },
+  { name: "0357: the gazetteer is analyzed after 10 % again", from: "ALTER TABLE public.gazetteer_places SET (autovacuum_analyze_scale_factor = 0.02);", to: "select 1;" },
+].map((m) => ({ ...m, file: M0357, tests: m.name.startsWith("0322:") ? ["test/db-owned-maintenance.db.test.ts"] : ["test/gtfs-derived-refresh-0357.db.test.ts"] }));
 
 /**
  * 0339 defines again, verbatim with a pinned search_path, every baseline function a mutant here plants
@@ -553,4 +567,4 @@ const carried = (m: SchemaMutant): SchemaMutant => {
   return readFileSync(M0339, "utf8").includes(`CREATE OR REPLACE FUNCTION ${head[1] ?? ""}(`) ? { ...m, file: M0339 } : m;
 };
 
-export const SCHEMA_BEHAVIOUR_MUTANTS: readonly SchemaMutant[] = [...control, ...ledgers, ...road, ...ops, ...text, ...fuel, ...derived, ...loads, ...merged, ...views, ...complex, ...fold0306, ...maintenance0322, ...derived0330, ...views0330, ...current0335].map(carried);
+export const SCHEMA_BEHAVIOUR_MUTANTS: readonly SchemaMutant[] = [...control, ...ledgers, ...road, ...ops, ...text, ...fuel, ...derived, ...loads, ...merged, ...views, ...complex, ...fold0306, ...maintenance0322, ...refresh0357, ...derived0330, ...views0330, ...current0335].map(carried);

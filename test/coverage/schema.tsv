@@ -599,6 +599,8 @@ function	public.feed_versions_forget()	test/feed-state.db.test.ts > the extent i
 function	public.gtfs_derived_refresh(p_view text)	test/db-owned-maintenance.db.test.ts > both refresh functions refuse any other view, and NULL, before anything runs
 function	public.gtfs_derived_refresh(p_view text)	test/db-owned-maintenance.db.test.ts > gtfs_derived_refresh rebuilds one view per call from the timetable, each under its own work_mem, and leaves the caller's session as it was
 function	public.gtfs_derived_refresh(p_view text)	test/db-owned-maintenance.db.test.ts > viafrei_ingestor runs them as the owner; a reader role is refused
+function	public.gtfs_derived_refresh(p_view text)	test/gtfs-derived-refresh-0357.db.test.ts > leaves statistics on each view it refreshed, and says so at the end of its line
+function	public.gtfs_derived_refresh(p_view text)	test/gtfs-derived-refresh-0357.db.test.ts > logs '<view> start' before and '<view> done in <n> ms' after the refresh, at LOG
 function	public.osm_street_tiles_refresh(p_view text)	test/db-owned-maintenance.db.test.ts > both refresh functions refuse any other view, and NULL, before anything runs
 function	public.osm_street_tiles_refresh(p_view text)	test/db-owned-maintenance.db.test.ts > osm_street_tiles_refresh rebuilds each street view from osm_streets, one per call
 function	public.osm_street_tiles_refresh(p_view text)	test/db-owned-maintenance.db.test.ts > viafrei_ingestor runs them as the owner; a reader role is refused
