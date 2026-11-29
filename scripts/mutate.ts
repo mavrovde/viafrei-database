@@ -54,6 +54,18 @@ const psqlBin = ((): string | null => {
   return null;
 })();
 const FIXED_PATH = [...new Set([dirname(process.execPath), ...(psqlBin === null ? [] : [dirname(psqlBin)]), "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"])].join(delimiter);
+// git, which only reads HEAD here, runs by its absolute path from the system directories alone, with a PATH of
+// those alone: no user-writable directory (a node manager's, a psql's) is searched for it or handed to it (S4036).
+// The test runs keep FIXED_PATH: their tests start npx from node's own directory.
+const SYSTEM_PATH = ["/usr/bin", "/bin", "/usr/sbin", "/sbin"].join(delimiter);
+const gitBin = (): string => {
+  const found = SYSTEM_PATH.split(delimiter).map((d) => join(d, "git")).find(executable);
+  if (found === undefined) {
+    console.log(`✗ refused: no git in ${SYSTEM_PATH}`);
+    process.exit(2);
+  }
+  return found;
+};
 const vitest = (args: readonly string[], env: NodeJS.ProcessEnv) =>
   spawnSync(process.execPath, [VITEST, "run", ...args], { cwd: ROOT, encoding: "utf8", env: { ...env, PATH: FIXED_PATH, ...(psqlBin === null ? {} : { VF_DB_PSQL: psqlBin }) } });
 
@@ -91,7 +103,7 @@ if (shard !== null) {
 // Every file a selected mutant plants into must be git HEAD's: an edited file would be "restored" to the edit,
 // and a mutant a killed run left behind would be taken for the original.
 const headOf = (f: string): string | null => {
-  const r = spawnSync("git", ["show", `HEAD:${f}`], { cwd: ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, env: { ...process.env, PATH: FIXED_PATH } });
+  const r = spawnSync(gitBin(), ["show", `HEAD:${f}`], { cwd: ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, env: { PATH: SYSTEM_PATH } });
   return r.status === 0 ? r.stdout : null;
 };
 const inRepo = (f: string): string => relative(ROOT, isAbsolute(f) ? f : join(ROOT, f));

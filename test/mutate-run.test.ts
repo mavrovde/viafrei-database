@@ -233,6 +233,10 @@ describe("the shards of the set", () => {
     expect(at("if (dirty.length > 0) {")).toBeGreaterThan(at("restoreOnSignals(originals,"));
     expect(at("process.exit(2);\n}\nconst measured")).toBeGreaterThan(at("if (dirty.length > 0) {"));
     expect(at("const result = runMutants(")).toBeGreaterThan(at("if (dirty.length > 0) {"));
-    expect(src).toContain('spawnSync("git", ["show", `HEAD:${f}`]');
+    expect(src).toContain('spawnSync(gitBin(), ["show", `HEAD:${f}`]');
+    // git is found in, and handed, the system directories alone (S4036): no node manager's or psql's directory
+    expect(src).toContain('const SYSTEM_PATH = ["/usr/bin", "/bin", "/usr/sbin", "/sbin"].join(delimiter);');
+    expect(src).toContain("SYSTEM_PATH.split(delimiter).map((d) => join(d, \"git\")).find(executable)");
+    expect(src).toContain("maxBuffer: 64 * 1024 * 1024, env: { PATH: SYSTEM_PATH } });");
   });
 });
