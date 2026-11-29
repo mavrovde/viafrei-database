@@ -48,6 +48,12 @@ control.budgets	budgets_window_s_check	CHECK (((window_s >= 1) AND (window_s <= 
 control.callers	callers_caller_check	CHECK ((caller ~ '^[a-z][a-z0-9_]{0,31}$'::text))	{"caller":""}
 control.callers	callers_process_check	CHECK ((process = ANY (ARRAY['worker'::text, 'mcp'::text, 'cli'::text])))	{"process":""}
 control.callers	callers_purpose_check	CHECK (((length(purpose) >= 3) AND (length(purpose) <= 200)))	{"purpose":"2"}
+control.family_status_sources	family_status_sources_check	CHECK (((ledger = 'constant'::text) = (changed_at IS NOT NULL)))	{"ledger":"constant","family":"x","key":"x"}
+control.family_status_sources	family_status_sources_check1	CHECK (((ledger <> ALL (ARRAY['rules'::text, 'constant'::text])) OR (key = family)))	{"ledger":"rules","family":"x","key":"y"}
+control.family_status_sources	family_status_sources_family_check	CHECK ((family ~ '^[a-z][a-z0-9_]{0,63}$'::text))	{"family":"Zz"}
+control.family_status_sources	family_status_sources_key_check	CHECK ((btrim(key) <> ''::text))	{"key":" "}
+control.family_status_sources	family_status_sources_ledger_check	CHECK ((ledger = ANY (ARRAY['feed'::text, 'ingest'::text, 'rules'::text, 'constant'::text])))	{"ledger":"zz"}
+control.family_status_sources	family_status_sources_loader_check	CHECK ((btrim(loader) <> ''::text))	{"loader":" "}
 control.feed_state	feed_state_ledger_check	CHECK ((ledger = ANY (ARRAY['feed'::text, 'ingest'::text])))	{"ledger":""}
 control.providers	providers_max_concurrent_check	CHECK (((max_concurrent >= 1) AND (max_concurrent <= 8)))	{"max_concurrent":"0"}
 control.providers	providers_min_interval_ms_check	CHECK ((min_interval_ms >= 1))	{"min_interval_ms":"0"}

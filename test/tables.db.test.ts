@@ -142,7 +142,7 @@ describe("every table, catalogue and table both ways", () => {
   it("every row of the shape table is held, and the table names every table of ours", () => {
     const have = new Set(held.map(shapeLine));
     expect(expectedShape().map(shapeLine).filter((k) => !have.has(k))).toEqual([]);
-    expect(new Set(expectedShape().map((r) => r.relation)).size).toBe(242);
+    expect(new Set(expectedShape().map((r) => r.relation)).size).toBe(243);
   });
 });
 
@@ -157,7 +157,7 @@ describe("every table refuses a null, a duplicate key and a dangling reference b
   it("every table of schema control refuses each null, duplicate key and dangling reference by name", async () => {
     const r = await unrefused("control");
     expect(r.wrong).toEqual([]);
-    expect(r.counts).toEqual({ tables: 10, notnull: 39, p: 10, u: 0, f: 4 });
+    expect(r.counts).toEqual({ tables: 11, notnull: 43, p: 11, u: 0, f: 4 });
   });
 
   it("every table of schema domains refuses each null, duplicate key and dangling reference by name", { timeout: 300_000 }, async () => {
