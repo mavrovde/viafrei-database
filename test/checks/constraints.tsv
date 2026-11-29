@@ -48,6 +48,10 @@ control.budgets	budgets_window_s_check	CHECK (((window_s >= 1) AND (window_s <= 
 control.callers	callers_caller_check	CHECK ((caller ~ '^[a-z][a-z0-9_]{0,31}$'::text))	{"caller":""}
 control.callers	callers_process_check	CHECK ((process = ANY (ARRAY['worker'::text, 'mcp'::text, 'cli'::text])))	{"process":""}
 control.callers	callers_purpose_check	CHECK (((length(purpose) >= 3) AND (length(purpose) <= 200)))	{"purpose":"2"}
+control.family_holdings	family_holdings_source_ref_check	CHECK ((btrim(source_ref) <> ''::text))	{"source_ref":" "}
+control.family_holdings_datasets	family_holdings_datasets_dataset_check	CHECK ((dataset ~ '^[a-z][a-z0-9_]{0,31}$'::text))	{"dataset":"Zz"}
+control.family_holdings_datasets	family_holdings_datasets_families_check	CHECK ((btrim(families) <> ''::text))	{"families":" "}
+control.family_holdings_datasets	family_holdings_datasets_reads_check	CHECK (((cardinality(reads) > 0) AND (array_position(reads, NULL::regclass) IS NULL)))	{"reads":"{}"}
 control.family_status_sources	family_status_sources_check	CHECK (((ledger = 'constant'::text) = (changed_at IS NOT NULL)))	{"ledger":"constant","family":"x","key":"x"}
 control.family_status_sources	family_status_sources_check1	CHECK (((ledger <> ALL (ARRAY['rules'::text, 'constant'::text])) OR (key = family)))	{"ledger":"rules","family":"x","key":"y"}
 control.family_status_sources	family_status_sources_family_check	CHECK ((family ~ '^[a-z][a-z0-9_]{0,63}$'::text))	{"family":"Zz"}

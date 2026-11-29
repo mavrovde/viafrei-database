@@ -129,6 +129,18 @@ control.changes	column	after	text
 control.changes	constraint	changes_pkey	p PRIMARY KEY (id)
 control.changes	index	changes_budget	CREATE INDEX changes_budget ON control.changes USING btree (budget_key, at DESC)
 control.changes	index	changes_pkey	CREATE UNIQUE INDEX changes_pkey ON control.changes USING btree (id)
+control.family_holdings	column	dataset	text not null
+control.family_holdings	column	source_ref	text not null
+control.family_holdings	column	ruled	text
+control.family_holdings	column	checked_at	timestamp with time zone not null
+control.family_holdings	constraint	family_holdings_dataset_fkey	f FOREIGN KEY (dataset) REFERENCES control.family_holdings_datasets(dataset) ON DELETE CASCADE
+control.family_holdings	constraint	family_holdings_pkey	p PRIMARY KEY (dataset, source_ref)
+control.family_holdings	index	family_holdings_pkey	CREATE UNIQUE INDEX family_holdings_pkey ON control.family_holdings USING btree (dataset, source_ref)
+control.family_holdings_datasets	column	dataset	text not null
+control.family_holdings_datasets	column	reads	regclass[] not null
+control.family_holdings_datasets	column	families	text not null
+control.family_holdings_datasets	constraint	family_holdings_datasets_pkey	p PRIMARY KEY (dataset)
+control.family_holdings_datasets	index	family_holdings_datasets_pkey	CREATE UNIQUE INDEX family_holdings_datasets_pkey ON control.family_holdings_datasets USING btree (dataset)
 control.family_status_sources	column	family	text not null
 control.family_status_sources	column	ledger	text not null
 control.family_status_sources	column	key	text not null

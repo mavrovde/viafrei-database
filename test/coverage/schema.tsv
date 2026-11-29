@@ -4141,3 +4141,11 @@ check	control.family_status_sources.family_status_sources_key_check	test/data-st
 check	control.family_status_sources.family_status_sources_ledger_check	test/data-status-families-0360.db.test.ts > the table refuses a constant without its instant, a rules or constant row keyed elsewhere, a bad family, ledger, key or loader
 check	control.family_status_sources.family_status_sources_loader_check	test/data-status-families-0360.db.test.ts > the table refuses a constant without its instant, a rules or constant row keyed elsewhere, a bad family, ledger, key or loader
 function	public.contract_bigrams(a text, b text)	test/osm-pois-bigrams-0362.db.test.ts > contract_bigrams: both arguments' distinct bigrams, sorted, by characters; short or NULL arguments add none
+table	control.family_holdings	test/family-holdings-0363.db.test.ts > a refresh naming a table recounts only the datasets reading it; gone families leave, new ones come
+table	control.family_holdings_datasets	test/family-holdings-0363.db.test.ts > names every dataset of the API's feeding read, with its base tables
+check	control.family_holdings.family_holdings_source_ref_check	test/family-holdings-0363.db.test.ts > the tables refuse a blank family, an unknown dataset, a bad dataset name, a blank query, an empty or NULL read
+check	control.family_holdings_datasets.family_holdings_datasets_dataset_check	test/family-holdings-0363.db.test.ts > the tables refuse a blank family, an unknown dataset, a bad dataset name, a blank query, an empty or NULL read
+check	control.family_holdings_datasets.family_holdings_datasets_families_check	test/family-holdings-0363.db.test.ts > the tables refuse a blank family, an unknown dataset, a bad dataset name, a blank query, an empty or NULL read
+check	control.family_holdings_datasets.family_holdings_datasets_reads_check	test/family-holdings-0363.db.test.ts > the tables refuse a blank family, an unknown dataset, a bad dataset name, a blank query, an empty or NULL read
+function	control.family_holdings_refresh(p_tables text[])	test/family-holdings-0363.db.test.ts > a refresh naming a table recounts only the datasets reading it; gone families leave, new ones come
+grant	api_reader@control.family_holdings	test/family-holdings-0363.db.test.ts > the loaders execute the refresh and read no dataset table through it; api_reader reads the rows; PUBLIC nothing
