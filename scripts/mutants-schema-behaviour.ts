@@ -561,6 +561,33 @@ const rawFields0358: SchemaMutant[] = [
   { name: "0358: anyone may run the backfill", from: "revoke all on function public.autobahn_events_raw_fields_backfill(timestamptz, timestamptz) from public;", to: "select 1;" },
 ].map((m) => ({ ...m, file: M0358, tests: ["test/autobahn-raw-fields-0358.db.test.ts"] }));
 
+/** 0359: stops.search_fold, its write-time trigger, its chunked fill and its index. */
+const M0359 = join(ROOT, "db", "migrations", "0359_stops_search_fold.sql");
+const fold0359: SchemaMutant[] = [
+  { name: "0359: the trigger stores the raw name", from: "  new.search_fold := public.contract_search_fold(new.name);\n", to: "  new.search_fold := new.name;\n" },
+  { name: "0359: a write of search_fold alone stays", from: "before insert or update of name, search_fold on public.stops", to: "before insert or update of name on public.stops" },
+  { name: "0359: the fill rewrites rows already right", from: "         and s.search_fold is distinct from public.contract_search_fold(s.name)\n", to: "" },
+  { name: "0359: the fill stops after its first chunk", from: "    after_id := last_id;\n    commit;\n  end loop;", to: "    after_id := last_id;\n    commit;\n    exit;\n  end loop;" },
+  { name: "0359: the fill takes a batch of 0", from: "  if p_batch is null or p_batch < 1 then\n    raise exception 'stops_search_fold_fill", to: "  if p_batch is null and p_batch < 1 then\n    raise exception 'stops_search_fold_fill" },
+  { name: "0359: anyone may run the fill", from: "revoke all on procedure public.stops_search_fold_fill(integer) from public;", to: "select 1;" },
+  { name: "0359: the index covers deleted stops", from: "  on public.stops using gin (search_fold gin_trgm_ops)\n  where deleted_at is null;", to: "  on public.stops using gin (search_fold gin_trgm_ops);" },
+].map((m) => ({ ...m, file: M0359, tests: ["test/stops-search-fold-0359.db.test.ts"] }));
+
+/** 0360: the family rows of control.data_status. */
+const M0360 = join(ROOT, "db", "migrations", "0360_data_status_families.sql");
+const families0360: SchemaMutant[] = [
+  { name: "0360: a family is confirmed by its newest part", from: "CASE WHEN bool_and(p.held_since IS NOT NULL) THEN min(p.held_since) END,", to: "CASE WHEN bool_and(p.held_since IS NOT NULL) THEN max(p.held_since) END," },
+  { name: "0360: a family's change is its oldest part's", from: "    max(p.last_changed_at), bool_and(p.paused)", to: "    min(p.last_changed_at), bool_and(p.paused)" },
+  { name: "0360: a family is paused when one part is", from: "    max(p.last_changed_at), bool_and(p.paused)", to: "    max(p.last_changed_at), bool_or(p.paused)" },
+  { name: "0360: the shortest cadence", from: "SELECT 'family'::text, p.family, NULL::text, max(p.cadence_s)", to: "SELECT 'family'::text, p.family, NULL::text, min(p.cadence_s)" },
+  { name: "0360: a family with its own row is folded too", from: "  WHERE NOT EXISTS (SELECT FROM control.feed_state y WHERE y.key = p.family)\n", to: "" },
+  { name: "0360: an unconfirmed part does not unconfirm the family", from: "CASE WHEN bool_and(p.held_since IS NOT NULL) THEN min(p.held_since) END,", to: "min(p.held_since)," },
+  { name: "0360: the rules are dated by the topics alone", from: "                                    UNION ALL SELECT max(k.reviewed_on) FROM public.driving_rule_facts k\n", to: "" },
+  { name: "0360: a constant without its instant", from: "    check ((ledger = 'constant') = (changed_at is not null)),\n", to: "" },
+  { name: "0360: the ParkAPI families are not mapped", from: "  ('parkapi_bw_vrs', 'feed', 'parkapi_bw', null, 'main app ingest-mobilithek: the ParkAPI BW cycle'),\n", to: "" },
+  { name: "0360: PUBLIC reads the mapping", from: "revoke all on table control.family_status_sources from public;", to: "grant select on table control.family_status_sources to public;" },
+].map((m) => ({ ...m, file: M0360, tests: ["test/data-status-families-0360.db.test.ts"] }));
+
 /**
  * 0339 defines again, verbatim with a pinned search_path, every baseline function a mutant here plants
  * its fault in and that sets no search_path or one without pg_temp; no migrated database carries the
@@ -580,4 +607,4 @@ const carried = (m: SchemaMutant): SchemaMutant => {
   return readFileSync(M0339, "utf8").includes(`CREATE OR REPLACE FUNCTION ${head[1] ?? ""}(`) ? { ...m, file: M0339 } : m;
 };
 
-export const SCHEMA_BEHAVIOUR_MUTANTS: readonly SchemaMutant[] = [...control, ...ledgers, ...road, ...ops, ...text, ...fuel, ...derived, ...loads, ...merged, ...views, ...complex, ...fold0306, ...maintenance0322, ...refresh0357, ...rawFields0358, ...derived0330, ...views0330, ...current0335].map(carried);
+export const SCHEMA_BEHAVIOUR_MUTANTS: readonly SchemaMutant[] = [...control, ...ledgers, ...road, ...ops, ...text, ...fuel, ...derived, ...loads, ...merged, ...views, ...complex, ...fold0306, ...maintenance0322, ...refresh0357, ...rawFields0358, ...fold0359, ...families0360, ...derived0330, ...views0330, ...current0335].map(carried);
