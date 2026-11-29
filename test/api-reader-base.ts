@@ -46,5 +46,8 @@ export const API_READER_0350: readonly string[] = ["charging_feed_register", "en
 /** The relation 0354 grants api_reader: the newest tick of each charging point and feed, which the charging read near a point probes once a point. */
 export const API_READER_0354: readonly string[] = ["charging_point_status_newest"].map((t) => `public.${t}`);
 
-/** Every relation outside contract that api_reader reads: 0336's, 0345's, 0347's, 0350's and 0354's. */
-export const API_READER_RELATIONS: readonly string[] = [...API_READER_BASE, ...API_READER_0345, ...API_READER_0347, ...API_READER_0350, ...API_READER_0354].sort((a, b) => a.localeCompare(b));
+/** The relation 0363 grants api_reader whole: the source families holding rows of each answer dataset (its datasets table only by column, dataset and checked_at). */
+export const API_READER_0363: readonly string[] = ["control.family_holdings"];
+
+/** Every relation outside contract that api_reader reads: 0336's, 0345's, 0347's, 0350's, 0354's and 0363's. */
+export const API_READER_RELATIONS: readonly string[] = [...API_READER_BASE, ...API_READER_0345, ...API_READER_0347, ...API_READER_0350, ...API_READER_0354, ...API_READER_0363].sort((a, b) => a.localeCompare(b));

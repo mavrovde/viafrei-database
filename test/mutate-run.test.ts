@@ -1,5 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { controlRuns, formatCosts, type Mutant, type MutateIo, parseCosts, parseShard, planShards, runMutants, shardOf } from "../scripts/mutate-run.js";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import {
+  controlRuns,
+  dirtyFiles,
+  formatCosts,
+  type Mutant,
+  type MutateIo,
+  mutantFiles,
+  parseCosts,
+  parseShard,
+  planShards,
+  RESTORE_SIGNALS,
+  restoreOnSignals,
+  runMutants,
+  shardOf,
+} from "../scripts/mutate-run.js";
 
 const DEFAULTS = { file: "plan.ts", tests: ["test/plan.test.ts"] };
 const MUTANTS: readonly Mutant[] = [
@@ -182,5 +198,45 @@ describe("the shards of the set", () => {
     expect(shard.map((m) => m.name)).toEqual(["unit b", "db d"]);
     expect(runMutants(shard, DEFAULTS, f.io)).toEqual({ code: 0, killed: 2, survived: 0 });
     expect(f.runs.slice(0, 2)).toEqual(["unit: test/cli.test.ts", "vitest.db.config.ts: test/x.db.test.ts"]);
+  });
+
+  it("names each mutant's file once, the default for a mutant without one", () => {
+    expect(mutantFiles(MUTANTS, DEFAULTS)).toEqual(["plan.ts", "cli.ts", "base.sql"]);
+  });
+
+  it("finds the files whose working copy is not HEAD's, a file HEAD does not hold among them", () => {
+    const head = new Map<string, string>([["plan.ts", "a c"], ["cli.ts", "b"]]);
+    const work = new Map<string, string>([["plan.ts", "a c"], ["cli.ts", "B"], ["base.sql", "d"]]);
+    expect(dirtyFiles(["plan.ts", "cli.ts", "base.sql"], (f) => head.get(f) ?? null, (f) => work.get(f) ?? "")).toEqual(["cli.ts", "base.sql"]);
+    expect(dirtyFiles(["plan.ts"], (f) => head.get(f) ?? null, (f) => work.get(f) ?? "")).toEqual([]);
+  });
+
+  it("on SIGINT, SIGHUP and SIGTERM writes every planted file back, then exits 128 + the signal", () => {
+    const handlers = new Map<string, () => void>();
+    const writes: string[] = [];
+    const exits: number[] = [];
+    const originals = new Map([["plan.ts", "a c"], ["base.sql", "d"]]);
+    restoreOnSignals(originals, { on: (s, h) => handlers.set(s, h), write: (f, t) => writes.push(`${f}=${t}`), exit: (c) => exits.push(c) });
+    expect([...handlers.keys()].sort()).toEqual(["SIGHUP", "SIGINT", "SIGTERM"]);
+    for (const s of ["SIGTERM", "SIGHUP", "SIGINT"] as const) handlers.get(s)?.();
+    expect(writes).toEqual(["plan.ts=a c", "base.sql=d", "plan.ts=a c", "base.sql=d", "plan.ts=a c", "base.sql=d"]);
+    expect(exits).toEqual([143, 129, 130]);
+    expect(RESTORE_SIGNALS).toEqual({ SIGINT: 2, SIGHUP: 1, SIGTERM: 15 });
+  });
+
+  it("the mutation run registers the restore and refuses a file off HEAD before any control runs", () => {
+    // Source-level: a real run would edit a tracked file the database tests read in parallel.
+    const src = readFileSync(join(import.meta.dirname, "..", "scripts", "mutate.ts"), "utf8");
+    const at = (needle: string): number => src.indexOf(needle);
+    expect(at("restoreOnSignals(originals,")).toBeGreaterThan(0);
+    expect(src).not.toMatch(/process\.on\("SIGINT"/);
+    expect(at("if (dirty.length > 0) {")).toBeGreaterThan(at("restoreOnSignals(originals,"));
+    expect(at("process.exit(2);\n}\nconst measured")).toBeGreaterThan(at("if (dirty.length > 0) {"));
+    expect(at("const result = runMutants(")).toBeGreaterThan(at("if (dirty.length > 0) {"));
+    expect(src).toContain('spawnSync(gitBin(), ["show", `HEAD:${f}`]');
+    // git is found in, and handed, the system directories alone (S4036): no node manager's or psql's directory
+    expect(src).toContain('const SYSTEM_PATH = ["/usr/bin", "/bin", "/usr/sbin", "/sbin"].join(delimiter);');
+    expect(src).toContain("SYSTEM_PATH.split(delimiter).map((d) => join(d, \"git\")).find(executable)");
+    expect(src).toContain("maxBuffer: 64 * 1024 * 1024, env: { PATH: SYSTEM_PATH } });");
   });
 });

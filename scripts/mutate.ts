@@ -5,7 +5,8 @@
  * scripts/mutants-schema-behaviour.ts: functions, triggers, views). The tests
  * named for it must fail on every one of them, or they do not guard what they
  * claim to. The file is restored after
- * each mutant, also on an interrupted run.
+ * each mutant, also on an interrupted run (SIGINT, SIGHUP, SIGTERM); a run
+ * refuses to start while a mutant's file differs from git HEAD.
  *
  *   npm run mutate                       every mutant
  *   npm run mutate -- --only <text>      the mutants whose name contains <text>
@@ -27,9 +28,9 @@
  */
 import { spawnSync } from "node:child_process";
 import { accessSync, constants, readFileSync, writeFileSync } from "node:fs";
-import { delimiter, dirname, isAbsolute, join } from "node:path";
+import { delimiter, dirname, isAbsolute, join, relative } from "node:path";
 import { FILE, MUTANTS, TESTS } from "./mutants.js";
-import { formatCosts, parseCosts, parseShard, runMutants, shardOf } from "./mutate-run.js";
+import { dirtyFiles, formatCosts, mutantFiles, parseCosts, parseShard, restoreOnSignals, runMutants, shardOf } from "./mutate-run.js";
 
 const ROOT = join(import.meta.dirname, "..");
 
@@ -53,6 +54,18 @@ const psqlBin = ((): string | null => {
   return null;
 })();
 const FIXED_PATH = [...new Set([dirname(process.execPath), ...(psqlBin === null ? [] : [dirname(psqlBin)]), "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"])].join(delimiter);
+// git, which only reads HEAD here, runs by its absolute path from the system directories alone, with a PATH of
+// those alone: no user-writable directory (a node manager's, a psql's) is searched for it or handed to it (S4036).
+// The test runs keep FIXED_PATH: their tests start npx from node's own directory.
+const SYSTEM_PATH = ["/usr/bin", "/bin", "/usr/sbin", "/sbin"].join(delimiter);
+const gitBin = (): string => {
+  const found = SYSTEM_PATH.split(delimiter).map((d) => join(d, "git")).find(executable);
+  if (found === undefined) {
+    console.log(`✗ refused: no git in ${SYSTEM_PATH}`);
+    process.exit(2);
+  }
+  return found;
+};
 const vitest = (args: readonly string[], env: NodeJS.ProcessEnv) =>
   spawnSync(process.execPath, [VITEST, "run", ...args], { cwd: ROOT, encoding: "utf8", env: { ...env, PATH: FIXED_PATH, ...(psqlBin === null ? {} : { VF_DB_PSQL: psqlBin }) } });
 
@@ -70,10 +83,8 @@ if (shardArg !== null && shard === null) {
 }
 
 const originals = new Map<string, string>();
-process.on("SIGINT", () => {
-  for (const [f, text] of originals) writeFileSync(f, text);
-  process.exit(130);
-});
+// SIGINT, SIGHUP and SIGTERM (a closed terminal, a job's timeout) write every planted file back before the exit.
+restoreOnSignals(originals, { on: (signal, handler) => process.on(signal, handler), write: writeFileSync, exit: (code) => process.exit(code) });
 
 // A database mutant runs under its own config and VF_REQUIRE_DB=1, so it cannot
 // pass by being skipped; a unit mutant runs the unit config. Each distinct run
@@ -88,6 +99,18 @@ if (shard !== null) {
     console.log("✗ refused: this shard selects no mutant");
     process.exit(2);
   }
+}
+// Every file a selected mutant plants into must be git HEAD's: an edited file would be "restored" to the edit,
+// and a mutant a killed run left behind would be taken for the original.
+const headOf = (f: string): string | null => {
+  const r = spawnSync(gitBin(), ["show", `HEAD:${f}`], { cwd: ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, env: { PATH: SYSTEM_PATH } });
+  return r.status === 0 ? r.stdout : null;
+};
+const inRepo = (f: string): string => relative(ROOT, isAbsolute(f) ? f : join(ROOT, f));
+const dirty = dirtyFiles(mutantFiles(selected, { file: FILE }).map(inRepo), headOf, (f) => readFileSync(join(ROOT, f), "utf8"));
+if (dirty.length > 0) {
+  console.log(`✗ refused: a mutant's file differs from git HEAD, commit or restore it first: ${dirty.join(", ")}`);
+  process.exit(2);
 }
 const measured = new Map<string, number>();
 const result = runMutants(selected, { file: FILE, tests: TESTS }, {

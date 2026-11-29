@@ -129,6 +129,26 @@ control.changes	column	after	text
 control.changes	constraint	changes_pkey	p PRIMARY KEY (id)
 control.changes	index	changes_budget	CREATE INDEX changes_budget ON control.changes USING btree (budget_key, at DESC)
 control.changes	index	changes_pkey	CREATE UNIQUE INDEX changes_pkey ON control.changes USING btree (id)
+control.family_holdings	column	dataset	text not null
+control.family_holdings	column	source_ref	text not null
+control.family_holdings	column	ruled	text
+control.family_holdings	column	checked_at	timestamp with time zone not null
+control.family_holdings	constraint	family_holdings_dataset_fkey	f FOREIGN KEY (dataset) REFERENCES control.family_holdings_datasets(dataset) ON DELETE CASCADE
+control.family_holdings	constraint	family_holdings_pkey	p PRIMARY KEY (dataset, source_ref)
+control.family_holdings	index	family_holdings_pkey	CREATE UNIQUE INDEX family_holdings_pkey ON control.family_holdings USING btree (dataset, source_ref)
+control.family_holdings_datasets	column	dataset	text not null
+control.family_holdings_datasets	column	reads	regclass[] not null
+control.family_holdings_datasets	column	families	text not null
+control.family_holdings_datasets	column	checked_at	timestamp with time zone
+control.family_holdings_datasets	constraint	family_holdings_datasets_pkey	p PRIMARY KEY (dataset)
+control.family_holdings_datasets	index	family_holdings_datasets_pkey	CREATE UNIQUE INDEX family_holdings_datasets_pkey ON control.family_holdings_datasets USING btree (dataset)
+control.family_status_sources	column	family	text not null
+control.family_status_sources	column	ledger	text not null
+control.family_status_sources	column	key	text not null
+control.family_status_sources	column	changed_at	timestamp with time zone
+control.family_status_sources	column	loader	text not null
+control.family_status_sources	constraint	family_status_sources_pkey	p PRIMARY KEY (family, ledger, key)
+control.family_status_sources	index	family_status_sources_pkey	CREATE UNIQUE INDEX family_status_sources_pkey ON control.family_status_sources USING btree (family, ledger, key)
 control.feed_state	column	ledger	text not null
 control.feed_state	column	key	text not null
 control.feed_state	column	budget_key	text
@@ -1309,6 +1329,9 @@ public.autobahn_events	column	validity_next_change	timestamp with time zone
 public.autobahn_events	column	states_validity	boolean
 public.autobahn_events	column	validity_at_write	boolean
 public.autobahn_events	column	land_code	text
+public.autobahn_events	column	is_blocked	boolean
+public.autobahn_events	column	average_speed	text
+public.autobahn_events	column	start_ts	text
 public.autobahn_events	index	autobahn_events_brin	CREATE INDEX autobahn_events_brin ON ONLY public.autobahn_events USING brin (observed_at)
 public.autobahn_events	index	autobahn_events_geom_gist	CREATE INDEX autobahn_events_geom_gist ON ONLY public.autobahn_events USING gist (((geom)::public.geometry))
 public.autobahn_events	index	autobahn_events_raw_dedup	CREATE INDEX autobahn_events_raw_dedup ON ONLY public.autobahn_events USING btree (ext_id, observed_at DESC) WHERE ((raw IS NOT NULL) AND (raw_hash IS NOT NULL))
@@ -3088,6 +3111,7 @@ public.osm_pois	column	land	text
 public.osm_pois	column	access	text
 public.osm_pois	constraint	osm_pois_osm_type_osm_id_key	u UNIQUE (osm_type, osm_id)
 public.osm_pois	constraint	osm_pois_pkey	p PRIMARY KEY (id)
+public.osm_pois	index	osm_pois_bigrams_gin	CREATE INDEX osm_pois_bigrams_gin ON public.osm_pois USING gin (public.contract_bigrams(name_norm, lower(brand))) WHERE (closed_at IS NULL)
 public.osm_pois	index	osm_pois_brand_lower_trgm	CREATE INDEX osm_pois_brand_lower_trgm ON public.osm_pois USING gin (lower(brand) public.gin_trgm_ops) WHERE (brand IS NOT NULL)
 public.osm_pois	index	osm_pois_brand_trgm	CREATE INDEX osm_pois_brand_trgm ON public.osm_pois USING gin (brand public.gin_trgm_ops) WHERE (brand IS NOT NULL)
 public.osm_pois	index	osm_pois_everyday_geom	CREATE INDEX osm_pois_everyday_geom ON public.osm_pois USING gist (geom) WHERE ((closed_at IS NULL) AND (((category || '='::text) || category_value) = ANY (ARRAY['amenity=pharmacy'::text, 'healthcare=pharmacy'::text, 'amenity=hospital'::text, 'amenity=clinic'::text, 'amenity=doctors'::text, 'healthcare=hospital'::text, 'healthcare=clinic'::text, 'healthcare=doctor'::text, 'building=hospital'::text, 'shop=supermarket'::text, 'building=supermarket'::text, 'amenity=atm'::text, 'amenity=bank'::text, 'amenity=police'::text, 'amenity=toilets'::text, 'amenity=post_office'::text])))
@@ -3600,6 +3624,7 @@ public.road_events	index	road_events_open_land	CREATE INDEX road_events_open_lan
 public.road_events	index	road_events_pkey	CREATE UNIQUE INDEX road_events_pkey ON public.road_events USING btree (id)
 public.road_events	index	road_events_ref_key	CREATE INDEX road_events_ref_key ON public.road_events USING btree (public.road_ref_key(road_number), feed_key) WHERE (road_number IS NOT NULL)
 public.road_events	index	road_events_source_id_publication_id_key	CREATE UNIQUE INDEX road_events_source_id_publication_id_key ON public.road_events USING btree (source_id, publication_id)
+public.road_events	index	road_events_source_feed_live	CREATE INDEX road_events_source_feed_live ON public.road_events USING btree (source_feed) WHERE (deleted_at IS NULL)
 public.road_weather_forecast	column	station_id	text not null
 public.road_weather_forecast	column	valid_at	timestamp with time zone not null
 public.road_weather_forecast	column	run_at	timestamp with time zone not null
@@ -3934,6 +3959,7 @@ public.station_equipment_state	column	provider_updated_at	timestamp with time zo
 public.station_equipment_state	column	created_at	timestamp with time zone not null default now()
 public.station_equipment_state	column	updated_at	timestamp with time zone not null default now()
 public.station_equipment_state	constraint	station_equipment_state_pkey	p PRIMARY KEY (equipment_id)
+public.station_equipment_state	index	station_equipment_state_feed_seen	CREATE INDEX station_equipment_state_feed_seen ON public.station_equipment_state USING btree (source_feed, last_seen_at DESC)
 public.station_equipment_state	index	station_equipment_state_pkey	CREATE UNIQUE INDEX station_equipment_state_pkey ON public.station_equipment_state USING btree (equipment_id)
 public.station_equipment_ticks	column	observed_at	timestamp with time zone not null
 public.station_equipment_ticks	column	equipment_id	text not null
@@ -4026,6 +4052,7 @@ public.stops	column	platform_code	text
 public.stops	column	deleted_reason	text
 public.stops	column	geom	public.geography(Point,4326) not null
 public.stops	column	extras	jsonb not null default '{}'::jsonb
+public.stops	column	search_fold	text
 public.stops	constraint	stops_pkey	p PRIMARY KEY (gtfs_feed_key, id)
 public.stops	index	stops_contract_location	CREATE INDEX stops_contract_location ON public.stops USING gist ((((geom)::public.geometry(Point,4326))::public.geography)) WHERE (deleted_at IS NULL)
 public.stops	index	stops_contract_search_fold	CREATE INDEX stops_contract_search_fold ON public.stops USING gin (public.contract_search_fold(name) public.gin_trgm_ops) WHERE (deleted_at IS NULL)
@@ -4038,6 +4065,7 @@ public.stops	index	stops_id_prefix	CREATE INDEX stops_id_prefix ON public.stops 
 public.stops	index	stops_name_trgm	CREATE INDEX stops_name_trgm ON public.stops USING gin (lower(name) public.gin_trgm_ops)
 public.stops	index	stops_parent	CREATE INDEX stops_parent ON public.stops USING btree (gtfs_feed_key, parent_id) WHERE (parent_id IS NOT NULL)
 public.stops	index	stops_pkey	CREATE UNIQUE INDEX stops_pkey ON public.stops USING btree (gtfs_feed_key, id)
+public.stops	index	stops_search_fold_trgm	CREATE INDEX stops_search_fold_trgm ON public.stops USING gin (search_fold public.gin_trgm_ops) WHERE (deleted_at IS NULL)
 public.street_bay_state	column	bay_id	text not null
 public.street_bay_state	column	state	text not null
 public.street_bay_state	column	message_at	timestamp with time zone not null

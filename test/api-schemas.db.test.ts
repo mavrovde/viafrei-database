@@ -136,9 +136,15 @@ describe("contract (0307)", () => {
       "contract.rule_statement",
       "contract.rule_topic",
       "contract.source",
+      // 0360: the families dated without a ledger (rules: the driving rules' review; constant) have a status row from
+      // the reference rows the migrations load
+      "contract.source_freshness",
       "contract.source_note",
       "contract.terms",
     ]);
+    expect((await db.pool.query("select source_ref from contract.source_freshness order by 1")).rows).toEqual(
+      ["dbinfrago_streckennetz", "destatis_gv_laender", "viafrei_rules"].map((source_ref) => ({ source_ref })),
+    );
     // The register's sources alone: one per register row, each with its publisher and a licence row.
     expect([counts["contract.source"], counts["contract.publisher"], counts["contract.rule_statement"], counts["contract.message_coverage"], counts["contract.low_emission_zone_entry"]]).toEqual([277, 277, 74, 19, 59]);
   });
@@ -153,7 +159,7 @@ describe("contract (0307)", () => {
     expect(r.rows.filter((x) => !x.sel || x.ins || x.upd || x.del)).toEqual([]);
   });
 
-  it("api_reader reads, outside contract, only the relations 0336, 0345, 0347, 0350 and 0354 name, uses no schema but contract, control, domains, ingestor (0348: row versions only) and public, creates nothing, and owns nothing", async () => {
+  it("api_reader reads, outside contract, only the relations 0336, 0345, 0347, 0350, 0354 and 0363 name, uses no schema but contract, control, domains, ingestor (0348: row versions only) and public, creates nothing, and owns nothing", async () => {
     const rel = await db.pool.query<{ n: string }>(
       `select n.nspname || '.' || c.relname as n from pg_class c join pg_namespace n on n.oid = c.relnamespace
         cross join unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER']) p

@@ -85,7 +85,7 @@ describe.skipIf(url === undefined)("0322 and the maintenance commands", () => {
         {
           fn: "gtfs_derived_refresh(text)",
           definer: true,
-          config: ["search_path=public, pg_temp", "max_parallel_workers_per_gather=0", "hash_mem_multiplier=1", "jit=off", "temp_file_limit=6GB", "work_mem=16MB"],
+          config: ["search_path=public, pg_temp", "max_parallel_workers_per_gather=0", "hash_mem_multiplier=1", "jit=off", "temp_file_limit=6GB", "work_mem=16MB", "log_temp_files=0"],
           acl: ["owner:EXECUTE", "viafrei_ingestor:EXECUTE"],
         },
         { fn: "osm_street_tiles_refresh(text)", definer: true, config: ["search_path=public, pg_temp"], acl: ["owner:EXECUTE", "viafrei_ingestor:EXECUTE"] },
@@ -106,7 +106,7 @@ describe.skipIf(url === undefined)("0322 and the maintenance commands", () => {
             ["gtfs_untimed_trips", "82MB"],
             ["gtfs_route_kreise", "27MB"],
             ["transit_stop_modes", "16MB"],
-          ].map(([v, m]) => `refresh materialized view concurrently public.${v ?? ""} (work_mem ${m ?? ""}, hash_mem_multiplier 1, max_parallel_workers_per_gather 0, jit off, temp_file_limit 6GB)`),
+          ].map(([v, m]) => `refresh materialized view concurrently public.${v ?? ""} (work_mem ${m ?? ""}, hash_mem_multiplier 1, max_parallel_workers_per_gather 0, jit off, temp_file_limit 6GB); analyzed`),
         );
         expect(await rows(c, "select gtfs_feed_key, trip_id from gtfs_untimed_trips")).toEqual([{ gtfs_feed_key: 1, trip_id: "U1" }]);
         expect(await one(c, "select current_setting('work_mem') as w, current_setting('jit') as j")).toEqual(before);

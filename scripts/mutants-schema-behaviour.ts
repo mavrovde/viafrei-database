@@ -78,11 +78,15 @@ const REDEFINED_BY_0330: readonly string[] = ["public.road_events_live"];
 const CREATED_AFTER_BASELINE: Readonly<Record<string, string>> = {
   "public.charging_point_status_newest_live": join(ROOT, "db", "migrations", "0354_charging_point_status_newest.sql"),
 };
+// 0360 moved the baseline's control.data_status select, word for word, into control.ledger_status, which the new
+// data_status reads: a mutant of that select is planted in 0360, the definition a migrated database carries.
+const LEDGER_STATUS_0360 = readFileSync(join(ROOT, "db", "migrations", "0360_data_status_families.sql"), "utf8");
 const liveFile = (from: string): string => {
   const base = readFileSync(BASELINE, "utf8");
   const at = base.indexOf(from);
   const fn = base.lastIndexOf("CREATE FUNCTION", at);
-  return at >= 0 && REDEFINED_BY_0306.some((h) => base.startsWith(h, fn)) ? M0306 : BASELINE;
+  if (at >= 0 && REDEFINED_BY_0306.some((h) => base.startsWith(h, fn))) return M0306;
+  return base.lastIndexOf("CREATE VIEW control.data_status AS", at) > base.lastIndexOf(";\n", at) && LEDGER_STATUS_0360.includes(from) ? join(ROOT, "db", "migrations", "0360_data_status_families.sql") : BASELINE;
 };
 
 const ledgers: SchemaMutant[] = [
@@ -521,11 +525,6 @@ const fold0306: SchemaMutant[] = [
 /** Migration 0322: the maintenance the applications ran, as functions and storage parameters of the schema. */
 const M0322 = join(ROOT, "db", "migrations", "0322_db_owned_maintenance.sql");
 const maintenance0322: SchemaMutant[] = [
-  { name: "0322: the untimed-trips build runs at the floor, not its whole budget", from: "when 'gtfs_untimed_trips' then '82MB'", to: "when 'gtfs_untimed_trips' then '16MB'" },
-  { name: "0322: the GTFS refresh refreshes nothing", from: "  perform set_config('work_mem', mem, true);\n  execute format('refresh materialized view concurrently public.%I', p_view);", to: "  perform set_config('work_mem', mem, true);" },
-  { name: "0322: the GTFS refresh runs on the caller's work_mem", from: "  perform set_config('work_mem', mem, true);\n", to: "" },
-  { name: "0322: the GTFS refresh takes any view", from: "  if mem is null then\n    raise exception 'gtfs_derived_refresh", to: "  if false then\n    raise exception 'gtfs_derived_refresh" },
-  { name: "0322: the GTFS refresh leaks its hash multiplier", from: "    SET hash_mem_multiplier TO '1'\n", to: "" },
   { name: "0322: the street refresh takes any view", from: "if p_view is null or p_view not in ('osm_street_tiles', 'osm_street_tiles_lo') then", to: "if p_view is null then" },
   { name: "0322: the street refresh refreshes nothing", from: "  end if;\n  execute format('refresh materialized view concurrently public.%I', p_view);\nend $$;\n\nCREATE FUNCTION public.analyze_after_load", to: "  end if;\nend $$;\n\nCREATE FUNCTION public.analyze_after_load" },
   { name: "0322: analyze_after_load analyses a table outside the loaded set", from: "where t is null or not (t = any (allowed));", to: "where t is null;" },
@@ -533,6 +532,66 @@ const maintenance0322: SchemaMutant[] = [
   { name: "0322: a reader may run the maintenance", from: "REVOKE ALL ON FUNCTION public.analyze_after_load(text[]) FROM PUBLIC;", to: "GRANT EXECUTE ON FUNCTION public.analyze_after_load(text[]) TO PUBLIC;" },
   { name: "0322: energy_page_keys vacuums on a share of the table again", from: "  autovacuum_vacuum_scale_factor = 0,", to: "  autovacuum_vacuum_scale_factor = 0.05," },
 ].map((m) => ({ ...m, file: M0322, tests: ["test/db-owned-maintenance.db.test.ts"] }));
+
+/**
+ * Migration 0357 defines gtfs_derived_refresh again (0322's body, its temp files logged, the view analyzed): no
+ * migrated database carries 0322's copy, so the function's mutants are planted in 0357's text.
+ */
+const M0357 = join(ROOT, "db", "migrations", "0357_gtfs_derived_refresh_temp_and_analyze.sql");
+const refresh0357: SchemaMutant[] = [
+  { name: "0322: the untimed-trips build runs at the floor, not its whole budget", from: "when 'gtfs_untimed_trips' then '82MB'", to: "when 'gtfs_untimed_trips' then '16MB'" },
+  { name: "0322: the GTFS refresh refreshes nothing", from: "  execute format('refresh materialized view concurrently public.%I', p_view);\n", to: "" },
+  { name: "0322: the GTFS refresh runs on the caller's work_mem", from: "  perform set_config('work_mem', mem, true);\n", to: "" },
+  { name: "0322: the GTFS refresh takes any view", from: "  if mem is null then\n    raise exception 'gtfs_derived_refresh", to: "  if false then\n    raise exception 'gtfs_derived_refresh" },
+  { name: "0322: the GTFS refresh leaks its hash multiplier", from: "    SET hash_mem_multiplier TO '1'\n", to: "" },
+  { name: "0357: the GTFS refresh leaves the view unanalyzed", from: "  execute format('analyze public.%I', p_view);\n", to: "" },
+  { name: "0357: the GTFS refresh logs no temp file", from: "    SET log_temp_files TO '0'\n", to: "" },
+  { name: "0357: the GTFS refresh logs only the large temp files", from: "    SET log_temp_files TO '0'\n", to: "    SET log_temp_files TO '1GB'\n" },
+  { name: "0357: the GTFS refresh logs no start line", from: "  raise log 'gtfs_derived_refresh: % start', p_view;\n", to: "" },
+  { name: "0357: the GTFS refresh logs no done line", from: "  raise log 'gtfs_derived_refresh: % done in % ms', p_view, round(extract(epoch from clock_timestamp() - started) * 1000);\n", to: "" },
+  { name: "0357: the gazetteer is analyzed after 10 % again", from: "ALTER TABLE public.gazetteer_places SET (autovacuum_analyze_scale_factor = 0.02);", to: "select 1;" },
+].map((m) => ({ ...m, file: M0357, tests: m.name.startsWith("0322:") ? ["test/db-owned-maintenance.db.test.ts"] : ["test/gtfs-derived-refresh-0357.db.test.ts"] }));
+
+/** 0358: the three payload fields of autobahn_events, their backfill and their reset. */
+const M0358 = join(ROOT, "db", "migrations", "0358_autobahn_events_raw_fields.sql");
+const rawFields0358: SchemaMutant[] = [
+  { name: "0358: isBlocked 'false' reads as blocked", from: "when 'false' then false end", to: "when 'false' then true end" },
+  { name: "0358: an unreadable isBlocked reads as not blocked", from: "when 'false' then false end", to: "else false end" },
+  { name: "0358: the start is the parsed instant, not the verbatim text", from: "         p_raw->>'startTimestamp'\n", to: "         ((p_raw->>'startTimestamp')::timestamptz)::text\n" },
+  { name: "0358: the backfill reads the row's own raw, not the resolved payload", from: "public.autobahn_raw_fields(public.autobahn_raw_resolve(e.raw, e.raw_hash, e.ext_id, e.observed_at)) f", to: "public.autobahn_raw_fields(e.raw) f" },
+  { name: "0358: the backfill overwrites filled rows", from: "     where e.observed_at >= p_from and e.observed_at < p_to\n       and e.is_blocked is null\n", to: "     where e.observed_at >= p_from and e.observed_at < p_to\n" },
+  // 0358's window end is stated twice (the choice, and the update's partition pruning); dropping either copy alone
+  // changes no row, so a mutant of one copy is equivalent. "the backfill fills its window" holds the window itself.
+  { name: "0358: an updated payload keeps its stale blocked flag", from: "  new.is_blocked := null;\n", to: "" },
+  { name: "0358: anyone may run the backfill", from: "revoke all on function public.autobahn_events_raw_fields_backfill(timestamptz, timestamptz) from public;", to: "select 1;" },
+].map((m) => ({ ...m, file: M0358, tests: ["test/autobahn-raw-fields-0358.db.test.ts"] }));
+
+/** 0359: stops.search_fold, its write-time trigger, its chunked fill and its index. */
+const M0359 = join(ROOT, "db", "migrations", "0359_stops_search_fold.sql");
+const fold0359: SchemaMutant[] = [
+  { name: "0359: the trigger stores the raw name", from: "  new.search_fold := public.contract_search_fold(new.name);\n", to: "  new.search_fold := new.name;\n" },
+  { name: "0359: a write of search_fold alone stays", from: "before insert or update of name, search_fold on public.stops", to: "before insert or update of name on public.stops" },
+  { name: "0359: the fill rewrites rows already right", from: "         and s.search_fold is distinct from public.contract_search_fold(s.name)\n", to: "" },
+  { name: "0359: the fill stops after its first chunk", from: "    after_id := last_id;\n    commit;\n  end loop;", to: "    after_id := last_id;\n    commit;\n    exit;\n  end loop;" },
+  { name: "0359: the fill takes a batch of 0", from: "  if p_batch is null or p_batch < 1 then\n    raise exception 'stops_search_fold_fill", to: "  if p_batch is null and p_batch < 1 then\n    raise exception 'stops_search_fold_fill" },
+  { name: "0359: anyone may run the fill", from: "revoke all on procedure public.stops_search_fold_fill(integer) from public;", to: "select 1;" },
+  { name: "0359: the index covers deleted stops", from: "  on public.stops using gin (search_fold gin_trgm_ops)\n  where deleted_at is null;", to: "  on public.stops using gin (search_fold gin_trgm_ops);" },
+].map((m) => ({ ...m, file: M0359, tests: ["test/stops-search-fold-0359.db.test.ts"] }));
+
+/** 0360: the family rows of control.data_status. */
+const M0360 = join(ROOT, "db", "migrations", "0360_data_status_families.sql");
+const families0360: SchemaMutant[] = [
+  { name: "0360: a family is confirmed by its newest part", from: "CASE WHEN bool_and(p.held_since IS NOT NULL) THEN min(p.held_since) END,", to: "CASE WHEN bool_and(p.held_since IS NOT NULL) THEN max(p.held_since) END," },
+  { name: "0360: a family's change is its oldest part's", from: "    max(p.last_changed_at), bool_and(p.paused)", to: "    min(p.last_changed_at), bool_and(p.paused)" },
+  { name: "0360: a family is paused when one part is", from: "    max(p.last_changed_at), bool_and(p.paused)", to: "    max(p.last_changed_at), bool_or(p.paused)" },
+  { name: "0360: the shortest cadence", from: "SELECT 'family'::text, p.family, NULL::text, max(p.cadence_s)", to: "SELECT 'family'::text, p.family, NULL::text, min(p.cadence_s)" },
+  { name: "0360: a family with its own row is folded too", from: "  WHERE NOT EXISTS (SELECT FROM control.feed_state y WHERE y.key = p.family)\n", to: "" },
+  { name: "0360: an unconfirmed part does not unconfirm the family", from: "CASE WHEN bool_and(p.held_since IS NOT NULL) THEN min(p.held_since) END,", to: "min(p.held_since)," },
+  { name: "0360: the rules are dated by the topics alone", from: "                                    UNION ALL SELECT max(k.reviewed_on) FROM public.driving_rule_facts k\n", to: "" },
+  { name: "0360: a constant without its instant", from: "    check ((ledger = 'constant') = (changed_at is not null)),\n", to: "" },
+  { name: "0360: the ParkAPI families are not mapped", from: "  ('parkapi_bw_vrs', 'feed', 'parkapi_bw', null, 'main app ingest-mobilithek: the ParkAPI BW cycle'),\n", to: "" },
+  { name: "0360: PUBLIC reads the mapping", from: "revoke all on table control.family_status_sources from public;", to: "grant select on table control.family_status_sources to public;" },
+].map((m) => ({ ...m, file: M0360, tests: ["test/data-status-families-0360.db.test.ts"] }));
 
 /**
  * 0339 defines again, verbatim with a pinned search_path, every baseline function a mutant here plants
@@ -553,4 +612,4 @@ const carried = (m: SchemaMutant): SchemaMutant => {
   return readFileSync(M0339, "utf8").includes(`CREATE OR REPLACE FUNCTION ${head[1] ?? ""}(`) ? { ...m, file: M0339 } : m;
 };
 
-export const SCHEMA_BEHAVIOUR_MUTANTS: readonly SchemaMutant[] = [...control, ...ledgers, ...road, ...ops, ...text, ...fuel, ...derived, ...loads, ...merged, ...views, ...complex, ...fold0306, ...maintenance0322, ...derived0330, ...views0330, ...current0335].map(carried);
+export const SCHEMA_BEHAVIOUR_MUTANTS: readonly SchemaMutant[] = [...control, ...ledgers, ...road, ...ops, ...text, ...fuel, ...derived, ...loads, ...merged, ...views, ...complex, ...fold0306, ...maintenance0322, ...refresh0357, ...rawFields0358, ...fold0359, ...families0360, ...derived0330, ...views0330, ...current0335].map(carried);
