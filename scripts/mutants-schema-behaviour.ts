@@ -74,9 +74,11 @@ const M0306 = join(ROOT, "db", "migrations", "0306_feed_state_fold_counts_every_
 const REDEFINED_BY_0306 = ["CREATE FUNCTION control.feed_state_after_change()", "CREATE FUNCTION control.recompute_feed_state("];
 /** The baseline views 0330 defines again (their mutants are planted in 0330, below). */
 const REDEFINED_BY_0330: readonly string[] = ["public.road_events_live"];
-/** The filter views a migration after the baseline creates: their mutants are planted in that migration's text. */
+/** The filter views a migration after the baseline creates or defines again: their mutants are planted in that migration's text. */
 const CREATED_AFTER_BASELINE: Readonly<Record<string, string>> = {
   "public.charging_point_status_newest_live": join(ROOT, "db", "migrations", "0354_charging_point_status_newest.sql"),
+  // 0364 defines stops_live again, with stops' search_fold
+  "public.stops_live": join(ROOT, "db", "migrations", "0364_stops_live_search_fold.sql"),
 };
 // 0360 moved the baseline's control.data_status select, word for word, into control.ledger_status, which the new
 // data_status reads: a mutant of that select is planted in 0360, the definition a migrated database carries.
@@ -269,7 +271,8 @@ const VIEWS = ["test/views-filter.db.test.ts"];
 
 /** The view's CREATE VIEW block in the baseline (or the migration that creates it), up to its closing semicolon. */
 function viewBlock(sql: string, view: string): string {
-  const start = sql.indexOf(`\nCREATE VIEW ${view} AS\n`);
+  const at = sql.indexOf(`\nCREATE VIEW ${view} AS\n`);
+  const start = at >= 0 ? at : sql.indexOf(`\nCREATE OR REPLACE VIEW ${view} AS\n`);
   if (start < 0) throw new Error(`no CREATE VIEW ${view} in ${CREATED_AFTER_BASELINE[view] ?? "the baseline"}`);
   const end = sql.indexOf(";\n", start);
   return sql.slice(start + 1, end + 1);
