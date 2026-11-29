@@ -5,7 +5,7 @@
 -- holds the index keeps it as it is.
 --
 -- station_equipment_state_feed_seen: a B-tree on (source_feed, last_seen_at desc)
--- for the feed clock of the station equipment reads (main app #1376): the digest's
+-- for the feed clock of the main app's station equipment reads: the digest's
 -- station card and the station-lift analysis ask, per matched feed,
 --   (select max(x.last_seen_at) from station_equipment_state x where x.source_feed = $feed)
 -- With only the primary key (equipment_id), each feed's clock is a scan of the

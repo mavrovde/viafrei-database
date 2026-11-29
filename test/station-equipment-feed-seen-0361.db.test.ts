@@ -1,6 +1,6 @@
 /**
  * 0361: station_equipment_state_feed_seen, a B-tree on station_equipment_state (source_feed, last_seen_at desc)
- * (main app #1376).
+ * (the main app's station equipment reads).
  *
  *  - the index exists, VALID, with its definition;
  *  - each feed's clock, max(last_seen_at) of the feed, is read through it under the custom and the generic plan,

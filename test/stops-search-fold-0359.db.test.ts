@@ -7,7 +7,7 @@
  *    row twice; a batch below 1 is refused;
  *  - stops_search_fold_trgm is a valid partial trigram index the substring match uses;
  *  - api_reader reads the column (table-level grant); PUBLIC cannot run the fill;
- *  - run again over its own result, the file is a no-op.
+ *  - run again over its own result, the file is a no-op; an INVALID index of its name is built again.
  *
  *   TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/empty npm run test:db
  */
@@ -133,5 +133,31 @@ describe.skipIf(url === undefined)("0359 stops search fold", () => {
       await endPool(svc.pool, () => svc.close());
     }
     expect(await one(t.pool, q)).toEqual(before);
+  });
+
+  it("run again over an INVALID index of its name, the file builds it again, valid", async () => {
+    const DEF = "CREATE INDEX stops_search_fold_trgm ON public.stops USING gin (search_fold gin_trgm_ops) WHERE (deleted_at IS NULL)";
+    await t.pool.query("drop index public.stops_search_fold_trgm");
+    // A concurrent build that fails part-way leaves an INVALID index of the name: its expression divides by zero on one row.
+    await t.pool.query(`insert into public.stops (gtfs_feed_key, id, name, geom) values (9, 'boom', 'Boom', ${PT})`);
+    try {
+      await expect(
+        t.pool.query("create index concurrently stops_search_fold_trgm on public.stops ((1 / (case when id = 'boom' then 0 else 1 end)))"),
+      ).rejects.toThrow(/division by zero/);
+      expect((await t.pool.query("select 1 from pg_index where indexrelid = to_regclass('public.stops_search_fold_trgm') and not indisvalid")).rowCount).toBe(1);
+      await t.pool.query("delete from schema_migrations where version = 359");
+      const svc = new DatabaseService({ config: loadConfig({ DATABASE_URL: t.url, DB_MIGRATE_LOCK_PAUSE_S: "1" }, "serve"), log: quiet });
+      try {
+        const run = await svc.migrate("cli");
+        expect(run.ok, run.lines.join("\n")).toBe(true);
+      } finally {
+        await endPool(svc.pool, () => svc.close());
+      }
+      expect(
+        await rows(t.pool, "select pg_get_indexdef(indexrelid) def, indisvalid valid from pg_index where indexrelid = 'public.stops_search_fold_trgm'::regclass"),
+      ).toEqual([{ def: DEF, valid: true }]);
+    } finally {
+      await t.pool.query("delete from public.stops where id = 'boom'");
+    }
   });
 });

@@ -208,3 +208,39 @@ export function runMutants(mutants: readonly Mutant[], defaults: { readonly file
   io.log(`${survived === 0 ? "✓" : "✗"} mutants: ${String(killed)} killed, ${String(survived)} survived`);
   return { code: survived === 0 ? 0 : 1, killed, survived };
 }
+
+/**
+ * The files the selected mutants plant into (each mutant's own file, else the default), in order, once each.
+ */
+export function mutantFiles(mutants: readonly Mutant[], defaults: { readonly file: string }): string[] {
+  return [...new Set(mutants.map((m) => m.file ?? defaults.file))];
+}
+
+/**
+ * The files among `files` whose working copy is not git HEAD's (`head` returns null for a file HEAD does not hold).
+ * A run refuses to start on any: a mutant planted into an edited file would be restored to the edit, and a run
+ * that died mid-mutant leaves its mutant in the file, which the next run must not take for the original.
+ */
+export function dirtyFiles(files: readonly string[], head: (f: string) => string | null, work: (f: string) => string): string[] {
+  return files.filter((f) => head(f) !== work(f));
+}
+
+/** The signals on which a run writes every planted file back, then exits 128 + the signal's number. */
+export const RESTORE_SIGNALS = { SIGINT: 2, SIGHUP: 1, SIGTERM: 15 } as const;
+export type RestoreSignal = keyof typeof RESTORE_SIGNALS;
+
+/**
+ * Registers the restore on each of RESTORE_SIGNALS: every file in `originals` is written back, then `exit` is
+ * called with 128 + the signal number.
+ */
+export function restoreOnSignals(
+  originals: ReadonlyMap<string, string>,
+  io: { readonly on: (signal: RestoreSignal, handler: () => void) => void; readonly write: (f: string, text: string) => void; readonly exit: (code: number) => void },
+): void {
+  for (const [signal, n] of Object.entries(RESTORE_SIGNALS) as Array<[RestoreSignal, number]>) {
+    io.on(signal, () => {
+      for (const [f, text] of originals) io.write(f, text);
+      io.exit(128 + n);
+    });
+  }
+}

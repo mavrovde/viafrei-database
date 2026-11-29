@@ -27,7 +27,8 @@
 -- autobahn_events_raw_fields_backfill(from, to) fills the three columns of the rows observed in [from, to) whose
 -- is_blocked is NULL, from their resolved payload, and returns how many it touched. The operator walks the
 -- retained window an hour a call, oldest first, under a statement_timeout and lock_timeout; a row whose payload
--- has no readable isBlocked stays NULL and is touched again only by a call over its own hour. The update writes
+-- has no readable isBlocked keeps is_blocked NULL; it is written once (its other two), and a row whose payload
+-- gives what it already holds is never written, so a call over an hour already walked returns 0. The update writes
 -- only these columns, so autobahn_events_derived_reset (which fires on the columns the values come from) does not
 -- fire; each touched row is a new row version, so the walk leaves the partitions' dead tuples to autovacuum (about
 -- the table's size again, 556 MB on 2026-11-29, reclaimed by the next vacuum of each partition).
@@ -77,13 +78,22 @@ returns integer
 language sql
 volatile
 as $function$
-  with u as (
-    update public.autobahn_events e
-       set (is_blocked, average_speed, start_ts) =
-           (select f.is_blocked, f.average_speed, f.start_ts
-              from public.autobahn_raw_fields(public.autobahn_raw_resolve(e.raw, e.raw_hash, e.ext_id, e.observed_at)) f)
+  -- Only a row whose stored three differ from its payload's is written: a row without a readable isBlocked
+  -- keeps is_blocked NULL, and once its other two are stored a call over its hour again touches nothing, so a
+  -- repeated walk counts down to 0 (each payload is resolved once, in c).
+  with c as (
+    select e.tableoid as t, e.ctid as r, f.is_blocked as b, f.average_speed as s, f.start_ts as ts
+      from public.autobahn_events e
+      cross join lateral public.autobahn_raw_fields(public.autobahn_raw_resolve(e.raw, e.raw_hash, e.ext_id, e.observed_at)) f
      where e.observed_at >= p_from and e.observed_at < p_to
        and e.is_blocked is null
+       and (f.is_blocked, f.average_speed, f.start_ts) is distinct from (e.is_blocked, e.average_speed, e.start_ts)
+  ), u as (
+    update public.autobahn_events e
+       set (is_blocked, average_speed, start_ts) = (c.b, c.s, c.ts)
+      from c
+     where e.tableoid = c.t and e.ctid = c.r
+       and e.observed_at >= p_from and e.observed_at < p_to
     returning 1
   )
   select count(*)::integer from u

@@ -5,7 +5,8 @@
  * scripts/mutants-schema-behaviour.ts: functions, triggers, views). The tests
  * named for it must fail on every one of them, or they do not guard what they
  * claim to. The file is restored after
- * each mutant, also on an interrupted run.
+ * each mutant, also on an interrupted run (SIGINT, SIGHUP, SIGTERM); a run
+ * refuses to start while a mutant's file differs from git HEAD.
  *
  *   npm run mutate                       every mutant
  *   npm run mutate -- --only <text>      the mutants whose name contains <text>
@@ -27,9 +28,9 @@
  */
 import { spawnSync } from "node:child_process";
 import { accessSync, constants, readFileSync, writeFileSync } from "node:fs";
-import { delimiter, dirname, isAbsolute, join } from "node:path";
+import { delimiter, dirname, isAbsolute, join, relative } from "node:path";
 import { FILE, MUTANTS, TESTS } from "./mutants.js";
-import { formatCosts, parseCosts, parseShard, runMutants, shardOf } from "./mutate-run.js";
+import { dirtyFiles, formatCosts, mutantFiles, parseCosts, parseShard, restoreOnSignals, runMutants, shardOf } from "./mutate-run.js";
 
 const ROOT = join(import.meta.dirname, "..");
 
@@ -70,10 +71,8 @@ if (shardArg !== null && shard === null) {
 }
 
 const originals = new Map<string, string>();
-process.on("SIGINT", () => {
-  for (const [f, text] of originals) writeFileSync(f, text);
-  process.exit(130);
-});
+// SIGINT, SIGHUP and SIGTERM (a closed terminal, a job's timeout) write every planted file back before the exit.
+restoreOnSignals(originals, { on: (signal, handler) => process.on(signal, handler), write: writeFileSync, exit: (code) => process.exit(code) });
 
 // A database mutant runs under its own config and VF_REQUIRE_DB=1, so it cannot
 // pass by being skipped; a unit mutant runs the unit config. Each distinct run
@@ -88,6 +87,18 @@ if (shard !== null) {
     console.log("✗ refused: this shard selects no mutant");
     process.exit(2);
   }
+}
+// Every file a selected mutant plants into must be git HEAD's: an edited file would be "restored" to the edit,
+// and a mutant a killed run left behind would be taken for the original.
+const headOf = (f: string): string | null => {
+  const r = spawnSync("git", ["show", `HEAD:${f}`], { cwd: ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  return r.status === 0 ? r.stdout : null;
+};
+const inRepo = (f: string): string => relative(ROOT, isAbsolute(f) ? f : join(ROOT, f));
+const dirty = dirtyFiles(mutantFiles(selected, { file: FILE }).map(inRepo), headOf, (f) => readFileSync(join(ROOT, f), "utf8"));
+if (dirty.length > 0) {
+  console.log(`✗ refused: a mutant's file differs from git HEAD, commit or restore it first: ${dirty.join(", ")}`);
+  process.exit(2);
 }
 const measured = new Map<string, number>();
 const result = runMutants(selected, { file: FILE, tests: TESTS }, {

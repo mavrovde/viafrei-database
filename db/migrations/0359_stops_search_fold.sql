@@ -132,7 +132,8 @@ call public.stops_search_fold_fill(5000);
 
 set max_parallel_maintenance_workers = 0;
 set maintenance_work_mem = '64MB';
-set lock_timeout = '5s';
+-- 30 s, as 0346, 0361 and 0362: a concurrent build waits out every transaction older than it, twice.
+set lock_timeout = '30s';
 select 'drop index concurrently ' || x.indexrelid::regclass::text
   from pg_index x
  where x.indexrelid = to_regclass('public.stops_search_fold_trgm') and not x.indisvalid

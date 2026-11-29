@@ -344,7 +344,11 @@ export const MUTANTS: readonly Mutant[] = [
   // 0346 (road_events_open_geom): the index over the closed rows too, an INVALID index of its name left in place.
   { name: "db: 0346 indexes the deleted open rows", config: DB, file: at("db", "migrations", "0346_road_events_open_geom.sql"), tests: ["test/road-events-open-geom-0346.db.test.ts"], from: "  where closed_at is null and deleted_at is null;\n", to: "  where closed_at is null;\n" },
   { name: "db: 0346 keeps an INVALID index of its name", config: DB, file: at("db", "migrations", "0346_road_events_open_geom.sql"), tests: ["test/road-events-open-geom-0346.db.test.ts"], from: " and not x.indisvalid\n", to: " and false\n" },
-  // 0361 (station_equipment_state_feed_seen, main app #1376): the clock column alone, an INVALID index of its name left in place.
+  // 0358 (autobahn_events_raw_fields_backfill): a row whose payload gives what it holds written again on every call.
+  { name: "db: 0358 backfill rewrites a row it already filled", config: DB, file: at("db", "migrations", "0358_autobahn_events_raw_fields.sql"), tests: ["test/autobahn-raw-fields-0358.db.test.ts"], from: "\n       and (f.is_blocked, f.average_speed, f.start_ts) is distinct from (e.is_blocked, e.average_speed, e.start_ts)\n", to: "\n" },
+  // 0359 (stops_search_fold_trgm): an INVALID index of its name left in place.
+  { name: "db: 0359 keeps an INVALID index of its name", config: DB, file: at("db", "migrations", "0359_stops_search_fold.sql"), tests: ["test/stops-search-fold-0359.db.test.ts"], from: " and not x.indisvalid\n", to: " and false\n" },
+  // 0361 (station_equipment_state_feed_seen, the main app's station equipment reads): the clock column alone, an INVALID index of its name left in place.
   { name: "db: 0361 indexes the clock without its feed", config: DB, file: at("db", "migrations", "0361_station_equipment_state_feed_seen.sql"), tests: ["test/station-equipment-feed-seen-0361.db.test.ts"], from: "  on public.station_equipment_state (source_feed, last_seen_at desc);\n", to: "  on public.station_equipment_state (last_seen_at desc);\n" },
   { name: "db: 0361 keeps an INVALID index of its name", config: DB, file: at("db", "migrations", "0361_station_equipment_state_feed_seen.sql"), tests: ["test/station-equipment-feed-seen-0361.db.test.ts"], from: " and not x.indisvalid\n", to: " and false\n" },
   // 0362 (contract_bigrams, osm_pois_bigrams_gin, viafrei-api #196)
