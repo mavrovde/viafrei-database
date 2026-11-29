@@ -82,7 +82,7 @@ as $function$
   -- keeps is_blocked NULL, and once its other two are stored a call over its hour again touches nothing, so a
   -- repeated walk counts down to 0 (each payload is resolved once, in c).
   with c as (
-    select e.tableoid as t, e.ctid as r, f.is_blocked as b, f.average_speed as s, f.start_ts as ts
+    select e.tableoid as t, e.ctid as r, e.observed_at as o, f.is_blocked as b, f.average_speed as s, f.start_ts as ts
       from public.autobahn_events e
       cross join lateral public.autobahn_raw_fields(public.autobahn_raw_resolve(e.raw, e.raw_hash, e.ext_id, e.observed_at)) f
      where e.observed_at >= p_from and e.observed_at < p_to
@@ -92,8 +92,7 @@ as $function$
     update public.autobahn_events e
        set (is_blocked, average_speed, start_ts) = (c.b, c.s, c.ts)
       from c
-     where e.tableoid = c.t and e.ctid = c.r
-       and e.observed_at >= p_from and e.observed_at < p_to
+     where e.tableoid = c.t and e.ctid = c.r and e.observed_at = c.o
     returning 1
   )
   select count(*)::integer from u
