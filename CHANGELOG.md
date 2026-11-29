@@ -11,6 +11,18 @@ own format (a version heading linking the comparison, entries linking their
 commits) under the Keep a Changelog section names; a released section is not
 edited by hand.
 
+## [0.9.0](https://github.com/mavrovde/viafrei-database/compare/v0.8.1...v0.9.0) (2026-11-29)
+
+
+### Added
+
+* migrations 0357-0363 (GTFS refresh statistics, typed Autobahn payload fields, stops.search_fold, a status row for every loaded family, contract bigrams, control.family_holdings kept by the loaders) ([afdb8b5](https://github.com/mavrovde/viafrei-database/commit/afdb8b5b2663b0e8f6f633e2ae2a4d7ad3919289))
+
+
+### Fixed
+
+* 0358 keeps the pinned search_path of autobahn_events_reset_derived ([afdb8b5](https://github.com/mavrovde/viafrei-database/commit/afdb8b5b2663b0e8f6f633e2ae2a4d7ad3919289))
+
 ## [0.8.1](https://github.com/mavrovde/viafrei-database/compare/v0.8.0...v0.8.1) (2026-11-28)
 
 

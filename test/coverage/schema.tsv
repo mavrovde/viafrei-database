@@ -599,6 +599,8 @@ function	public.feed_versions_forget()	test/feed-state.db.test.ts > the extent i
 function	public.gtfs_derived_refresh(p_view text)	test/db-owned-maintenance.db.test.ts > both refresh functions refuse any other view, and NULL, before anything runs
 function	public.gtfs_derived_refresh(p_view text)	test/db-owned-maintenance.db.test.ts > gtfs_derived_refresh rebuilds one view per call from the timetable, each under its own work_mem, and leaves the caller's session as it was
 function	public.gtfs_derived_refresh(p_view text)	test/db-owned-maintenance.db.test.ts > viafrei_ingestor runs them as the owner; a reader role is refused
+function	public.gtfs_derived_refresh(p_view text)	test/gtfs-derived-refresh-0357.db.test.ts > leaves statistics on each view it refreshed, and says so at the end of its line
+function	public.gtfs_derived_refresh(p_view text)	test/gtfs-derived-refresh-0357.db.test.ts > logs '<view> start' before and '<view> done in <n> ms' after the refresh, at LOG
 function	public.osm_street_tiles_refresh(p_view text)	test/db-owned-maintenance.db.test.ts > both refresh functions refuse any other view, and NULL, before anything runs
 function	public.osm_street_tiles_refresh(p_view text)	test/db-owned-maintenance.db.test.ts > osm_street_tiles_refresh rebuilds each street view from osm_streets, one per call
 function	public.osm_street_tiles_refresh(p_view text)	test/db-owned-maintenance.db.test.ts > viafrei_ingestor runs them as the owner; a reader role is refused
@@ -648,6 +650,8 @@ function	public.autobahn_validity_stated(description jsonb)	test/autobahn-road-d
 function	public.road_event_entry_static(p_payload jsonb)	test/autobahn-road-derived.db.test.ts > road_event_entry_static reads the first record's place, works type and line, and every record's senses
 function	public.road_events_entry_static_backfill(p_batch integer)	test/autobahn-road-derived.db.test.ts > road_events_entry_static_backfill fills at most its batch, oldest first, then answers 0
 function	public.autobahn_events_reset_derived()	test/autobahn-road-derived.db.test.ts > autobahn_events_derived_reset sets the derived values NULL when a column they come from is updated, never when another is
+function	public.autobahn_events_raw_fields_backfill(p_from timestamp with time zone, p_to timestamp with time zone)	test/autobahn-raw-fields-0358.db.test.ts > the backfill fills its window from the resolved payload, leaves filled rows alone, counts what it touched, and counts down to 0
+function	public.autobahn_raw_fields(p_raw jsonb, OUT is_blocked boolean, OUT average_speed text, OUT start_ts text)	test/autobahn-raw-fields-0358.db.test.ts > autobahn_raw_fields reads isBlocked as boolean, averageSpeed and startTimestamp verbatim
 function	public.road_events_fill_entry_static()	test/autobahn-road-derived.db.test.ts > road_events_entry_static fills a new row, follows the loader's payload upsert, and leaves a write without payload alone
 function	public.road_event_suspended(payload jsonb)	test/road-functions.db.test.ts > road_event_suspended: true only when every validity status is suspended; no status, a mixed one or no array is not suspended
 function	public.road_event_in_force(overall_start timestamp with time zone, overall_end timestamp with time zone, payload jsonb, at timestamp with time zone)	test/road-functions.db.test.ts > road_event_in_force and _known: outside the overall span, outside the stated windows or suspended is not in force; a known suspended flag wins over the payload
@@ -4123,3 +4127,25 @@ function	public.charging_point_status_newest_restate()	test/charging-status-newe
 trigger	public.charging_point_status.charging_point_status_newest_restate	test/charging-status-newest-0354.db.test.ts > an update of another tick to an instant older than the held one leaves the held row as it is
 table	public.charging_point_status_newest	test/charging-status-newest-0354.db.test.ts > 0354 and 0355 applied again from their rollbacks fill the newest tick of each point and feed, every column of it
 table	public.charging_point_status_newest	test/charging-status-newest-0354.db.test.ts > 0355's catch-up takes the ticks written between the files: newer wins over an older row, an equal or newer row is kept, a tick past the margin is left
+function	public.stops_fill_search_fold()	test/stops-search-fold-0359.db.test.ts > stores contract_search_fold(name) on insert and on a name update, puts a search_fold write back, and ignores other columns
+function	public.stops_search_fold_fill(IN p_batch integer)	test/stops-search-fold-0359.db.test.ts > the fill stores the fold where it differs, over every chunk, and writes no row twice
+function	public.stops_search_fold_fill(IN p_batch integer)	test/stops-search-fold-0359.db.test.ts > a fill batch below 1 is refused
+trigger	public.stops.stops_search_fold	test/stops-search-fold-0359.db.test.ts > stores contract_search_fold(name) on insert and on a name update, puts a search_fold write back, and ignores other columns
+table	control.family_status_sources	test/data-status-families-0360.db.test.ts > a family's row folds its loaded parts: latest change, oldest confirmation, longest cadence
+view	control.ledger_status	test/data-status-families-0360.db.test.ts > a reader's ledger and key still reach the ledger rows: no materialized step, no family branch for a ledger read
+view	control.ledger_status	test/data-status-families-0360.db.test.ts > a family's row folds its loaded parts: latest change, oldest confirmation, longest cadence
+check	control.family_status_sources.family_status_sources_check	test/data-status-families-0360.db.test.ts > the table refuses a constant without its instant, a rules or constant row keyed elsewhere, a bad family, ledger, key or loader
+check	control.family_status_sources.family_status_sources_check1	test/data-status-families-0360.db.test.ts > the table refuses a constant without its instant, a rules or constant row keyed elsewhere, a bad family, ledger, key or loader
+check	control.family_status_sources.family_status_sources_family_check	test/data-status-families-0360.db.test.ts > the table refuses a constant without its instant, a rules or constant row keyed elsewhere, a bad family, ledger, key or loader
+check	control.family_status_sources.family_status_sources_key_check	test/data-status-families-0360.db.test.ts > the table refuses a constant without its instant, a rules or constant row keyed elsewhere, a bad family, ledger, key or loader
+check	control.family_status_sources.family_status_sources_ledger_check	test/data-status-families-0360.db.test.ts > the table refuses a constant without its instant, a rules or constant row keyed elsewhere, a bad family, ledger, key or loader
+check	control.family_status_sources.family_status_sources_loader_check	test/data-status-families-0360.db.test.ts > the table refuses a constant without its instant, a rules or constant row keyed elsewhere, a bad family, ledger, key or loader
+function	public.contract_bigrams(a text, b text)	test/osm-pois-bigrams-0362.db.test.ts > contract_bigrams: both arguments' distinct bigrams, sorted, by characters; short or NULL arguments add none
+table	control.family_holdings	test/family-holdings-0363.db.test.ts > a refresh naming a table recounts only the datasets reading it; gone families leave, new ones come
+table	control.family_holdings_datasets	test/family-holdings-0363.db.test.ts > names every dataset of the API's feeding read, with its base tables
+check	control.family_holdings.family_holdings_source_ref_check	test/family-holdings-0363.db.test.ts > the tables refuse a blank family, an unknown dataset, a bad dataset name, a blank query, an empty or NULL read
+check	control.family_holdings_datasets.family_holdings_datasets_dataset_check	test/family-holdings-0363.db.test.ts > the tables refuse a blank family, an unknown dataset, a bad dataset name, a blank query, an empty or NULL read
+check	control.family_holdings_datasets.family_holdings_datasets_families_check	test/family-holdings-0363.db.test.ts > the tables refuse a blank family, an unknown dataset, a bad dataset name, a blank query, an empty or NULL read
+check	control.family_holdings_datasets.family_holdings_datasets_reads_check	test/family-holdings-0363.db.test.ts > the tables refuse a blank family, an unknown dataset, a bad dataset name, a blank query, an empty or NULL read
+function	control.family_holdings_refresh(p_tables text[])	test/family-holdings-0363.db.test.ts > a refresh naming a table recounts only the datasets reading it; gone families leave, new ones come
+grant	api_reader@control.family_holdings	test/family-holdings-0363.db.test.ts > the loaders execute the refresh and read no dataset table through it; api_reader reads the rows; PUBLIC nothing

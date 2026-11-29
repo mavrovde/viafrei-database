@@ -131,8 +131,8 @@ export function shardCountOf(workflow: string): number {
 }
 
 describe("the release's shards of the set", () => {
-  it("reads the shard count from release.yml's matrix (20), and 0 from a workflow without one", () => {
-    expect(shardCountOf(readFileSync(join(REPO, ".github", "workflows", "release.yml"), "utf8"))).toBe(20);
+  it("reads the shard count from release.yml's matrix (36), and 0 from a workflow without one", () => {
+    expect(shardCountOf(readFileSync(join(REPO, ".github", "workflows", "release.yml"), "utf8"))).toBe(36);
     expect(shardCountOf("jobs:\n  a:\n    strategy:\n      matrix:\n        shard: [1, 2, 3]\n")).toBe(3);
     expect(shardCountOf("jobs: {}\n")).toBe(0);
   });
@@ -141,7 +141,9 @@ describe("the release's shards of the set", () => {
   // line to it), so a matrix change alone is judged at its new count.
   const COUNT = shardCountOf(readFileSync(join(REPO, ".github", "workflows", "release.yml"), "utf8"));
   // every job has 15 minutes; a shard plans 8 of them, one of which is its setup (checkout, npm ci, psql). The
-  // other 7 are headroom for the runner: in v0.4.1 two shards planned at 10.5 minutes ran 1.4-1.7x the file's seconds.
+  // other 7 are headroom for the runner: in v0.4.1 two shards planned at 10.5 minutes ran 1.4-1.7x the file's seconds, and
+  // in v0.9.0 four of twenty-two met the 15 minutes on a stale file (the runner 1.75x its seconds); regenerated from
+  // that run, the file planned each shard's step within 0.94-1.06x.
   const BUDGET_S = 8 * 60;
   const SETUP_S = 60;
   const costs = parseCosts(readFileSync(join(REPO, "scripts", "mutant-costs.tsv"), "utf8"));
