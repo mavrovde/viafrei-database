@@ -139,6 +139,7 @@ control.family_holdings	index	family_holdings_pkey	CREATE UNIQUE INDEX family_ho
 control.family_holdings_datasets	column	dataset	text not null
 control.family_holdings_datasets	column	reads	regclass[] not null
 control.family_holdings_datasets	column	families	text not null
+control.family_holdings_datasets	column	checked_at	timestamp with time zone
 control.family_holdings_datasets	constraint	family_holdings_datasets_pkey	p PRIMARY KEY (dataset)
 control.family_holdings_datasets	index	family_holdings_datasets_pkey	CREATE UNIQUE INDEX family_holdings_datasets_pkey ON control.family_holdings_datasets USING btree (dataset)
 control.family_status_sources	column	family	text not null
@@ -3623,6 +3624,7 @@ public.road_events	index	road_events_open_land	CREATE INDEX road_events_open_lan
 public.road_events	index	road_events_pkey	CREATE UNIQUE INDEX road_events_pkey ON public.road_events USING btree (id)
 public.road_events	index	road_events_ref_key	CREATE INDEX road_events_ref_key ON public.road_events USING btree (public.road_ref_key(road_number), feed_key) WHERE (road_number IS NOT NULL)
 public.road_events	index	road_events_source_id_publication_id_key	CREATE UNIQUE INDEX road_events_source_id_publication_id_key ON public.road_events USING btree (source_id, publication_id)
+public.road_events	index	road_events_source_feed_live	CREATE INDEX road_events_source_feed_live ON public.road_events USING btree (source_feed) WHERE (deleted_at IS NULL)
 public.road_weather_forecast	column	station_id	text not null
 public.road_weather_forecast	column	valid_at	timestamp with time zone not null
 public.road_weather_forecast	column	run_at	timestamp with time zone not null

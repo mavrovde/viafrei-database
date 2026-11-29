@@ -93,6 +93,9 @@ as $function$
        set (is_blocked, average_speed, start_ts) = (c.b, c.s, c.ts)
       from c
      where e.tableoid = c.t and e.ctid = c.r and e.observed_at = c.o
+       -- the window again, so the update's scan is pruned to the hour's partition too (a hash join of one
+       -- partition with itself); without it every partition is probed per row (measured on the fixture)
+       and e.observed_at >= p_from and e.observed_at < p_to
     returning 1
   )
   select count(*)::integer from u

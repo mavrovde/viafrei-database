@@ -556,7 +556,8 @@ const rawFields0358: SchemaMutant[] = [
   { name: "0358: the start is the parsed instant, not the verbatim text", from: "         p_raw->>'startTimestamp'\n", to: "         ((p_raw->>'startTimestamp')::timestamptz)::text\n" },
   { name: "0358: the backfill reads the row's own raw, not the resolved payload", from: "public.autobahn_raw_fields(public.autobahn_raw_resolve(e.raw, e.raw_hash, e.ext_id, e.observed_at)) f", to: "public.autobahn_raw_fields(e.raw) f" },
   { name: "0358: the backfill overwrites filled rows", from: "     where e.observed_at >= p_from and e.observed_at < p_to\n       and e.is_blocked is null\n", to: "     where e.observed_at >= p_from and e.observed_at < p_to\n" },
-  { name: "0358: the backfill ignores its window's end", from: "     where e.observed_at >= p_from and e.observed_at < p_to\n", to: "     where e.observed_at >= p_from\n" },
+  // 0358's window end is stated twice (the choice, and the update's partition pruning); dropping either copy alone
+  // changes no row, so a mutant of one copy is equivalent. "the backfill fills its window" holds the window itself.
   { name: "0358: an updated payload keeps its stale blocked flag", from: "  new.is_blocked := null;\n", to: "" },
   { name: "0358: anyone may run the backfill", from: "revoke all on function public.autobahn_events_raw_fields_backfill(timestamptz, timestamptz) from public;", to: "select 1;" },
 ].map((m) => ({ ...m, file: M0358, tests: ["test/autobahn-raw-fields-0358.db.test.ts"] }));
