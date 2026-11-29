@@ -11,6 +11,13 @@ own format (a version heading linking the comparison, entries linking their
 commits) under the Keep a Changelog section names; a released section is not
 edited by hand.
 
+## [0.9.2](https://github.com/mavrovde/viafrei-database/compare/v0.9.1...v0.9.2) (2026-11-29)
+
+
+### Fixed
+
+* stops_live carries search_fold (0364) ([#130](https://github.com/mavrovde/viafrei-database/issues/130)) ([5fdd73b](https://github.com/mavrovde/viafrei-database/commit/5fdd73bf9904b5fc84e108abac4b8c00027a82ff))
+
 ## [0.9.1](https://github.com/mavrovde/viafrei-database/compare/v0.9.0...v0.9.1) (2026-11-29)
 
 
