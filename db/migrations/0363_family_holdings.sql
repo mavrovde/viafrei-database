@@ -27,10 +27,12 @@
 --                                     or the new one, never a dataset without rows. SECURITY DEFINER, so a
 --                                     loader needs EXECUTE only, not SELECT on every dataset's tables.
 --
--- Who calls it: viafrei-ingestor after each written run, with the table it wrote, in a transaction of its own;
--- the live-ingestor, the same way; the main app's loaders and its retention (which deletes rows, so a family
--- can stop holding without any load) until they move to the ingestor. A dataset nobody refreshes keeps its last
--- set, and `checked_at` shows its age. The API reads:
+-- Who calls it: viafrei-ingestor after each written run, with the table it wrote, in a transaction of its own,
+-- and the live-ingestor the same way. No dataset reads a domains.* table today, so those calls recount 0 datasets
+-- until one does. After this file's fill, the only writers that change a dataset are the main app's loaders and
+-- its retention (which deletes rows, so a family can stop holding without any load); calling the refresh from them
+-- is a follow-up in the main app. A dataset nobody refreshes keeps its last set, and the API reads
+-- family_holdings_datasets.checked_at as the age of its data. The API reads:
 --
 --   select h.dataset, h.source_ref, h.checked_at from control.family_holdings h
 --    where not coalesce((select k.excluded from contract_source_rules k where h.ruled ~ k.pattern
