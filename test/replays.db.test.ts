@@ -81,7 +81,7 @@ const col = async (c: pg.PoolClient, sql: string, params: unknown[] = []): Promi
 
 describe("0064: the DATEX II confidentiality marking", () => {
   const TABLES = [
-    "charging_point_status", "charging_point_status_newest", "charging_points", "charging_sites", "delfi_service_alerts", "los_lane_sites", "los_lane_state", "los_sites", "los_state", "los_ticks",
+    "charging_point_status", "charging_point_status_newest", "charging_point_status_newest_delta", "charging_points", "charging_sites", "delfi_service_alerts", "los_lane_sites", "los_lane_state", "los_sites", "los_state", "los_ticks",
     "parking_facilities", "parking_facilities_bysa", "parking_facilities_odbl", "parking_facilities_sid", "parking_occupancy", "parking_occupancy_odbl", "parking_occupancy_sid", "road_events",
   ];
   const LIVE = [
