@@ -178,10 +178,10 @@ export const COMPLEX_CASES: readonly ComplexCase[] = [
     query: "select gtfs_feed_key::int, route_id, kreise from public.gtfs_route_kreise order by route_id",
     expect: [{ gtfs_feed_key: 1, route_id: "r1", kreise: ["05315", "09162", "11000"] }],
     mutants: [
-      // planted in 0366's text, which builds the view route by route (scripts/mutants-schema-behaviour.ts REBUILT_0366)
+      // planted in 0366's text, which reads the stop times trip by trip, the trips in their heap order (scripts/mutants-schema-behaviour.ts REBUILT_0366)
       ["a deleted stop time", "AND (st.deleted_at IS NULL) AND (st.stop_id", "AND true AND (st.stop_id"],
       ["a stop that is not German", "(st.stop_id ~~ 'de:_____:%'::text)", "true"],
-      ["a deleted trip", "(t.route_id = r.route_id) AND (t.deleted_at IS NULL)\n", "(t.route_id = r.route_id) AND true\n"],
+      ["a deleted trip", "WHERE (l.deleted_at IS NULL) OFFSET 0", "WHERE true OFFSET 0"],
       ["a Kreis that is not five digits", "(x.kreis ~ '^\\d{5}$'::text)", "true"],
       ["the Kreis one character on", "SUBSTRING(st.stop_id FROM 4 FOR 5)", "SUBSTRING(st.stop_id FROM 5 FOR 5)"],
     ],

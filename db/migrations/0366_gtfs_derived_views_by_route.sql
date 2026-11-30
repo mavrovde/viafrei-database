@@ -17,21 +17,28 @@
 -- right for what the views hold; what spilled is the shape, a join and a
 -- group over every stop time at once.
 --
--- The new shape: for each (feed, route) of the live trips, its trips through
--- trips_route and their stop times through stop_times_pkey, grouped inside the
--- route (a few hundred rows; the largest route of production stays far inside
--- work_mem). Nothing of stop_times is hashed or sorted as a whole.
---  - gtfs_route_kreise: per route, array_agg(DISTINCT Kreis ORDER BY Kreis)
---    over its trips' German stop times; a route with none has no row, as
---    before (the inner join and the group gave it none).
+-- The new shapes read the stop times trip by trip through stop_times_pkey (a
+-- trip's stop times sit in one or two heap blocks on production), so nothing
+-- of stop_times is hashed or sorted as a whole.
+--  - gtfs_route_kreise: the live trips in their heap order (OFFSET 0 keeps the
+--    planner from walking them through trips_route, which turns the reads of
+--    stop_times random), per trip its DISTINCT German Kreise, then the DISTINCT
+--    (feed, route, Kreis) of those (tens of thousands, in memory) and
+--    array_agg ORDER BY per route: the old array_agg(DISTINCT ... ORDER BY ...)
+--    over the same set. A route with none has no row, as before.
 --  - transit_stop_modes: only the served CTE changes, to per route the
---    DISTINCT stop ids (bytewise, COLLATE "C", as before) of its trips; typed,
---    families and the final select are the view's text as it was.
--- Measured on production, read only (EXPLAIN ANALYZE under the build
--- sessions, a tenth of feed 1's routes by hashtext(route_id) % 10): route
--- Kreise 6.5 s and no temp for 120 376 trips, whole of feed 2 2.0 s and no
--- temp; transit_stop_modes 7.2 s, 0 temp in the served step (the stops hash
--- and the family sort hold the rest). The rows are the same: the views'
+--    DISTINCT stop ids (bytewise, COLLATE "C", as before) of its trips, kept
+--    MATERIALIZED so the stops join runs once over it and never inside the
+--    per-route loop; typed, families and the final select are the view's text.
+-- Measured on production, read only, 2026-11-30, the full timetable, EXPLAIN
+-- (ANALYZE, BUFFERS, TIMING OFF) of each SELECT under its build session:
+--  - gtfs_route_kreise: 123.2 s and 208 370 temp blocks before; 81.3 s and
+--    none after (a per-route reading of the trips took 202.1 s: random reads).
+--  - transit_stop_modes: 130.9 s and 533 072 temp blocks before; 113.2 s and
+--    63 548 after: what is left is the materialized served list (7 723), the
+--    stops hash (586 230 stops in 16MB) and the families' sort, which every
+--    ordered aggregate over 1.2 M (stop, route) rows needs at this budget.
+-- The rows are the same: the views'
 -- answers are compared row for row with the old texts in
 -- test/gtfs-derived-views-0366.db.test.ts.
 --
@@ -42,7 +49,13 @@
 -- own definition. Privileges, comments and owners are carried as they were
 -- (what a default privilege gave a new object is revoked first). Readers wait
 -- only for the swap, after both builds; lock_timeout bounds the wait for the
--- drop's lock. gtfs_derived_refresh (0322, 0357) is unchanged: it refreshes the
+-- drop's lock. The builds take only ACCESS SHARE on the timetable tables (the
+-- GTFS loader's writes go on) and run under the refreshes' own build sessions,
+-- so the deploy holds no more memory than the nightly refresh does; readers of
+-- the live views see the old rows until the commit and the new ones after, never
+-- an unpopulated view. Run it outside the 01:04 Berlin refresh: a refresh holds
+-- its view for minutes, the drop gives up after 5 s and the migration is rolled
+-- back whole (nothing to clean up; run it again). gtfs_derived_refresh (0322, 0357) is unchanged: it refreshes the
 -- views by name, concurrently, under the same build sessions.
 --
 -- rollback:
@@ -54,22 +67,27 @@
 
 set local lock_timeout = '5s';
 
--- 1 the next copies, built and indexed beside the live ones (nobody reads them yet)
+-- 1 the next copies, built and indexed beside the live ones (nobody reads them yet), each under its
+-- refresh's build session (0357's gtfs_derived_refresh: its work_mem, serial, no JIT)
+set local hash_mem_multiplier = 1;
+set local max_parallel_workers_per_gather = 0;
+set local jit = off;
+set local work_mem = '27MB';
 create materialized view public.gtfs_route_kreise_0366 as
-SELECT r.gtfs_feed_key,
-    r.route_id,
-    k.kreise
-   FROM (SELECT DISTINCT t.gtfs_feed_key, t.route_id FROM public.trips t WHERE (t.deleted_at IS NULL)) r
-     CROSS JOIN LATERAL (SELECT array_agg(DISTINCT x.kreis ORDER BY x.kreis) AS kreise
-           FROM (public.trips t
-             JOIN public.stop_times st ON (((st.gtfs_feed_key = t.gtfs_feed_key) AND (st.trip_id = t.id))))
-             CROSS JOIN LATERAL (SELECT SUBSTRING(st.stop_id FROM 4 FOR 5) AS kreis) x
-          WHERE ((t.gtfs_feed_key = r.gtfs_feed_key) AND (t.route_id = r.route_id) AND (t.deleted_at IS NULL)
-            AND (st.deleted_at IS NULL) AND (st.stop_id ~~ 'de:_____:%'::text) AND (x.kreis ~ '^\d{5}$'::text))) k
-  WHERE (k.kreise IS NOT NULL)
+SELECT d.gtfs_feed_key,
+    d.route_id,
+    array_agg(d.kreis ORDER BY d.kreis) AS kreise
+   FROM (SELECT DISTINCT t.gtfs_feed_key, t.route_id, x.kreis
+           FROM (SELECT l.gtfs_feed_key, l.id, l.route_id FROM public.trips l WHERE (l.deleted_at IS NULL) OFFSET 0) t
+             CROSS JOIN LATERAL (SELECT DISTINCT SUBSTRING(st.stop_id FROM 4 FOR 5) AS kreis
+                   FROM public.stop_times st
+                  WHERE ((st.gtfs_feed_key = t.gtfs_feed_key) AND (st.trip_id = t.id) AND (st.deleted_at IS NULL) AND (st.stop_id ~~ 'de:_____:%'::text))) x
+          WHERE (x.kreis ~ '^\d{5}$'::text)) d
+  GROUP BY d.gtfs_feed_key, d.route_id
 with data;
 create unique index gtfs_route_kreise_0366_key on public.gtfs_route_kreise_0366 using btree (gtfs_feed_key, route_id);
 
+set local work_mem = '16MB';
 create materialized view public.transit_stop_modes_0366 as
 WITH served AS MATERIALIZED (
          SELECT r.gtfs_feed_key,
@@ -170,5 +188,15 @@ begin
     end loop;
     execute format('comment on %s %s is %L', case when o.name = 'contract.stop_place' then 'view' else 'materialized view' end, o.name, o.note);
   end loop;
+end
+$$;
+
+-- 3 statistics for the planner's first reads: a populated view is analyzed now,
+-- under the name it is read by; an empty one (a database with no timetable yet)
+-- has nothing to estimate and is analyzed by its first refresh, as before
+do $$
+begin
+  if exists (select from public.gtfs_route_kreise) then analyze public.gtfs_route_kreise; end if;
+  if exists (select from public.transit_stop_modes) then analyze public.transit_stop_modes; end if;
 end
 $$;
