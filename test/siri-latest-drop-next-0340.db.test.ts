@@ -39,6 +39,11 @@ const DEFS = [
     name: "delfi_siri_et_calls_latest_departed",
     def: "CREATE INDEX delfi_siri_et_calls_latest_departed ON public.delfi_siri_et_calls_latest USING btree (aimed_dep)",
   },
+  // 0365 adds the line index for the SIRI board read; the suite migrates to head, so it is listed too.
+  {
+    name: "delfi_siri_et_calls_latest_line",
+    def: "CREATE INDEX delfi_siri_et_calls_latest_line ON public.delfi_siri_et_calls_latest USING btree (line)",
+  },
   {
     name: "delfi_siri_et_calls_latest_pkey",
     def: "CREATE UNIQUE INDEX delfi_siri_et_calls_latest_pkey ON public.delfi_siri_et_calls_latest USING btree (stop_ref, service_day, journey_ref, visit, source_feed)",
@@ -102,7 +107,7 @@ const READS = [
 describe.skipIf(url === undefined)("0340 SIRI ET latest without _next", () => {
   const { t, service } = migratedSuite(url ?? "postgresql://x@127.0.0.1/x", "sirinext");
 
-  it("keeps the three other indexes VALID and indexes no expected_dep", async () => {
+  it("keeps the other indexes VALID and indexes no expected_dep", async () => {
     const { rows } = await t.pool.query<{ name: string; def: string; valid: boolean }>(INDEXES);
     expect(rows).toEqual(DEFS);
     expect(rows.some((r) => r.def.includes("expected_dep"))).toBe(false);
