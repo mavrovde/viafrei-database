@@ -51,12 +51,20 @@
 -- only for the swap, after both builds; lock_timeout bounds the wait for the
 -- drop's lock. The builds take only ACCESS SHARE on the timetable tables (the
 -- GTFS loader's writes go on) and run under the refreshes' own build sessions,
--- so the deploy holds no more memory than the nightly refresh does; readers of
--- the live views see the old rows until the commit and the new ones after, never
--- an unpopulated view. Run it outside the 01:04 Berlin refresh: a refresh holds
--- its view for minutes, the drop gives up after 5 s and the migration is rolled
--- back whole (nothing to clean up; run it again). gtfs_derived_refresh (0322, 0357) is unchanged: it refreshes the
--- views by name, concurrently, under the same build sessions.
+-- temp_file_limit 6GB included (a superuser setting; 0357 already needs the
+-- same of the migrator, whose function carries it), so the deploy holds no
+-- more memory or temp than the nightly refresh does. Readers of the live views
+-- see the old rows until the commit and the new ones after, never an
+-- unpopulated view.
+--
+-- Plan the deploy off the 01:04 Berlin refresh window. A refresh holds its view
+-- for minutes; the drop gives up after 5 s, and the whole migration rolls back
+-- (nothing to clean up). The migrator then retries a lock timeout by itself
+-- (serve mode: DB_MIGRATE_LOCK_ATTEMPTS 4, DB_MIGRATE_LOCK_PAUSE_S 20), and
+-- each attempt builds both views again, about 195 s on production: a collision
+-- costs about 13 minutes of builds and pauses, then exit 75 if the refresh
+-- still holds a view. gtfs_derived_refresh (0322, 0357) is unchanged: it
+-- refreshes the views by name, concurrently, under the same build sessions.
 --
 -- rollback:
 --   build the 0357 texts again the same way: create materialized view
@@ -72,6 +80,7 @@ set local lock_timeout = '5s';
 set local hash_mem_multiplier = 1;
 set local max_parallel_workers_per_gather = 0;
 set local jit = off;
+set local temp_file_limit = '6GB';
 set local work_mem = '27MB';
 create materialized view public.gtfs_route_kreise_0366 as
 SELECT d.gtfs_feed_key,

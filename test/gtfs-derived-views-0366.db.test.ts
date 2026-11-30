@@ -15,8 +15,11 @@
  *    changed, holds the baseline's rows again;
  *  - each view's query under its build session writes no temp file in the
  *    route step: no node over all of stop_times is a hash or a sort;
- *  - the swap keeps the names, indexes, owner, privileges and comments, and
- *    contract.stop_place reads the new transit_stop_modes.
+ *  - both views are populated straight after the migration, before any refresh;
+ *  - the file applied again over a planted timetable builds both from it: the
+ *    baseline's rows, populated, and analyzed (last_analyze, pg_stats);
+ *  - the swap keeps the names, indexes, owner, privileges and the exact comments
+ *    of all three objects, and contract.stop_place reads the new transit_stop_modes.
  *
  *   TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/empty npm run test:db
  *
@@ -25,13 +28,30 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { DomainDb } from "./domain-db.js";
+import { describe, expect, it } from "vitest";
+import { migratedSuite } from "./no-transaction-index.js";
 import { one, requireDb, rows, url } from "./schema-db.js";
 
 requireDb("0366 gtfs derived views by route");
 
 const BASELINE = readFileSync(join(import.meta.dirname, "..", "db", "baseline", "0293_baseline.sql"), "utf8");
+const FILE = "0366_gtfs_derived_views_by_route.sql";
+
+/** The comment a migration gave an object: the literal right after `head` in `file`, its quotes undone. */
+function commentIn(file: string, head: string): string {
+  const text = readFileSync(join(import.meta.dirname, "..", "db", "migrations", file), "utf8");
+  const at = text.indexOf(head);
+  if (at < 0) throw new Error(`no ${head} in ${file}`);
+  const m = /^'((?:[^']|'')*)'/.exec(text.slice(at + head.length));
+  if (m?.[1] === undefined) throw new Error(`no literal after ${head}`);
+  return m[1].replaceAll("''", "'");
+}
+/** The three objects' comments as their migrations wrote them (0303 the views'; 0312 the contract view's, after its prefix). */
+const NOTES = {
+  "contract.stop_place": "Contract 0.3. " + commentIn("0312_contract_mapping.sql", "('stop_place', "),
+  gtfs_route_kreise: commentIn("0303_carried_comments.sql", "COMMENT ON MATERIALIZED VIEW public.gtfs_route_kreise IS "),
+  transit_stop_modes: commentIn("0303_carried_comments.sql", "COMMENT ON MATERIALIZED VIEW public.transit_stop_modes IS "),
+} as const;
 
 /** The baseline's query of a materialized view: its block, without the CREATE line and WITH NO DATA. */
 function baselineQuery(view: string): string {
@@ -124,16 +144,21 @@ update routes set short_name = 'renamed', route_type = 109 where gtfs_feed_key =
 `;
 
 describe.skipIf(url === undefined)("0366 gtfs derived views by route", () => {
-  const t = new DomainDb(url ?? "postgresql://x@127.0.0.1/x", "views0366");
+  const { t, service } = migratedSuite(url ?? "postgresql://x@127.0.0.1/x", "views0366");
+  const populated = async (): Promise<unknown[]> =>
+    rows(t.pool, "select relname, relispopulated as populated from pg_class where oid in ('public.gtfs_route_kreise'::regclass, 'public.transit_stop_modes'::regclass) order by 1");
+  const BOTH_POPULATED = [
+    { relname: "gtfs_route_kreise", populated: true },
+    { relname: "transit_stop_modes", populated: true },
+  ];
 
-  beforeAll(async () => {
-    await t.make([]);
-    await t.pool.query(PLANT);
-  }, 900_000);
-
-  afterAll(async () => {
-    await t.drop();
+  it("leaves both views populated straight after the migration, before any refresh", async () => {
+    expect(await populated()).toEqual(BOTH_POPULATED);
   });
+
+  it("plants the timetable", async () => {
+    await t.pool.query(PLANT);
+  }, 300_000);
 
   const same = async (c: pg.ClientBase, v: View): Promise<number> => {
     const got = await rows(c, ROWS[v](`select * from public.${v}`));
@@ -213,19 +238,55 @@ describe.skipIf(url === undefined)("0366 gtfs derived views by route", () => {
     }
   }, 300_000);
 
+  it("applied again over the timetable, builds both from it: the baseline's rows, populated, analyzed", async () => {
+    await t.pool.query("delete from schema_migrations where version = 366");
+    const run = await service().migrate("cli");
+    expect(run.ok, run.lines.join("\n")).toBe(true);
+    expect(run.lines.filter((l) => l.startsWith("applying")).map((l) => l.split(" ")[1])).toEqual([FILE]);
+    const c = await t.pool.connect();
+    try {
+      for (const v of VIEWS) expect(await same(c, v)).toBeGreaterThan(40);
+    } finally {
+      c.release();
+    }
+    expect(await populated()).toEqual(BOTH_POPULATED);
+    expect(
+      await rows(
+        t.pool,
+        `select c.relname, c.reltuples > 0 as counted,
+                exists (select from pg_stats s where s.schemaname = 'public' and s.tablename = c.relname) as stats
+           from pg_class c where c.oid in ('public.gtfs_route_kreise'::regclass, 'public.transit_stop_modes'::regclass) order by 1`,
+      ),
+    ).toEqual([
+      { relname: "gtfs_route_kreise", counted: true, stats: true },
+      { relname: "transit_stop_modes", counted: true, stats: true },
+    ]);
+    // last_analyze: the cumulative statistics' record of the ANALYZE, flushed by the migrating session after it
+    await expect
+      .poll(
+        async () =>
+          rows(t.pool, "select relname, last_analyze is not null as analyzed from pg_stat_user_tables where relname in ('gtfs_route_kreise', 'transit_stop_modes') order by 1"),
+        { timeout: 15_000 },
+      )
+      .toEqual([
+        { relname: "gtfs_route_kreise", analyzed: true },
+        { relname: "transit_stop_modes", analyzed: true },
+      ]);
+  }, 600_000);
+
   it("keeps names, indexes, owner, privileges and comments; contract.stop_place reads the new view", async () => {
     const c = t.pool;
     expect(
       await rows(
         c,
         `select c.oid::regclass::text as name, c.relkind::text as kind, pg_get_userbyid(c.relowner) = current_user as owned,
-                obj_description(c.oid, 'pg_class') is not null as noted
+                obj_description(c.oid, 'pg_class') as note
            from pg_class c where c.oid in ('public.gtfs_route_kreise'::regclass, 'public.transit_stop_modes'::regclass, 'contract.stop_place'::regclass) order by 1`,
       ),
     ).toEqual([
-      { name: "contract.stop_place", kind: "v", owned: true, noted: true },
-      { name: "gtfs_route_kreise", kind: "m", owned: true, noted: true },
-      { name: "transit_stop_modes", kind: "m", owned: true, noted: true },
+      { name: "contract.stop_place", kind: "v", owned: true, note: NOTES["contract.stop_place"] },
+      { name: "gtfs_route_kreise", kind: "m", owned: true, note: NOTES.gtfs_route_kreise },
+      { name: "transit_stop_modes", kind: "m", owned: true, note: NOTES.transit_stop_modes },
     ]);
     expect((await rows<{ d: string }>(c, "select pg_get_indexdef(indexrelid) as d from pg_index where indrelid in ('public.gtfs_route_kreise'::regclass, 'public.transit_stop_modes'::regclass) order by 1")).map((r) => r.d)).toEqual([
       "CREATE INDEX transit_stop_modes_geom ON public.transit_stop_modes USING gist (geom)",
@@ -233,20 +294,23 @@ describe.skipIf(url === undefined)("0366 gtfs derived views by route", () => {
       "CREATE UNIQUE INDEX transit_stop_modes_key ON public.transit_stop_modes USING btree (gtfs_feed_key, root_id)",
     ]);
     expect(await rows(c, "select count(*)::int as n from pg_class where relname like '%\\_0366%'")).toEqual([{ n: 0 }]);
-    expect(
-      await rows(
+    // each object's grants, as the migrations before 0366 left them, on all three
+    const grants = (name: string): Promise<unknown[]> =>
+      rows(
         c,
-        `select x.grantee::regrole::text as who, x.privilege_type as priv
+        `select x.grantee::regrole::text as who, x.privilege_type as priv, x.is_grantable as opt
            from pg_class k, aclexplode(k.relacl) x where k.oid = $1::regclass and x.grantee <> k.relowner order by 1, 2`,
-        ["public.transit_stop_modes"],
-      ),
-    ).toEqual(
-      await rows(
-        c,
-        `select x.who, x.priv from (values ('api_reader', 'SELECT'), ('viafrei_digest', 'SELECT'), ('viafrei_mcp', 'SELECT')) x(who, priv)
-          where exists (select from pg_roles r where r.rolname = x.who) order by 1, 2`,
-      ),
+        [name],
+      );
+    const readers = await rows(
+      c,
+      `select x.who, 'SELECT'::text as priv, false as opt from (values ('api_reader'), ('viafrei_digest'), ('viafrei_mcp')) x(who)
+        where exists (select from pg_roles r where r.rolname = x.who) order by 1`,
     );
+    expect(await grants("public.transit_stop_modes")).toEqual(readers);
+    // gtfs_route_kreise was never granted to the digest (baseline: viafrei_mcp; 0347: api_reader)
+    expect(await grants("public.gtfs_route_kreise")).toEqual((readers as { who: string }[]).filter((r) => r.who !== "viafrei_digest"));
+    expect(await grants("contract.stop_place")).toEqual([{ who: "api_reader", priv: "SELECT", opt: false }]);
     const sp = await one<{ reads: boolean }>(
       c,
       `select exists (select from pg_depend d join pg_rewrite r on r.oid = d.objid
