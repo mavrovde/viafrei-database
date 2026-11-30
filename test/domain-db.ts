@@ -11,6 +11,7 @@ import pg from "pg";
 import { expect } from "vitest";
 import { loadConfig } from "../src/config.js";
 import { DatabaseService } from "../src/service.js";
+import { endPool } from "../scripts/end-pool.js";
 import { byCodeUnit } from "./generator-input.js";
 import { REPO } from "./helpers.js";
 
@@ -34,30 +35,7 @@ export const refusal = (p: Promise<unknown>): Promise<Refusal> =>
 
 export type Col = { column_name: string; data_type: string; is_nullable: string; column_default: string | null; is_identity: string };
 
-/**
- * Ends a pool and waits until each of its connections has closed. pg's
- * Pool.end() resolves once the pool has let go of its clients, before their
- * sessions are over; a `drop database … with (force)` right after it
- * terminates a session that is still closing, and the FATAL 57P01 that sends
- * reaches an idle client whose pool has no error listener: an unhandled error
- * in a run whose tests all passed. `end` is how the pool's owner ends it
- * (DatabaseService.close() also stops its timers).
- */
-export async function endPool(pool: pg.Pool, end: () => Promise<void> = () => pool.end()): Promise<void> {
-  let open = pool.totalCount;
-  const closed = new Promise<void>((resolve) => {
-    if (open === 0) {
-      resolve();
-      return;
-    }
-    pool.on("remove", () => {
-      open -= 1;
-      if (open === 0) resolve();
-    });
-  });
-  await end();
-  await closed;
-}
+export { endPool };
 
 /**
  * Run again over its own result, `file` is a no-op: `probe` reads the same before and after its ledger row is

@@ -22,6 +22,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import pg from "pg";
+import { endPool } from "./end-pool.js";
 
 export const KINDS = ["table", "view", "function", "trigger", "check", "policy", "grant", "role", "partitioned", "fixture"] as const;
 export type Kind = (typeof KINDS)[number];
@@ -278,7 +279,11 @@ async function main(argv: readonly string[]): Promise<number> {
         await c.end();
       }
     } finally {
-      await svc?.close();
+      // the service's sessions are over before the forced drop below, or its 57P01 reaches an idle client (endPool)
+      if (svc !== undefined) {
+        const s = svc;
+        await endPool(s.pool, () => s.close());
+      }
       await pool.query(`drop database if exists ${name} with (force)`);
       await pool.end();
     }
