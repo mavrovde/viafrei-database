@@ -162,6 +162,9 @@ export const COMPLEX_CASES: readonly ComplexCase[] = [
       ["public.trips", { gtfs_feed_key: "1", id: "'t2'", route_id: "'r1'" }],
       ["public.trips", { gtfs_feed_key: "1", id: "'t3'", route_id: "'r2'", deleted_at: "now()" }],
       ["public.trips", { gtfs_feed_key: "1", id: "'t4'", route_id: "'r3'" }],
+      // a live trip of r2 beside its deleted t3, so the deleted trip is the one that must be left out (0366 reads by route)
+      ["public.trips", { gtfs_feed_key: "1", id: "'t5'", route_id: "'r2'" }],
+      ["public.stop_times", { gtfs_feed_key: "1", trip_id: "'t5'", stop_sequence: "1", stop_id: "'at:12345:2'" }],
       ["public.stop_times", { gtfs_feed_key: "1", trip_id: "'t1'", stop_sequence: "1", stop_id: "'de:05315:1'" }],
       ["public.stop_times", { gtfs_feed_key: "1", trip_id: "'t1'", stop_sequence: "2", stop_id: "'de:05315:2'" }],
       ["public.stop_times", { gtfs_feed_key: "1", trip_id: "'t1'", stop_sequence: "3", stop_id: "'de:11000:9'" }],
@@ -175,11 +178,12 @@ export const COMPLEX_CASES: readonly ComplexCase[] = [
     query: "select gtfs_feed_key::int, route_id, kreise from public.gtfs_route_kreise order by route_id",
     expect: [{ gtfs_feed_key: 1, route_id: "r1", kreise: ["05315", "09162", "11000"] }],
     mutants: [
-      ["a deleted stop time", "WHERE ((st.deleted_at IS NULL) AND", "WHERE (true AND"],
+      // planted in 0366's text, which reads the stop times trip by trip, the trips in their heap order (scripts/mutants-schema-behaviour.ts REBUILT_0366)
+      ["a deleted stop time", "AND (st.deleted_at IS NULL) AND (st.stop_id", "AND true AND (st.stop_id"],
       ["a stop that is not German", "(st.stop_id ~~ 'de:_____:%'::text)", "true"],
-      ["a deleted trip", "WHERE ((t.deleted_at IS NULL) AND", "WHERE (true AND"],
-      ["a Kreis that is not five digits", "(k.kreis ~ '^\\d{5}$'::text)", "true"],
-      ["the Kreis one character on", "SUBSTRING(st.stop_id FROM 4 FOR 5)", "SUBSTRING(st.stop_id FROM 5 FOR 5)", "every"],
+      ["a deleted trip", "WHERE (l.deleted_at IS NULL) OFFSET 0", "WHERE true OFFSET 0"],
+      ["a Kreis that is not five digits", "(x.kreis ~ '^\\d{5}$'::text)", "true"],
+      ["the Kreis one character on", "SUBSTRING(st.stop_id FROM 4 FOR 5)", "SUBSTRING(st.stop_id FROM 5 FOR 5)"],
     ],
   },
   {
@@ -631,6 +635,8 @@ export const COMPLEX_CASES: readonly ComplexCase[] = [
           ["T4", "R5", "S", {}],
           ["T5", "R3", "S", { deleted_at: "now()" }],
           ["T6", "R6", "Q", {}],
+          // a live trip of R3 beside its deleted T5, at a stop the timetable does not hold (0366 reads by route)
+          ["T7", "R3", "NOSTOP", {}],
         ] as const
       ).flatMap(([trip, route, stop, s]): Seed[] => [
         ["public.trips", { gtfs_feed_key: "1", id: q(trip), route_id: q(route), ...s }],
@@ -648,7 +654,8 @@ export const COMPLEX_CASES: readonly ComplexCase[] = [
       ["the other mode", "FILTER (WHERE (typed.mode <> 'other'::text)) AS modes", "AS modes"],
       ["a stop with no mode", "  WHERE (f.modes IS NOT NULL)\n", "  WHERE true\n"],
       ["a deleted route", "(r.id = (v.route_id COLLATE \"C\")) AND (r.deleted_at IS NULL))))", "(r.id = (v.route_id COLLATE \"C\")) AND true)))"],
-      ["a deleted trip", "(t.id = (st.trip_id COLLATE \"C\")) AND (t.deleted_at IS NULL))))", "(t.id = (st.trip_id COLLATE \"C\")) AND true)))"],
+      // planted in 0366's text (the served step reads route by route); the trips of the lateral, not the route list
+      ["a deleted trip", "(t.route_id = r.route_id) AND (t.deleted_at IS NULL))) x", "(t.route_id = r.route_id) AND true)) x"],
       ["an empty line name", "NULLIF(btrim(r.short_name), ''::text) AS line", "btrim(r.short_name) AS line"],
       ["the child's name over the parent's", "COALESCE(p.name, f.child_name) AS name", "f.child_name AS name"],
     ],
