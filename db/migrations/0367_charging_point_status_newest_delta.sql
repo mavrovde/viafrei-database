@@ -24,8 +24,10 @@
 -- contiguous from that bound on; a day detached out of order by hand would
 -- leave a gap this bound cannot see. A DEFAULT partition, which none of this
 -- table has today, may hold ticks older than every day: its oldest tick then
--- bounds instead. A MINVALUE bound is -infinity. No partition at all: null,
--- and nothing compares as held.
+-- bounds instead, read through the parent table (the readers' SELECT is on the
+-- parent, not on a partition), its day partitions pruned by that bound. A
+-- MINVALUE bound is -infinity. No partition at all: null, and nothing compares
+-- as held.
 --
 -- Columns: those of charging_point_status_newest, in its order; the same row
 -- is carried. fillfactor 80, as 0354's: every newer deltaPull tick rewrites
@@ -76,23 +78,28 @@ CREATE FUNCTION public.charging_point_status_held_since() RETURNS timestamp with
     AS $$
 declare
   edge timestamptz;
-  dflt regclass;
+  has_default boolean;
   oldest timestamptz;
 begin
-  select min(case when b ~ '^FOR VALUES FROM \(MINVALUE\)' then '-infinity'::timestamptz
-                  else (regexp_match(b, '^FOR VALUES FROM \(''([^'']+)''\)'))[1]::timestamptz end)
-    into edge
+  select min(case when b = 'DEFAULT' then null
+                  when b ~ '^FOR VALUES FROM \(MINVALUE\)' then '-infinity'::timestamptz
+                  else (regexp_match(b, '^FOR VALUES FROM \(''([^'']+)''\)'))[1]::timestamptz end),
+         coalesce(bool_or(b = 'DEFAULT'), false)
+    into edge, has_default
     from (select pg_get_expr(c.relpartbound, c.oid) as b
             from pg_inherits h join pg_class c on c.oid = h.inhrelid
-           where h.inhparent = 'public.charging_point_status'::regclass and not h.inhdetachpending) p
-   where b <> 'DEFAULT';
-  select c.oid::regclass into dflt
-    from pg_inherits h join pg_class c on c.oid = h.inhrelid
-   where h.inhparent = 'public.charging_point_status'::regclass and not h.inhdetachpending
-     and pg_get_expr(c.relpartbound, c.oid) = 'DEFAULT';
-  if dflt is not null then
-    execute format('select min(observed_at) from %s', dflt) into oldest;
-    if oldest is not null and (edge is null or oldest < edge) then
+           where h.inhparent = 'public.charging_point_status'::regclass and not h.inhdetachpending) p;
+  -- The DEFAULT partition's ticks older than every day are read through the parent: its readers hold SELECT on
+  -- the parent, not on the partition. observed_at < edge prunes every day partition (edge is their lowest bound)
+  -- and leaves the DEFAULT one; with no day partition, the DEFAULT one is all there is. A MINVALUE bound is
+  -- already the lowest instant: nothing is read.
+  if has_default and edge is distinct from '-infinity'::timestamptz then
+    if edge is null then
+      select min(t.observed_at) into oldest from public.charging_point_status t;
+    else
+      select min(t.observed_at) into oldest from public.charging_point_status t where t.observed_at < edge;
+    end if;
+    if oldest is not null then
       edge := oldest;
     end if;
   end if;

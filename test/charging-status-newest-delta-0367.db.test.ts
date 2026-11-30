@@ -64,19 +64,25 @@ describe.skipIf(url === undefined)("0367-0368 charging_point_status_newest_delta
 
   /** The instant `h` hours before the start of the current hour. */
   const at = (h: number): string => `date_trunc('hour', now()) - make_interval(hours => ${String(h)})`;
+  /**
+   * The instant `h` (0 to 12) hours before noon of one UTC day at most 36 hours back, so every such instant lies in
+   * that day's partition whatever the hour the test runs at. An update that moves a tick to another partition is a
+   * delete and an insert to PostgreSQL: it fires the insert trigger, never the update's branch.
+   */
+  const onDay = (h: number): string => `date_trunc('day', now() - interval '12 hours', 'UTC') + make_interval(hours => ${String(12 - h)})`;
 
-  /** A tick of protocol `xp`, its every other carried column its own value, told apart by `tag`; observed `h` hours back. */
-  const tick = async (evse: string, feed: string, h: number, tag: string, xp: string): Promise<void> => {
+  /** A tick of protocol `xp`, its every other carried column its own value, told apart by `tag`; observed `h` hours back (or at the SQL instant `when`). */
+  const tick = async (evse: string, feed: string, h: number, tag: string, xp: string, when?: string): Promise<void> => {
     run += 1;
     await t.pool.query(
       `insert into public.charging_point_status
          (observed_at, feed_ts, last_updated, evse_id, source_feed, status, operation_status, opening_status, exchange_protocol, confidentiality, source_run_id, raw)
        select o, o - interval '5 minutes', o - interval '10 minutes', $1, $2, $3, $3 || '-op', $3 || '-open', $5, $3 || '-conf', $4, '{}'::jsonb
-         from (select ${at(h)} as o) x`,
+         from (select ${when ?? at(h)} as o) x`,
       [evse, feed, tag, run, xp],
     );
   };
-  const delta = (evse: string, feed: string, h: number, tag: string): Promise<void> => tick(evse, feed, h, tag, "deltaPull");
+  const delta = (evse: string, feed: string, h: number, tag: string, when?: string): Promise<void> => tick(evse, feed, h, tag, "deltaPull", when);
   const snapshot = (evse: string, feed: string, h: number, tag: string): Promise<void> => tick(evse, feed, h, tag, "snapshotPull");
 
   /** The delta table's rows of `evse`, by feed, every column as text. */
@@ -139,14 +145,15 @@ describe.skipIf(url === undefined)("0367-0368 charging_point_status_newest_delta
   });
 
   it("an update of the held tick out of deltaPull takes the next one; an update into deltaPull is noted; an update of another tick to an older instant leaves the row", async () => {
-    await delta("D3", "fa", 6, "e6");
-    await delta("D3", "fa", 3, "e3");
+    // every instant of D3 in one day partition (06:00, 09:00, 03:00, 05:00), so each update stays an update
+    await delta("D3", "fa", 6, "e6", onDay(6));
+    await delta("D3", "fa", 3, "e3", onDay(3));
     await t.pool.query("update charging_point_status set exchange_protocol = 'snapshotPull' where evse_id = 'D3' and status = 'e3'");
     expect(await held("D3")).toEqual([await tickRow("D3", "fa", "e6")]);
     await t.pool.query("update charging_point_status set exchange_protocol = 'deltaPull', status = 'e3d' where evse_id = 'D3' and status = 'e3'");
     expect(await held("D3")).toEqual([await tickRow("D3", "fa", "e3d")]);
-    await delta("D3", "fa", 9, "e9");
-    await t.pool.query(`update charging_point_status set observed_at = ${at(7)}, status = 'e7' where evse_id = 'D3' and status = 'e9'`);
+    await delta("D3", "fa", 9, "e9", onDay(9));
+    await t.pool.query(`update charging_point_status set observed_at = ${onDay(7)}, status = 'e7' where evse_id = 'D3' and status = 'e9'`);
     expect(await held("D3")).toEqual([await tickRow("D3", "fa", "e3d")]);
   });
 
@@ -212,6 +219,12 @@ describe.skipIf(url === undefined)("0367-0368 charging_point_status_newest_delta
     await t.pool.query("create table public.charging_point_status_dflt0367 partition of public.charging_point_status default");
     try {
       expect(await heldSince()).toBe((await t.pool.query<{ v: string }>("select $1::timestamptz::text as v", [first.lo])).rows[0]?.v);
+      // a tick past every day partition lands in the DEFAULT one, younger than the edge: it does not move it
+      await t.pool.query(
+        `insert into public.charging_point_status (observed_at, evse_id, source_feed, status, exchange_protocol, raw)
+         values (now() + interval '400 days', 'H1', 'fa', 'young', 'deltaPull', '{}'::jsonb)`,
+      );
+      expect(await heldSince()).toBe((await t.pool.query<{ v: string }>("select $1::timestamptz::text as v", [first.lo])).rows[0]?.v);
       await t.pool.query(
         `insert into public.charging_point_status (observed_at, evse_id, source_feed, status, exchange_protocol, raw)
          values ($1::timestamptz - interval '3 days 2 hours', 'H1', 'fa', 'old', 'deltaPull', '{}'::jsonb)`,
@@ -229,6 +242,30 @@ describe.skipIf(url === undefined)("0367-0368 charging_point_status_newest_delta
       await t.pool.query("drop table public.charging_point_status_min0367");
     }
     expect(await heldSince()).toBe((await t.pool.query<{ v: string }>("select $1::timestamptz::text as v", [first.lo])).rows[0]?.v);
+  });
+
+  it("api_reader and viafrei_mcp run held_since while a DEFAULT partition holds an older tick, though neither may read that partition", async () => {
+    const first = await oldestDay();
+    const c = await t.pool.connect();
+    try {
+      await c.query("begin");
+      await c.query("create table public.charging_point_status_dflt0367r partition of public.charging_point_status default");
+      await c.query(
+        `insert into public.charging_point_status (observed_at, evse_id, source_feed, status, exchange_protocol, raw)
+         values ($1::timestamptz - interval '2 days', 'H2', 'fa', 'old', 'deltaPull', '{}'::jsonb)`,
+        [first.lo],
+      );
+      const want = (await c.query<{ v: string }>("select ($1::timestamptz - interval '2 days')::text as v", [first.lo])).rows[0]?.v;
+      for (const role of ["api_reader", "viafrei_mcp"]) {
+        await c.query(`set local role ${role}`);
+        expect((await c.query<{ p: boolean }>("select has_table_privilege('public.charging_point_status_dflt0367r', 'select') as p")).rows[0]).toEqual({ p: false });
+        expect((await c.query<{ e: string | null }>("select charging_point_status_held_since()::text as e")).rows[0]).toEqual({ e: want });
+        await c.query("reset role");
+      }
+    } finally {
+      await c.query("rollback");
+      c.release();
+    }
   });
 
   it("api_reader and viafrei_mcp read the table and run held_since; viafrei_digest neither; the table has fillfactor 80", async () => {
