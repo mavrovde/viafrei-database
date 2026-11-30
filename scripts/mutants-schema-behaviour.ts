@@ -340,20 +340,29 @@ const current0335: SchemaMutant[] = [
 
 const COMPLEX = ["test/views-complex.db.test.ts"];
 
+/** The materialized views 0366 builds again route by route: their mutants are planted in 0366's text, the one applied last. */
+const M0366 = join(ROOT, "db", "migrations", "0366_gtfs_derived_views_by_route.sql");
+const REBUILT_0366: ReadonlySet<string> = new Set(["public.gtfs_route_kreise", "public.transit_stop_modes"]);
+
 /** Per joined or aggregating view: each of its case's snippets broken alone, inside the view's (or materialized view's) block. */
 const complex: SchemaMutant[] = (() => {
   const sql = readFileSync(BASELINE, "utf8");
+  const m0366 = readFileSync(M0366, "utf8");
   return COMPLEX_CASES.flatMap((k) => {
-    const at = [`\nCREATE VIEW ${k.view} AS\n`, `\nCREATE MATERIALIZED VIEW ${k.view} AS\n`].map((h) => sql.indexOf(h)).find((i) => i >= 0);
-    if (at === undefined) throw new Error(`no CREATE VIEW ${k.view} in the baseline`);
-    const block = sql.slice(at + 1, sql.indexOf(";\n", at) + 1);
+    const rebuilt = REBUILT_0366.has(k.view);
+    const text = rebuilt ? m0366 : sql;
+    const at = rebuilt
+      ? [`\ncreate materialized view ${k.view}_0366 as\n`].map((h) => text.indexOf(h)).find((i) => i >= 0)
+      : [`\nCREATE VIEW ${k.view} AS\n`, `\nCREATE MATERIALIZED VIEW ${k.view} AS\n`].map((h) => text.indexOf(h)).find((i) => i >= 0);
+    if (at === undefined) throw new Error(`no CREATE VIEW ${k.view} in ${rebuilt ? "0366" : "the baseline"}`);
+    const block = text.slice(at + 1, text.indexOf(";\n", at) + 1);
     return k.mutants.map(([what, from, to, every]) => {
       const n = block.split(from).length - 1;
       if (every === undefined ? n !== 1 : n < 2) throw new Error(`${k.view}: ${from} is ${every === undefined ? "not once" : "not repeated"} in its block`);
-      return { name: `views: ${k.view} shows ${what}`, from: block, to: block.split(from).join(to) };
+      return { name: `views: ${k.view} shows ${what}`, from: block, to: block.split(from).join(to), file: rebuilt ? M0366 : BASELINE, tests: COMPLEX };
     });
   });
-})().map((m) => ({ ...m, file: BASELINE, tests: COMPLEX }));
+})();
 
 const FUEL = ["test/fuel-functions.db.test.ts"];
 
