@@ -11,6 +11,13 @@ own format (a version heading linking the comparison, entries linking their
 commits) under the Keep a Changelog section names; a released section is not
 edited by hand.
 
+## [0.9.4](https://github.com/mavrovde/viafrei-database/compare/v0.9.3...v0.9.4) (2026-11-30)
+
+
+### Fixed
+
+* the v0.9.3 survivors are killed at any hour, and the newest deltaPull status tick per charging point ([#140](https://github.com/mavrovde/viafrei-database/issues/140)) ([f7767aa](https://github.com/mavrovde/viafrei-database/commit/f7767aa406aaa817f0e5ed14cec55ba4096f74c8))
+
 ## [0.9.3](https://github.com/mavrovde/viafrei-database/compare/v0.9.2...v0.9.3) (2026-11-30)
 
 
