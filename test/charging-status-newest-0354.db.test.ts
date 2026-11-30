@@ -135,10 +135,16 @@ describe.skipIf(url === undefined)("0354-0355 charging_point_status_newest", () 
   });
 
   it("an update of another tick to an instant older than the held one leaves the held row as it is", async () => {
-    await tick("E8", "fa", 2, "h2");
-    await tick("E8", "fa", 6, "h6");
+    // All three instants in one day partition, whatever the hour the test runs at: an update that moves a tick to
+    // another partition is a delete and an insert to PostgreSQL, so it fires the insert trigger and never the update's
+    // branch this test is about (between 04:00 and 06:00 UTC, 6 and 4 hours back are two days).
+    // noon of a day at most 36 hours back; 2, 4 and 6 hours before it are that day's 10:00, 08:00 and 06:00
+    const day = async (h: number): Promise<string> =>
+      (await t.pool.query<{ o: string }>("select (date_trunc('day', now() - interval '12 hours') + make_interval(hours => 12 - $1::int))::text as o", [h])).rows[0]!.o;
+    await tick("E8", "fa", 2, "h2", { when: await day(2) });
+    await tick("E8", "fa", 6, "h6", { when: await day(6) });
     const held = await tickRow("E8", "fa", "h2");
-    await t.pool.query(`update charging_point_status set observed_at = ${at(4)}, status = 'h4' where evse_id = 'E8' and status = 'h6'`);
+    await t.pool.query("update charging_point_status set observed_at = $1::timestamptz, status = 'h4' where evse_id = 'E8' and status = 'h6'", [await day(4)]);
     expect(await newest("E8")).toEqual([held]);
   });
 
