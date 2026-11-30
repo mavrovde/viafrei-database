@@ -24,33 +24,13 @@
  *
  * Skipped without TEST_DATABASE_URL unless VF_REQUIRE_DB=1.
  */
-import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
+import { type Row, at, chargingSteps, requireDatabase, rollback } from "./charging-status-fixture.js";
 import { migratedSuite } from "./no-transaction-index.js";
 
 const url = process.env["TEST_DATABASE_URL"];
 
-if (url === undefined && process.env["VF_REQUIRE_DB"] === "1") {
-  describe("0354-0355 charging_point_status_newest", () => {
-    it("has a database to run against", () => {
-      expect.fail("VF_REQUIRE_DB=1 but TEST_DATABASE_URL is not set — the 0354 test did not run");
-    });
-  });
-}
-
-const COLS = "evse_id, observed_at, feed_ts, last_updated, source_feed, status, operation_status, opening_status, exchange_protocol, confidentiality, source_run_id";
-/** Every carried column as text, so a row compares whole. */
-const AS_TEXT = COLS.split(", ")
-  .map((c) => `${c}::text as ${c}`)
-  .join(", ");
-/** The rollback statements of a migration file, in order. */
-const rollback = (file: string): string[] =>
-  readFileSync(new URL(`../db/migrations/${file}`, import.meta.url), "utf8")
-    .split("\n")
-    .filter((l) => /^-- {3}(drop|delete) /.test(l))
-    .map((l) => l.replace(/^-- {3}/, ""));
-
-type Row = Record<string, string | null>;
+requireDatabase(url, "0354-0355 charging_point_status_newest", "0354");
 
 describe.skipIf(url === undefined)("0354-0355 charging_point_status_newest", () => {
   const { t, service } = migratedSuite(url ?? "postgresql://x@127.0.0.1/x", "cpsn0354");
@@ -65,8 +45,14 @@ describe.skipIf(url === undefined)("0354-0355 charging_point_status_newest", () 
     expect(y.rowCount).toBe(1);
   });
 
-  /** The instant `h` hours before the start of the current hour. */
-  const at = (h: number): string => `date_trunc('hour', now()) - make_interval(hours => ${String(h)})`;
+
+  /**
+   * The instant `h` (0 to 12) hours before noon of one UTC day at most 36 hours back, so every such instant lies in
+   * that day's partition whatever the hour the test runs at. An update that moves a tick to another partition is a
+   * delete and an insert to PostgreSQL: it fires the insert trigger, never the update's branch.
+   */
+  const onDay = async (h: number): Promise<string> =>
+    (await t.pool.query<{ o: string }>("select (date_trunc('day', now() - interval '12 hours', 'UTC') + make_interval(hours => 12 - $1::int))::text as o", [h])).rows[0]!.o;
 
   /** A tick whose every carried column is its own value, told apart by `tag`; observed `h` hours back (or at `when`). */
   const tick = async (evse: string, feed: string, h: number, tag: string, opts: { into?: string; when?: string } = {}): Promise<void> => {
@@ -80,22 +66,10 @@ describe.skipIf(url === undefined)("0354-0355 charging_point_status_newest", () 
     );
   };
 
-  /** The newest table's rows of `evse`, by feed, every column as text. */
-  const newest = async (evse: string): Promise<Row[]> =>
-    (await t.pool.query<Row>(`select ${AS_TEXT} from charging_point_status_newest where evse_id = $1 order by source_feed`, [evse])).rows;
+  /** The charging_point_status_newest rows of `evse`, by feed, every column as text. */
+  const newest = (evse: string): Promise<Row[]> => rowsOf("charging_point_status_newest", evse);
 
-  /** The tick of `evse` and `feed` with status `tag`, every carried column as text. */
-  const tickRow = async (evse: string, feed: string, tag: string): Promise<Row> => {
-    const r = await t.pool.query<Row>(`select ${AS_TEXT} from charging_point_status where evse_id = $1 and source_feed = $2 and status = $3`, [evse, feed, tag]);
-    expect(r.rowCount).toBe(1);
-    return r.rows[0] as Row;
-  };
-
-  const migrate = async (files: string[]): Promise<void> => {
-    const r = await service().migrate("cli");
-    expect(r.ok, r.lines.join("\n")).toBe(true);
-    expect(r.lines.filter((l) => l.startsWith("applying")).map((l) => l.split(" ")[1])).toEqual(files);
-  };
+  const { tickRow, migrate, rowsOf } = chargingSteps(t, service);
 
   it("a newer tick replaces the point's row with every column of it, an older one never does, and each feed keeps its own row", async () => {
     await tick("E1", "fa", 5, "a5");
@@ -122,11 +96,12 @@ describe.skipIf(url === undefined)("0354-0355 charging_point_status_newest", () 
   });
 
   it("an update of the held tick restates the row; a delete of it takes the newest tick left, none left no row", async () => {
-    await tick("E3", "fa", 6, "c6");
-    await tick("E3", "fa", 3, "c3");
+    // every instant of E3 in one day partition (06:00, 09:00, 11:00), so each update stays an update
+    await tick("E3", "fa", 6, "c6", { when: await onDay(6) });
+    await tick("E3", "fa", 3, "c3", { when: await onDay(3) });
     await t.pool.query("update charging_point_status set status = 'c3u', confidentiality = 'c3u-conf', source_run_id = 9001 where evse_id = 'E3' and status = 'c3'");
     expect(await newest("E3")).toEqual([await tickRow("E3", "fa", "c3u")]);
-    await t.pool.query(`update charging_point_status set observed_at = ${at(1)} where evse_id = 'E3' and status = 'c6'`);
+    await t.pool.query("update charging_point_status set observed_at = $1::timestamptz where evse_id = 'E3' and status = 'c6'", [await onDay(1)]);
     expect(await newest("E3")).toEqual([await tickRow("E3", "fa", "c6")]);
     await t.pool.query("delete from charging_point_status where evse_id = 'E3' and status = 'c6'");
     expect(await newest("E3")).toEqual([await tickRow("E3", "fa", "c3u")]);
@@ -135,10 +110,12 @@ describe.skipIf(url === undefined)("0354-0355 charging_point_status_newest", () 
   });
 
   it("an update of another tick to an instant older than the held one leaves the held row as it is", async () => {
-    await tick("E8", "fa", 2, "h2");
-    await tick("E8", "fa", 6, "h6");
+    // all three instants in one day partition (10:00, 06:00, 08:00): between 04:00 and 06:00 UTC, 6 and 4 hours
+    // back are two days, and the update would be a delete and an insert
+    await tick("E8", "fa", 2, "h2", { when: await onDay(2) });
+    await tick("E8", "fa", 6, "h6", { when: await onDay(6) });
     const held = await tickRow("E8", "fa", "h2");
-    await t.pool.query(`update charging_point_status set observed_at = ${at(4)}, status = 'h4' where evse_id = 'E8' and status = 'h6'`);
+    await t.pool.query("update charging_point_status set observed_at = $1::timestamptz, status = 'h4' where evse_id = 'E8' and status = 'h6'", [await onDay(4)]);
     expect(await newest("E8")).toEqual([held]);
   });
 

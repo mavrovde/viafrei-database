@@ -1468,6 +1468,19 @@ public.charging_point_status_newest	column	confidentiality	text
 public.charging_point_status_newest	column	source_run_id	bigint
 public.charging_point_status_newest	constraint	charging_point_status_newest_pkey	p PRIMARY KEY (evse_id, source_feed)
 public.charging_point_status_newest	index	charging_point_status_newest_pkey	CREATE UNIQUE INDEX charging_point_status_newest_pkey ON public.charging_point_status_newest USING btree (evse_id, source_feed)
+public.charging_point_status_newest_delta	column	evse_id	text not null
+public.charging_point_status_newest_delta	column	observed_at	timestamp with time zone not null
+public.charging_point_status_newest_delta	column	feed_ts	timestamp with time zone
+public.charging_point_status_newest_delta	column	last_updated	timestamp with time zone
+public.charging_point_status_newest_delta	column	source_feed	text not null
+public.charging_point_status_newest_delta	column	status	text
+public.charging_point_status_newest_delta	column	operation_status	text
+public.charging_point_status_newest_delta	column	opening_status	text
+public.charging_point_status_newest_delta	column	exchange_protocol	text
+public.charging_point_status_newest_delta	column	confidentiality	text
+public.charging_point_status_newest_delta	column	source_run_id	bigint
+public.charging_point_status_newest_delta	constraint	charging_point_status_newest_delta_pkey	p PRIMARY KEY (evse_id, source_feed)
+public.charging_point_status_newest_delta	index	charging_point_status_newest_delta_pkey	CREATE UNIQUE INDEX charging_point_status_newest_delta_pkey ON public.charging_point_status_newest_delta USING btree (evse_id, source_feed)
 public.charging_points	column	source_feed	text not null
 public.charging_points	column	point_key	text not null
 public.charging_points	column	evse_id	text

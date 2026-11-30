@@ -32,6 +32,7 @@ api_reader	column	public.ingest_runs.note	SELECT
 api_reader	column	public.ingest_runs.provider	SELECT
 api_reader	column	public.ingest_runs.started_at	SELECT
 api_reader	column	public.ingest_runs.status	SELECT
+api_reader	function	public.charging_point_status_held_since()	EXECUTE
 api_reader	function	public.contract_stop_place_of(ref text)	EXECUTE
 api_reader	function	public.weather_warning_english(german_id bigint)	EXECUTE
 api_reader	relation	contract.address	SELECT
@@ -97,6 +98,7 @@ api_reader	relation	public.bw_detours	SELECT
 api_reader	relation	public.charging_feed_register	SELECT
 api_reader	relation	public.charging_point_status	SELECT
 api_reader	relation	public.charging_point_status_newest	SELECT
+api_reader	relation	public.charging_point_status_newest_delta	SELECT
 api_reader	relation	public.charging_points	SELECT
 api_reader	relation	public.charging_site_twin_claims	SELECT
 api_reader	relation	public.charging_site_twin_pairs	SELECT
@@ -612,6 +614,7 @@ viafrei_mcp	column	public.worker_boots.worker_version	INSERT
 viafrei_mcp	function	control.admit(p_provider text, p_caller text, p_subject text)	EXECUTE
 viafrei_mcp	function	control.hold(p_provider text, p_reason text)	EXECUTE
 viafrei_mcp	function	control.want(p_provider text)	EXECUTE
+viafrei_mcp	function	public.charging_point_status_held_since()	EXECUTE
 viafrei_mcp	function	public.fuel_warm_cadence(p_city_population_min integer, p_city_radius_min_m double precision, p_city_radius_max_m double precision, p_city_radius_per_sqrt_thousand_m double precision, p_motorway_corridor_m double precision, p_failure_threshold integer, p_days integer)	EXECUTE
 viafrei_mcp	function	public.weather_warning_english(german_id bigint)	EXECUTE
 viafrei_mcp	relation	control.data_status	SELECT
@@ -624,6 +627,7 @@ viafrei_mcp	relation	public.bfrk_stops_live	SELECT
 viafrei_mcp	relation	public.bw_detours_live	SELECT
 viafrei_mcp	relation	public.charging_point_status	SELECT
 viafrei_mcp	relation	public.charging_point_status_newest	SELECT
+viafrei_mcp	relation	public.charging_point_status_newest_delta	SELECT
 viafrei_mcp	relation	public.charging_points_live	SELECT
 viafrei_mcp	relation	public.charging_site_twin_claims	SELECT
 viafrei_mcp	relation	public.charging_site_twin_pairs	SELECT

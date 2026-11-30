@@ -49,5 +49,8 @@ export const API_READER_0354: readonly string[] = ["charging_point_status_newest
 /** The relation 0363 grants api_reader whole: the source families holding rows of each answer dataset (its datasets table only by column, dataset and checked_at). */
 export const API_READER_0363: readonly string[] = ["control.family_holdings"];
 
-/** Every relation outside contract that api_reader reads: 0336's, 0345's, 0347's, 0350's, 0354's and 0363's. */
-export const API_READER_RELATIONS: readonly string[] = [...API_READER_BASE, ...API_READER_0345, ...API_READER_0347, ...API_READER_0350, ...API_READER_0354, ...API_READER_0363].sort((a, b) => a.localeCompare(b));
+/** The relation 0367 grants api_reader: the newest deltaPull tick of each charging point and feed, the charging read's answer when the newest tick lies outside the snapshot window. */
+export const API_READER_0367: readonly string[] = ["charging_point_status_newest_delta"].map((t) => `public.${t}`);
+
+/** Every relation outside contract that api_reader reads: 0336's, 0345's, 0347's, 0350's, 0354's, 0363's and 0367's. */
+export const API_READER_RELATIONS: readonly string[] = [...API_READER_BASE, ...API_READER_0345, ...API_READER_0347, ...API_READER_0350, ...API_READER_0354, ...API_READER_0363, ...API_READER_0367].sort((a, b) => a.localeCompare(b));
