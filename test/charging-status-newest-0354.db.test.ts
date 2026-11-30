@@ -68,6 +68,14 @@ describe.skipIf(url === undefined)("0354-0355 charging_point_status_newest", () 
   /** The instant `h` hours before the start of the current hour. */
   const at = (h: number): string => `date_trunc('hour', now()) - make_interval(hours => ${String(h)})`;
 
+  /**
+   * The instant `h` (0 to 12) hours before noon of one UTC day at most 36 hours back, so every such instant lies in
+   * that day's partition whatever the hour the test runs at. An update that moves a tick to another partition is a
+   * delete and an insert to PostgreSQL: it fires the insert trigger, never the update's branch.
+   */
+  const onDay = async (h: number): Promise<string> =>
+    (await t.pool.query<{ o: string }>("select (date_trunc('day', now() - interval '12 hours', 'UTC') + make_interval(hours => 12 - $1::int))::text as o", [h])).rows[0]!.o;
+
   /** A tick whose every carried column is its own value, told apart by `tag`; observed `h` hours back (or at `when`). */
   const tick = async (evse: string, feed: string, h: number, tag: string, opts: { into?: string; when?: string } = {}): Promise<void> => {
     run += 1;
@@ -122,11 +130,12 @@ describe.skipIf(url === undefined)("0354-0355 charging_point_status_newest", () 
   });
 
   it("an update of the held tick restates the row; a delete of it takes the newest tick left, none left no row", async () => {
-    await tick("E3", "fa", 6, "c6");
-    await tick("E3", "fa", 3, "c3");
+    // every instant of E3 in one day partition (06:00, 09:00, 11:00), so each update stays an update
+    await tick("E3", "fa", 6, "c6", { when: await onDay(6) });
+    await tick("E3", "fa", 3, "c3", { when: await onDay(3) });
     await t.pool.query("update charging_point_status set status = 'c3u', confidentiality = 'c3u-conf', source_run_id = 9001 where evse_id = 'E3' and status = 'c3'");
     expect(await newest("E3")).toEqual([await tickRow("E3", "fa", "c3u")]);
-    await t.pool.query(`update charging_point_status set observed_at = ${at(1)} where evse_id = 'E3' and status = 'c6'`);
+    await t.pool.query("update charging_point_status set observed_at = $1::timestamptz where evse_id = 'E3' and status = 'c6'", [await onDay(1)]);
     expect(await newest("E3")).toEqual([await tickRow("E3", "fa", "c6")]);
     await t.pool.query("delete from charging_point_status where evse_id = 'E3' and status = 'c6'");
     expect(await newest("E3")).toEqual([await tickRow("E3", "fa", "c3u")]);
@@ -135,16 +144,12 @@ describe.skipIf(url === undefined)("0354-0355 charging_point_status_newest", () 
   });
 
   it("an update of another tick to an instant older than the held one leaves the held row as it is", async () => {
-    // All three instants in one day partition, whatever the hour the test runs at: an update that moves a tick to
-    // another partition is a delete and an insert to PostgreSQL, so it fires the insert trigger and never the update's
-    // branch this test is about (between 04:00 and 06:00 UTC, 6 and 4 hours back are two days).
-    // noon of a day at most 36 hours back; 2, 4 and 6 hours before it are that day's 10:00, 08:00 and 06:00
-    const day = async (h: number): Promise<string> =>
-      (await t.pool.query<{ o: string }>("select (date_trunc('day', now() - interval '12 hours') + make_interval(hours => 12 - $1::int))::text as o", [h])).rows[0]!.o;
-    await tick("E8", "fa", 2, "h2", { when: await day(2) });
-    await tick("E8", "fa", 6, "h6", { when: await day(6) });
+    // all three instants in one day partition (10:00, 06:00, 08:00): between 04:00 and 06:00 UTC, 6 and 4 hours
+    // back are two days, and the update would be a delete and an insert
+    await tick("E8", "fa", 2, "h2", { when: await onDay(2) });
+    await tick("E8", "fa", 6, "h6", { when: await onDay(6) });
     const held = await tickRow("E8", "fa", "h2");
-    await t.pool.query("update charging_point_status set observed_at = $1::timestamptz, status = 'h4' where evse_id = 'E8' and status = 'h6'", [await day(4)]);
+    await t.pool.query("update charging_point_status set observed_at = $1::timestamptz, status = 'h4' where evse_id = 'E8' and status = 'h6'", [await onDay(4)]);
     expect(await newest("E8")).toEqual([held]);
   });
 
