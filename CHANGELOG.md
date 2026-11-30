@@ -11,6 +11,13 @@ own format (a version heading linking the comparison, entries linking their
 commits) under the Keep a Changelog section names; a released section is not
 edited by hand.
 
+## [0.9.3](https://github.com/mavrovde/viafrei-database/compare/v0.9.2...v0.9.3) (2026-11-30)
+
+
+### Changed
+
+* SIRI calls by line index; the route Kreise and stop modes views build faster with the same rows ([#123](https://github.com/mavrovde/viafrei-database/issues/123)) ([#138](https://github.com/mavrovde/viafrei-database/issues/138)) ([ac37692](https://github.com/mavrovde/viafrei-database/commit/ac3769248209d611a8c8abd84e488ca51736ad1c))
+
 ## [0.9.2](https://github.com/mavrovde/viafrei-database/compare/v0.9.1...v0.9.2) (2026-11-29)
 
 
