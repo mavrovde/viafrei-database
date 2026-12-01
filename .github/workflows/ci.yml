@@ -26,7 +26,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 26.13.0
+          node-version: 26.13.1
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npm run typecheck
@@ -48,7 +48,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 26.13.0
+          node-version: 26.13.1
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npm test
@@ -64,7 +64,7 @@ jobs:
           fetch-depth: 0 # rule 4 compares every file against origin/main
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 26.13.0
+          node-version: 26.13.1
           cache: npm
       - run: npm ci --ignore-scripts
       # A lint over no files reports success; refuse that instead.
@@ -100,7 +100,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 26.13.0
+          node-version: 26.13.1
           cache: npm
       - name: psql 16
         run: sudo apt-get install -y --no-install-recommends postgresql-client-16 && psql --version
@@ -156,7 +156,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 26.13.0
+          node-version: 26.13.1
           cache: npm
       - name: psql 16
         run: sudo apt-get install -y --no-install-recommends postgresql-client-16 && psql --version
