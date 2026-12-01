@@ -12,8 +12,10 @@
  *  - the owner, the writer job's role, writes a generation, flips its head
  *    and prunes the old one as before, also when it is not a superuser;
  *  - no other reader role gains a privilege, and the policies name only
- *    viafrei_digest and api_reader; a role with a grant and no policy stops
- *    the file before it changes anything;
+ *    viafrei_digest and api_reader;
+ *  - the guard stops the file before it changes anything while a role with
+ *    no policy can read a table (a table grant, a column grant, membership
+ *    in pg_read_all_data), or while api_reader is BYPASSRLS;
  *  - the file applied again, its ledger row deleted, is a no-op.
  *
  *   TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/empty npm run test:db
@@ -265,24 +267,50 @@ describe.skipIf(url === undefined)("0370 api_reader place slugs and charging pag
     ]);
   });
 
-  it("a role holding a grant and no policy stops the file before it changes anything", async () => {
+  /**
+   * Plants `plant` with RLS off on the keys, deletes the ledger row and migrates: the run fails naming `message`
+   * and leaves RLS off; then `unplant` runs and the file applies again. ALTER ROLE and CREATE ROLE are
+   * cluster-wide, so `unplant` always runs, and before the second migrate.
+   */
+  async function refused(plant: string[], unplant: string[], message: string): Promise<void> {
     const log = { info: () => undefined, warn: () => undefined, error: () => undefined };
     const svc = new DatabaseService({ config: loadConfig({ DATABASE_URL: t.url, DB_MIGRATE_LOCK_PAUSE_S: "1" }, "serve"), log });
     try {
       await t.pool.query(`alter table ${KEYS} disable row level security`);
-      await t.pool.query(`grant select on ${KEYS} to viafrei_status`);
+      for (const q of plant) await t.pool.query(q);
       await t.pool.query("delete from schema_migrations where version = 370");
       const run = await svc.migrate("cli");
       expect(run.ok).toBe(false);
-      expect(run.lines.join("\n")).toContain("would read no row once RLS is on: viafrei_status on energy_page_keys");
+      expect(run.lines.join("\n")).toContain(message);
       const rls = await t.pool.query<{ e: boolean }>(`select relrowsecurity e from pg_class where oid = '${KEYS}'::regclass`);
       expect(rls.rows[0]?.e).toBe(false);
     } finally {
-      await t.pool.query(`revoke select on ${KEYS} from viafrei_status`);
+      for (const q of unplant) await t.pool.query(q);
       const again = await svc.migrate("cli");
       await endPool(svc.pool, () => svc.close());
       expect(again.ok, again.lines.join("\n")).toBe(true);
     }
+  }
+
+  it("a role holding a grant and no policy stops the file before it changes anything", async () => {
+    await refused([`grant select on ${KEYS} to viafrei_status`], [`revoke select on ${KEYS} from viafrei_status`], "would read no row once RLS is on: viafrei_status on energy_page_keys (table)");
+  });
+
+  it("a role holding a column grant and no policy stops the file before it changes anything", async () => {
+    await refused([`grant select (kind, total) on ${HEADS} to viafrei_status`], [`revoke select (kind, total) on ${HEADS} from viafrei_status`], "would read no row once RLS is on: viafrei_status on energy_page_key_heads (column)");
+  });
+
+  it("a member of pg_read_all_data with no policy stops the file before it changes anything", async () => {
+    const role = `vf_test_read_all_0370_${String(process.pid)}`;
+    await refused([`create role ${role} nologin nosuperuser nobypassrls`, `grant pg_read_all_data to ${role}`], [`drop role if exists ${role}`], `would read no row once RLS is on: ${role} on energy_page_key_heads (pg_read_all_data)`);
+  });
+
+  it("api_reader made BYPASSRLS stops the file before it changes anything", async () => {
+    const was = (await t.pool.query<{ b: boolean; s: boolean }>("select rolbypassrls b, rolsuper s from pg_roles where rolname = 'api_reader'")).rows[0];
+    expect(was).toEqual({ b: false, s: false });
+    await refused(["alter role api_reader bypassrls"], ["alter role api_reader nobypassrls"], "api_reader is a superuser or BYPASSRLS");
+    const now = (await t.pool.query<{ b: boolean }>("select rolbypassrls b from pg_roles where rolname = 'api_reader'")).rows[0];
+    expect(now?.b).toBe(false);
   });
 
   it("applied again, its ledger row deleted, applies that file alone and changes nothing", async () => {

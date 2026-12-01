@@ -16,8 +16,13 @@
 --                          2026-12-01).
 --   energy_page_key_heads  the generation each kind's readers take; the fuel
 --                          head holds no station data, but it is kept from
---                          api_reader the same way, so the API reads nothing
---                          of the fuel list at all.
+--                          api_reader the same way, so of these two tables
+--                          api_reader reads nothing of the fuel list.
+--
+-- Not covered here: public.energy_page_slugs, which api_reader has read whole
+-- since 0350, holds the fuel station pages' slugs as well as the charging
+-- sites'. Whether api_reader may keep reading its fuel rows awaits a
+-- data-steward ruling; a follow-up migration will apply it.
 --
 -- Mechanism: row-level security on the two energy tables. A column grant
 -- cannot tell rows apart; a view is refused (the API reads base tables); a
@@ -25,8 +30,7 @@
 -- writer. RLS is enabled, NOT forced:
 --
 --   - the table owner, the role the writer job runs as, is exempt from RLS
---     without FORCE (on production it is also a superuser, exempt anyway):
---     its INSERT, DELETE, head flip and the prune run exactly as before, with
+--     without FORCE: its INSERT, DELETE, head flip and the prune run exactly as before, with
 --     no policy and no predicate. The writer is the owner, so it is given no
 --     policy of its own: one by name would bind this file to a role this
 --     repository does not create, and would never be consulted;
@@ -42,18 +46,22 @@
 --     leakproof text equality, so the catalogue read of one charging part
 --     (kind, generation, ord range) stays the primary key's range scan.
 --
--- Any other role with a privilege on either table would read zero rows once
--- RLS is on. The guard below refuses to run while such a role exists (other
--- than the owner, a superuser or a BYPASSRLS role), and refuses while
+-- Any other role that can read either table would read zero rows once RLS is
+-- on. The guard below refuses to run while such a role exists, other than the
+-- owner, a superuser or a BYPASSRLS role: a grant on the table, a grant on one
+-- of its columns, or membership in pg_read_all_data. It also refuses while
 -- api_reader itself is a superuser or BYPASSRLS, which would void the policy.
 --
 -- Locks: CREATE POLICY and ENABLE ROW LEVEL SECURITY each take ACCESS
 -- EXCLUSIVE on their table; both tables are locked first, together, in the
 -- writer's order (heads, then keys), so the file cannot deadlock against a
--- refresh. Catalogue changes only, no rewrite and no scan: the lock is held
--- for milliseconds once granted. Queued behind a running refresh or read it
--- waits at most lock_timeout, during which new readers of the two tables
--- queue behind it; past it the file fails with 55P03 and migrate retries it.
+-- refresh. Catalogue changes only, no rewrite and no scan: the locks are held
+-- for milliseconds once granted. lock_timeout is the writer's own, 1500ms,
+-- and LOCK applies it to each of the two relations in turn, so queued behind
+-- a running refresh or read the file waits at most 3 s in all, during which
+-- new readers of the table it waits on queue behind it. Past that it fails
+-- with 55P03, holding nothing, and migrate retries it (DB_MIGRATE_LOCK_ATTEMPTS
+-- attempts, DB_MIGRATE_LOCK_PAUSE_S apart).
 -- The GRANT on place_slugs takes no lock that blocks its readers.
 --
 -- Re-applied, its ledger row deleted, it is a no-op: grants are idempotent,
@@ -61,7 +69,8 @@
 -- nothing (it takes the lock once more).
 --
 -- rollback:
---   begin; set local lock_timeout = '5s';
+--   begin; set local lock_timeout = '1500ms';
+--   revoke select on public.energy_page_keys, public.energy_page_key_heads, public.place_slugs from api_reader;
 --   alter table public.energy_page_keys disable row level security;
 --   alter table public.energy_page_key_heads disable row level security;
 --   drop policy energy_page_keys_api_charging_only on public.energy_page_keys;
@@ -70,25 +79,34 @@
 --   drop policy energy_page_key_heads_api_charging_only on public.energy_page_key_heads;
 --   drop policy energy_page_key_heads_api_read on public.energy_page_key_heads;
 --   drop policy energy_page_key_heads_digest_read on public.energy_page_key_heads;
---   revoke select on public.energy_page_keys, public.energy_page_key_heads, public.place_slugs from api_reader;
 --   delete from schema_migrations where version = 370;
 --   commit;
---   (Revoke the grants BEFORE disabling RLS if done in separate steps: with
---   RLS off and the grant held, api_reader reads every fuel row.)
 
-set local lock_timeout = '5s';
+set local lock_timeout = '1500ms';
 
 DO $$
 DECLARE
   stray text;
 BEGIN
-  SELECT string_agg(DISTINCT format('%s on %s', coalesce(g.rolname, 'PUBLIC'), c.oid::regclass), ', ')
+  WITH rel AS (
+    SELECT c.oid, c.relowner, c.relacl FROM pg_catalog.pg_class c
+     WHERE c.oid IN ('public.energy_page_keys'::regclass, 'public.energy_page_key_heads'::regclass)
+  ), reader AS (
+    SELECT rel.oid AS rel, x.grantee, 'table' AS how FROM rel CROSS JOIN LATERAL pg_catalog.aclexplode(rel.relacl) x
+    UNION
+    SELECT rel.oid, x.grantee, 'column' FROM rel
+      JOIN pg_catalog.pg_attribute a ON a.attrelid = rel.oid
+     CROSS JOIN LATERAL pg_catalog.aclexplode(a.attacl) x
+    UNION
+    SELECT rel.oid, r.oid, 'pg_read_all_data' FROM rel CROSS JOIN pg_catalog.pg_roles r
+     WHERE r.rolname <> 'pg_read_all_data' AND pg_catalog.pg_has_role(r.oid, 'pg_read_all_data', 'MEMBER')
+  )
+  SELECT string_agg(DISTINCT format('%s on %s (%s)', coalesce(g.rolname, 'PUBLIC'), reader.rel::regclass, reader.how), ', ')
     INTO stray
-    FROM pg_catalog.pg_class c
-    CROSS JOIN LATERAL pg_catalog.aclexplode(c.relacl) x
-    LEFT JOIN pg_catalog.pg_roles g ON g.oid = x.grantee
-   WHERE c.oid IN ('public.energy_page_keys'::regclass, 'public.energy_page_key_heads'::regclass)
-     AND x.grantee <> c.relowner
+    FROM reader
+    JOIN rel ON rel.oid = reader.rel
+    LEFT JOIN pg_catalog.pg_roles g ON g.oid = reader.grantee
+   WHERE reader.grantee <> rel.relowner
      AND (g.rolname IS NULL OR g.rolname NOT IN ('viafrei_digest', 'api_reader'))
      AND NOT coalesce(g.rolsuper OR g.rolbypassrls, false);
   IF stray IS NOT NULL THEN
