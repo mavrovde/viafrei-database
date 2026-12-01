@@ -52,5 +52,8 @@ export const API_READER_0363: readonly string[] = ["control.family_holdings"];
 /** The relation 0367 grants api_reader: the newest deltaPull tick of each charging point and feed, the charging read's answer when the newest tick lies outside the snapshot window. */
 export const API_READER_0367: readonly string[] = ["charging_point_status_newest_delta"].map((t) => `public.${t}`);
 
-/** Every relation outside contract that api_reader reads: 0336's, 0345's, 0347's, 0350's, 0354's, 0363's and 0367's. */
-export const API_READER_RELATIONS: readonly string[] = [...API_READER_BASE, ...API_READER_0345, ...API_READER_0347, ...API_READER_0350, ...API_READER_0354, ...API_READER_0363, ...API_READER_0367].sort((a, b) => a.localeCompare(b));
+/** The relations 0370 grants api_reader, for the site's page catalogue: the place slugs whole, the two energy page key tables only through their row-level security (charging rows only). */
+export const API_READER_0370: readonly string[] = ["energy_page_key_heads", "energy_page_keys", "place_slugs"].map((t) => `public.${t}`);
+
+/** Every relation outside contract that api_reader reads: 0336's, 0345's, 0347's, 0350's, 0354's, 0363's, 0367's and 0370's. */
+export const API_READER_RELATIONS: readonly string[] = [...API_READER_BASE, ...API_READER_0345, ...API_READER_0347, ...API_READER_0350, ...API_READER_0354, ...API_READER_0363, ...API_READER_0367, ...API_READER_0370].sort((a, b) => a.localeCompare(b));

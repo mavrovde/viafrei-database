@@ -23,7 +23,7 @@ import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { liftGuards } from "./checks.js";
 import { DomainDb } from "./domain-db.js";
-import { domainOf, expectedPolicies, policyLine, readPolicies } from "./policies.js";
+import { domainOf, expectedPolicies, policyLine, readPolicies, RLS_UNCOVERED_SQL } from "./policies.js";
 
 type Table = { readonly relation: string; readonly domain: string; readonly update: boolean };
 
@@ -86,7 +86,16 @@ describe("the policy table", () => {
     const want = expectedPolicies().map(policyLine);
     expect(held.filter((k) => !want.includes(k))).toEqual([]);
     expect(want.filter((k) => !held.includes(k))).toEqual([]);
-    expect(want.length).toBe(86);
+    expect(want.length).toBe(92);
+  });
+
+  it("every role that can read or write a row-level secured table is its owner, a superuser, BYPASSRLS, or named by a policy for that command", async () => {
+    const tables = await db.pool.query<{ n: string }>(
+      "select count(*) n from pg_class c join pg_namespace s on s.oid = c.relnamespace where s.nspname in ('public', 'domains') and c.relrowsecurity and c.relkind in ('r', 'p')",
+    );
+    expect(Number(tables.rows[0]?.n)).toBe(33);
+    const stray = await db.pool.query<{ stray: string }>(RLS_UNCOVERED_SQL);
+    expect(stray.rows.map((r) => r.stray)).toEqual([]);
   });
 
   it("every domains table with policies has a read, an own insert naming its domain, and at most an own update", () => {
