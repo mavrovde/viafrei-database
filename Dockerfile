@@ -14,7 +14,7 @@
 # The apk packages are pinned to exact versions: a rebuild after Alpine
 # replaces one fails loudly instead of picking up an unreviewed client.
 
-FROM node:26.13.0-alpine3.24@sha256:8996bb5821d62a8fd9bb27c1cb07462f3fdce6e47d640c6a881ead0b064ce216 AS build
+FROM node:26.13.1-alpine3.24@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS build
 WORKDIR /src
 COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund
@@ -22,13 +22,15 @@ COPY tsconfig.json tsconfig.build.json ./
 COPY src ./src
 RUN npx tsc -p tsconfig.build.json && npm prune --omit=dev --ignore-scripts --no-audit --no-fund
 
-FROM node:26.13.0-alpine3.24@sha256:8996bb5821d62a8fd9bb27c1cb07462f3fdce6e47d640c6a881ead0b064ce216
+FROM node:26.13.1-alpine3.24@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5
 # psql runs the migrations (\gexec and `create index concurrently` need it);
 # tini reaps it and forwards SIGTERM. The base image's npm and npx are removed:
 # the service never runs them, and npm's own bundled dependencies were the
 # only HIGH findings Trivy reported on this image. apk stays (the image scan
-# reads its database).
-RUN apk add --no-cache tini=0.19.0-r3 postgresql16-client=16.16-r0 \
+# reads its database). libssl3/libcrypto3 3.5.10-r0: the base ships 3.5.9-r0, which
+# carries CVE-2026-124709 (HIGH, fixed since 3.5.9-r2), and libpq links them. Drop these
+# two pins once the node base image itself carries the fix.
+RUN apk add --no-cache tini=0.19.0-r3 postgresql16-client=16.16-r0 libssl3=3.5.10-r0 libcrypto3=3.5.10-r0 \
  && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx \
  && addgroup -g 10001 -S viafrei && adduser -u 10001 -S -G viafrei -H -h /tmp viafrei
 WORKDIR /app

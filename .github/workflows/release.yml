@@ -155,7 +155,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         if: steps.tag.outputs.publish == 'true'
         with:
-          node-version: 26.13.0
+          node-version: 26.13.1
       - name: CI and Security passed on the tagged commit
         if: steps.tag.outputs.publish == 'true'
         env:
@@ -225,7 +225,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 26.13.0
+          node-version: 26.13.1
       - name: psql 16
         run: sudo apt-get install -y --no-install-recommends postgresql-client-16 && psql --version
       # A plain create database (from template1), as in ci.yml's Coverage shard jobs.
