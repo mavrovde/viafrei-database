@@ -91,6 +91,30 @@ describe.skipIf(url === undefined)("0338 the Land of a road event, stored at wri
   const { t, service } = migratedSuite(url ?? "postgresql://x@127.0.0.1/x", "evland");
   const q = async <T extends object>(sql: string, args: unknown[] = []): Promise<T[]> => (await t.pool.query<T & Record<string, unknown>>(sql, args)).rows;
 
+  /**
+   * Waits until no snapshot can still miss the rows transaction `xid` wrote (#149). VACUUM marks a page all-visible
+   * only when each row's inserter is older than the oldest snapshot of the database, and it does not wait for one.
+   * Here the only other backends of this database are autovacuum workers, which visit a freshly migrated database
+   * and the two tables just written; one that took its snapshot while the points' insert ran holds such a snapshot
+   * for as long as it works. The pages then stay not all-visible, relallvisible stays below relpages, and the planner
+   * prices the index-only scan with a heap fetch per row and takes a bitmap heap scan of charging_points_site. A
+   * transaction older than `xid` still running anywhere counts too: the next snapshot here would take it as its xmin.
+   */
+  const noSnapshotMisses = async (xid: string): Promise<void> => {
+    const holders = async (): Promise<Record<string, unknown>[]> =>
+      q(
+        `select pid, datname, backend_type, backend_xid::text xid, backend_xmin::text xmin, left(query, 80) query from pg_stat_activity
+         where pid <> pg_backend_pid()
+           and ((backend_xid is not null and age(backend_xid) >= age($1::xid))
+             or (datname = current_database() and backend_xmin is not null and age(backend_xmin) >= age($1::xid)))`,
+        [xid],
+      );
+    for (const until = Date.now() + 60_000; Date.now() < until; await new Promise((r) => setTimeout(r, 50))) {
+      if ((await holders()).length === 0) return;
+    }
+    expect.fail(`a snapshot older than the rows' transaction ${xid} was still held after 60 s: ${JSON.stringify(await holders())}`);
+  };
+
   const plantRoad = async (pub: string, geom: string, closed = false): Promise<void> => {
     await t.pool.query(`insert into road_events (feed_key, source_id, publication_id, version, payload, geom, closed_at)
       values ('f', 's', $1, 1, '{}'::jsonb, ${geom}, ${closed ? "now()" : "null"})`, [pub]);
@@ -183,19 +207,25 @@ describe.skipIf(url === undefined)("0338 the Land of a road event, stored at wri
     expect(await q("select pg_get_indexdef(indexrelid) def, indisvalid valid from pg_index where indexrelid = 'public.charging_points_contract_count'::regclass")).toEqual([{ def: CHARGING_DEF, valid: true }]);
     await t.pool.query(`insert into charging_sites (source_feed, site_id, geom)
       select 'f' || (g % 3), 's' || g, st_setsrid(st_makepoint(9 + (g % 100) / 100.0, 49), 4326)::geography from generate_series(1, 30000) g`);
-    await t.pool.query(`insert into charging_points (source_feed, point_key, evse_id, site_id, geom)
-      select 'f' || (g / 3 % 3), 'p' || g, case when g % 5 > 0 then 'e' || g end, 's' || (g / 3), st_setsrid(st_makepoint(9, 49), 4326)::geography from generate_series(3, 90000) g`);
+    const xid = (
+      await t.pool.query<{ x: string }>(`with i as (insert into charging_points (source_feed, point_key, evse_id, site_id, geom)
+      select 'f' || (g / 3 % 3), 'p' || g, case when g % 5 > 0 then 'e' || g end, 's' || (g / 3), st_setsrid(st_makepoint(9, 49), 4326)::geography from generate_series(3, 90000) g
+      returning 1) select xid(pg_current_xact_id())::text x from i limit 1`)
+    ).rows[0]!.x;
+    await noSnapshotMisses(xid);
     // vacuum cannot run in a transaction: the rows go at the end of the test
     await t.pool.query("vacuum analyze charging_points");
     await t.pool.query("vacuum analyze charging_sites");
+    expect(await q("select relpages > 0 and relallvisible = relpages all_visible from pg_class where oid = 'public.charging_points'::regclass")).toEqual([{ all_visible: true }]);
     const c = await t.pool.connect();
     try {
       await c.query(`prepare t_energy(text[]) as ${ENERGY}`);
       for (const mode of ["force_custom_plan", "force_generic_plan"]) {
         await c.query(`set plan_cache_mode = ${mode}`);
         const plan = (await c.query<{ "QUERY PLAN": string }>("explain (analyze, costs off, timing off, summary off) execute t_energy('{f0,f1,f2}')")).rows.map((x) => x["QUERY PLAN"]).join("\n");
-        expect(plan, mode).toMatch(/Index Only Scan using charging_points_contract_count on charging_points p[^\n]*\n(\s*(Index Cond|Filter):[^\n]*\n)*\s*Heap Fetches: 0\n/);
-        expect(plan, mode).not.toMatch(/Seq Scan on charging_points/);
+        // the whole plan in the message: vitest cuts the received string in its headline (#149)
+        expect(plan, `${mode}, the whole plan:\n${plan}`).toMatch(/Index Only Scan using charging_points_contract_count on charging_points p[^\n]*\n(\s*(Index Cond|Filter):[^\n]*\n)*\s*Heap Fetches: 0\n/);
+        expect(plan, `${mode}, the whole plan:\n${plan}`).not.toMatch(/Seq Scan on charging_points/);
       }
       expect((await c.query("execute t_energy('{f0,f1,f2}')")).rows.length).toBe(3);
     } finally {
