@@ -60,8 +60,9 @@
 -- and LOCK applies it to each of the two relations in turn, so queued behind
 -- a running refresh or read the file waits at most 3 s in all, during which
 -- new readers of the table it waits on queue behind it. Past that it fails
--- with 55P03, holding nothing, and migrate retries it (DB_MIGRATE_LOCK_ATTEMPTS
--- attempts, DB_MIGRATE_LOCK_PAUSE_S apart).
+-- with 55P03, holding nothing. migrate retries it in serve mode, or wherever
+-- DB_MIGRATE_LOCK_ATTEMPTS is set above 1 (DB_MIGRATE_LOCK_PAUSE_S apart); a
+-- cli migrate makes one attempt by default and is simply run again.
 -- The GRANT on place_slugs takes no lock that blocks its readers.
 --
 -- Re-applied, its ledger row deleted, it is a no-op: grants are idempotent,
