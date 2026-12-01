@@ -11,6 +11,24 @@ own format (a version heading linking the comparison, entries linking their
 commits) under the Keep a Changelog section names; a released section is not
 edited by hand.
 
+## [0.10.0](https://github.com/mavrovde/viafrei-database/compare/v0.9.4...v0.10.0) (2026-12-01)
+
+
+### Added
+
+* migration 0369, api_reader reads the statement statistics of its own statements ([#146](https://github.com/mavrovde/viafrei-database/issues/146)) ([68f3c59](https://github.com/mavrovde/viafrei-database/commit/68f3c59e47a65081a545749705b7a61c309e2683))
+* migration 0370, api_reader reads the place slugs and only the charging rows of the page lists ([#148](https://github.com/mavrovde/viafrei-database/issues/148)) ([34df214](https://github.com/mavrovde/viafrei-database/commit/34df214c9ec484187c500a96669d2415f5e6b27e))
+
+
+### Fixed
+
+* **coverage-schema:** the service's sessions end before the forced drop of the scratch database ([#142](https://github.com/mavrovde/viafrei-database/issues/142)) ([500f2c6](https://github.com/mavrovde/viafrei-database/commit/500f2c65389043f065b56b72881f3405f2ca56e9))
+
+
+### Dependencies
+
+* CodeQL together, Node 26.13.1, OpenSSL 3.5.10 in the runtime image ([#145](https://github.com/mavrovde/viafrei-database/issues/145)) ([99e9cd7](https://github.com/mavrovde/viafrei-database/commit/99e9cd7ef265c9a42dfd9062fb57a09c9a15b4fd))
+
 ## [0.9.4](https://github.com/mavrovde/viafrei-database/compare/v0.9.3...v0.9.4) (2026-11-30)
 
 
