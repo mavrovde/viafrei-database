@@ -86,7 +86,7 @@ describe("the policy table", () => {
     const want = expectedPolicies().map(policyLine);
     expect(held.filter((k) => !want.includes(k))).toEqual([]);
     expect(want.filter((k) => !held.includes(k))).toEqual([]);
-    expect(want.length).toBe(86);
+    expect(want.length).toBe(92);
   });
 
   it("every domains table with policies has a read, an own insert naming its domain, and at most an own update", () => {

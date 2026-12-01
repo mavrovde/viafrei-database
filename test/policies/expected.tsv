@@ -86,3 +86,9 @@ domains.weather_warnings_en	weather_warnings_en_read	SELECT	public	PERMISSIVE	tr
 domains.webcams	webcams_own_insert	INSERT	viafrei_ingestor	PERMISSIVE	-	((source_id = current_setting('viafrei.source_id'::text, true)) AND (EXISTS ( SELECT 1 FROM ingestor.sources s WHERE ((s.id = webcams.source_id) AND (s.domain = 'webcams'::text)))))
 domains.webcams	webcams_own_update	UPDATE	viafrei_ingestor	PERMISSIVE	(source_id = current_setting('viafrei.source_id'::text, true))	(source_id = current_setting('viafrei.source_id'::text, true))
 domains.webcams	webcams_read	SELECT	public	PERMISSIVE	true	-
+public.energy_page_key_heads	energy_page_key_heads_api_charging_only	ALL	api_reader	RESTRICTIVE	(kind = 'charging'::text)	-
+public.energy_page_key_heads	energy_page_key_heads_api_read	SELECT	api_reader	PERMISSIVE	true	-
+public.energy_page_key_heads	energy_page_key_heads_digest_read	SELECT	viafrei_digest	PERMISSIVE	true	-
+public.energy_page_keys	energy_page_keys_api_charging_only	ALL	api_reader	RESTRICTIVE	(kind = 'charging'::text)	-
+public.energy_page_keys	energy_page_keys_api_read	SELECT	api_reader	PERMISSIVE	true	-
+public.energy_page_keys	energy_page_keys_digest_read	SELECT	viafrei_digest	PERMISSIVE	true	-

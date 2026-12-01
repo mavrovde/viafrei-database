@@ -4169,3 +4169,21 @@ grant	api_reader@public.charging_point_status_newest_delta	test/roles-grants.db.
 grant	viafrei_mcp@public.charging_point_status_newest_delta	test/charging-status-newest-delta-0367.db.test.ts > api_reader and viafrei_mcp read the table and run held_since; viafrei_digest neither; the table has fillfactor 80
 grant	viafrei_mcp@public.charging_point_status_newest_delta	test/roles-grants.db.test.ts > viafrei_mcp: every privilege it holds is a row, every row is held
 grant	viafrei_mcp@public.charging_point_status_newest_delta	test/roles-grants.db.test.ts > viafrei_mcp: every relation, column, schema and function of ours
+grant	api_reader@public.place_slugs	test/api-reader-place-slugs-charging-keys-0370.db.test.ts > api_reader reads place_slugs, as itself
+grant	api_reader@public.place_slugs	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
+grant	api_reader@public.energy_page_key_heads	test/api-reader-place-slugs-charging-keys-0370.db.test.ts > api_reader reads every charging row and head and no fuel row, by kind, by count, by key; it writes none
+grant	api_reader@public.energy_page_key_heads	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
+policy	public.energy_page_key_heads.energy_page_key_heads_api_charging_only	test/api-reader-place-slugs-charging-keys-0370.db.test.ts > api_reader reads every charging row and head and no fuel row, by kind, by count, by key; it writes none
+policy	public.energy_page_key_heads.energy_page_key_heads_api_charging_only	test/policies.db.test.ts > every policy of ours is a row of the table, and every row a policy the database holds
+policy	public.energy_page_key_heads.energy_page_key_heads_api_read	test/api-reader-place-slugs-charging-keys-0370.db.test.ts > api_reader reads every charging row and head and no fuel row, by kind, by count, by key; it writes none
+policy	public.energy_page_key_heads.energy_page_key_heads_api_read	test/policies.db.test.ts > every policy of ours is a row of the table, and every row a policy the database holds
+policy	public.energy_page_key_heads.energy_page_key_heads_digest_read	test/api-reader-place-slugs-charging-keys-0370.db.test.ts > viafrei_digest reads both kinds and both heads, and its statements plan exactly as the owner's
+policy	public.energy_page_key_heads.energy_page_key_heads_digest_read	test/policies.db.test.ts > every policy of ours is a row of the table, and every row a policy the database holds
+grant	api_reader@public.energy_page_keys	test/api-reader-place-slugs-charging-keys-0370.db.test.ts > api_reader reads every charging row and head and no fuel row, by kind, by count, by key; it writes none
+grant	api_reader@public.energy_page_keys	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
+policy	public.energy_page_keys.energy_page_keys_api_charging_only	test/api-reader-place-slugs-charging-keys-0370.db.test.ts > api_reader reads every charging row and head and no fuel row, by kind, by count, by key; it writes none
+policy	public.energy_page_keys.energy_page_keys_api_charging_only	test/policies.db.test.ts > every policy of ours is a row of the table, and every row a policy the database holds
+policy	public.energy_page_keys.energy_page_keys_api_read	test/api-reader-place-slugs-charging-keys-0370.db.test.ts > api_reader reads every charging row and head and no fuel row, by kind, by count, by key; it writes none
+policy	public.energy_page_keys.energy_page_keys_api_read	test/policies.db.test.ts > every policy of ours is a row of the table, and every row a policy the database holds
+policy	public.energy_page_keys.energy_page_keys_digest_read	test/api-reader-place-slugs-charging-keys-0370.db.test.ts > viafrei_digest reads both kinds and both heads, and its statements plan exactly as the owner's
+policy	public.energy_page_keys.energy_page_keys_digest_read	test/policies.db.test.ts > every policy of ours is a row of the table, and every row a policy the database holds
