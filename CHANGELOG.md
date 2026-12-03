@@ -11,6 +11,18 @@ own format (a version heading linking the comparison, entries linking their
 commits) under the Keep a Changelog section names; a released section is not
 edited by hand.
 
+## [0.10.1](https://github.com/mavrovde/viafrei-database/compare/v0.10.0...v0.10.1) (2026-12-03)
+
+
+### Fixed
+
+* **ci:** main is green again: the image pins busybox 1.37.0-r32 (CVE-2026-140044), and the 0358 backfill test plants rows on a day of its own ([#154](https://github.com/mavrovde/viafrei-database/issues/154)) ([f164797](https://github.com/mavrovde/viafrei-database/commit/f164797f2eebfc5046a767260eb7cb4cce163124))
+
+
+### Dependencies
+
+* Bump cross-spawn from 7.0.6 to 7.1.2 ([#147](https://github.com/mavrovde/viafrei-database/issues/147)) ([25188f8](https://github.com/mavrovde/viafrei-database/commit/25188f863da3684bba22c3fe47bfd1beeda62dd6))
+
 ## [0.10.0](https://github.com/mavrovde/viafrei-database/compare/v0.9.4...v0.10.0) (2026-12-01)
 
 
