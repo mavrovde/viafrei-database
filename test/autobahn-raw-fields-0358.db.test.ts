@@ -55,35 +55,37 @@ describe.skipIf(url === undefined)("0358 autobahn raw fields", () => {
 
   it("the backfill fills its window from the resolved payload, leaves filled rows alone, counts what it touched, and counts down to 0", async () => {
     await t.planted(async (c) => {
-      const p = { isBlocked: "true", averageSpeed: "30", startTimestamp: "2026-11-28T06:00:00+01:00" };
+      // a fixed day of its own, its partition made here: a day the retention window holds today is gone tomorrow
+      await c.query("create table public.autobahn_events_20310305 partition of public.autobahn_events for values from ('2031-03-05') to ('2031-03-06')");
+      const p = { isBlocked: "true", averageSpeed: "30", startTimestamp: "2031-03-05T06:00:00+01:00" };
       await c.query(
         `insert into autobahn_events (observed_at, road, kind, ext_id, title, source, raw, raw_hash) values
-           ('2026-11-28 10:00Z', 'A1', 'roadworks', 'bf-1', 'A1 | X', 'autobahn', $1::jsonb, '\\x01'::bytea),
+           ('2031-03-05 10:00Z', 'A1', 'roadworks', 'bf-1', 'A1 | X', 'autobahn', $1::jsonb, '\\x01'::bytea),
            -- the next tick of the same item, its payload deduplicated against the first (raw NULL, same hash)
-           ('2026-11-28 10:03Z', 'A1', 'roadworks', 'bf-1', 'A1 | X', 'autobahn', null, '\\x01'::bytea),
+           ('2031-03-05 10:03Z', 'A1', 'roadworks', 'bf-1', 'A1 | X', 'autobahn', null, '\\x01'::bytea),
            -- outside the window
-           ('2026-11-28 12:00Z', 'A1', 'roadworks', 'bf-2', 'A1 | Y', 'autobahn', '{"isBlocked":"false"}'::jsonb, '\\x02'::bytea),
+           ('2031-03-05 12:00Z', 'A1', 'roadworks', 'bf-2', 'A1 | Y', 'autobahn', '{"isBlocked":"false"}'::jsonb, '\\x02'::bytea),
            -- inside, already filled by a writer: not touched
-           ('2026-11-28 10:30Z', 'A1', 'roadworks', 'bf-3', 'A1 | Z', 'autobahn', '{"isBlocked":"true"}'::jsonb, '\\x03'::bytea),
+           ('2031-03-05 10:30Z', 'A1', 'roadworks', 'bf-3', 'A1 | Z', 'autobahn', '{"isBlocked":"true"}'::jsonb, '\\x03'::bytea),
            -- inside, no isBlocked but an averageSpeed: written once, is_blocked stays NULL
-           ('2026-11-28 10:40Z', 'A1', 'roadworks', 'bf-4', 'A1 | V', 'autobahn', '{"averageSpeed":"50"}'::jsonb, '\\x04'::bytea),
+           ('2031-03-05 10:40Z', 'A1', 'roadworks', 'bf-4', 'A1 | V', 'autobahn', '{"averageSpeed":"50"}'::jsonb, '\\x04'::bytea),
            -- inside, none of the three: nothing to write, never touched
-           ('2026-11-28 10:50Z', 'A1', 'roadworks', 'bf-5', 'A1 | W', 'autobahn', '{}'::jsonb, '\\x05'::bytea)`,
+           ('2031-03-05 10:50Z', 'A1', 'roadworks', 'bf-5', 'A1 | W', 'autobahn', '{}'::jsonb, '\\x05'::bytea)`,
         [JSON.stringify(p)],
       );
       await c.query("update autobahn_events set is_blocked = false, average_speed = 'w', start_ts = 'w' where ext_id = 'bf-3'");
-      expect(await one(c, "select autobahn_events_raw_fields_backfill('2026-11-28 10:00Z', '2026-11-28 11:00Z') as n")).toEqual({ n: 3 });
+      expect(await one(c, "select autobahn_events_raw_fields_backfill('2031-03-05 10:00Z', '2031-03-05 11:00Z') as n")).toEqual({ n: 3 });
       expect(
         await rows(c, "select ext_id, observed_at, is_blocked, average_speed, start_ts from autobahn_events where ext_id like 'bf-%' order by observed_at"),
       ).toEqual([
-        { ext_id: "bf-1", observed_at: new Date("2026-11-28T10:00:00Z"), is_blocked: true, average_speed: "30", start_ts: "2026-11-28T06:00:00+01:00" },
-        { ext_id: "bf-1", observed_at: new Date("2026-11-28T10:03:00Z"), is_blocked: true, average_speed: "30", start_ts: "2026-11-28T06:00:00+01:00" },
-        { ext_id: "bf-3", observed_at: new Date("2026-11-28T10:30:00Z"), is_blocked: false, average_speed: "w", start_ts: "w" },
-        { ext_id: "bf-4", observed_at: new Date("2026-11-28T10:40:00Z"), is_blocked: null, average_speed: "50", start_ts: null },
-        { ext_id: "bf-5", observed_at: new Date("2026-11-28T10:50:00Z"), is_blocked: null, average_speed: null, start_ts: null },
-        { ext_id: "bf-2", observed_at: new Date("2026-11-28T12:00:00Z"), is_blocked: null, average_speed: null, start_ts: null },
+        { ext_id: "bf-1", observed_at: new Date("2031-03-05T10:00:00Z"), is_blocked: true, average_speed: "30", start_ts: "2031-03-05T06:00:00+01:00" },
+        { ext_id: "bf-1", observed_at: new Date("2031-03-05T10:03:00Z"), is_blocked: true, average_speed: "30", start_ts: "2031-03-05T06:00:00+01:00" },
+        { ext_id: "bf-3", observed_at: new Date("2031-03-05T10:30:00Z"), is_blocked: false, average_speed: "w", start_ts: "w" },
+        { ext_id: "bf-4", observed_at: new Date("2031-03-05T10:40:00Z"), is_blocked: null, average_speed: "50", start_ts: null },
+        { ext_id: "bf-5", observed_at: new Date("2031-03-05T10:50:00Z"), is_blocked: null, average_speed: null, start_ts: null },
+        { ext_id: "bf-2", observed_at: new Date("2031-03-05T12:00:00Z"), is_blocked: null, average_speed: null, start_ts: null },
       ]);
-      expect(await one(c, "select autobahn_events_raw_fields_backfill('2026-11-28 10:00Z', '2026-11-28 11:00Z') as n")).toEqual({ n: 0 });
+      expect(await one(c, "select autobahn_events_raw_fields_backfill('2031-03-05 10:00Z', '2031-03-05 11:00Z') as n")).toEqual({ n: 0 });
     });
   });
 
