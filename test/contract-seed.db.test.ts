@@ -266,6 +266,14 @@ describe("test-fixtures seed: a zone entry carries the curated list's texts (037
     });
   });
 
+  it("a covered entry with no plaque says there is no zone, and claims none", async () => {
+    expect(await seeded("('seedfeld', 'Seedfeld', '{seedfeld}', '{09999004}', null, true, null, '2026-10-22')", "seedfeld")).toEqual({
+      zone_de: "Seedfeld hat keine Umweltzone und verlangt keine Plakette.",
+      zone_en: "Seedfeld has no low-emission zone and requires no plaque.",
+      excluded_de: null, excluded_en: null, to_verify_de: null, to_verify_en: null,
+    });
+  });
+
   it("a covered zone in force points to the signs, with no closed-licence sentence", async () => {
     expect(await seeded("('seedtal', 'Seedtal', '{seedtal}', '{09999003}', 'green', true, null, '2026-10-22')", "seedtal")).toEqual({
       zone_de: "Umweltzone laut Umweltbundesamt; welche Straßen dazugehören, zeigt die Beschilderung (Zeichen 270.1).",
