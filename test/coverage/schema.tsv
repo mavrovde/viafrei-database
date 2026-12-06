@@ -3740,6 +3740,7 @@ view	contract.low_emission_zone_entry	test/api-schemas.db.test.ts > on a databas
 view	contract.low_emission_zone_entry	test/contract-seed.db.test.ts > contract.%s reads back each seeded row as given, source_ref unchanged
 view	contract.low_emission_zone_entry	test/contract-reads.db.test.ts > low_emission_zone_entry: the curated list as the platform's, a zone in force with its plaque, a lifted one with its day and no plaque, a closed-licence one not covered
 fixture	vf_test.seed_low_emission_zone_entry	test/contract-seed.db.test.ts > contract.%s reads back each seeded row as given, source_ref unchanged
+fixture	vf_test.seed_low_emission_zone_entry	test/contract-seed.db.test.ts > an uncovered entry says the zone exists and, only there, why its data is not published
 check	domains.train_board_departures.train_board_departures_attribution	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
 check	domains.train_board_departures.train_board_departures_category_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
 check	domains.train_board_departures.train_board_departures_changed_platform_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name

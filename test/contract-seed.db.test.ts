@@ -230,3 +230,47 @@ describe("test-fixtures seed: names are folded as the platform's ingest folds th
     expect(r.rows[0]?.n).toBe("0");
   });
 });
+
+describe("test-fixtures seed: a zone entry carries the curated list's texts (0372)", () => {
+  type Texts = { zone_de: string; zone_en: string; excluded_de: string | null; excluded_en: string | null; to_verify_de: string | null; to_verify_en: string | null };
+  const TEXTS = "select zone_de, zone_en, excluded_de, excluded_en, to_verify_de, to_verify_en from public.lez_list_entries where entry_key = $1";
+
+  /** Seeds one more entry through the contract view, reads its texts, and rolls back. */
+  async function seeded(values: string, key: string): Promise<Texts | undefined> {
+    const c = await db.pool.connect();
+    try {
+      await c.query("begin");
+      await c.query(`insert into contract.low_emission_zone_entry (entry_key, name, aliases, place_codes, plaque, covered, lifted_on, reviewed_on) values ${values}`);
+      return (await c.query<Texts>(TEXTS, [key])).rows[0];
+    } finally {
+      await c.query("rollback");
+      c.release();
+    }
+  }
+
+  it("the sample's lifted entry says when it was lifted, with no closed-licence sentence and no doubt", async () => {
+    expect((await db.pool.query<Texts>(TEXTS, ["seedburg"])).rows).toEqual([{
+      zone_de: "Die Umweltzone wurde am 22.02.2024 aufgehoben (Umweltbundesamt); eine Plakette ist dort nicht mehr nötig — maßgeblich bleibt die Beschilderung vor Ort.",
+      zone_en: "The low-emission zone was lifted on 22.02.2024 (Umweltbundesamt); no plaque is needed there any more — the signs on the spot still decide.",
+      excluded_de: null, excluded_en: null, to_verify_de: null, to_verify_en: null,
+    }]);
+  });
+
+  it("an uncovered entry says the zone exists and, only there, why its data is not published", async () => {
+    expect(await seeded("('seedheim', 'Seedheim', '{seedheim}', '{09999002}', null, false, null, '2026-10-22')", "seedheim")).toEqual({
+      zone_de: "Seedheim hat eine Umweltzone — welche Straßen dazugehören, steht hier aber nicht.",
+      zone_en: "Seedheim does have a low-emission zone — but which streets belong to it is not stated here.",
+      excluded_de: "Die Zonendaten für Seedheim stehen unter einer geschlossenen Lizenz, die uns die Weitergabe verbietet. Das heißt ausdrücklich nicht, dass es keine Zone gibt.",
+      excluded_en: "The zone data for Seedheim is under a closed licence that forbids us to pass it on. This expressly does not mean there is no zone.",
+      to_verify_de: null, to_verify_en: null,
+    });
+  });
+
+  it("a covered zone in force points to the signs, with no closed-licence sentence", async () => {
+    expect(await seeded("('seedtal', 'Seedtal', '{seedtal}', '{09999003}', 'green', true, null, '2026-10-22')", "seedtal")).toEqual({
+      zone_de: "Umweltzone laut Umweltbundesamt; welche Straßen dazugehören, zeigt die Beschilderung (Zeichen 270.1).",
+      zone_en: "Low-emission zone per the Umweltbundesamt; which streets belong to it is shown by the signs (sign 270.1).",
+      excluded_de: null, excluded_en: null, to_verify_de: null, to_verify_en: null,
+    });
+  });
+});
