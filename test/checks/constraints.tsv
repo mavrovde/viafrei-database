@@ -514,10 +514,13 @@ public.lez_feed_places	lez_feed_places_place_code_check	CHECK ((place_code ~ '^[
 public.lez_feed_places	lez_feed_places_scope_check	CHECK ((scope = ANY (ARRAY['city'::text, 'national'::text])))	{"scope":""}
 public.lez_list_entries	lez_list_entries_check	CHECK (((lifted_on IS NULL) OR (plaque IS NULL)))	{"lifted_on":"2024-02-22","plaque":"green"}
 public.lez_list_entries	lez_list_entries_entry_key_check	CHECK ((entry_key ~ '^[a-z]+$'::text))	{"entry_key":""}
+public.lez_list_entries	lez_list_entries_excluded_pair_check	CHECK (((excluded_de IS NULL) = (excluded_en IS NULL)))	{"excluded_de":"x","excluded_en":null}
 public.lez_list_entries	lez_list_entries_name_check	CHECK ((name <> ''::text))	{"name":""}
 public.lez_list_entries	lez_list_entries_place_codes_check	CHECK ((cardinality(place_codes) > 0))	{"place_codes":"{}"}
 public.lez_list_entries	lez_list_entries_plaque_check	CHECK ((plaque = 'green'::text))	{"plaque":""}
 public.lez_list_entries	lez_list_entries_source_url_check	CHECK ((source_url ~ '^https://'::text))	{"source_url":""}
+public.lez_list_entries	lez_list_entries_to_verify_pair_check	CHECK (((to_verify_de IS NULL) = (to_verify_en IS NULL)))	{"to_verify_de":"x","to_verify_en":null}
+public.lez_list_entries	lez_list_entries_zone_pair_check	CHECK (((zone_de IS NULL) = (zone_en IS NULL)))	{"zone_de":"x","zone_en":null}
 public.lez_zone_overlaps	lez_zone_overlaps_two_feeds	CHECK ((source_feed <> other_feed))	{"source_feed":"a","other_feed":"a"}
 public.lez_zones	lez_zones_area_is_area	CHECK (((role = 'exempt_road'::text) OR (public.geometrytype(geom) = ANY (ARRAY['POLYGON'::text, 'MULTIPOLYGON'::text]))))	{"role":"zone","geom":"SRID=4326;POINT(0 0)"}
 public.lez_zones	lez_zones_role_known	CHECK ((role = ANY (ARRAY['zone'::text, 'exempt_road'::text, 'transfer'::text])))	{"role":""}

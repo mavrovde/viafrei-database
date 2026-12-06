@@ -1,0 +1,533 @@
+[
+  {
+    "entry_key": "berlin",
+    "zone_de": "Umweltzone im Bereich innerhalb des S-Bahn-Rings; der Ring selbst gehört nicht dazu.",
+    "zone_en": "Zone covering the area inside the S-Bahn ring; the ring road itself is outside it.",
+    "excluded_de": null,
+    "excluded_en": null,
+    "to_verify_de": null,
+    "to_verify_en": null
+  },
+  {
+    "entry_key": "muenchen",
+    "zone_de": "Umweltzone innerhalb des Mittleren Rings; der Mittlere Ring selbst ist frei befahrbar.",
+    "zone_en": "Zone inside the Mittlerer Ring; the ring road itself may be used freely.",
+    "excluded_de": null,
+    "excluded_en": null,
+    "to_verify_de": "ob zusätzlich ein Diesel-Fahrverbot gilt und für welche Euro-Normen",
+    "to_verify_en": "whether an additional diesel ban applies and to which Euro classes"
+  },
+  {
+    "entry_key": "stuttgart",
+    "zone_de": "Umweltzone über das gesamte Stadtgebiet — sie beginnt an der Stadtgrenze, nicht erst in der Innenstadt.",
+    "zone_en": "Zone covering the entire city area — it starts at the city boundary, not at the centre.",
+    "excluded_de": null,
+    "excluded_en": null,
+    "to_verify_de": "der aktuelle Stand der zusätzlichen Diesel-Beschränkungen in Stuttgart, die sich mehrfach geändert haben",
+    "to_verify_en": "the current state of Stuttgart's additional diesel restrictions, which have changed repeatedly"
+  },
+  {
+    "entry_key": "koeln",
+    "zone_de": "Umweltzone über weite Teile des Stadtgebiets innerhalb des Autobahnrings.",
+    "zone_en": "Zone covering much of the city inside the motorway ring.",
+    "excluded_de": null,
+    "excluded_en": null,
+    "to_verify_de": null,
+    "to_verify_en": null
+  },
+  {
+    "entry_key": "frankfurtammain",
+    "zone_de": "Umweltzone über das gesamte Stadtgebiet innerhalb der Autobahnen.",
+    "zone_en": "Zone covering the whole city area inside the motorways.",
+    "excluded_de": null,
+    "excluded_en": null,
+    "to_verify_de": null,
+    "to_verify_en": null
+  },
+  {
+    "entry_key": "leipzig",
+    "zone_de": "Umweltzone über das Stadtgebiet innerhalb des Mittleren Rings.",
+    "zone_en": "Zone covering the city area inside the middle ring.",
+    "excluded_de": null,
+    "excluded_en": null,
+    "to_verify_de": null,
+    "to_verify_en": null
+  },
+  {
+    "entry_key": "ruhrgebiet",
+    "zone_de": "Zusammenhängende Umweltzone Ruhrgebiet über Teile von Bochum, Bottrop, Castrop-Rauxel, Dortmund, Duisburg, Essen, Gelsenkirchen, Gladbeck, Herne, Herten, Mülheim, Oberhausen und Recklinghausen — die Grenzen verlaufen nicht entlang der Stadtgrenzen.",
+    "zone_en": "One continuous Ruhr low-emission zone across parts of Bochum, Bottrop, Castrop-Rauxel, Dortmund, Duisburg, Essen, Gelsenkirchen, Gladbeck, Herne, Herten, Mülheim, Oberhausen and Recklinghausen — its boundaries do not follow the city limits.",
+    "excluded_de": null,
+    "excluded_en": null,
+    "to_verify_de": null,
+    "to_verify_en": null
+  },
+  {
+    "entry_key": "augsburg",
+    "zone_de": "Umweltzone über das innere Stadtgebiet.",
+    "zone_en": "Zone covering the inner city area.",
+    "excluded_de": null,
+    "excluded_en": null,
+    "to_verify_de": null,
+    "to_verify_en": null
+  },
+  {
+    "entry_key": "regensburg",
+    "zone_de": "Umweltzone über das innere Stadtgebiet.",
+    "zone_en": "Zone covering the inner city area.",
+    "excluded_de": null,
+    "excluded_en": null,
+    "to_verify_de": null,
+    "to_verify_en": null
+  },
+  {
+    "entry_key": "bremen",
+    "zone_de": "Umweltzone über das innere Stadtgebiet.",
+    "zone_en": "Zone covering the inner city area.",
+    "excluded_de": null,
+    "excluded_en": null,
+    "to_verify_de": null,
+    "to_verify_en": null
+  },
+  {
+    "entry_key": "ludwigsburgundumgebung",
+    "zone_de": "Umweltzone laut Umweltbundesamt, nur mit grüner Plakette seit 01.01.2013; welche Straßen dazugehören, zeigt die Beschilderung (Zeichen 270.1).",
+    "zone_en": "Low-emission zone per the Umweltbundesamt, green plaque only since 01.01.2013; which streets belong to it is shown by the signs (sign 270.1).",
+    "excluded_de": null,
+    "excluded_en": null,
+    "to_verify_de": null,
+    "to_verify_en": null
+  },
+  {
+    "entry_key": "pforzheim",
+    "zone_de": "Umweltzone laut Umweltbundesamt, nur mit grüner Plakette seit 01.01.2013; welche Straßen dazugehören, zeigt die Beschilderung (Zeichen 270.1).",
+    "zone_en": "Low-emission zone per the Umweltbundesamt, green plaque only since 01.01.2013; which streets belong to it is shown by the signs (sign 270.1).",
+    "excluded_de": null,
+    "excluded_en": null,
+    "to_verify_de": null,
+    "to_verify_en": null
+  },
+  {
+    "entry_key": "darmstadt",
+    "zone_de": "Umweltzone laut Umweltbundesamt, nur mit grüner Plakette seit 01.11.2015; welche Straßen dazugehören, zeigt die Beschilderung (Zeichen 270.1).",
+    "zone_en": "Low-emission zone per the Umweltbundesamt, green plaque only since 01.11.2015; which streets belong to it is shown by the signs (sign 270.1).",
+    "excluded_de": null,
+    "excluded_en": null,
+    "to_verify_de": null,
+    "to_verify_en": null
+  },
+  {
+    "entry_key": "limburganderlahn",
+    "zone_de": "Umweltzone laut Umweltbundesamt, nur mit grüner Plakette seit 31.01.2018; welche Straßen dazugehören, zeigt die Beschilderung (Zeichen 270.1).",
+    "zone_en": "Low-emission zone per the Umweltbundesamt, green plaque only since 31.01.2018; which streets belong to it is shown by the signs (sign 270.1).",
+    "excluded_de": null,
+    "excluded_en": null,
+    "to_verify_de": null,
+    "to_verify_en": null
+  },
+  {
+    "entry_key": "marburg",
+    "zone_de": "Umweltzone laut Umweltbundesamt, nur mit grüner Plakette seit 01.04.2016; welche Straßen dazugehören, zeigt die Beschilderung (Zeichen 270.1).",
+    "zone_en": "Low-emission zone per the Umweltbundesamt, green plaque only since 01.04.2016; which streets belong to it is shown by the signs (sign 270.1).",
+    "excluded_de": null,
+    "excluded_en": null,
+    "to_verify_de": null,
+    "to_verify_en": null
+  },
+  {
+    "entry_key": "offenbachammain",
+    "zone_de": "Umweltzone laut Umweltbundesamt, nur mit grüner Plakette seit 01.01.2015; welche Straßen dazugehören, zeigt die Beschilderung (Zeichen 270.1).",
+    "zone_en": "Low-emission zone per the Umweltbundesamt, green plaque only since 01.01.2015; which streets belong to it is shown by the signs (sign 270.1).",
+    "excluded_de": null,
+    "excluded_en": null,
+    "to_verify_de": null,
+    "to_verify_en": null
+  },
+  {
+    "entry_key": "wiesbaden",
+    "zone_de": "Umweltzone laut Umweltbundesamt, nur mit grüner Plakette seit 01.02.2013; welche Straßen dazugehören, zeigt die Beschilderung (Zeichen 270.1).",
+    "zone_en": "Low-emission zone per the Umweltbundesamt, green plaque only since 01.02.2013; which streets belong to it is shown by the signs (sign 270.1).",
+    "excluded_de": null,
+    "excluded_en": null,
+    "to_verify_de": null,
+    "to_verify_en": null
+  },
+  {
+    "entry_key": "osnabrueck",
+    "zone_de": "Umweltzone laut Umweltbundesamt, nur mit grüner Plakette seit 03.01.2012; welche Straßen dazugehören, zeigt die Beschilderung (Zeichen 270.1).",
+    "zone_en": "Low-emission zone per the Umweltbundesamt, green plaque only since 03.01.2012; which streets belong to it is shown by the signs (sign 270.1).",
+    "excluded_de": null,
+    "excluded_en": null,
+    "to_verify_de": null,
+    "to_verify_en": null
+  },
+  {
+    "entry_key": "aachen",
+    "zone_de": "Umweltzone laut Umweltbundesamt, nur mit grüner Plakette seit 01.02.2016; welche Straßen dazugehören, zeigt die Beschilderung (Zeichen 270.1).",
+    "zone_en": "Low-emission zone per the Umweltbundesamt, green plaque only since 01.02.2016; which streets belong to it is shown by the signs (sign 270.1).",
+    "excluded_de": null,
+    "excluded_en": null,
+    "to_verify_de": null,
+    "to_verify_en": null
+  },
+  {
+    "entry_key": "bonn",
+    "zone_de": "Umweltzone laut Umweltbundesamt, nur mit grüner Plakette seit 01.07.2014; welche Straßen dazugehören, zeigt die Beschilderung (Zeichen 270.1).",
+    "zone_en": "Low-emission zone per the Umweltbundesamt, green plaque only since 01.07.2014; which streets belong to it is shown by the signs (sign 270.1).",
+    "excluded_de": null,
+    "excluded_en": null,
+    "to_verify_de": null,
+    "to_verify_en": null
+  },
+  {
+    "entry_key": "dinslaken",
+    "zone_de": "Umweltzone laut Umweltbundesamt, nur mit grüner Plakette seit 01.10.2012; welche Straßen dazugehören, zeigt die Beschilderung (Zeichen 270.1).",
+    "zone_en": "Low-emission zone per the Umweltbundesamt, green plaque only since 01.10.2012; which streets belong to it is shown by the signs (sign 270.1).",
+    "excluded_de": null,
+    "excluded_en": null,
+    "to_verify_de": null,
+    "to_verify_en": null
+  },
+  {
+    "entry_key": "eschweiler",
+    "zone_de": "Umweltzone laut Umweltbundesamt, nur mit grüner Plakette seit 01.06.2016; welche Straßen dazugehören, zeigt die Beschilderung (Zeichen 270.1).",
+    "zone_en": "Low-emission zone per the Umweltbundesamt, green plaque only since 01.06.2016; which streets belong to it is shown by the signs (sign 270.1).",
+    "excluded_de": null,
+    "excluded_en": null,
+    "to_verify_de": null,
+    "to_verify_en": null
+  },
+  {
+    "entry_key": "hagen",
+    "zone_de": "Umweltzone laut Umweltbundesamt, nur mit grüner Plakette seit 01.07.2014; welche Straßen dazugehören, zeigt die Beschilderung (Zeichen 270.1).",
+    "zone_en": "Low-emission zone per the Umweltbundesamt, green plaque only since 01.07.2014; which streets belong to it is shown by the signs (sign 270.1).",
+    "excluded_de": null,
+    "excluded_en": null,
+    "to_verify_de": null,
+    "to_verify_en": null
+  },
+  {
+    "entry_key": "krefeld",
+    "zone_de": "Umweltzone laut Umweltbundesamt, nur mit grüner Plakette seit 01.07.2012; welche Straßen dazugehören, zeigt die Beschilderung (Zeichen 270.1).",
+    "zone_en": "Low-emission zone per the Umweltbundesamt, green plaque only since 01.07.2012; which streets belong to it is shown by the signs (sign 270.1).",
+    "excluded_de": null,
+    "excluded_en": null,
+    "to_verify_de": null,
+    "to_verify_en": null
+  },
+  {
+    "entry_key": "langenfeldrheinland",
+    "zone_de": "Umweltzone laut Umweltbundesamt, nur mit grüner Plakette seit 01.07.2014; welche Straßen dazugehören, zeigt die Beschilderung (Zeichen 270.1).",
+    "zone_en": "Low-emission zone per the Umweltbundesamt, green plaque only since 01.07.2014; which streets belong to it is shown by the signs (sign 270.1).",
+    "excluded_de": null,
+    "excluded_en": null,
+    "to_verify_de": null,
+    "to_verify_en": null
+  },
+  {
+    "entry_key": "moenchengladbach",
+    "zone_de": "Umweltzone laut Umweltbundesamt, nur mit grüner Plakette seit 01.07.2014; welche Straßen dazugehören, zeigt die Beschilderung (Zeichen 270.1).",
+    "zone_en": "Low-emission zone per the Umweltbundesamt, green plaque only since 01.07.2014; which streets belong to it is shown by the signs (sign 270.1).",
+    "excluded_de": null,
+    "excluded_en": null,
+    "to_verify_de": null,
+    "to_verify_en": null
+  },
+  {
+    "entry_key": "muenster",
+    "zone_de": "Umweltzone laut Umweltbundesamt, nur mit grüner Plakette seit 01.01.2015; welche Straßen dazugehören, zeigt die Beschilderung (Zeichen 270.1).",
+    "zone_en": "Low-emission zone per the Umweltbundesamt, green plaque only since 01.01.2015; which streets belong to it is shown by the signs (sign 270.1).",
+    "excluded_de": null,
+    "excluded_en": null,
+    "to_verify_de": null,
+    "to_verify_en": null
+  },
+  {
+    "entry_key": "neuss",
+    "zone_de": "Umweltzone laut Umweltbundesamt, nur mit grüner Plakette seit 01.07.2014; welche Straßen dazugehören, zeigt die Beschilderung (Zeichen 270.1).",
+    "zone_en": "Low-emission zone per the Umweltbundesamt, green plaque only since 01.07.2014; which streets belong to it is shown by the signs (sign 270.1).",
+    "excluded_de": null,
+    "excluded_en": null,
+    "to_verify_de": null,
+    "to_verify_en": null
+  },
+  {
+    "entry_key": "overath",
+    "zone_de": "Umweltzone laut Umweltbundesamt, nur mit grüner Plakette seit 01.10.2017; welche Straßen dazugehören, zeigt die Beschilderung (Zeichen 270.1).",
+    "zone_en": "Low-emission zone per the Umweltbundesamt, green plaque only since 01.10.2017; which streets belong to it is shown by the signs (sign 270.1).",
+    "excluded_de": null,
+    "excluded_en": null,
+    "to_verify_de": null,
+    "to_verify_en": null
+  },
+  {
+    "entry_key": "remscheid",
+    "zone_de": "Umweltzone laut Umweltbundesamt, nur mit grüner Plakette seit 01.07.2014; welche Straßen dazugehören, zeigt die Beschilderung (Zeichen 270.1).",
+    "zone_en": "Low-emission zone per the Umweltbundesamt, green plaque only since 01.07.2014; which streets belong to it is shown by the signs (sign 270.1).",
+    "excluded_de": null,
+    "excluded_en": null,
+    "to_verify_de": null,
+    "to_verify_en": null
+  },
+  {
+    "entry_key": "siegen",
+    "zone_de": "Umweltzone laut Umweltbundesamt, nur mit grüner Plakette seit 01.01.2015; welche Straßen dazugehören, zeigt die Beschilderung (Zeichen 270.1).",
+    "zone_en": "Low-emission zone per the Umweltbundesamt, green plaque only since 01.01.2015; which streets belong to it is shown by the signs (sign 270.1).",
+    "excluded_de": null,
+    "excluded_en": null,
+    "to_verify_de": null,
+    "to_verify_en": null
+  },
+  {
+    "entry_key": "wuppertal",
+    "zone_de": "Umweltzone laut Umweltbundesamt, nur mit grüner Plakette seit 01.07.2014; welche Straßen dazugehören, zeigt die Beschilderung (Zeichen 270.1).",
+    "zone_en": "Low-emission zone per the Umweltbundesamt, green plaque only since 01.07.2014; which streets belong to it is shown by the signs (sign 270.1).",
+    "excluded_de": null,
+    "excluded_en": null,
+    "to_verify_de": null,
+    "to_verify_en": null
+  },
+  {
+    "entry_key": "hallesaale",
+    "zone_de": "Umweltzone laut Umweltbundesamt, nur mit grüner Plakette seit 01.01.2013; welche Straßen dazugehören, zeigt die Beschilderung (Zeichen 270.1).",
+    "zone_en": "Low-emission zone per the Umweltbundesamt, green plaque only since 01.01.2013; which streets belong to it is shown by the signs (sign 270.1).",
+    "excluded_de": null,
+    "excluded_en": null,
+    "to_verify_de": null,
+    "to_verify_en": null
+  },
+  {
+    "entry_key": "magdeburg",
+    "zone_de": "Umweltzone laut Umweltbundesamt, nur mit grüner Plakette seit 01.01.2013; welche Straßen dazugehören, zeigt die Beschilderung (Zeichen 270.1).",
+    "zone_en": "Low-emission zone per the Umweltbundesamt, green plaque only since 01.01.2013; which streets belong to it is shown by the signs (sign 270.1).",
+    "excluded_de": null,
+    "excluded_en": null,
+    "to_verify_de": null,
+    "to_verify_en": null
+  },
+  {
+    "entry_key": "hannover",
+    "zone_de": "Die Umweltzone wurde am 22.02.2024 aufgehoben (Umweltbundesamt); eine Plakette ist dort nicht mehr nötig — maßgeblich bleibt die Beschilderung vor Ort.",
+    "zone_en": "The low-emission zone was lifted on 22.02.2024 (Umweltbundesamt); no plaque is needed there any more — the signs on the spot still decide.",
+    "excluded_de": null,
+    "excluded_en": null,
+    "to_verify_de": null,
+    "to_verify_en": null
+  },
+  {
+    "entry_key": "heidelberg",
+    "zone_de": "Die Umweltzone wurde am 01.03.2023 aufgehoben (Umweltbundesamt); eine Plakette ist dort nicht mehr nötig — maßgeblich bleibt die Beschilderung vor Ort.",
+    "zone_en": "The low-emission zone was lifted on 01.03.2023 (Umweltbundesamt); no plaque is needed there any more — the signs on the spot still decide.",
+    "excluded_de": null,
+    "excluded_en": null,
+    "to_verify_de": null,
+    "to_verify_en": null
+  },
+  {
+    "entry_key": "freiburgimbreisgau",
+    "zone_de": "Die Umweltzone wurde am 22.04.2025 aufgehoben (Umweltbundesamt); eine Plakette ist dort nicht mehr nötig — maßgeblich bleibt die Beschilderung vor Ort.",
+    "zone_en": "The low-emission zone was lifted on 22.04.2025 (Umweltbundesamt); no plaque is needed there any more — the signs on the spot still decide.",
+    "excluded_de": null,
+    "excluded_en": null,
+    "to_verify_de": null,
+    "to_verify_en": null
+  },
+  {
+    "entry_key": "mainz",
+    "zone_de": "Die Umweltzone wurde am 01.10.2025 aufgehoben (Umweltbundesamt); eine Plakette ist dort nicht mehr nötig — maßgeblich bleibt die Beschilderung vor Ort.",
+    "zone_en": "The low-emission zone was lifted on 01.10.2025 (Umweltbundesamt); no plaque is needed there any more — the signs on the spot still decide.",
+    "excluded_de": null,
+    "excluded_en": null,
+    "to_verify_de": null,
+    "to_verify_en": null
+  },
+  {
+    "entry_key": "balingen",
+    "zone_de": "Die Umweltzone wurde am 01.11.2020 aufgehoben (Umweltbundesamt); eine Plakette ist dort nicht mehr nötig — maßgeblich bleibt die Beschilderung vor Ort.",
+    "zone_en": "The low-emission zone was lifted on 01.11.2020 (Umweltbundesamt); no plaque is needed there any more — the signs on the spot still decide.",
+    "excluded_de": null,
+    "excluded_en": null,
+    "to_verify_de": null,
+    "to_verify_en": null
+  },
+  {
+    "entry_key": "heidenheimanderbrenz",
+    "zone_de": "Die Umweltzone wurde am 01.01.2024 aufgehoben (Umweltbundesamt); eine Plakette ist dort nicht mehr nötig — maßgeblich bleibt die Beschilderung vor Ort.",
+    "zone_en": "The low-emission zone was lifted on 01.01.2024 (Umweltbundesamt); no plaque is needed there any more — the signs on the spot still decide.",
+    "excluded_de": null,
+    "excluded_en": null,
+    "to_verify_de": null,
+    "to_verify_en": null
+  },
+  {
+    "entry_key": "heilbronn",
+    "zone_de": "Die Umweltzone wurde am 01.01.2024 aufgehoben (Umweltbundesamt); eine Plakette ist dort nicht mehr nötig — maßgeblich bleibt die Beschilderung vor Ort.",
+    "zone_en": "The low-emission zone was lifted on 01.01.2024 (Umweltbundesamt); no plaque is needed there any more — the signs on the spot still decide.",
+    "excluded_de": null,
+    "excluded_en": null,
+    "to_verify_de": null,
+    "to_verify_en": null
+  },
+  {
+    "entry_key": "herrenberg",
+    "zone_de": "Die Umweltzone wurde am 01.01.2024 aufgehoben (Umweltbundesamt); eine Plakette ist dort nicht mehr nötig — maßgeblich bleibt die Beschilderung vor Ort.",
+    "zone_en": "The low-emission zone was lifted on 01.01.2024 (Umweltbundesamt); no plaque is needed there any more — the signs on the spot still decide.",
+    "excluded_de": null,
+    "excluded_en": null,
+    "to_verify_de": null,
+    "to_verify_en": null
+  },
+  {
+    "entry_key": "ilsfeld",
+    "zone_de": "Die Umweltzone wurde am 01.05.2023 aufgehoben (Umweltbundesamt); eine Plakette ist dort nicht mehr nötig — maßgeblich bleibt die Beschilderung vor Ort.",
+    "zone_en": "The low-emission zone was lifted on 01.05.2023 (Umweltbundesamt); no plaque is needed there any more — the signs on the spot still decide.",
+    "excluded_de": null,
+    "excluded_en": null,
+    "to_verify_de": null,
+    "to_verify_en": null
+  },
+  {
+    "entry_key": "karlsruhe",
+    "zone_de": "Die Umweltzone wurde am 01.03.2023 aufgehoben (Umweltbundesamt); eine Plakette ist dort nicht mehr nötig — maßgeblich bleibt die Beschilderung vor Ort.",
+    "zone_en": "The low-emission zone was lifted on 01.03.2023 (Umweltbundesamt); no plaque is needed there any more — the signs on the spot still decide.",
+    "excluded_de": null,
+    "excluded_en": null,
+    "to_verify_de": null,
+    "to_verify_en": null
+  },
+  {
+    "entry_key": "leonberghemmingenundumgebung",
+    "zone_de": "Die Umweltzone wurde am 01.01.2024 aufgehoben (Umweltbundesamt); eine Plakette ist dort nicht mehr nötig — maßgeblich bleibt die Beschilderung vor Ort.",
+    "zone_en": "The low-emission zone was lifted on 01.01.2024 (Umweltbundesamt); no plaque is needed there any more — the signs on the spot still decide.",
+    "excluded_de": null,
+    "excluded_en": null,
+    "to_verify_de": null,
+    "to_verify_en": null
+  },
+  {
+    "entry_key": "mannheim",
+    "zone_de": "Die Umweltzone wurde am 01.08.2024 aufgehoben (Umweltbundesamt); eine Plakette ist dort nicht mehr nötig — maßgeblich bleibt die Beschilderung vor Ort.",
+    "zone_en": "The low-emission zone was lifted on 01.08.2024 (Umweltbundesamt); no plaque is needed there any more — the signs on the spot still decide.",
+    "excluded_de": null,
+    "excluded_en": null,
+    "to_verify_de": null,
+    "to_verify_en": null
+  },
+  {
+    "entry_key": "muehlacker",
+    "zone_de": "Die Umweltzone wurde am 01.08.2024 aufgehoben (Umweltbundesamt); eine Plakette ist dort nicht mehr nötig — maßgeblich bleibt die Beschilderung vor Ort.",
+    "zone_en": "The low-emission zone was lifted on 01.08.2024 (Umweltbundesamt); no plaque is needed there any more — the signs on the spot still decide.",
+    "excluded_de": null,
+    "excluded_en": null,
+    "to_verify_de": null,
+    "to_verify_en": null
+  },
+  {
+    "entry_key": "pfinztal",
+    "zone_de": "Die Umweltzone wurde am 01.03.2023 aufgehoben (Umweltbundesamt); eine Plakette ist dort nicht mehr nötig — maßgeblich bleibt die Beschilderung vor Ort.",
+    "zone_en": "The low-emission zone was lifted on 01.03.2023 (Umweltbundesamt); no plaque is needed there any more — the signs on the spot still decide.",
+    "excluded_de": null,
+    "excluded_en": null,
+    "to_verify_de": null,
+    "to_verify_en": null
+  },
+  {
+    "entry_key": "reutlingen",
+    "zone_de": "Die Umweltzone wurde am 04.06.2024 aufgehoben (Umweltbundesamt); eine Plakette ist dort nicht mehr nötig — maßgeblich bleibt die Beschilderung vor Ort.",
+    "zone_en": "The low-emission zone was lifted on 04.06.2024 (Umweltbundesamt); no plaque is needed there any more — the signs on the spot still decide.",
+    "excluded_de": null,
+    "excluded_en": null,
+    "to_verify_de": null,
+    "to_verify_en": null
+  },
+  {
+    "entry_key": "schramberg",
+    "zone_de": "Die Umweltzone wurde am 01.03.2023 aufgehoben (Umweltbundesamt); eine Plakette ist dort nicht mehr nötig — maßgeblich bleibt die Beschilderung vor Ort.",
+    "zone_en": "The low-emission zone was lifted on 01.03.2023 (Umweltbundesamt); no plaque is needed there any more — the signs on the spot still decide.",
+    "excluded_de": null,
+    "excluded_en": null,
+    "to_verify_de": null,
+    "to_verify_en": null
+  },
+  {
+    "entry_key": "schwaebischgmuend",
+    "zone_de": "Die Umweltzone wurde am 01.05.2023 aufgehoben (Umweltbundesamt); eine Plakette ist dort nicht mehr nötig — maßgeblich bleibt die Beschilderung vor Ort.",
+    "zone_en": "The low-emission zone was lifted on 01.05.2023 (Umweltbundesamt); no plaque is needed there any more — the signs on the spot still decide.",
+    "excluded_de": null,
+    "excluded_en": null,
+    "to_verify_de": null,
+    "to_verify_en": null
+  },
+  {
+    "entry_key": "tuebingen",
+    "zone_de": "Die Umweltzone wurde am 04.06.2024 aufgehoben (Umweltbundesamt); eine Plakette ist dort nicht mehr nötig — maßgeblich bleibt die Beschilderung vor Ort.",
+    "zone_en": "The low-emission zone was lifted on 04.06.2024 (Umweltbundesamt); no plaque is needed there any more — the signs on the spot still decide.",
+    "excluded_de": null,
+    "excluded_en": null,
+    "to_verify_de": null,
+    "to_verify_en": null
+  },
+  {
+    "entry_key": "ulm",
+    "zone_de": "Die Umweltzone wurde am 04.06.2024 aufgehoben (Umweltbundesamt); eine Plakette ist dort nicht mehr nötig — maßgeblich bleibt die Beschilderung vor Ort.",
+    "zone_en": "The low-emission zone was lifted on 04.06.2024 (Umweltbundesamt); no plaque is needed there any more — the signs on the spot still decide.",
+    "excluded_de": null,
+    "excluded_en": null,
+    "to_verify_de": null,
+    "to_verify_en": null
+  },
+  {
+    "entry_key": "urbach",
+    "zone_de": "Die Umweltzone wurde am 01.05.2023 aufgehoben (Umweltbundesamt); eine Plakette ist dort nicht mehr nötig — maßgeblich bleibt die Beschilderung vor Ort.",
+    "zone_en": "The low-emission zone was lifted on 01.05.2023 (Umweltbundesamt); no plaque is needed there any more — the signs on the spot still decide.",
+    "excluded_de": null,
+    "excluded_en": null,
+    "to_verify_de": null,
+    "to_verify_en": null
+  },
+  {
+    "entry_key": "wendlingenamneckar",
+    "zone_de": "Die Umweltzone wurde am 01.05.2023 aufgehoben (Umweltbundesamt); eine Plakette ist dort nicht mehr nötig — maßgeblich bleibt die Beschilderung vor Ort.",
+    "zone_en": "The low-emission zone was lifted on 01.05.2023 (Umweltbundesamt); no plaque is needed there any more — the signs on the spot still decide.",
+    "excluded_de": null,
+    "excluded_en": null,
+    "to_verify_de": null,
+    "to_verify_en": null
+  },
+  {
+    "entry_key": "neuulm",
+    "zone_de": "Die Umweltzone wurde am 04.06.2024 aufgehoben (Umweltbundesamt); eine Plakette ist dort nicht mehr nötig — maßgeblich bleibt die Beschilderung vor Ort.",
+    "zone_en": "The low-emission zone was lifted on 04.06.2024 (Umweltbundesamt); no plaque is needed there any more — the signs on the spot still decide.",
+    "excluded_de": null,
+    "excluded_en": null,
+    "to_verify_de": null,
+    "to_verify_en": null
+  },
+  {
+    "entry_key": "erfurt",
+    "zone_de": "Die Umweltzone wurde am 01.05.2021 aufgehoben (Umweltbundesamt); eine Plakette ist dort nicht mehr nötig — maßgeblich bleibt die Beschilderung vor Ort.",
+    "zone_en": "The low-emission zone was lifted on 01.05.2021 (Umweltbundesamt); no plaque is needed there any more — the signs on the spot still decide.",
+    "excluded_de": null,
+    "excluded_en": null,
+    "to_verify_de": null,
+    "to_verify_en": null
+  },
+  {
+    "entry_key": "duesseldorf",
+    "zone_de": "Düsseldorf hat eine Umweltzone — welche Straßen dazugehören, steht hier aber nicht.",
+    "zone_en": "Düsseldorf does have a low-emission zone — but which streets belong to it is not stated here.",
+    "excluded_de": "Die Zonendaten für Düsseldorf stehen unter einer geschlossenen Lizenz, die uns die Weitergabe verbietet. Das heißt ausdrücklich nicht, dass es keine Zone gibt: ohne grüne Plakette besser nicht hineinfahren und die Angaben der Stadt Düsseldorf sowie die Liste des Umweltbundesamts prüfen.",
+    "excluded_en": "The zone data for Düsseldorf is under a closed licence that forbids us to pass it on. This expressly does not mean there is no zone: without a green plaque do not drive in, and check the City of Düsseldorf's own information and the Umweltbundesamt list.",
+    "to_verify_de": null,
+    "to_verify_en": null
+  },
+  {
+    "entry_key": "hamburg",
+    "zone_de": "Hamburg hat keine Umweltzone und verlangt keine Plakette; einzelne Straßen hatten stattdessen Durchfahrtsverbote für ältere Diesel.",
+    "zone_en": "Hamburg has no low-emission zone and requires no plaque; instead, individual streets had through-traffic bans for older diesels.",
+    "excluded_de": null,
+    "excluded_en": null,
+    "to_verify_de": "ob die straßenbezogenen Diesel-Durchfahrtsverbote in Hamburg-Altona noch gelten",
+    "to_verify_en": "whether the street-level diesel bans in Hamburg-Altona are still in force"
+  }
+]

@@ -3720,10 +3720,13 @@ check	public.lez_feed_places.lez_feed_places_place_code_check	test/checks.db.tes
 check	public.lez_feed_places.lez_feed_places_scope_check	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.lez_list_entries.lez_list_entries_check	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.lez_list_entries.lez_list_entries_entry_key_check	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
+check	public.lez_list_entries.lez_list_entries_excluded_pair_check	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.lez_list_entries.lez_list_entries_name_check	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.lez_list_entries.lez_list_entries_place_codes_check	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.lez_list_entries.lez_list_entries_plaque_check	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.lez_list_entries.lez_list_entries_source_url_check	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
+check	public.lez_list_entries.lez_list_entries_to_verify_pair_check	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
+check	public.lez_list_entries.lez_list_entries_zone_pair_check	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 grant	api_reader@contract.low_emission_zone_entry	test/api-schemas.db.test.ts > api_reader reads every contract view and writes none
 grant	api_reader@contract.low_emission_zone_entry	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
 table	public.lez_feed_places	test/tables.db.test.ts > every column, constraint and index of every table of ours is a row of the shape table
