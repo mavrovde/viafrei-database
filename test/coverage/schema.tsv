@@ -4187,3 +4187,11 @@ policy	public.energy_page_keys.energy_page_keys_api_read	test/api-reader-place-s
 policy	public.energy_page_keys.energy_page_keys_api_read	test/policies.db.test.ts > every policy of ours is a row of the table, and every row a policy the database holds
 policy	public.energy_page_keys.energy_page_keys_digest_read	test/api-reader-place-slugs-charging-keys-0370.db.test.ts > viafrei_digest reads both kinds and both heads, and its statements plan exactly as the owner's
 policy	public.energy_page_keys.energy_page_keys_digest_read	test/policies.db.test.ts > every policy of ours is a row of the table, and every row a policy the database holds
+grant	api_reader@public.osm_streets	test/api-reader-map-streets-place-websites-0371.db.test.ts > api_reader reads the streets, both tile drawings and the town websites, as itself
+grant	api_reader@public.osm_streets	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
+grant	api_reader@public.osm_street_tiles	test/api-reader-map-streets-place-websites-0371.db.test.ts > api_reader reads the streets, both tile drawings and the town websites, as itself
+grant	api_reader@public.osm_street_tiles	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
+grant	api_reader@public.osm_street_tiles_lo	test/api-reader-map-streets-place-websites-0371.db.test.ts > api_reader reads the streets, both tile drawings and the town websites, as itself
+grant	api_reader@public.osm_street_tiles_lo	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
+grant	api_reader@public.place_websites	test/api-reader-map-streets-place-websites-0371.db.test.ts > api_reader reads the streets, both tile drawings and the town websites, as itself
+grant	api_reader@public.place_websites	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
