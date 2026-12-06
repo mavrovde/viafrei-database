@@ -5,26 +5,31 @@
 -- whole since 0336; this file grants nothing).
 --
 --   zone_de, zone_en             what the zone covers, or that it was lifted
---                                and when; every entry has one.
+--                                and when; every entry has one: both are
+--                                NOT NULL once filled, like name.
 --   excluded_de, excluded_en     why we do not publish the zone's data (a
 --                                closed licence); only the entry whose
---                                covered is false has one.
+--                                covered is false has one, and
+--                                lez_list_entries_excluded_uncovered_check
+--                                refuses it on a covered entry.
 --   to_verify_de, to_verify_en   the open doubt, the bare clause: a reader
 --                                wraps it as the site does ("nicht bestätigt:
 --                                <doubt> — bitte an der Quelle nachlesen" /
 --                                "not confirmed: <doubt> — check the source"),
 --                                as driving_rule_facts.to_verify_* (0310).
 --
--- A NULL is "the entry has no such text". Each pair is NULL in both languages
--- or in neither, as driving_rule_facts' pairs are. The texts are our own
+-- A NULL is "the entry has no such text". The excluded and to-verify pairs
+-- are each NULL in both languages or in neither, as driving_rule_facts' pairs
+-- are. The texts are our own
 -- curated wording, read against the Umweltbundesamt's list on the entries'
 -- reviewed_on; a change of wording is a new migration.
 --
 -- The table holds 59 rows written only by migrations: adding the columns and
 -- checks takes its ACCESS EXCLUSIVE lock for milliseconds, bounded by the
 -- lock_timeout below (migrate retries a 55P03). Re-applied, its ledger row
--- deleted, it is a no-op: the columns and checks exist already and no update
--- matches a row whose texts are equal.
+-- deleted, it is a no-op: the columns and checks exist already, no update
+-- matches a row whose texts are equal, and SET NOT NULL on a NOT NULL column
+-- changes nothing.
 --
 -- rollback:
 --   alter table public.lez_list_entries drop column zone_de, drop column zone_en,
@@ -43,9 +48,6 @@ alter table public.lez_list_entries
 
 do $$
 begin
-  if not exists (select from pg_catalog.pg_constraint where conrelid = 'public.lez_list_entries'::regclass and conname = 'lez_list_entries_zone_pair_check') then
-    alter table public.lez_list_entries add constraint lez_list_entries_zone_pair_check check ((zone_de is null) = (zone_en is null));
-  end if;
   if not exists (select from pg_catalog.pg_constraint where conrelid = 'public.lez_list_entries'::regclass and conname = 'lez_list_entries_excluded_pair_check') then
     alter table public.lez_list_entries add constraint lez_list_entries_excluded_pair_check check ((excluded_de is null) = (excluded_en is null));
   end if;
@@ -710,3 +712,15 @@ update public.lez_list_entries set
   where entry_key = 'hamburg'
     and (zone_de, zone_en, excluded_de, excluded_en, to_verify_de, to_verify_en)
         is distinct from ('Hamburg hat keine Umweltzone und verlangt keine Plakette; einzelne Straßen hatten stattdessen Durchfahrtsverbote für ältere Diesel.', 'Hamburg has no low-emission zone and requires no plaque; instead, individual streets had through-traffic bans for older diesels.', null::text, null::text, 'ob die straßenbezogenen Diesel-Durchfahrtsverbote in Hamburg-Altona noch gelten', 'whether the street-level diesel bans in Hamburg-Altona are still in force');
+
+alter table public.lez_list_entries
+    alter column zone_de set not null,
+    alter column zone_en set not null;
+
+do $$
+begin
+  if not exists (select from pg_catalog.pg_constraint where conrelid = 'public.lez_list_entries'::regclass and conname = 'lez_list_entries_excluded_uncovered_check') then
+    alter table public.lez_list_entries add constraint lez_list_entries_excluded_uncovered_check check (excluded_de is null or not covered);
+  end if;
+end
+$$;

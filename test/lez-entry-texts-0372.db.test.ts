@@ -1,14 +1,18 @@
 /**
  * 0372: the curated low-emission-zone list carries its own words.
  *
- *  - lez_list_entries holds six nullable text columns after source_name:
- *    zone_de, zone_en, excluded_de, excluded_en, to_verify_de, to_verify_en;
+ *  - lez_list_entries holds six text columns after source_name: zone_de and
+ *    zone_en NOT NULL, excluded_de, excluded_en, to_verify_de, to_verify_en
+ *    nullable;
  *  - every entry's six texts equal test/rules/lez-entry-texts.json, the curated
  *    list's texts as today's site renders them, byte for byte, and a few are
  *    pinned here in full;
  *  - an entry with no such text holds NULL: one closed-licence sentence
  *    (Düsseldorf), three doubts (München, Stuttgart, Hamburg), a zone on all 59;
- *  - each pair is NULL in both languages or in neither;
+ *  - every entry keeps a zone text, and only an uncovered entry may hold the
+ *    closed-licence sentence;
+ *  - the excluded and to-verify pairs are each NULL in both languages or in
+ *    neither;
  *  - api_reader reads the six as itself;
  *  - the file applied again, its ledger row deleted, writes no row.
  *
@@ -45,12 +49,12 @@ describe.skipIf(url === undefined)("0372 lez_list_entries texts", () => {
   const rows = async (): Promise<Texts[]> => (await t.pool.query<Texts>(SELECT)).rows;
   const one = async (key: string): Promise<Texts | undefined> => (await rows()).find((r) => r.entry_key === key);
 
-  it("the six texts are nullable text columns, after source_name, in their order", async () => {
+  it("the six texts are text columns after source_name, in their order, the zone pair NOT NULL", async () => {
     const r = await t.pool.query<{ column_name: string; data_type: string; is_nullable: string }>(
       `select column_name, data_type, is_nullable from information_schema.columns
         where table_schema = 'public' and table_name = 'lez_list_entries' and ordinal_position > 10 order by ordinal_position`,
     );
-    expect(r.rows).toEqual(COLUMNS.map((c) => ({ column_name: c, data_type: "text", is_nullable: "YES" })));
+    expect(r.rows).toEqual(COLUMNS.map((c) => ({ column_name: c, data_type: "text", is_nullable: c.startsWith("zone_") ? "NO" : "YES" })));
   });
 
   it("every entry's texts equal the curated list's, byte for byte", async () => {
@@ -89,8 +93,20 @@ describe.skipIf(url === undefined)("0372 lez_list_entries texts", () => {
     expect(covered.rows.map((x) => x.k)).toEqual(["duesseldorf"]);
   });
 
-  it("each pair is NULL in both languages or in neither", async () => {
-    for (const [de, en] of [["zone_de", "zone_en"], ["excluded_de", "excluded_en"], ["to_verify_de", "to_verify_en"]] as const) {
+  it("a zone text on every entry, and a closed-licence sentence only on an uncovered one", async () => {
+    for (const c of ["zone_de", "zone_en"] as const) {
+      const got = await t.planted(async (x) => refusal(x.query(`update public.lez_list_entries set ${c} = null where entry_key = 'berlin'`)));
+      expect(got?.code, c).toBe("23502");
+    }
+    const covered = await t.planted(async (x) => refusal(x.query("update public.lez_list_entries set excluded_de = 'x', excluded_en = 'x' where entry_key = 'berlin'")));
+    expect(covered?.code).toBe("23514");
+    expect((covered as { constraint?: string } | null)?.constraint).toBe("lez_list_entries_excluded_uncovered_check");
+    const uncovered = await t.planted(async (x) => refusal(x.query("update public.lez_list_entries set excluded_de = 'x', excluded_en = 'x', covered = false where entry_key = 'berlin'")));
+    expect(uncovered).toBeNull();
+  });
+
+  it("the excluded and to-verify pairs are each NULL in both languages or in neither", async () => {
+    for (const [de, en] of [["excluded_de", "excluded_en"], ["to_verify_de", "to_verify_en"]] as const) {
       const got = await t.planted(async (c) => refusal(c.query(`update public.lez_list_entries set ${de} = 'x', ${en} = null where entry_key = 'berlin'`)));
       expect(got?.code, de).toBe("23514");
       expect((got as { constraint?: string } | null)?.constraint, de).toBe(`lez_list_entries_${de.slice(0, -3)}_pair_check`);

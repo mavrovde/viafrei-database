@@ -2463,8 +2463,8 @@ public.lez_list_entries	column	lifted_on	date
 public.lez_list_entries	column	reviewed_on	date not null
 public.lez_list_entries	column	source_url	text not null
 public.lez_list_entries	column	source_name	text not null
-public.lez_list_entries	column	zone_de	text
-public.lez_list_entries	column	zone_en	text
+public.lez_list_entries	column	zone_de	text not null
+public.lez_list_entries	column	zone_en	text not null
 public.lez_list_entries	column	excluded_de	text
 public.lez_list_entries	column	excluded_en	text
 public.lez_list_entries	column	to_verify_de	text
