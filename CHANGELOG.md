@@ -11,6 +11,13 @@ own format (a version heading linking the comparison, entries linking their
 commits) under the Keep a Changelog section names; a released section is not
 edited by hand.
 
+## [0.12.0](https://github.com/mavrovde/viafrei-database/compare/v0.11.0...v0.12.0) (2026-12-06)
+
+
+### Added
+
+* migration 0372, lez_list_entries carries the curated zone, excluded and to-verify texts ([#159](https://github.com/mavrovde/viafrei-database/issues/159)) ([3596bc2](https://github.com/mavrovde/viafrei-database/commit/3596bc2a7d913b7a3207737931ebed3673783891))
+
 ## [0.11.0](https://github.com/mavrovde/viafrei-database/compare/v0.10.0...v0.11.0) (2026-12-06)
 
 
