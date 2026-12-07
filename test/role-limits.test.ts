@@ -7,7 +7,10 @@
 import { describe, expect, it } from "vitest";
 import { loadConfig } from "../src/config.js";
 import type { PsqlResult, PsqlRunner } from "../src/psql.js";
-import { applyRoleLimits, ROLE_LIMITS, roleLimitScript, roleLimitSettings, roleLimitValue } from "../src/roles.js";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { applyRoleLimits, ROLE_LIMITS, roleLimitsScript, roleLimitSettings, roleLimitValue } from "../src/roles.js";
+import { REPO } from "./helpers.js";
 
 const fake = (code = 0, stderr = ""): { run: PsqlRunner; sent: string[]; argv: (readonly string[])[] } => {
   const sent: string[] = [];
@@ -25,6 +28,17 @@ describe("the settings", () => {
     expect(ROLE_LIMITS).toEqual([
       { role: "api_reader", env: "VF_DB_ROLE_CONNLIMIT_API_READER", fallback: 16 },
       { role: "api_access", env: "VF_DB_ROLE_CONNLIMIT_API_ACCESS", fallback: 8 },
+    ]);
+  });
+
+  it("each default is the CONNECTION LIMIT its migration creates the role with", () => {
+    const created = (file: string, role: string): number => {
+      const m = new RegExp(`CREATE ROLE ${role} WITH [A-Z ]+ CONNECTION LIMIT (\\d+);`).exec(readFileSync(join(REPO, "db", "migrations", file), "utf8"));
+      return Number(m?.[1] ?? "NaN");
+    };
+    expect(ROLE_LIMITS.map((x) => [x.role, x.fallback])).toEqual([
+      ["api_reader", created("0307_contract_read_model.sql", "api_reader")],
+      ["api_access", created("0308_access_store.sql", "api_access")],
     ]);
   });
 
@@ -62,15 +76,24 @@ describe("the settings", () => {
 });
 
 describe("the script", () => {
-  const s = roleLimitScript("api_reader", 24);
+  const s = roleLimitsScript([
+    { role: "api_reader", value: 24 },
+    { role: "api_access", value: 8 },
+  ]);
 
-  it("bounds the value by what a non-superuser can open, and sets it only when it differs", () => {
+  it("is one DO block: every role's existence and the sum against the server's cap before any ALTER", () => {
+    expect(s.match(/^DO \$\$$/gm)).toHaveLength(1);
     expect(s).toContain("current_setting('max_connections')::int - current_setting('superuser_reserved_connections')::int");
     expect(s).toContain("coalesce(nullif(current_setting('reserved_connections', true), '')::int, 0)");
-    expect(s).toContain("IF 24 > cap THEN");
-    expect(s).toContain("IF (SELECT rolconnlimit FROM pg_catalog.pg_roles WHERE rolname = 'api_reader') <> 24 THEN");
-    expect(s).toContain("ALTER ROLE api_reader CONNECTION LIMIT 24;");
-    expect(s).toContain("RAISE EXCEPTION 'role api_reader does not exist after the migrations ran");
+    expect(s).toContain("RAISE EXCEPTION 'role api_reader does not exist after the migrations ran: no connection limit was set';");
+    expect(s).toContain("RAISE EXCEPTION 'role api_access does not exist after the migrations ran: no connection limit was set';");
+    expect(s).toContain("  IF 32 > cap THEN");
+    expect(s).toContain("the connection limits (api_reader 24, api_access 8) add up to 32, more than the % connections");
+    expect(s).toContain("  IF (SELECT rolconnlimit FROM pg_catalog.pg_roles WHERE rolname = 'api_reader') <> 24 THEN\n    ALTER ROLE api_reader CONNECTION LIMIT 24;");
+    expect(s).toContain("ALTER ROLE api_access CONNECTION LIMIT 8;");
+    const firstAlter = s.indexOf("ALTER ROLE");
+    expect(firstAlter).toBeGreaterThan(s.indexOf("IF 32 > cap THEN"));
+    expect(firstAlter).toBeGreaterThan(s.lastIndexOf("does not exist after the migrations ran"));
   });
 
   it.each([
@@ -78,7 +101,7 @@ describe("the script", () => {
     ["a fractional limit", "api_reader", 2.5],
     ["a zero limit", "api_reader", 0],
   ])("refuses %s", (_n, role, value) => {
-    expect(() => roleLimitScript(role, value)).toThrow("roleLimitScript: not a role and a limit");
+    expect(() => roleLimitsScript([{ role, value }])).toThrow("roleLimitsScript: not a role and a limit");
   });
 });
 
@@ -87,7 +110,12 @@ describe("applyRoleLimits", () => {
     const p = fake();
     const r = await applyRoleLimits(p.run, roleLimitSettings({ VF_DB_ROLE_CONNLIMIT_API_READER: "24" }));
     expect(r).toEqual({ ok: true, line: "  role limits: api_reader 24 (VF_DB_ROLE_CONNLIMIT_API_READER), api_access 8 (default)" });
-    expect(p.sent).toEqual([roleLimitScript("api_reader", 24) + roleLimitScript("api_access", 8)]);
+    expect(p.sent).toEqual([
+      roleLimitsScript([
+        { role: "api_reader", value: 24 },
+        { role: "api_access", value: 8 },
+      ]),
+    ]);
     expect(p.argv).toEqual([["-f", "-"]]);
   });
 
@@ -99,9 +127,9 @@ describe("applyRoleLimits", () => {
   });
 
   it("reports the server's refusal with its first line", async () => {
-    const p = fake(3, "\nERROR:  a connection limit of 400 for api_reader is more than the 297 connections\nCONTEXT: x\n");
+    const p = fake(3, "\nERROR:  the connection limits (api_reader 400, api_access 8) add up to 408, more than the 297 connections\nCONTEXT: x\n");
     const r = await applyRoleLimits(p.run, roleLimitSettings({ VF_DB_ROLE_CONNLIMIT_API_READER: "400" }));
-    expect(r).toEqual({ ok: false, line: "✗ role limits could not be applied (psql exit 3): ERROR:  a connection limit of 400 for api_reader is more than the 297 connections" });
+    expect(r).toEqual({ ok: false, line: "✗ role limits could not be applied (psql exit 3): ERROR:  the connection limits (api_reader 400, api_access 8) add up to 408, more than the 297 connections" });
   });
 
   it("with nothing to set, sends nothing", async () => {

@@ -18,7 +18,9 @@
  *   3. every file has a `-- rollback:` note
  *   4. a file already present on origin/main is byte-identical (never edited),
  *      unless aliases.tsv records the checksum of its origin/main bytes for its
- *      version (CONTRIBUTING: a loosened role check of an applied migration)
+ *      version AND the edit only takes `AND rolconnlimit = <n>` out of its
+ *      role checks' `ELSIF NOT EXISTS (SELECT FROM pg_catalog.pg_roles …) THEN`
+ *      lines, comments aside (onlyLoosenedRoleCheck)
  *   5. a rollback note naming `schema_migrations where version = N` names THIS file's number
  *   5b. a rollback note naming `schema_migrations where name like '<pat>'` matches THIS file
  *   5c. a rollback note says how to remove its OWN ledger row (or is irreversible);
@@ -146,6 +148,28 @@ const bare = (name: string): string => {
 };
 
 const stripComments = (text: string): string => text.split("\n").map((l) => l.replace(/--.*$/, "")).join("\n");
+
+/** The text without `--` comments, trailing blanks and empty lines: what an edit in comments alone leaves equal. */
+const codeOnly = (text: string): string =>
+  stripComments(text.replace(/\r\n/g, "\n"))
+    .split("\n")
+    .map((l) => l.trimEnd())
+    .filter((l) => l !== "")
+    .join("\n");
+
+/** A role check's `AND rolconnlimit = <n>`, only on an `ELSIF NOT EXISTS (SELECT FROM pg_catalog.pg_roles …) THEN` line. */
+const ROLE_CHECK_LIMIT = /^(\s*ELSIF NOT EXISTS \(SELECT FROM pg_catalog\.pg_roles WHERE [^\n]*?) AND rolconnlimit = \d+(?=[^\n]*\) THEN$)/gm;
+
+/**
+ * Whether `now` is `was` with only its role checks' connection limits taken
+ * out (and comments changed): the one edit of an applied file an alias
+ * covers (CONTRIBUTING, rule 2). An edit that removes no limit is not it.
+ */
+export function onlyLoosenedRoleCheck(was: string, now: string): boolean {
+  const before = codeOnly(was);
+  const loosened = before.replace(ROLE_CHECK_LIMIT, "$1");
+  return loosened !== before && codeOnly(now) === loosened;
+}
 
 export function lint(io: LintIo): LintResult {
   const lines: string[] = [];
@@ -307,6 +331,8 @@ export function lint(io: LintIo): LintResult {
           const old = io.baseBytes?.("migrations", name) ?? null;
           const aliased = old !== null && laterAliases.some((x) => x.version === num && x.name === name && x.checksum === sha256Hex(old));
           if (!aliased) fail(`${name}: already on ${BASE_REF} and was EDITED — write a new migration instead (or, for a loosened role check only, record its ${BASE_REF} checksum in db/baseline/${ALIASES_TSV})`);
+          else if (!onlyLoosenedRoleCheck(old.toString("utf8"), text))
+            fail(`${name}: already on ${BASE_REF} and was EDITED beyond taking 'AND rolconnlimit = <n>' out of its role check (and comments) — the alias in db/baseline/${ALIASES_TSV} covers that edit alone`);
         }
       }
     }

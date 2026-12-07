@@ -87,12 +87,24 @@ describe("the API roles' connection limits", () => {
   it.each([
     ["no whole number", "24x", "✗ role limits: VF_DB_ROLE_CONNLIMIT_API_READER must be a whole number from 1, got '24x' — nothing set"],
     ["zero", "0", "✗ role limits: VF_DB_ROLE_CONNLIMIT_API_READER must be a whole number from 1, got '0' — nothing set"],
-    ["more than the server can open", "99999", "a connection limit of 99999 for api_reader is more than the"],
+    ["more than the server can open", "99999", "the connection limits (api_reader 99999, api_access 9) add up to 100008, more than the"],
   ])("refuses %s, fails the run and changes no limit", async (_n, value, said) => {
     const r = await migrateWith(B, { VF_DB_ROLE_CONNLIMIT_API_READER: value, VF_DB_ROLE_CONNLIMIT_API_ACCESS: "9" });
     expect(r.ok).toBe(false);
     expect(r.lines.at(-1)).toContain(said);
     expect(await limits()).toEqual({ api_access: 12, api_reader: 16 });
+  });
+
+  it("a valid api_reader beside an api_access that breaks the sum sets neither: all or nothing", async () => {
+    const cap = (await admin.query<{ c: number }>("select current_setting('max_connections')::int - current_setting('superuser_reserved_connections')::int - coalesce(nullif(current_setting('reserved_connections', true), '')::int, 0) as c")).rows[0]?.c ?? 0;
+    const r = await migrateWith(B, { VF_DB_ROLE_CONNLIMIT_API_READER: "20", VF_DB_ROLE_CONNLIMIT_API_ACCESS: String(cap - 19) });
+    expect(r.ok).toBe(false);
+    expect(r.lines.at(-1)).toContain(`add up to ${String(cap + 1)}, more than the ${String(cap)} connections`);
+    expect(await limits()).toEqual({ api_access: 12, api_reader: 16 });
+    const fits = await migrateWith(B, { VF_DB_ROLE_CONNLIMIT_API_READER: "20", VF_DB_ROLE_CONNLIMIT_API_ACCESS: String(cap - 20) });
+    expect(fits.ok, fits.lines.join("\n")).toBe(true);
+    expect(await limits()).toEqual({ api_access: cap - 20, api_reader: 20 });
+    await migrateWith(B, { VF_DB_ROLE_CONNLIMIT_API_ACCESS: "12" });
   });
 
   it("a ledger holding 0307 and 0308 under production's checksums is at head and ready, and a third checksum is not", async () => {

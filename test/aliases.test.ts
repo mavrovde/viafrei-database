@@ -11,7 +11,7 @@ import { ALIASES_HEADER, assembleSchema, loadSchema, BaselineError, baselineEntr
 import { acceptsChecksum, describeFile, sha256Hex } from "../src/migrations/files.js";
 import { migrate } from "../src/migrations/migrate.js";
 import { compare } from "../src/migrations/plan.js";
-import { fsIo, gitBlobId, lint, type LintIo } from "../src/lint/check-migrations.js";
+import { fsIo, gitBlobId, lint, onlyLoosenedRoleCheck, type LintIo } from "../src/lint/check-migrations.js";
 import { fakePsql, flatPlanter, REPO } from "./helpers.js";
 
 const sum = (n: number): string => sha256Hex(Buffer.from(`original ${String(n)}`));
@@ -220,8 +220,12 @@ describe("an alias after the baseline", () => {
 });
 
 describe("the lint and an alias after the baseline", () => {
-  const OLD = "-- rollback: delete from schema_migrations where version = 4;\nselect 'old';\n";
-  const NEW = "-- rollback: delete from schema_migrations where version = 4;\nselect 'new';\n";
+  const CHECK = (limit: string): string =>
+    `  ELSIF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'r4' AND rolcanlogin = true${limit} AND NOT EXISTS (SELECT FROM pg_catalog.pg_auth_members WHERE member = 'r4'::regrole)) THEN`;
+  const file = (limit: string, extra = "", grant = "grant select on t to r4;"): string =>
+    `-- rollback: delete from schema_migrations where version = 4;\n${extra}DO $$\nBEGIN\n  IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'r4') THEN\n    CREATE ROLE r4 WITH LOGIN CONNECTION LIMIT 4;\n${CHECK(limit)}\n    RAISE EXCEPTION 'r4';\n  END IF;\nEND $$;\n${grant}\n`;
+  const OLD = file(" AND rolconnlimit = 4");
+  let NEW = file("", "-- the limit is a setting now\n\n");
   const io = (aliasText: string | null, opts: { baseBytes?: boolean } = {}): LintIo => {
     const baseline: Record<string, string> = { "ledger.tsv": tsv(3), "0003_baseline.sql": DUMP, ...(aliasText === null ? {} : { "aliases.tsv": aliasText }) };
     return {
@@ -235,8 +239,44 @@ describe("the lint and an alias after the baseline", () => {
   const fails = (x: LintIo): string[] => lint(x).lines.filter((l) => l.startsWith("  ✗ "));
   const EDITED = "  ✗ 0004_m4.sql: already on origin/main and was EDITED — write a new migration instead (or, for a loosened role check only, record its origin/main checksum in db/baseline/aliases.tsv)";
 
-  it("passes an edited applied file whose origin/main checksum is recorded", () => {
-    expect(fails(io(aliases(alias(4, sha256Hex(Buffer.from(OLD))))))).toEqual([]);
+  const OK_ALIAS = (): string => aliases(alias(4, sha256Hex(Buffer.from(OLD))));
+  const BEYOND = "  ✗ 0004_m4.sql: already on origin/main and was EDITED beyond taking 'AND rolconnlimit = <n>' out of its role check (and comments) — the alias in db/baseline/aliases.tsv covers that edit alone";
+  const withNew = <R>(now: string, fn: () => R): R => {
+    const was = NEW;
+    NEW = now;
+    try {
+      return fn();
+    } finally {
+      NEW = was;
+    }
+  };
+
+  it("passes an applied file whose role check lost its connection limit (comments aside), its origin/main checksum recorded", () => {
+    expect(fails(io(OK_ALIAS()))).toEqual([]);
+  });
+
+  it.each([
+    ["a changed GRANT", file("", "", "grant select, insert on t to r4;")],
+    ["a new statement", file("", "", "grant select on t to r4;\nalter role r4 superuser;")],
+    ["another attribute dropped from the role check too", file("").replace(" AND rolcanlogin = true", "")],
+    ["a comment-only edit that removes no limit", file(" AND rolconnlimit = 4", "-- a note\n")],
+    ["a limit changed instead of removed", file(" AND rolconnlimit = 24")],
+  ])("refuses %s even with the alias", (_n, now) => {
+    expect(withNew(now, () => fails(io(OK_ALIAS())))).toEqual([BEYOND]);
+  });
+
+  it("onlyLoosenedRoleCheck takes the limit out of the role check line alone", () => {
+    const ELSEWHERE = "select 1 where rolconnlimit_x = 1 AND rolconnlimit = 4;\nDO $$ BEGIN\n  IF EXISTS (SELECT FROM t WHERE a AND rolconnlimit = 4) THEN\n  END IF;\nEND $$;\n";
+    const limitElsewhere = (l: string, rest = ELSEWHERE): string => `${file(l)}${rest}`;
+    expect(onlyLoosenedRoleCheck(limitElsewhere(" AND rolconnlimit = 4"), limitElsewhere(""))).toBe(true);
+    expect(onlyLoosenedRoleCheck(limitElsewhere(" AND rolconnlimit = 4"), limitElsewhere("", ELSEWHERE.replace(" AND rolconnlimit = 4;", ";")))).toBe(false);
+    expect(onlyLoosenedRoleCheck(limitElsewhere(" AND rolconnlimit = 4"), limitElsewhere("", ELSEWHERE.replace(" AND rolconnlimit = 4)", ")")))).toBe(false);
+    expect(onlyLoosenedRoleCheck(OLD.replace(/\n/g, "\r\n"), NEW)).toBe(true);
+    // A file with no limit to remove: a comment-only edit is not the covered one.
+    expect(onlyLoosenedRoleCheck(file(""), file("", "-- a note\n"))).toBe(false);
+    // A role check split over lines is not the one-line check the edit covers.
+    const split = (l: string): string => file("").replace(CHECK(""), `  ELSIF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'r4'${l}\n    AND rolcanlogin = true) THEN`);
+    expect(onlyLoosenedRoleCheck(split(" AND rolconnlimit = 4"), split(""))).toBe(false);
   });
 
   it("refuses an unaliased edit of an applied file", () => {

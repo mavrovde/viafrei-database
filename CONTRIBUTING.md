@@ -42,15 +42,23 @@ checksum that database holds and the reason. `migrate`, readiness and
 mismatch.
 
 An alias may also name a migration AFTER the baseline, in one case only: an
-applied migration's role check (the `ELSIF NOT EXISTS (… pg_roles …)` that
-refuses a role existing with other attributes) is loosened so that it no
-longer asserts an attribute a deploy-time setting now owns, such as a
-connection limit (`VF_DB_ROLE_CONNLIMIT_*`, applied by the role step; 0307
-and 0308 are the two so far). The row names the version, the file's name, the
-checksum the file had when databases applied it, and the reason, which is
-required. Nothing else in the file may change except comments. `migrate` and
-readiness then accept both checksums; the lint's rule 4 lets the edited file
-through only when its origin/main bytes hash to that recorded checksum. `ledger.tsv` keeps the bytes the baseline was cut from, which is what
+applied migration's role check no longer asserts a connection limit, which a
+deploy-time setting now owns (`VF_DB_ROLE_CONNLIMIT_*`, applied by the role
+step; 0307 and 0308 are the two so far). The row names the version, the
+file's name, the checksum the file had when databases applied it, and the
+reason, which is required. `migrate` and readiness then accept both
+checksums. The lint's rule 4 lets such an edited file through only when both
+hold:
+
+- its origin/main bytes hash to the checksum the alias row records; and
+- with `--` comments, trailing blanks and empty lines taken out of both
+  texts, the new text equals the origin/main text with every
+  ` AND rolconnlimit = <n>` removed from its
+  `ELSIF NOT EXISTS (SELECT FROM pg_catalog.pg_roles …) THEN` lines, and from
+  no other line, and at least one was removed.
+
+Any other edit, a changed GRANT or a role attribute other than the limit
+included, fails rule 4 with or without an alias. `ledger.tsv` keeps the bytes the baseline was cut from, which is what
 a database the baseline starts writes.
 `npm run lint:migrations` enforces the rules below on every pull request:
 
