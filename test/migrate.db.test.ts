@@ -62,9 +62,10 @@ describe.skipIf(url === undefined)("from empty to head", () => {
     const r = await svc.migrate("cli");
     expect(r.ok).toBe(true);
     expect(r.lines.filter((l) => l.startsWith("applying"))).toEqual([]);
-    expect(r.lines.at(-2)).toBe(`✓ 0 migration(s) applied; head = ${String(svc.files.length)}`);
-    // The role settings follow every good run, a run with nothing pending included (#31).
-    expect(r.lines.at(-1)).toMatch(/^ {2}role settings: \d+ applied to this database/);
+    expect(r.lines.at(-3)).toBe(`✓ 0 migration(s) applied; head = ${String(svc.files.length)}`);
+    // The role settings follow every good run, a run with nothing pending included (#31), and the API roles' limits follow them.
+    expect(r.lines.at(-2)).toMatch(/^ {2}role settings: \d+ applied to this database/);
+    expect(r.lines.at(-1)).toBe("  role limits: api_reader 16 (default), api_access 8 (default)");
   });
 
   // A refusal the database itself raises reaches the caller as a sentence of
