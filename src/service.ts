@@ -25,7 +25,7 @@ import { migrate, type MigrateResult } from "./migrations/migrate.js";
 import { compare, readiness, serviceReadiness, type AppliedRow, type Readiness, type SchemaState, type ServiceReadiness } from "./migrations/plan.js";
 import { psqlRunner, type PsqlRunner } from "./psql.js";
 import { ensurePartitions, ensureSubject, type Back } from "./partitions.js";
-import { applyRolePasswords, applyRoleSettings, type RolesResult } from "./roles.js";
+import { applyRoleLimits, applyRolePasswords, applyRoleSettings, type RolesResult } from "./roles.js";
 import { analyzeTable, check, type ActionResult } from "./actions.js";
 import { collect, type Diagnostics } from "./diagnostics.js";
 import { retain } from "./retain.js";
@@ -177,6 +177,10 @@ export class DatabaseService {
             const s = await applyRoleSettings(this.psql, this.d.config.rolesSqlDir);
             lines.push(s.line);
             if (!s.ok) return { ok: false, lines, exitCode: 1 };
+            // The API roles' connection limits: deploy-time settings (src/roles.ts ROLE_LIMITS).
+            const l = await applyRoleLimits(this.psql, this.d.config.roleLimits);
+            lines.push(l.line);
+            if (!l.ok) return { ok: false, lines, exitCode: 1 };
           }
         } finally {
           await lockClient.query("select pg_advisory_unlock($1::bigint)", [MIGRATE_LOCK_KEY]).catch(() => undefined);
@@ -227,7 +231,9 @@ export class DatabaseService {
   applySettings(trigger: RunRecord["trigger"]): Promise<RunRecord> {
     return this.exclusive("roles", "settings", trigger, async () => {
       const s = await applyRoleSettings(this.psql, this.d.config.rolesSqlDir);
-      return { ok: s.ok, lines: [s.line] };
+      if (!s.ok) return { ok: false, lines: [s.line] };
+      const l = await applyRoleLimits(this.psql, this.d.config.roleLimits);
+      return { ok: l.ok, lines: [s.line, l.line] };
     });
   }
 

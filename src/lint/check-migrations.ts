@@ -13,9 +13,14 @@
  *      rule 4 both are frozen once on origin/main, like an applied file;
  *      an optional aliases.tsv must parse against that ledger (it is not
  *      frozen: a row is added when a database is found holding an edited
- *      file's checksum)
+ *      file's checksum); a row after the baseline must name a file of
+ *      db/migrations under its name with another checksum than the file's
  *   3. every file has a `-- rollback:` note
- *   4. a file already present on origin/main is byte-identical (never edited)
+ *   4. a file already present on origin/main is byte-identical (never edited),
+ *      unless aliases.tsv records the checksum of its origin/main bytes for its
+ *      version AND the edit only takes `AND rolconnlimit = <n>` out of its
+ *      role checks' `ELSIF NOT EXISTS (SELECT FROM pg_catalog.pg_roles …) THEN`
+ *      lines, comments aside (onlyLoosenedRoleCheck)
  *   5. a rollback note naming `schema_migrations where version = N` names THIS file's number
  *   5b. a rollback note naming `schema_migrations where name like '<pat>'` matches THIS file
  *   5c. a rollback note says how to remove its OWN ledger row (or is irreversible);
@@ -40,7 +45,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { ALIASES_TSV, BASELINE_COMPANIONS, BASELINE_FILE, BaselineError, carriedFault, LEDGER_TSV, parseAliasesTsv, parseLedgerTsv, type LedgerRow } from "../migrations/baseline.js";
+import { ALIASES_TSV, BASELINE_COMPANIONS, BASELINE_FILE, BaselineError, carriedFault, laterAliasFault, LEDGER_TSV, parseLedgerTsv, readAliasRows, type AliasRow, type LedgerRow } from "../migrations/baseline.js";
 import { sha256Hex } from "../migrations/files.js";
 
 export const LEDGER_GRANDFATHERED = new Set(["0003_fuel_watch_asked.sql", "0004_fuel_health.sql", "0005_fuel_detail.sql", "0008_transit_delays_licence.sql", "0019_status_role.sql"]);
@@ -58,6 +63,8 @@ export type LintIo = {
   readonly base: () => BaseState;
   /** The file's git blob id on the base ref, or null when it is not there. */
   readonly baseBlob: (dir: LintDir, name: string) => string | null;
+  /** The file's bytes on the base ref, or null; read only for a file that differs from it (rule 4's alias exemption). */
+  readonly baseBytes?: (dir: LintDir, name: string) => Buffer | null;
 };
 
 export type LintResult = { readonly exitCode: number; readonly lines: readonly string[] };
@@ -142,6 +149,28 @@ const bare = (name: string): string => {
 
 const stripComments = (text: string): string => text.split("\n").map((l) => l.replace(/--.*$/, "")).join("\n");
 
+/** The text without `--` comments, trailing blanks and empty lines: what an edit in comments alone leaves equal. */
+const codeOnly = (text: string): string =>
+  stripComments(text.replace(/\r\n/g, "\n"))
+    .split("\n")
+    .map((l) => l.trimEnd())
+    .filter((l) => l !== "")
+    .join("\n");
+
+/** A role check's `AND rolconnlimit = <n>`, only on an `ELSIF NOT EXISTS (SELECT FROM pg_catalog.pg_roles …) THEN` line. */
+const ROLE_CHECK_LIMIT = /^(\s*ELSIF NOT EXISTS \(SELECT FROM pg_catalog\.pg_roles WHERE [^\n]*?) AND rolconnlimit = \d+(?=[^\n]*\) THEN$)/gm;
+
+/**
+ * Whether `now` is `was` with only its role checks' connection limits taken
+ * out (and comments changed): the one edit of an applied file an alias
+ * covers (CONTRIBUTING, rule 2). An edit that removes no limit is not it.
+ */
+export function onlyLoosenedRoleCheck(was: string, now: string): boolean {
+  const before = codeOnly(was);
+  const loosened = before.replace(ROLE_CHECK_LIMIT, "$1");
+  return loosened !== before && codeOnly(now) === loosened;
+}
+
 export function lint(io: LintIo): LintResult {
   const lines: string[] = [];
   const names = io.list("migrations");
@@ -170,6 +199,7 @@ export function lint(io: LintIo): LintResult {
   // Rule B: the baseline, when there is one. Its head is where the files start.
   let baselineHead = 0;
   let ledgerRows: LedgerRow[] = [];
+  let aliasRows: AliasRow[] = [];
   if (baselineNames !== null) {
     const sqls = baselineNames.filter((n) => BASELINE_FILE.test(n));
     const stray = baselineNames.filter((n) => !BASELINE_COMPANIONS.includes(n) && !BASELINE_FILE.test(n) && !n.startsWith("."));
@@ -186,7 +216,7 @@ export function lint(io: LintIo): LintResult {
     }
     if (baselineNames.includes(ALIASES_TSV) && ledgerRows.length > 0) {
       try {
-        parseAliasesTsv(io.read("baseline", ALIASES_TSV).toString("utf8"), ledgerRows);
+        aliasRows = readAliasRows(io.read("baseline", ALIASES_TSV).toString("utf8"), ledgerRows);
       } catch (e) {
         if (!(e instanceof BaselineError)) throw e;
         fail(`db/baseline/${e.message}`);
@@ -220,6 +250,17 @@ export function lint(io: LintIo): LintResult {
       low.map((n) => ({ version: Number.parseInt(n.slice(0, 4), 10), name: n, checksum: sha256Hex(io.read("migrations", n)) })),
     );
     if (fault !== null) fail(fault);
+  }
+  // Alias rows after the baseline: each names a file here, under its name, with another checksum
+  // (a row above the last file here is skipped, laterAliasFault).
+  const laterAliases = aliasRows.filter((x) => x.version > baselineHead);
+  const after = sorted.filter((n) => SLUG.test(n) && Number.parseInt(n.slice(0, 4), 10) > baselineHead);
+  for (const x of laterAliases) {
+    const fault = laterAliasFault(
+      x,
+      after.map((n) => ({ version: Number.parseInt(n.slice(0, 4), 10), name: n, checksum: sha256Hex(io.read("migrations", n)) })),
+    );
+    if (fault !== null) fail(`db/baseline/${fault}`);
   }
   let grandfathered = 0;
   let ledgered = 0;
@@ -287,7 +328,13 @@ export function lint(io: LintIo): LintResult {
       const was = io.baseBlob("migrations", name);
       if (was !== null) {
         compared += 1;
-        if (was !== gitBlobId(bytes)) fail(`${name}: already on ${BASE_REF} and was EDITED — write a new migration instead`);
+        if (was !== gitBlobId(bytes)) {
+          const old = io.baseBytes?.("migrations", name) ?? null;
+          const aliased = old !== null && laterAliases.some((x) => x.version === num && x.name === name && x.checksum === sha256Hex(old));
+          if (!aliased) fail(`${name}: already on ${BASE_REF} and was EDITED — write a new migration instead (or, for a loosened role check only, record its ${BASE_REF} checksum in db/baseline/${ALIASES_TSV})`);
+          else if (!onlyLoosenedRoleCheck(old.toString("utf8"), text))
+            fail(`${name}: already on ${BASE_REF} and was EDITED beyond taking 'AND rolconnlimit = <n>' out of its role check (and comments) — the alias in db/baseline/${ALIASES_TSV} covers that edit alone`);
+        }
       }
     }
   }
@@ -342,6 +389,10 @@ export function fsIo(root: string): LintIo {
         blobs.set(d, m);
       }
       return m.get(name) ?? null;
+    },
+    baseBytes: (d, name) => {
+      const r = git(root, ["show", `${BASE_REF}:db/${d}/${name}`]);
+      return r.ok ? r.out : null;
     },
   };
 }
