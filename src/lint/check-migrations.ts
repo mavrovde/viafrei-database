@@ -251,7 +251,8 @@ export function lint(io: LintIo): LintResult {
     );
     if (fault !== null) fail(fault);
   }
-  // Alias rows after the baseline: each names a file here, under its name, with another checksum.
+  // Alias rows after the baseline: each names a file here, under its name, with another checksum
+  // (a row above the last file here is skipped, laterAliasFault).
   const laterAliases = aliasRows.filter((x) => x.version > baselineHead);
   const after = sorted.filter((n) => SLUG.test(n) && Number.parseInt(n.slice(0, 4), 10) > baselineHead);
   for (const x of laterAliases) {

@@ -185,12 +185,21 @@ describe("an alias after the baseline", () => {
   });
 
   it.each([
-    ["names a version with no file", () => later(aliases(alias(6, sum(6)))), "aliases.tsv: version 6 names 0006_m6.sql, but db/migrations holds no file of that version"],
+    ["names a version with no file below the last one", () => later(aliases(alias(5, sum(5))), [f4, describeFile(name(6), Buffer.from("select 6;\n"))]), "aliases.tsv: version 5 names 0005_m5.sql, but db/migrations holds no file of that version"],
     ["names the file under another name", () => later(aliases(alias(4, sum(4))), [describeFile("0004_other.sql", Buffer.from("x")), f5]), "aliases.tsv: version 4 names 0004_m4.sql, but db/migrations holds 0004_other.sql"],
     ["records the file's own checksum", () => later(aliases(alias(4, f4.checksum))), "aliases.tsv: 0004_m4.sql already has that checksum"],
   ])("refuses one that %s", (_n, run, msg) => {
     expect(run).toThrow(BaselineError);
     expect(run).toThrow(msg);
+  });
+
+  it("skips one above the last file: a schema assembled from the files up to an earlier version", () => {
+    const s = later(aliases(alias(4, sum(4)), alias(6, sum(6))));
+    expect(s.files.map((f) => f.aliases ?? null)).toEqual([[sum(4)], null]);
+    expect(assembleSchema(withAliases(3, aliases(alias(4, sum(4)))), []).files).toEqual([]);
+    expect(laterAliasFault({ version: 6, name: name(6), checksum: sum(6) }, [f4, f5])).toBeNull();
+    expect(laterAliasFault({ version: 5, name: name(5), checksum: sum(5) }, [f4, f5])).toBeNull();
+    expect(laterAliasFault({ version: 5, name: name(5), checksum: sum(5) }, [f4])).toBeNull();
   });
 
   it("laterAliasFault is null for a good row", () => {
@@ -295,8 +304,8 @@ describe("the lint and an alias after the baseline", () => {
     expect(fails(io(aliases(alias(4, sha256Hex(Buffer.from(OLD)), " "))))).toEqual(["  ✗ db/baseline/aliases.tsv line 2: an alias needs its reason", EDITED]);
   });
 
-  it("refuses an alias of a version no file holds, and one that records the file's own checksum", () => {
-    expect(fails(io(aliases(alias(4, sha256Hex(Buffer.from(OLD))), alias(5, sum(5)))))).toEqual(["  ✗ db/baseline/aliases.tsv: version 5 names 0005_m5.sql, but db/migrations holds no file of that version"]);
+  it("skips an alias above the last file, and refuses one that records the file's own checksum", () => {
+    expect(fails(io(aliases(alias(4, sha256Hex(Buffer.from(OLD))), alias(5, sum(5)))))).toEqual([]);
     expect(fails(io(aliases(alias(4, sha256Hex(Buffer.from(NEW))))))).toEqual(["  ✗ db/baseline/aliases.tsv: 0004_m4.sql already has that checksum — an alias names the checksum the file HAD when databases applied it", EDITED]);
   });
 

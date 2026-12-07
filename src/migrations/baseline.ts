@@ -149,9 +149,12 @@ export function parseAliasesTsv(text: string, rows: readonly LedgerRow[]): Map<n
 /**
  * An alias row after the baseline, held against the files after it: the file
  * must exist under the row's name and hold another checksum than the row's.
- * The reason it does not, or null.
+ * The reason it does not, or null. A row above the last file given is not
+ * held against them: a schema assembled from the files up to an earlier
+ * version (a test's partial schema) has nothing that row could name yet.
  */
 export function laterAliasFault(x: AliasRow, files: readonly Pick<MigrationFile, "version" | "name" | "checksum">[]): string | null {
+  if (!files.some((y) => y.version >= x.version)) return null;
   const f = files.find((y) => y.version === x.version);
   if (f?.name !== x.name) return `${ALIASES_TSV}: version ${String(x.version)} names ${x.name}, but db/migrations holds ${f?.name ?? "no file of that version"}`;
   if (f.checksum === x.checksum) return `${ALIASES_TSV}: ${x.name} already has that checksum — an alias names the checksum the file HAD when databases applied it`;
