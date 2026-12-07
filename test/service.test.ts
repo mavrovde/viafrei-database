@@ -142,6 +142,31 @@ describe("DatabaseService", () => {
     expect(m.lockCalls.map((c) => c[0])).toContain("select pg_advisory_unlock($1::bigint)");
   });
 
+  it("roles settings: a failed settings run is the only line, and the role limits are never sent", async () => {
+    const settings = settingsFile();
+    const sent: string[] = [];
+    const m = make({
+      fail: (sql) => {
+        sent.push(sql);
+        return sql === settings ? { code: 3, stdout: "", stderr: 'ERROR:  42704: role "viafrei_mcp" does not exist\n' } : null;
+      },
+    });
+    const r = await m.svc.applySettings("cli");
+    expect(r.ok).toBe(false);
+    expect(r.exitCode).toBe(1);
+    expect(r.lines).toEqual(['✗ role settings could not be applied (psql exit 3): ERROR:  42704: role "viafrei_mcp" does not exist']);
+    expect(sent).toEqual([settings]);
+  });
+
+  it("roles settings: good settings, then the role limits, both reported", async () => {
+    const sent: string[] = [];
+    const m = make({ env: { VF_DB_ROLE_CONNLIMIT_API_READER: "24" }, fail: (sql) => (sent.push(sql), null) });
+    const r = await m.svc.applySettings("cli");
+    expect(r.ok, r.lines.join("\n")).toBe(true);
+    expect(r.lines[1]).toBe("  role limits: api_reader 24 (VF_DB_ROLE_CONNLIMIT_API_READER), api_access 8 (default)");
+    expect(sent).toEqual([settingsFile(), expect.stringContaining("ALTER ROLE api_reader CONNECTION LIMIT 24;")]);
+  });
+
   it("analyze runs as an exclusive action and names the table it was asked for", async () => {
     const m = make();
     const r = await m.svc.analyze("nothing_here", "owner");

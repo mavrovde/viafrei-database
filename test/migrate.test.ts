@@ -54,7 +54,7 @@ describe("migrate", () => {
     const r = await migrate({ psql: fake.run, files, out: () => undefined, err: (l) => err.push(l) });
     expect(r.exitCode).toBe(1);
     expect(r.applied).toEqual(["0001_a.sql"]);
-    expect(err.at(-1)).toBe("✗ 0002_b.sql is applied with a different checksum — never edit an applied migration");
+    expect(err.at(-1)).toBe("✗ 0002_b.sql is applied with a different checksum than the file or a recorded alias — never edit an applied migration");
   });
 
   it("fails, naming the file, when psql exits 0 but the file never reached its ledger insert", async () => {

@@ -31,6 +31,14 @@
  * baseline starts writes), and an alias row names the other checksum a ledger
  * may hold for the same version, with the reason. A ledger holding either is
  * at that version; any third checksum is still a mismatch.
+ *
+ * An alias row may also name a version AFTER the baseline: an applied
+ * migration in db/migrations whose role check was loosened, so that a role
+ * attribute a deploy-time setting now owns (a connection limit) no longer
+ * stops the file on a fresh database of a cluster where that setting was
+ * applied. The row names the file's version and name, the checksum the file
+ * had when databases applied it, and the reason; assembleSchema attaches it to
+ * that file, which must exist under that name with another checksum.
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -58,6 +66,8 @@ export type Baseline = {
   readonly entries: readonly MigrationFile[];
   /** The files that carry the baseline's newest versions (see the header), in version order; set by assembleSchema. */
   readonly carried?: readonly MigrationFile[];
+  /** The alias rows of versions after the baseline (see the header), attached to their files by assembleSchema. */
+  readonly laterAliases?: readonly AliasRow[];
 };
 
 export type Schema = {
@@ -92,32 +102,63 @@ export function parseLedgerTsv(text: string): LedgerRow[] {
   return rows;
 }
 
+/** One row of aliases.tsv: a version, its file name and the other checksum a ledger may hold for it. */
+export type AliasRow = { readonly version: number; readonly name: string; readonly checksum: string };
+
 /**
- * aliases.tsv → version → the other checksums its ledger row may hold. Each
- * row must name a version of ledger.tsv under ledger.tsv's name, a checksum
- * that is neither ledger.tsv's own nor already listed, and a reason.
+ * aliases.tsv → its rows, in file order. A row at or below the ledger's head
+ * must name a version of ledger.tsv under ledger.tsv's name and a checksum
+ * that is not ledger.tsv's own; a row after it must name a migration file of
+ * that version (assembleSchema and the lint then hold it against the file).
+ * Every row needs a 64-hex checksum not already listed for its version, and a
+ * reason.
  */
-export function parseAliasesTsv(text: string, rows: readonly LedgerRow[]): Map<number, string[]> {
+export function readAliasRows(text: string, rows: readonly LedgerRow[]): AliasRow[] {
   const lines = text.split("\n");
   if (lines[lines.length - 1] === "") lines.pop();
   if (lines[0] !== ALIASES_HEADER) throw new BaselineError(`${ALIASES_TSV}: the first line must be '${ALIASES_HEADER.replace(/\t/g, "\\t")}'`);
-  const out = new Map<number, string[]>();
+  const out: AliasRow[] = [];
   for (let i = 1; i < lines.length; i += 1) {
     const cols = (lines[i] ?? "").split("\t");
     const where = `${ALIASES_TSV} line ${String(i + 1)}`;
     if (cols.length !== 4) throw new BaselineError(`${where}: expected 4 tab-separated columns, got ${String(cols.length)}`);
     const [v = "", name = "", checksum = "", reason = ""] = cols;
-    const row = /^[1-9][0-9]*$/.test(v) ? rows[Number(v) - 1] : undefined;
-    if (row === undefined) throw new BaselineError(`${where}: '${v.slice(0, 20)}' is not a version of ${LEDGER_TSV}`);
-    if (name !== row.name) throw new BaselineError(`${where}: version ${v} is ${row.name} in ${LEDGER_TSV}, not '${name.slice(0, 80)}'`);
+    if (!/^[1-9][0-9]*$/.test(v)) throw new BaselineError(`${where}: '${v.slice(0, 20)}' is not a version of ${LEDGER_TSV} or of a migration after it`);
+    const version = Number(v);
+    const row = rows[version - 1];
+    if (row !== undefined && name !== row.name) throw new BaselineError(`${where}: version ${v} is ${row.name} in ${LEDGER_TSV}, not '${name.slice(0, 80)}'`);
+    if (row === undefined && (!MIGRATION_FILE.test(name) || /[\s']/.test(name) || versionOf(name) !== version)) {
+      throw new BaselineError(`${where}: '${name.slice(0, 80)}' is not a migration name for version ${v}`);
+    }
     if (!/^[0-9a-f]{64}$/.test(checksum)) throw new BaselineError(`${where}: the checksum must be 64 lower-case hex characters`);
-    const seen = out.get(row.version) ?? [];
-    if (checksum === row.checksum || seen.includes(checksum)) throw new BaselineError(`${where}: version ${v} already stands for that checksum`);
+    if (checksum === row?.checksum || out.some((x) => x.version === version && x.checksum === checksum)) throw new BaselineError(`${where}: version ${v} already stands for that checksum`);
     if (reason.trim() === "") throw new BaselineError(`${where}: an alias needs its reason`);
-    out.set(row.version, [...seen, checksum]);
+    out.push({ version, name, checksum });
   }
-  if (out.size === 0) throw new BaselineError(`${ALIASES_TSV}: no rows; delete the file instead`);
+  if (out.length === 0) throw new BaselineError(`${ALIASES_TSV}: no rows; delete the file instead`);
   return out;
+}
+
+/** aliases.tsv → version → the other checksums its ledger row may hold (readAliasRows, grouped). */
+export function parseAliasesTsv(text: string, rows: readonly LedgerRow[]): Map<number, string[]> {
+  const out = new Map<number, string[]>();
+  for (const x of readAliasRows(text, rows)) out.set(x.version, [...(out.get(x.version) ?? []), x.checksum]);
+  return out;
+}
+
+/**
+ * An alias row after the baseline, held against the files after it: the file
+ * must exist under the row's name and hold another checksum than the row's.
+ * The reason it does not, or null. A row above the last file given is not
+ * held against them: a schema assembled from the files up to an earlier
+ * version (a test's partial schema) has nothing that row could name yet.
+ */
+export function laterAliasFault(x: AliasRow, files: readonly Pick<MigrationFile, "version" | "name" | "checksum">[]): string | null {
+  if (!files.some((y) => y.version >= x.version)) return null;
+  const f = files.find((y) => y.version === x.version);
+  if (f?.name !== x.name) return `${ALIASES_TSV}: version ${String(x.version)} names ${x.name}, but db/migrations holds ${f?.name ?? "no file of that version"}`;
+  if (f.checksum === x.checksum) return `${ALIASES_TSV}: ${x.name} already has that checksum — an alias names the checksum the file HAD when databases applied it`;
+  return null;
 }
 
 /** A ledger row as an entry readiness can compare: the original name and checksum, no bytes of its own. */
@@ -141,8 +182,10 @@ export function readBaseline(dir: string): Baseline | null {
   if (versionOf(name) !== head) throw new BaselineError(`${dir}: ${name} must be numbered ${String(head).padStart(4, "0")}, the last version in ${LEDGER_TSV}`);
   const bytes = readFileSync(join(dir, name));
   if (bytes.length === 0) throw new BaselineError(`${dir}: ${name} is empty`);
-  const aliases = names.includes(ALIASES_TSV) ? parseAliasesTsv(readFileSync(join(dir, ALIASES_TSV), "utf8"), rows) : new Map<number, string[]>();
-  return { head, name, bytes, checksum: sha256Hex(bytes), entries: rows.map((r) => baselineEntry(r, aliases.get(r.version))), carried: [] };
+  const all = names.includes(ALIASES_TSV) ? readAliasRows(readFileSync(join(dir, ALIASES_TSV), "utf8"), rows) : [];
+  const sums = (v: number): string[] => all.filter((x) => x.version === v).map((x) => x.checksum);
+  const laterAliases = all.filter((x) => x.version > head);
+  return { head, name, bytes, checksum: sha256Hex(bytes), entries: rows.map((r) => baselineEntry(r, sums(r.version))), carried: [], ...(laterAliases.length > 0 ? { laterAliases } : {}) };
 }
 
 /**
@@ -178,8 +221,17 @@ export function assembleSchema(baseline: Baseline | null, files: readonly Migrat
     carried,
   );
   if (fault !== null) throw new BaselineError(fault);
+  const later = baseline.laterAliases ?? [];
+  for (const x of later) {
+    const f = laterAliasFault(x, after);
+    if (f !== null) throw new BaselineError(f);
+  }
+  const aliased = after.map((f) => {
+    const sums = later.filter((x) => x.version === f.version).map((x) => x.checksum);
+    return sums.length === 0 ? f : { ...f, aliases: sums };
+  });
   const b: Baseline = { ...baseline, carried };
-  return { baseline: b, files: after, all: [...b.entries, ...after] };
+  return { baseline: b, files: aliased, all: [...b.entries, ...aliased] };
 }
 
 export function loadSchema(migrationsDir: string, baselineDir: string): Schema {
