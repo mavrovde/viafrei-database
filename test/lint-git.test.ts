@@ -40,6 +40,9 @@ describe("fsIo against git", () => {
     expect(io.baseBlob("migrations", "0001_a.sql")).toBe(gitBlobId(readFileSync(join(t.dir, "0001_a.sql"))));
     expect(io.baseBlob("migrations", "0002_b.sql")).toBeNull();
     expect(io.baseBlob("baseline", "ledger.tsv")).toBeNull();
+    // baseBytes: origin/main's bytes of a tracked file (what an alias's checksum is held against), null for none.
+    expect(io.baseBytes?.("migrations", "0001_a.sql")?.toString("utf8")).toBe(OK1);
+    expect(io.baseBytes?.("migrations", "0002_b.sql")).toBeNull();
     expect(lint(io).exitCode).toBe(0);
   });
 });

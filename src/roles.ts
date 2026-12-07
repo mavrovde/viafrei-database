@@ -121,3 +121,107 @@ export async function applyRoleSettings(psql: PsqlRunner, sqlDir: string): Promi
   }
   return { ok: true, line: `  role settings: ${String(n)} applied to this database (idempotent)` };
 }
+
+/**
+ * The connection limits of viafrei-api's two roles are deploy-time settings,
+ * not migration text: 0307 and 0308 create the roles with a first value and
+ * their role checks assert none, so a cluster whose limit was raised still
+ * migrates a fresh database (db/baseline/aliases.tsv records the checksums
+ * the two files had before). `migrate` applies them after every good run and
+ * `roles settings` alone, on every database it runs against; a role is a
+ * cluster-wide object, so the last run in the cluster sets it.
+ *
+ * Unset (or empty), a role gets its default (16 for api_reader, 8 for
+ * api_access) — a limit raised by hand is reset to it at the next migrate, so
+ * a deployment that raises a limit carries the setting on every deploy.
+ * Lowering a limit refuses new sessions beyond it; it ends none that are open.
+ *
+ * All or nothing, in one DO block: every role must exist, and the SUM of the
+ * configured limits must fit what non-superusers can open at all
+ * (max_connections less superuser_reserved_connections and
+ * reserved_connections, read from the server when the step runs) before any
+ * limit is altered. A value that is no whole number from 1 is refused before
+ * anything is sent.
+ */
+export type RoleLimitSpec = { readonly role: string; readonly env: string; readonly fallback: number };
+
+export const ROLE_LIMITS: readonly RoleLimitSpec[] = [
+  { role: "api_reader", env: "VF_DB_ROLE_CONNLIMIT_API_READER", fallback: 16 },
+  { role: "api_access", env: "VF_DB_ROLE_CONNLIMIT_API_ACCESS", fallback: 8 },
+];
+
+/** A role's setting as the environment gave it: the raw text, or null when unset or empty. */
+export type RoleLimitSetting = RoleLimitSpec & { readonly raw: string | null };
+
+export function roleLimitSettings(env: NodeJS.ProcessEnv): RoleLimitSetting[] {
+  return ROLE_LIMITS.map((s) => {
+    const raw = env[s.env]?.trim() ?? "";
+    return { ...s, raw: raw === "" ? null : raw };
+  });
+}
+
+/**
+ * The limit a setting asks for, or why it is refused. The pattern only keeps
+ * the text a plain whole number (no sign, no leading zero, at most six
+ * digits); the real bound is the server's, checked by roleLimitsScript.
+ */
+export function roleLimitValue(s: RoleLimitSetting): { readonly ok: true; readonly value: number } | { readonly ok: false; readonly why: string } {
+  if (s.raw === null) return { ok: true, value: s.fallback };
+  if (!/^[1-9][0-9]{0,5}$/.test(s.raw)) return { ok: false, why: `${s.env} must be a whole number from 1, got '${s.raw.slice(0, 20)}'` };
+  return { ok: true, value: Number(s.raw) };
+}
+
+export type RoleLimit = { readonly role: string; readonly value: number };
+
+/**
+ * Every role's limit in ONE DO block, so the step is all or nothing: first
+ * every role must exist and the sum must fit the server's cap, then each
+ * limit that differs is altered.
+ */
+export function roleLimitsScript(limits: readonly RoleLimit[]): string {
+  for (const l of limits) {
+    if (!/^[a-z_][a-z0-9_]*$/.test(l.role) || !Number.isInteger(l.value) || l.value < 1) throw new Error(`roleLimitsScript: not a role and a limit: ${l.role} ${String(l.value)}`);
+  }
+  const sum = limits.reduce((s, l) => s + l.value, 0);
+  const said = limits.map((l) => `${l.role} ${String(l.value)}`).join(", ");
+  return [
+    "DO $$",
+    "DECLARE",
+    "  cap int := current_setting('max_connections')::int - current_setting('superuser_reserved_connections')::int",
+    "             - coalesce(nullif(current_setting('reserved_connections', true), '')::int, 0);",
+    "BEGIN",
+    ...limits.flatMap((l) => [
+      `  IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = '${l.role}') THEN`,
+      `    RAISE EXCEPTION 'role ${l.role} does not exist after the migrations ran: no connection limit was set';`,
+      "  END IF;",
+    ]),
+    `  IF ${String(sum)} > cap THEN`,
+    `    RAISE EXCEPTION 'the connection limits (${said}) add up to ${String(sum)}, more than the % connections non-superusers can open on this server (max_connections less the reserved ones): no limit was set', cap;`,
+    "  END IF;",
+    ...limits.flatMap((l) => [
+      `  IF (SELECT rolconnlimit FROM pg_catalog.pg_roles WHERE rolname = '${l.role}') <> ${String(l.value)} THEN`,
+      `    ALTER ROLE ${l.role} CONNECTION LIMIT ${String(l.value)};`,
+      "  END IF;",
+    ]),
+    "END $$;",
+    "",
+  ].join("\n");
+}
+
+export async function applyRoleLimits(psql: PsqlRunner, settings: readonly RoleLimitSetting[]): Promise<{ readonly ok: boolean; readonly line: string }> {
+  const said: string[] = [];
+  const limits: RoleLimit[] = [];
+  for (const s of settings) {
+    const v = roleLimitValue(s);
+    if (!v.ok) return { ok: false, line: `✗ role limits: ${v.why} — nothing set` };
+    limits.push({ role: s.role, value: v.value });
+    said.push(`${s.role} ${String(v.value)}${s.raw === null ? " (default)" : ` (${s.env})`}`);
+  }
+  if (limits.length === 0) return { ok: true, line: "  role limits: none to set" };
+  const r = await psql(roleLimitsScript(limits), ["-f", "-"]);
+  if (r.code !== 0) {
+    const stderrLine = r.stderr.split("\n").find((l) => l.trim() !== "") ?? "(no message)";
+    return { ok: false, line: `✗ role limits could not be applied (psql exit ${String(r.code)}): ${stderrLine.slice(0, 300)}` };
+  }
+  return { ok: true, line: `  role limits: ${said.join(", ")}` };
+}
