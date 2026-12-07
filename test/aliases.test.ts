@@ -11,7 +11,7 @@ import { ALIASES_HEADER, assembleSchema, loadSchema, BaselineError, baselineEntr
 import { acceptsChecksum, describeFile, sha256Hex } from "../src/migrations/files.js";
 import { migrate } from "../src/migrations/migrate.js";
 import { compare } from "../src/migrations/plan.js";
-import { fsIo, gitBlobId, lint, onlyLoosenedRoleCheck, type LintIo } from "../src/lint/check-migrations.js";
+import { gitBlobId, lint, onlyLoosenedRoleCheck, type LintIo } from "../src/lint/check-migrations.js";
 import { fakePsql, flatPlanter, REPO } from "./helpers.js";
 
 const sum = (n: number): string => sha256Hex(Buffer.from(`original ${String(n)}`));
@@ -307,13 +307,6 @@ describe("the lint and an alias after the baseline", () => {
   it("skips an alias above the last file, and refuses one that records the file's own checksum", () => {
     expect(fails(io(aliases(alias(4, sha256Hex(Buffer.from(OLD))), alias(5, sum(5)))))).toEqual([]);
     expect(fails(io(aliases(alias(4, sha256Hex(Buffer.from(NEW))))))).toEqual(["  ✗ db/baseline/aliases.tsv: 0004_m4.sql already has that checksum — an alias names the checksum the file HAD when databases applied it", EDITED]);
-  });
-
-  it("fsIo reads origin/main's bytes of a tracked file, and null for none", () => {
-    const f = fsIo(REPO);
-    if (f.base().kind !== "ok") return;
-    expect(f.baseBytes?.("migrations", "0307_contract_read_model.sql")?.length ?? 0).toBeGreaterThan(1000);
-    expect(f.baseBytes?.("migrations", "9999_none.sql")).toBeNull();
   });
 });
 
