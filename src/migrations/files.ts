@@ -43,7 +43,7 @@ export type MigrationFile = {
   readonly bytes: Buffer;
   /** A version the baseline stands for (db/baseline/ledger.tsv): no bytes of its own, applied only as part of the baseline. */
   readonly baseline?: boolean;
-  /** The other checksums a ledger may hold for this baseline version (db/baseline/aliases.tsv). */
+  /** The other checksums a ledger may hold for this version (db/baseline/aliases.tsv): a baseline version, or an applied file whose role check was loosened. */
   readonly aliases?: readonly string[];
 };
 

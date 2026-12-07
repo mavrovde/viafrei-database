@@ -5,6 +5,7 @@
  */
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { roleLimitSettings, type RoleLimitSetting } from "./roles.js";
 
 /** The repository (or image) root: this file lives one level below it, in src/ or dist/. */
 export const APP_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -23,6 +24,8 @@ export type Config = {
   readonly rolesSqlDir: string;
   /** The mounted Secret directory with one password file per role; null = the role step is skipped. */
   readonly roleSecretDir: string | null;
+  /** viafrei-api's roles' connection limits as the environment gives them (VF_DB_ROLE_CONNLIMIT_*), judged by the role step. */
+  readonly roleLimits: readonly RoleLimitSetting[];
   readonly psqlBin: string;
   readonly lockAttempts: number;
   readonly lockPauseS: number;
@@ -83,6 +86,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, mode: "serve" |
     ...schemaDirs(env),
     rolesSqlDir: opt(env, "VF_DB_ROLES_SQL_DIR") ?? join(APP_ROOT, "db", "roles"),
     roleSecretDir: opt(env, "VF_DB_ROLE_DIR"),
+    roleLimits: roleLimitSettings(env),
     psqlBin: opt(env, "VF_DB_PSQL") ?? "psql",
     lockAttempts: int(env, "DB_MIGRATE_LOCK_ATTEMPTS", mode === "serve" ? 4 : 1, 1, 100),
     lockPauseS: int(env, "DB_MIGRATE_LOCK_PAUSE_S", 20, 0, 3600),
