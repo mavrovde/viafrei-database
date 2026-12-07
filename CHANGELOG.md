@@ -11,6 +11,24 @@ own format (a version heading linking the comparison, entries linking their
 commits) under the Keep a Changelog section names; a released section is not
 edited by hand.
 
+## [0.13.0](https://github.com/mavrovde/viafrei-database/compare/v0.12.0...v0.13.0) (2026-12-07)
+
+
+### Added
+
+* the API roles' connection limits are deploy-time settings ([#168](https://github.com/mavrovde/viafrei-database/issues/168)) ([0c1083a](https://github.com/mavrovde/viafrei-database/commit/0c1083a550323497724681bb9373703a33cfcf19))
+
+
+### Dependencies
+
+* Bump minimatch from 11.0.9 to 11.0.10 ([#158](https://github.com/mavrovde/viafrei-database/issues/158)) ([eac821b](https://github.com/mavrovde/viafrei-database/commit/eac821b5ec1e77962b2abb31375cd8460e94eda1))
+* Bump the dev-tooling group with 5 updates ([#167](https://github.com/mavrovde/viafrei-database/issues/167)) ([aba2d54](https://github.com/mavrovde/viafrei-database/commit/aba2d54d275b3a9feab169e03221d8b06b717e7d))
+
+
+### Build and CI
+
+* Bump github/codeql-action/upload-sarif from 4.39.4 to 4.39.5 ([#165](https://github.com/mavrovde/viafrei-database/issues/165)) ([354878e](https://github.com/mavrovde/viafrei-database/commit/354878ec3da69dc6c44323d84bf0c854b7919059))
+
 ## [0.12.0](https://github.com/mavrovde/viafrei-database/compare/v0.11.0...v0.12.0) (2026-12-06)
 
 
