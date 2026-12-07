@@ -213,7 +213,7 @@ export async function migrate(o: MigrateOptions): Promise<MigrateResult> {
   for (const f of pending) {
     const sum = appliedSums.get(f.version);
     if (sum !== undefined) {
-      if (sum !== f.checksum) return stop(1, `✗ ${f.name} is applied with a different checksum — never edit an applied migration`, before);
+      if (!acceptsChecksum(f, sum)) return stop(1, `✗ ${f.name} is applied with a different checksum than the file or a recorded alias — never edit an applied migration`, before);
       continue;
     }
     if (o.dryRun === true) {

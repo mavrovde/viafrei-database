@@ -46,13 +46,15 @@ DO $$
 BEGIN
   IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'api_reader') THEN
     CREATE ROLE api_reader WITH NOSUPERUSER NOINHERIT NOCREATEROLE NOCREATEDB LOGIN NOREPLICATION NOBYPASSRLS CONNECTION LIMIT 16;
-  ELSIF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'api_reader' AND rolsuper = false AND rolinherit = false AND rolcreaterole = false AND rolcreatedb = false AND rolcanlogin = true AND rolreplication = false AND rolbypassrls = false AND rolconnlimit = 16 AND NOT EXISTS (SELECT FROM pg_catalog.pg_auth_members WHERE member = 'api_reader'::regrole)) THEN
+  ELSIF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'api_reader' AND rolsuper = false AND rolinherit = false AND rolcreaterole = false AND rolcreatedb = false AND rolcanlogin = true AND rolreplication = false AND rolbypassrls = false AND NOT EXISTS (SELECT FROM pg_catalog.pg_auth_members WHERE member = 'api_reader'::regrole)) THEN
     RAISE EXCEPTION 'role api_reader exists with other attributes or a membership this migration does not give it; align it first (roles are cluster-wide and never altered here)';
   END IF;
 END $$;
 
--- The connection limit equals the largest pool the API's configuration
--- accepts, so a pool at its maximum is never refused a connection. Every
+-- The connection limit above is a first value only: a deploy-time setting
+-- owns it (VF_DB_ROLE_CONNLIMIT_API_READER, applied by the role step after
+-- every migrate, src/roles.ts), so the check above asserts none, and
+-- db/baseline/aliases.tsv records this file's checksum from before that. Every
 -- session is read-only, and a statement timeout stops a runaway query even
 -- when a client-side cancel is lost.
 DO $$ BEGIN EXECUTE format('ALTER ROLE api_reader IN DATABASE %I SET default_transaction_read_only TO ''on''', current_database()); END $$;

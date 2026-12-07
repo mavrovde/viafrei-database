@@ -7,11 +7,11 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { ALIASES_HEADER, assembleSchema, loadSchema, BaselineError, baselineEntry, compareLedgerExport, LEDGER_HEADER, parseAliasesTsv, parseLedgerTsv, readBaseline, type Baseline } from "../src/migrations/baseline.js";
+import { ALIASES_HEADER, assembleSchema, loadSchema, BaselineError, baselineEntry, compareLedgerExport, laterAliasFault, LEDGER_HEADER, parseAliasesTsv, parseLedgerTsv, readAliasRows, readBaseline, type Baseline } from "../src/migrations/baseline.js";
 import { acceptsChecksum, describeFile, sha256Hex } from "../src/migrations/files.js";
 import { migrate } from "../src/migrations/migrate.js";
 import { compare } from "../src/migrations/plan.js";
-import { lint, type LintIo } from "../src/lint/check-migrations.js";
+import { fsIo, gitBlobId, lint, type LintIo } from "../src/lint/check-migrations.js";
 import { fakePsql, flatPlanter, REPO } from "./helpers.js";
 
 const sum = (n: number): string => sha256Hex(Buffer.from(`original ${String(n)}`));
@@ -43,8 +43,12 @@ describe("parseAliasesTsv", () => {
   it.each([
     ["a wrong header", "version\tname\tchecksum\n", "the first line must be"],
     ["three columns", aliases(`2\t${name(2)}\t${edited(2)}`), "line 2: expected 4 tab-separated columns, got 3"],
-    ["a version that is no number", aliases(`x\t${name(2)}\t${edited(2)}\tr`), "'x' is not a version of ledger.tsv"],
-    ["a version past the ledger", aliases(alias(4)), "'4' is not a version of ledger.tsv"],
+    ["a version that is no number", aliases(`x\t${name(2)}\t${edited(2)}\tr`), "'x' is not a version of ledger.tsv or of a migration after it"],
+    ["a version past the ledger under another version's name", aliases(`4\t${name(5)}\t${edited(4)}\tr`), "'0005_m5.sql' is not a migration name for version 4"],
+    ["a version past the ledger under a name with a quote", aliases(`4\t0004_m'4.sql\t${edited(4)}\tr`), "is not a migration name for version 4"],
+    ["a version past the ledger that is no migration name", aliases(`4\tm4.sql\t${edited(4)}\tr`), "'m4.sql' is not a migration name for version 4"],
+    ["a version past the ledger without a reason", aliases(alias(4, edited(4), "")), "line 2: an alias needs its reason"],
+    ["a version past the ledger twice with one checksum", aliases(alias(4), alias(4)), "line 3: version 4 already stands for that checksum"],
     ["another name", aliases(`2\t0002_other.sql\t${edited(2)}\tr`), "version 2 is 0002_m2.sql in ledger.tsv, not '0002_other.sql'"],
     ["a bad checksum", aliases(alias(2, "X".repeat(64))), "64 lower-case hex"],
     ["ledger.tsv's own checksum", aliases(alias(2, sum(2))), "version 2 already stands for that checksum"],
@@ -65,8 +69,8 @@ describe("a baseline with aliases", () => {
   });
 
   it("readBaseline refuses an aliases.tsv that does not parse", () => {
-    const dir = plant({ "ledger.tsv": tsv(2), "0002_baseline.sql": DUMP, "aliases.tsv": aliases(alias(5)) });
-    expect(() => readBaseline(dir)).toThrow("'5' is not a version of ledger.tsv");
+    const dir = plant({ "ledger.tsv": tsv(2), "0002_baseline.sql": DUMP, "aliases.tsv": aliases(`5\t${name(4)}\t${edited(5)}\tr`) });
+    expect(() => readBaseline(dir)).toThrow("'0004_m4.sql' is not a migration name for version 5");
   });
 
   it("acceptsChecksum takes the own checksum or an alias, nothing else", () => {
@@ -164,12 +168,126 @@ describe("the lint and aliases.tsv", () => {
   });
 });
 
+describe("an alias after the baseline", () => {
+  const f4 = describeFile(name(4), Buffer.from("loosened 4"));
+  const f5 = describeFile(name(5), Buffer.from("select 5;\n"));
+  const later = (text: string, files = [f4, f5]): ReturnType<typeof assembleSchema> => assembleSchema(withAliases(3, text), files);
+
+  it("attaches to its file, and only to it", () => {
+    const s = later(aliases(alias(4, sum(4))));
+    expect(s.files.map((f) => f.aliases ?? null)).toEqual([[sum(4)], null]);
+    expect(s.all.filter((f) => f.aliases !== undefined).map((f) => f.name)).toEqual([name(4)]);
+    expect(withAliases(3, aliases(alias(4, sum(4)))).entries.every((e) => e.aliases === undefined)).toBe(true);
+  });
+
+  it("a baseline without one carries no laterAliases", () => {
+    expect(withAliases(3, aliases(alias(2)))).not.toHaveProperty("laterAliases");
+  });
+
+  it.each([
+    ["names a version with no file", () => later(aliases(alias(6, sum(6)))), "aliases.tsv: version 6 names 0006_m6.sql, but db/migrations holds no file of that version"],
+    ["names the file under another name", () => later(aliases(alias(4, sum(4))), [describeFile("0004_other.sql", Buffer.from("x")), f5]), "aliases.tsv: version 4 names 0004_m4.sql, but db/migrations holds 0004_other.sql"],
+    ["records the file's own checksum", () => later(aliases(alias(4, f4.checksum))), "aliases.tsv: 0004_m4.sql already has that checksum"],
+  ])("refuses one that %s", (_n, run, msg) => {
+    expect(run).toThrow(BaselineError);
+    expect(run).toThrow(msg);
+  });
+
+  it("laterAliasFault is null for a good row", () => {
+    expect(laterAliasFault({ version: 4, name: name(4), checksum: sum(4) }, [f4])).toBeNull();
+  });
+
+  it("migrate goes past a file applied under its alias, and stops on a third checksum", async () => {
+    const s = later(aliases(alias(4, sum(4))));
+    const run = async (four: string): Promise<{ code: number; applied: readonly string[]; lines: readonly string[] }> => {
+      const p = fakePsql({ ledger: [`1 ${sum(1)}`, `2 ${sum(2)}`, `3 ${sum(3)}`, `4 ${four}`] });
+      const lines: string[] = [];
+      const r = await migrate({ psql: p.run, files: s.files, baseline: s.baseline, lockPauseS: 0, out: (l) => lines.push(l), err: (l) => lines.push(l) });
+      return { code: r.exitCode, applied: r.applied, lines: [...lines, r.message] };
+    };
+    const ok = await run(sum(4));
+    expect([ok.code, ok.applied]).toEqual([0, [name(5)]]);
+    const bad = await run(sum(9));
+    expect(bad.code).toBe(1);
+    expect(bad.lines.join("\n")).toContain("0004_m4.sql is applied with a different checksum than the file or a recorded alias");
+  });
+
+  it("readiness counts the aliased file as applied", () => {
+    const s = later(aliases(alias(4, sum(4))));
+    const st = compare(s.all, [1, 2, 3].map((v) => ({ version: v, checksum: sum(v) })).concat([{ version: 4, checksum: sum(4) }]));
+    expect([st.applied, st.mismatches, st.pending.map((f) => f.name)]).toEqual([4, [], [name(5)]]);
+  });
+});
+
+describe("the lint and an alias after the baseline", () => {
+  const OLD = "-- rollback: delete from schema_migrations where version = 4;\nselect 'old';\n";
+  const NEW = "-- rollback: delete from schema_migrations where version = 4;\nselect 'new';\n";
+  const io = (aliasText: string | null, opts: { baseBytes?: boolean } = {}): LintIo => {
+    const baseline: Record<string, string> = { "ledger.tsv": tsv(3), "0003_baseline.sql": DUMP, ...(aliasText === null ? {} : { "aliases.tsv": aliasText }) };
+    return {
+      list: (d) => (d === "baseline" ? Object.keys(baseline) : [name(4)]),
+      read: (d, n) => Buffer.from(d === "baseline" ? (baseline[n] ?? "") : NEW),
+      base: () => ({ kind: "ok" }),
+      baseBlob: (d, n) => (d === "migrations" && n === name(4) ? gitBlobId(Buffer.from(OLD)) : null),
+      ...(opts.baseBytes === false ? {} : { baseBytes: (d: string, n: string) => (d === "migrations" && n === name(4) ? Buffer.from(OLD) : null) }),
+    };
+  };
+  const fails = (x: LintIo): string[] => lint(x).lines.filter((l) => l.startsWith("  ✗ "));
+  const EDITED = "  ✗ 0004_m4.sql: already on origin/main and was EDITED — write a new migration instead (or, for a loosened role check only, record its origin/main checksum in db/baseline/aliases.tsv)";
+
+  it("passes an edited applied file whose origin/main checksum is recorded", () => {
+    expect(fails(io(aliases(alias(4, sha256Hex(Buffer.from(OLD))))))).toEqual([]);
+  });
+
+  it("refuses an unaliased edit of an applied file", () => {
+    expect(fails(io(null))).toEqual([EDITED]);
+  });
+
+  it("refuses an edit whose alias records another checksum than origin/main's", () => {
+    expect(fails(io(aliases(alias(4, sum(4)))))).toEqual([EDITED]);
+  });
+
+  it("refuses an edit when origin/main's bytes cannot be read", () => {
+    expect(fails(io(aliases(alias(4, sha256Hex(Buffer.from(OLD)))), { baseBytes: false }))).toEqual([EDITED]);
+  });
+
+  it("refuses an alias without a reason", () => {
+    expect(fails(io(aliases(alias(4, sha256Hex(Buffer.from(OLD)), " "))))).toEqual(["  ✗ db/baseline/aliases.tsv line 2: an alias needs its reason", EDITED]);
+  });
+
+  it("refuses an alias of a version no file holds, and one that records the file's own checksum", () => {
+    expect(fails(io(aliases(alias(4, sha256Hex(Buffer.from(OLD))), alias(5, sum(5)))))).toEqual(["  ✗ db/baseline/aliases.tsv: version 5 names 0005_m5.sql, but db/migrations holds no file of that version"]);
+    expect(fails(io(aliases(alias(4, sha256Hex(Buffer.from(NEW))))))).toEqual(["  ✗ db/baseline/aliases.tsv: 0004_m4.sql already has that checksum — an alias names the checksum the file HAD when databases applied it", EDITED]);
+  });
+
+  it("fsIo reads origin/main's bytes of a tracked file, and null for none", () => {
+    const f = fsIo(REPO);
+    if (f.base().kind !== "ok") return;
+    expect(f.baseBytes?.("migrations", "0307_contract_read_model.sql")?.length ?? 0).toBeGreaterThan(1000);
+    expect(f.baseBytes?.("migrations", "9999_none.sql")).toBeNull();
+  });
+});
+
 describe("the shipped aliases.tsv", () => {
   it("names exactly 0288..0292, each under ledger.tsv's name, with a reason", () => {
     const rows = parseLedgerTsv(readFileSync(join(REPO, "db", "baseline", "ledger.tsv"), "utf8"));
     const m = parseAliasesTsv(readFileSync(join(REPO, "db", "baseline", "aliases.tsv"), "utf8"), rows);
-    expect([...m.keys()]).toEqual([288, 289, 290, 291, 292]);
+    expect([...m.keys()]).toEqual([288, 289, 290, 291, 292, 307, 308]);
     expect([...m.values()].every((v) => v.length === 1)).toBe(true);
+  });
+
+  it("holds 0307 and 0308 under the checksums databases applied them with, before their role checks stopped asserting a connection limit", () => {
+    const rows = readAliasRows(readFileSync(join(REPO, "db", "baseline", "aliases.tsv"), "utf8"), parseLedgerTsv(readFileSync(join(REPO, "db", "baseline", "ledger.tsv"), "utf8")));
+    expect(rows.filter((x) => x.version > 293)).toEqual([
+      { version: 307, name: "0307_contract_read_model.sql", checksum: "a1798ba046cc3c661c4017565e59bdc163f6c09b08af54a4a02a54961f81ec44" },
+      { version: 308, name: "0308_access_store.sql", checksum: "e52cbef89b0e19c33b4e055a62b10f393191d51910a18116234147fa950994b1" },
+    ]);
+    const s = loadSchema(join(REPO, "db", "migrations"), join(REPO, "db", "baseline"));
+    expect(s.files.filter((f) => f.aliases !== undefined).map((f) => [f.name, f.aliases])).toEqual([
+      ["0307_contract_read_model.sql", ["a1798ba046cc3c661c4017565e59bdc163f6c09b08af54a4a02a54961f81ec44"]],
+      ["0308_access_store.sql", ["e52cbef89b0e19c33b4e055a62b10f393191d51910a18116234147fa950994b1"]],
+    ]);
+    for (const f of ["0307_contract_read_model.sql", "0308_access_store.sql"]) expect(readFileSync(join(REPO, "db", "migrations", f), "utf8")).not.toMatch(/rolconnlimit/);
   });
 
   it("makes the export of a database migrated file by file to 0292 compare clean, 0293 pending", () => {

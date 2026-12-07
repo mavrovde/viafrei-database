@@ -152,7 +152,7 @@ describe("rule 4", () => {
   it("an edited file already on origin/main fails", () => {
     const r = lint(io(() => ({ kind: "ok" }), () => gitBlobId(Buffer.from("old\n"))));
     expect(r.exitCode).toBe(1);
-    expect(r.lines).toContain("  ✗ 0001_a.sql: already on origin/main and was EDITED — write a new migration instead");
+    expect(r.lines).toContain("  ✗ 0001_a.sql: already on origin/main and was EDITED — write a new migration instead (or, for a loosened role check only, record its origin/main checksum in db/baseline/aliases.tsv)");
   });
 
   it("an unchanged one passes, and the tail says how many were compared", () => {

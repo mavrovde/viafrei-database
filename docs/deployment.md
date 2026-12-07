@@ -28,6 +28,8 @@ versioning and how to verify the signature are in the README's
 | `VF_DB_PARTITION_DAYS` | 30 (`serve`), 7 (CLI) | Days ahead that partitions are created |
 | `VF_DB_PARTITIONS_EVERY_H` | 24 | How often `serve` re-runs partitions ensure |
 | `VF_DB_RECHECK_S` | 30 | How often `serve` re-reads the ledger for `/ready` |
+| `VF_DB_ROLE_CONNLIMIT_API_READER` | unset = 16 | `api_reader`'s CONNECTION LIMIT, set after every migrate and by `roles settings`. A whole number from 1, at most `max_connections` less the reserved connections; anything else fails the run. The role is the cluster's: size it for every pod that can hold a pool at once (a rollout runs two) |
+| `VF_DB_ROLE_CONNLIMIT_API_ACCESS` | unset = 8 | `api_access`'s CONNECTION LIMIT, the same way |
 | `VF_DB_ROLE_DIR` | unset (step skipped) | Directory of mounted secret files, one per role, each named exactly like the role (`viafrei_mcp`, …, viafrei-api's `api_reader` and `api_access`, and the live ingestor's `viafrei_live_ingestor`) and holding its password |
 | `VF_DB_BASELINE_DIR` | `/app/db/baseline` | The baseline (`ledger.tsv` and one `NNNN_baseline.sql`); absent means no baseline |
 | `VF_DB_MIGRATIONS_DIR` | `/app/db/migrations` | The migrations after the baseline; the image's own by default |

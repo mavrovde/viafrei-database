@@ -94,7 +94,7 @@ To run it as a service instead (migrate, ensure partitions, then serve), see
 | `partitions ensure [--days N] [--days-back B \| --from YYYY-MM-DD]` | Creates the daily partitions of every tick table from 3 days back (or B days back, or from the given date; at most 400) through today + N, so a test or a restore that needs a dated past row gets its partition without writing `partition of` |
 | `partitions retain [--apply]` | The database's half of the tick retention, driven by `partition_retention` (schema `public`): a no-archive day past `keep_days` on the Berlin calendar is detached concurrently (a pending detach of the parent finalized first) and dropped, an empty one inside the partition maker's three days back left alone, a detached leftover dropped too; an archived day past `keep_days` UTC days is dropped (its rows counted against the row count of its recorded dump under a SHARE lock, then detach, drop, `dropped_at` in one transaction) only once the cold store has recorded its dump as a `partition_archives` row with `dropped_at` NULL; a count that differs holds the day by name. A day the ledger says was dropped, with no restore since, is held too (exit 4). From 0.3.5 on this is the ONLY dropper of a tick partition: the cold store (the main repository's partition-archive pass) dumps, checks the file and writes the `partition_archives` row, and detaches and drops nothing; a day whose drop a crash interrupted is finished here, the count standing in for the file's re-hash. Without `--apply` it prints the plan and changes nothing. The dump, its verification and the restore read and write files and stay with the cold store; all they write here is a `partition_archives` row |
 | `reclaim [--dry-run]` | `VACUUM (FULL, ANALYZE)` of `stop_times` and `trips`, the space the GTFS prune freed returned to the disk. Refused (exit 2, nothing rewritten; a usage error also exits 2, as for every verb, so a caller that reads 2 as a skip passes only the fixed arguments it was tested with) while the prune is not done, a GTFS load runs, another session holds the GTFS write lock, or it is 22:00–23:30 UTC; the session takes the write lock, `lock_timeout` 5s, no statement timeout. The free disk the rewrite needs is a fact of the host and is judged by the caller first |
-| `roles settings` | Applies the role settings (`ALTER ROLE … IN DATABASE`: timeouts, memory, `jit`, read-only) and the one database-wide setting production holds (PostGIS's `search_path`) to this database alone |
+| `roles settings` | Applies the role settings (`ALTER ROLE … IN DATABASE`: timeouts, memory, `jit`, read-only) and the one database-wide setting production holds (PostGIS's `search_path`) to this database alone, then viafrei-api's roles' connection limits (`VF_DB_ROLE_CONNLIMIT_API_READER`, default 16, and `VF_DB_ROLE_CONNLIMIT_API_ACCESS`, default 8; `migrate` applies both after every good run, and a value that is no whole number from 1 or more than the server's `max_connections` less its reserved connections fails it) |
 | `roles passwords` | Applies the role passwords from `VF_DB_ROLE_DIR` outside `serve`, the same step `serve` runs at boot; without `VF_DB_ROLE_DIR` it is a usage error (exit 2) |
 | `check` | A verdict: schema at head, and today and tomorrow covered on every tick table (the tick tables have no default partition on purpose: a tick outside the window is refused, so a default partition is reported as a warning) |
 | `head` | Prints `READY <head>` (exit 0) or `NOT READY: <why>` (exit 1) |
@@ -248,7 +248,7 @@ merge of the release pull request into main
   -> a draft GitHub release, then the annotated tag vX.Y.Z on that commit
      (CI and Security checked again first; an existing tag is refused)
   -> the release workflow, started on that tag:
-     gate, every mutant (npm run mutate, in thirty-eight parallel shards), build,
+     gate, every mutant (npm run mutate, in thirty-nine parallel shards), build,
      push by digest, sign,
      attest, verify, tag the image
   -> the draft release is published with the image digest and how to verify it
@@ -328,7 +328,7 @@ When each one runs, scheduled scans included: [SECURITY.md](SECURITY.md).
 | Scorecard | Scorecard analysis | the OpenSSF Scorecard of this repository; the exception to the sentence above, it runs weekly and on a branch-protection change only |
 | Snyk | Snyk (dependencies) | Snyk Open Source over the npm dependencies (high or critical fails); another exception, it runs weekly on `main` only, never on a pull request or a push |
 | Release | Release gate | a tag publishes an image only when it is an annotated `vX.Y.Z` on `main`, equals `package.json`, names the commit the run was started for, and its CI and Security workflows concluded successfully on that commit |
-| Release | Mutation shard | one of thirty-eight parallel jobs (`npm run mutate -- --shard k/38`, the mutants cut by their cost in `scripts/mutant-costs.tsv` so no shard plans more than 8 of its 15 minutes), each against an empty PostGIS of its own, with its own unmutated control runs first and a 15-minute limit, uploading the seconds each mutant took: one surviving mutant, a mutant whose pattern no longer matches or matches more than one place, a unit or database run that fails before any mutant is planted, or a shard that selects no mutant fails the shard. Together the thirty-eight are the only run of the full set; no pull request or push runs it |
+| Release | Mutation shard | one of thirty-nine parallel jobs (`npm run mutate -- --shard k/39`, the mutants cut by their cost in `scripts/mutant-costs.tsv` so no shard plans more than 8 of its 15 minutes), each against an empty PostGIS of its own, with its own unmutated control runs first and a 15-minute limit, uploading the seconds each mutant took: one surviving mutant, a mutant whose pattern no longer matches or matches more than one place, a unit or database run that fails before any mutant is planted, or a shard that selects no mutant fails the shard. Together the thirty-nine are the only run of the full set; no pull request or push runs it |
 | Release | Mutation check | the fan-in the build waits for: green only when every Mutation shard finished green, so a survivor in any shard, or a shard that failed, timed out or never started, stops the release before anything is built; it joins the shards' measured seconds into the artifact `mutant-costs`, the next `scripts/mutant-costs.tsv` |
 | Release | Snyk (dependencies) | the same Snyk scan, called on that commit before anything is built: a high or critical advisory stops the release |
 
@@ -400,12 +400,12 @@ TEST_DATABASE_URL=postgresql://… npm run test:db     # empty PostGIS → head
 TEST_DATABASE_URL=postgresql://… npm run coverage    # both, with the coverage gate
 scripts/image-smoke.sh                               # build + harden + serve + probe
 TEST_DATABASE_URL=postgresql://… npm run mutate -- --only <text>   # the mutants whose name contains <text>; the full set is run by the release (below)
-TEST_DATABASE_URL=postgresql://… npm run mutate -- --shard 2/38    # one shard of the set, as one release job runs it
+TEST_DATABASE_URL=postgresql://… npm run mutate -- --shard 2/39    # one shard of the set, as one release job runs it
 TEST_DATABASE_URL=postgresql://… npm run coverage:schema   # every catalogue object has its test (or a gap row)
 npm run coverage:schema -- --gap                     # the uncovered objects, as gap.tsv rows
 ```
 
-The mutation tally is proved by the release workflow: its thirty-eight Mutation shard
+The mutation tally is proved by the release workflow: its thirty-nine Mutation shard
 jobs run every mutant on the tagged commit in parallel before the image is
 built, the Mutation check job gathers them, and the release stops on a
 survivor in any shard. There is no separate local run of the full set to

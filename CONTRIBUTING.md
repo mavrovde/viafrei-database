@@ -39,7 +39,18 @@ file was edited in its comments only after the baseline was cut, and applied
 in that form by a database migrated file by file, is listed there with the
 checksum that database holds and the reason. `migrate`, readiness and
 `ledger-compare` accept either checksum for that version; any other is still a
-mismatch. `ledger.tsv` keeps the bytes the baseline was cut from, which is what
+mismatch.
+
+An alias may also name a migration AFTER the baseline, in one case only: an
+applied migration's role check (the `ELSIF NOT EXISTS (… pg_roles …)` that
+refuses a role existing with other attributes) is loosened so that it no
+longer asserts an attribute a deploy-time setting now owns, such as a
+connection limit (`VF_DB_ROLE_CONNLIMIT_*`, applied by the role step; 0307
+and 0308 are the two so far). The row names the version, the file's name, the
+checksum the file had when databases applied it, and the reason, which is
+required. Nothing else in the file may change except comments. `migrate` and
+readiness then accept both checksums; the lint's rule 4 lets the edited file
+through only when its origin/main bytes hash to that recorded checksum. `ledger.tsv` keeps the bytes the baseline was cut from, which is what
 a database the baseline starts writes.
 `npm run lint:migrations` enforces the rules below on every pull request:
 
@@ -48,6 +59,8 @@ a database the baseline starts writes.
    `[0-9][0-9][0-9][0-9]_[a-z0-9_]*.sql`); keep the whole slug lower case.
 2. **Never edit an applied file.** The ledger stores each file's SHA-256, and
    an edited file stops every later migrate. Write the next number instead.
+   The one exception is a loosened role check with its old checksum recorded
+   in `db/baseline/aliases.tsv` (above).
 3. **End with a rollback note.** A `-- rollback:` comment says how to undo the
    file. It must include the statement that deletes the file's own ledger row
    (`delete from schema_migrations where version = N;`), or say
