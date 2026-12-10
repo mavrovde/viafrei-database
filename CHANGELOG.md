@@ -11,6 +11,13 @@ own format (a version heading linking the comparison, entries linking their
 commits) under the Keep a Changelog section names; a released section is not
 edited by hand.
 
+## [0.15.0](https://github.com/mavrovde/viafrei-database/compare/v0.14.1...v0.15.0) (2026-12-10)
+
+
+### Added
+
+* migration 0374, the closed charging sites get their own nearest-first GiST ([#173](https://github.com/mavrovde/viafrei-database/issues/173)) ([11e6258](https://github.com/mavrovde/viafrei-database/commit/11e62588b154e44a08476c1addae91ff9b50f869))
+
 ## [0.14.1](https://github.com/mavrovde/viafrei-database/compare/v0.14.0...v0.14.1) (2026-12-10)
 
 
