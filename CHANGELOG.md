@@ -11,6 +11,13 @@ own format (a version heading linking the comparison, entries linking their
 commits) under the Keep a Changelog section names; a released section is not
 edited by hand.
 
+## [0.14.0](https://github.com/mavrovde/viafrei-database/compare/v0.13.0...v0.14.0) (2026-12-10)
+
+
+### Added
+
+* api_reader reads the translation cache; bound values out of its logs; the spot read's charging-list index (0373) ([#169](https://github.com/mavrovde/viafrei-database/issues/169)) ([9bd1b5f](https://github.com/mavrovde/viafrei-database/commit/9bd1b5f2b3f8db66b8aae3421b1934558b6ac3ae))
+
 ## [0.13.0](https://github.com/mavrovde/viafrei-database/compare/v0.12.0...v0.13.0) (2026-12-07)
 
 
