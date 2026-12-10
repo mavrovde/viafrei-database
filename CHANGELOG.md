@@ -11,6 +11,13 @@ own format (a version heading linking the comparison, entries linking their
 commits) under the Keep a Changelog section names; a released section is not
 edited by hand.
 
+## [0.14.1](https://github.com/mavrovde/viafrei-database/compare/v0.14.0...v0.14.1) (2026-12-10)
+
+
+### Fixed
+
+* **release:** a reversible SNYK_DISABLED switch lets a release publish while Snyk cannot run ([#171](https://github.com/mavrovde/viafrei-database/issues/171)) ([15c9096](https://github.com/mavrovde/viafrei-database/commit/15c909627e0a27a89aa3b2da126dc7cd6139819d))
+
 ## [0.14.0](https://github.com/mavrovde/viafrei-database/compare/v0.13.0...v0.14.0) (2026-12-10)
 
 
