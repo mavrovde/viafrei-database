@@ -36,6 +36,110 @@ function permissions(jobText: string): string[] {
     .map((l) => l.replace(/#.*$/, "").trim());
 }
 
+/** A job's `if:` expression, `${{ }}` and a folded `>-` block undone; "" when the job has none. */
+export function jobIf(text: string, id: string): string {
+  const m = /\n {4}if: (>-\n(?: {6}.*\n)+|.*\n)/.exec(job(text, id));
+  if (m?.[1] === undefined) return "";
+  const raw = m[1].startsWith(">-") ? m[1].slice(3).split("\n").map((l) => l.trim()).filter((l) => l !== "").join(" ") : m[1].trim();
+  return raw.replace(/^\$\{\{\s*([^]*?)\s*\}\}$/, "$1");
+}
+
+/** A value an `if:` expression computes with: a string, a boolean, a number, or null. */
+export type IfValue = string | boolean | number | null;
+
+/**
+ * Evaluates an Actions `if:` expression the way a runner does: string and
+ * number literals, true, false and null, the context names in `ctx` (a missing one
+ * throws), `cancelled()` (false: the run goes on), `!`, `==`, `!=`, `&&`, `||`
+ * and parentheses, with Actions' precedence (`!` binds tighter than `==`,
+ * which binds tighter than `&&`, then `||`); any other token throws. Strings
+ * compare ignoring case; values of different types compare as numbers (null,
+ * false and '' are 0, true is 1, a non-numeric string NaN). '', 0, NaN, false
+ * and null are false. An unset variable is '', an input a run does not carry null.
+ */
+export function evalIf(expr: string, ctx: Record<string, IfValue>): boolean {
+  const tokens = expr.match(/'[^']*'|==|!=|&&|\|\||!|\(|\)|cancelled\(\)|[a-z][\w.-]*|\d+(?:\.\d+)?|\S/g) ?? [];
+  let i = 0;
+  const truthy = (v: IfValue): boolean => v !== "" && v !== false && v !== null && v !== 0 && !Number.isNaN(v);
+  const num = (v: IfValue): number => {
+    if (v === null) return 0;
+    if (typeof v === "boolean") return v ? 1 : 0;
+    if (typeof v === "number") return v;
+    return v.trim() === "" ? 0 : Number(v.trim());
+  };
+  const equal = (a: IfValue, b: IfValue): boolean => {
+    if (typeof a === "string" && typeof b === "string") return a.toLowerCase() === b.toLowerCase();
+    if (a === null || b === null || typeof a !== typeof b) return num(a) === num(b);
+    return a === b;
+  };
+  const primary = (): IfValue => {
+    const t = tokens[i++] ?? "";
+    if (t === "(") {
+      const v = or();
+      if (tokens[i++] !== ")") throw new Error(`unbalanced ( in ${expr}`);
+      return v;
+    }
+    if (t.startsWith("'")) return t.slice(1, -1);
+    if (t === "true" || t === "false") return t === "true";
+    if (t === "null") return null;
+    if (/^\d/.test(t)) return Number(t);
+    if (t === "cancelled()") return false;
+    if (/^[a-z][\w.-]*$/.test(t)) {
+      const v = ctx[t];
+      if (v === undefined) throw new Error(`unknown name ${t} in ${expr}`);
+      return v;
+    }
+    throw new Error(`unexpected token '${t}' in ${expr}`);
+  };
+  const unary = (): IfValue => {
+    if (tokens[i] !== "!") return primary();
+    i++;
+    return !truthy(unary());
+  };
+  const cmp = (): IfValue => {
+    const a = unary();
+    const op = tokens[i];
+    if (op !== "==" && op !== "!=") return a;
+    i++;
+    const b = unary();
+    return equal(a, b) === (op === "==");
+  };
+  const and = (): IfValue => {
+    let v = cmp();
+    while (tokens[i] === "&&") {
+      i++;
+      const r = cmp();
+      v = truthy(v) ? r : v;
+    }
+    return v;
+  };
+  const or = (): IfValue => {
+    let v = and();
+    while (tokens[i] === "||") {
+      i++;
+      const r = and();
+      v = truthy(v) ? v : r;
+    }
+    return v;
+  };
+  const v = or();
+  if (i !== tokens.length) throw new Error(`trailing tokens in ${expr}`);
+  return truthy(v);
+}
+
+/** publish's whole if: Snyk passed, or was skipped while the SNYK_DISABLED switch is on; the gate and the mutation check passed. */
+export const PUBLISH_IF =
+  "!cancelled() && needs.gate.result == 'success' && needs.gate.outputs.publish == 'true' && needs.mutants.result == 'success' && " +
+  "(needs.snyk.result == 'success' || (vars.SNYK_DISABLED == 'true' && needs.snyk.result == 'skipped'))";
+/** A release run where everything passed and the switch is unset. */
+export const PUBLISH_CTX: Record<string, IfValue> = {
+  "needs.gate.result": "success",
+  "needs.gate.outputs.publish": "true",
+  "needs.mutants.result": "success",
+  "needs.snyk.result": "success",
+  "vars.SNYK_DISABLED": "",
+};
+
 const env = (name: string): string => {
   const m = new RegExp(`\\n {2}${name}: (.+)\\n`).exec(release);
   if (m?.[1] === undefined) throw new Error(`no workflow env ${name}`);
@@ -80,9 +184,12 @@ describe("an image only for a confirmed release", () => {
   });
 
   it("publishes nothing unless the gate said so, and verifies only what it published", () => {
-    expect(job(release, "publish")).toContain("\n    needs: [gate, mutants, snyk]\n    if: needs.gate.outputs.publish == 'true'\n");
-    expect(job(release, "verify")).toContain("\n    needs: [gate, publish]\n");
-    expect(job(release, "tag")).toContain("\n    needs: [gate, publish, verify]\n");
+    expect(job(release, "publish")).toContain("\n    needs: [gate, mutants, snyk]\n");
+    expect(jobIf(release, "publish")).toBe(PUBLISH_IF);
+    expect(job(release, "verify")).toContain("\n    needs: [gate, publish]\n    if: ${{ !cancelled() && needs.publish.result == 'success' }}\n");
+    expect(job(release, "tag")).toContain("\n    needs: [gate, publish, verify]\n    if: ${{ !cancelled() && needs.publish.result == 'success' && needs.verify.result == 'success' }}\n");
+    // nothing publishes unless the gate said so, whatever the other jobs concluded
+    for (const r of ["success", "skipped", "failure"]) expect(evalIf(jobIf(release, "publish"), { ...PUBLISH_CTX, "needs.gate.outputs.publish": "false", "needs.mutants.result": r }), r).toBe(false);
   });
 
   it("runs every mutant on the gate's commit before anything is built, and only here", () => {
@@ -90,6 +197,7 @@ describe("an image only for a confirmed release", () => {
     expect(release).toContain(MATRIX);
     expect(mutantsFaults(release)).toEqual([]);
     expect(mutantsFaults(release.replace("    needs: [gate, mutants, snyk]\n", "    needs: [gate, snyk]\n"))).toEqual(["publish does not wait for the mutation check"]);
+    expect(mutantsFaults(release.replace(" && needs.mutants.result == 'success' &&", " &&"))).toEqual(["publish runs without a passed mutation check"]);
     const run = '        run: npm run mutate -- --shard "$SHARD/39" --costs-out "mutant-costs-$SHARD.tsv"\n';
     expect(mutantsFaults(release.replace(run, '        run: npm run mutate -- --shard "$SHARD/39" --only lint --costs-out "mutant-costs-$SHARD.tsv"\n'))).toEqual(["a shard does not run its whole slice"]);
     expect(mutantsFaults(release.replace(run, "        run: npm run mutate\n"))).toEqual(["a shard does not run its whole slice"]);
@@ -139,7 +247,7 @@ describe("an image only for a confirmed release", () => {
     expect(t.indexOf('scripts/ghcr-not-released.sh "$IMAGE" "$VERSION"')).toBeLessThan(t.indexOf("imagetools create"));
     // The workflow's last job publishes the release page, after the tag job.
     expect(release.slice(release.indexOf("\n  release-page:\n") + 1)).toBe(job(release, "release-page"));
-    expect(job(release, "release-page")).toContain("\n    needs: [gate, publish, tag]\n");
+    expect(job(release, "release-page")).toContain("\n    needs: [gate, publish, tag, snyk]\n    if: ${{ !cancelled() && needs.publish.result == 'success' && needs.tag.result == 'success' }}\n");
   });
 
   it("checks the image's version and schema head, never re-tags, builds both platforms, signs and attests", () => {
@@ -300,6 +408,8 @@ export function mutantsFaults(release: string): string[] {
   const fanIn = job(release, "mutants");
   const faults: string[] = [];
   if (!/\n {4}needs: \[gate, mutants(, snyk)?\]\n/.test(job(release, "publish"))) faults.push("publish does not wait for the mutation check");
+  // publish runs on !cancelled() (a skipped Snyk), so its if: alone must refuse a mutation check that did not pass
+  else if (["failure", "skipped", "cancelled"].some((r) => evalIf(jobIf(release, "publish"), { ...PUBLISH_CTX, "needs.mutants.result": r }))) faults.push("publish runs without a passed mutation check");
   // Each shard runs its whole slice, k of n; the matrix is exactly 1..n, so the slices are the whole set (test/mutants.test.ts).
   const run = /\n {6}- name: Every mutant of the shard\n {8}env:\n {10}TEST_DATABASE_URL: \S+\n {10}SHARD: \$\{\{ matrix\.shard \}\}\n {8}run: npm run mutate -- --shard "\$SHARD\/(\d+)" --costs-out "mutant-costs-\$SHARD\.tsv"\n/.exec(shards);
   if (run === null) faults.push("a shard does not run its whole slice");
@@ -733,6 +843,7 @@ describe("the checks the README names", () => {
       "Security | DAST (OWASP ZAP against the container)",
       "Scorecard | Scorecard analysis",
       "Snyk | Snyk (dependencies)",
+      "Snyk | Snyk switched off (SNYK_DISABLED)",
       "Release | Release gate",
       "Release | Mutation shard",
       "Release | Mutation check",
@@ -971,13 +1082,21 @@ export function snykGuard(snyk: string): string {
 
 /** The guard's exit status for one REF_IN on one GITHUB_REF, run as the runner does. */
 export function runSnykGuard(script: string, ref: string, gitRef: string): number {
+  // The same script on the same inputs exits the same way: a planted fault elsewhere reuses the answer.
+  const key = JSON.stringify([script, ref, gitRef]);
+  const seen = GUARD_RUNS.get(key);
+  if (seen !== undefined) return seen;
+  let status: number;
   try {
     execFileSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c", script], { env: { PATH: process.env.PATH ?? "", REF_IN: ref, GITHUB_REF: gitRef }, stdio: "ignore" });
-    return 0;
+    status = 0;
   } catch (e) {
-    return (e as { status?: number }).status ?? -1;
+    status = (e as { status?: number }).status ?? -1;
   }
+  GUARD_RUNS.set(key, status);
+  return status;
 }
+const GUARD_RUNS = new Map<string, number>();
 
 const SHA40 = "0123456789abcdef0123456789abcdef01234567";
 /** What the guard must answer: a wrong ref is exit 2, never a skip (a skipped job is a green run about nothing). */
@@ -1015,9 +1134,81 @@ export function snykFaults(files: Record<string, string>): string[] {
   }
   const rel = files["release.yml"] ?? "";
   const s = /\n {2}snyk:\n/.test(rel.slice(rel.indexOf("\njobs:\n"))) ? job(rel, "snyk") : "";
-  if (!s.includes("\n    needs: gate\n    if: needs.gate.outputs.publish == 'true'\n") || !s.includes("\n    uses: ./.github/workflows/snyk.yml\n    with:\n      ref: ${{ needs.gate.outputs.commit }}\n")) faults.push("release.yml's snyk job does not call snyk.yml on the gate's commit");
+  if (!s.includes(`\n    needs: gate\n    if: ${SNYK_RELEASE_IF}\n`) || !s.includes("\n    uses: ./.github/workflows/snyk.yml\n    with:\n      ref: ${{ needs.gate.outputs.commit }}\n")) faults.push("release.yml's snyk job does not call snyk.yml on the gate's commit");
   if (!s.endsWith(`${SNYK_SECRETS}\n`) && !s.endsWith(SNYK_SECRETS)) faults.push("release.yml's snyk job does not pass exactly SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}");
   if (!/\n {4}needs: \[gate, mutants, snyk\]\n/.test(job(rel, "publish"))) faults.push("release.yml's publish does not need snyk");
+  else faults.push(...snykSwitchFaults(rel, sn));
+  return faults;
+}
+
+/** release.yml's snyk job: on the gate's say-so, unless the SNYK_DISABLED switch is on. */
+export const SNYK_RELEASE_IF = "needs.gate.outputs.publish == 'true' && vars.SNYK_DISABLED != 'true'";
+/** The switch's values: unset (''), on ('true', and 'TRUE': Actions compares strings ignoring case), and anything else (off). */
+const SWITCH = ["", "true", "TRUE", "false"];
+const isOn = (sw: string): boolean => sw.toLowerCase() === "true";
+
+/**
+ * The SNYK_DISABLED switch, evaluated over every switch value and Snyk result:
+ * release.yml's snyk job runs exactly while the switch is not on; publish
+ * runs on a passed Snyk, or a skipped one while the switch is on, never on a
+ * failed or cancelled one; verify, tag and release-page follow a publish that
+ * a skipped Snyk let through; the run log and the release page say so; and
+ * snyk.yml's own runs (inputs.ref null on a schedule or a dispatch, '' as
+ * well) skip the scan, saying so, while a call always scans.
+ */
+export function snykSwitchFaults(rel: string, sn: string): string[] {
+  const faults: string[] = [];
+  // As Actions runs a job: an if: without a status function is `success() && (…)`, and success() is
+  // false once any job it needs (here: any needs.*.result named) did not succeed.
+  const at = (text: string, id: string, ctx: Record<string, IfValue>): boolean => {
+    if (!text.slice(text.indexOf("\njobs:\n")).includes(`\n  ${id}:\n`)) return false;
+    const expr = jobIf(text, id);
+    const ok = Object.entries(ctx).every(([k, v]) => !/^needs\.[\w-]+\.result$/.test(k) || v === "success");
+    if (!/\b(?:always|cancelled|failure|success)\(\)/.test(expr) && !ok) return false;
+    if (expr === "") return true;
+    try {
+      return evalIf(expr, ctx);
+    } catch {
+      return false;
+    }
+  };
+  for (const sw of SWITCH) {
+    if (at(rel, "snyk", { "needs.gate.outputs.publish": "true", "vars.SNYK_DISABLED": sw }) !== !isOn(sw)) faults.push(`release.yml's snyk job ${isOn(sw) ? "runs while the switch is on" : `is skipped with SNYK_DISABLED='${sw}'`}`);
+    for (const snyk of ["success", "failure", "cancelled", "skipped"]) {
+      const want = snyk === "success" || (isOn(sw) && snyk === "skipped");
+      if (at(rel, "publish", { ...PUBLISH_CTX, "vars.SNYK_DISABLED": sw, "needs.snyk.result": snyk }) !== want)
+        faults.push(want ? `publish does not run on a ${snyk} Snyk with SNYK_DISABLED='${sw}'` : `publish accepts a ${snyk} Snyk with SNYK_DISABLED='${sw}'`);
+    }
+  }
+  // After a publish a skipped Snyk let through, every later job still runs, and none runs without a publish.
+  const after: [string, Record<string, IfValue>][] = [
+    ["verify", { "needs.publish.result": "success" }],
+    ["tag", { "needs.publish.result": "success", "needs.verify.result": "success" }],
+    ["release-page", { "needs.publish.result": "success", "needs.tag.result": "success" }],
+  ];
+  for (const [id, ctx] of after) {
+    const c = { ...ctx, "needs.snyk.result": "skipped" };
+    if (!at(rel, id, c)) faults.push(`${id} does not run after a publish that followed a skipped Snyk`);
+    if (at(rel, id, { ...c, "needs.publish.result": "skipped" })) faults.push(`${id} runs without a publish`);
+  }
+  const p = job(rel, "publish");
+  if (!p.includes("\n      - name: Snyk skipped by the SNYK_DISABLED switch\n        if: needs.snyk.result == 'skipped'\n        run: |\n          echo \"::warning::Snyk was skipped by the repository variable SNYK_DISABLED;"))
+    faults.push("publish does not warn that Snyk was skipped by the switch");
+  const rp = job(rel, "release-page");
+  if (!rp.includes("\n    needs: [gate, publish, tag, snyk]\n") || !rp.includes("\n          SNYK: ${{ needs.snyk.result }}\n") || !rp.includes("            if [[ $SNYK != success ]]; then\n              printf '\\n## Snyk\\n\\nSnyk was skipped by the repository variable SNYK_DISABLED:"))
+    faults.push("the release page does not say that Snyk was skipped by the switch");
+  // snyk.yml: a call (inputs.ref set) always scans; its own runs scan unless the switch is on, and then say so.
+  for (const sw of SWITCH)
+    for (const ref of [null, "", "0123456789abcdef0123456789abcdef01234567"]) {
+      const ctx = { "inputs.ref": ref, "vars.SNYK_DISABLED": sw };
+      const off = (ref ?? "") === "" && isOn(sw);
+      if (at(sn, "snyk", ctx) === off) faults.push(`snyk.yml's scan ${off ? "runs while the switch is on" : "is skipped"} (inputs.ref=${ref === null ? "null" : `'${ref}'`}, SNYK_DISABLED='${sw}')`);
+      if (at(sn, "off", ctx) !== off) {
+        faults.push("snyk.yml does not say in its run that the switch skipped the scan");
+        return faults;
+      }
+    }
+  if (!job(sn, "off").includes('echo "::warning::Snyk was skipped by the repository variable SNYK_DISABLED;')) faults.push("snyk.yml does not say in its run that the switch skipped the scan");
   return faults;
 }
 
@@ -1028,6 +1219,28 @@ describe("Snyk: weekly on main and once per release, never on a pull request or 
     expect(t.includes(from), `${n}: ${from}`).toBe(true);
     return { ...files, [n]: t.replace(from, to) };
   };
+
+  it("evalIf reads an if: as Actions does: case, mixed types, null, and ! tighter than ==", () => {
+    const cases: [string, Record<string, IfValue>, boolean][] = [
+      ["vars.X == 'true'", { "vars.X": "TRUE" }, true],
+      ["vars.X != 'true'", { "vars.X": "" }, true],
+      ["inputs.ref == ''", { "inputs.ref": null }, true],
+      ["inputs.ref != ''", { "inputs.ref": null }, false],
+      ["inputs.ref == null", { "inputs.ref": null }, true],
+      ["inputs.b != true", { "inputs.b": null }, true],
+      ["inputs.b == true", { "inputs.b": true }, true],
+      ["vars.X == 1", { "vars.X": "1" }, true],
+      ["vars.X == 0", { "vars.X": "abc" }, false],
+      // ! binds tighter than ==: !'a' is false, and false == false
+      ["!vars.X == false", { "vars.X": "a" }, true],
+      ["!(vars.X == 'b')", { "vars.X": "a" }, true],
+      ["!vars.X == 'b'", { "vars.X": "a" }, false],
+      ["vars.X == 'a' || vars.X == 'b' && false", { "vars.X": "a" }, true],
+      ["!cancelled() && needs.a.result == 'success'", { "needs.a.result": "success" }, true],
+    ];
+    for (const [expr, ctx, want] of cases) expect(evalIf(expr, ctx), expr).toBe(want);
+    for (const bad of ["unknown.name == 'x'", "(vars.X == 'a'", "vars.X === 'a'"]) expect(() => evalIf(bad, { "vars.X": "a" }), bad).toThrow();
+  });
 
   it("the workflows hold the rule", () => {
     expect(snykFaults(files)).toEqual([]);
@@ -1052,6 +1265,20 @@ describe("Snyk: weekly on main and once per release, never on a pull request or 
       ["release.yml passes secrets: inherit", plant("release.yml", SNYK_SECRETS, "\n    secrets: inherit\n")],
       ["release.yml's publish does not need snyk", plant("release.yml", "    needs: [gate, mutants, snyk]\n", "    needs: [gate, mutants]\n")],
       ["security.yml runs the Snyk CLI", plant("security.yml", "\njobs:\n", "\njobs:\n  x:\n    steps:\n      - run: ./snyk test\n")],
+      // the SNYK_DISABLED switch: a failed Snyk stops the release with the switch on, a skipped one with it off
+      ["publish accepts a failure Snyk with SNYK_DISABLED='true'", plant("release.yml", "(vars.SNYK_DISABLED == 'true' && needs.snyk.result == 'skipped')", "(vars.SNYK_DISABLED == 'true' && needs.snyk.result != 'success')")],
+      ["publish accepts a skipped Snyk with SNYK_DISABLED=''", plant("release.yml", "(vars.SNYK_DISABLED == 'true' && needs.snyk.result == 'skipped')", "(needs.snyk.result == 'skipped')")],
+      ["publish accepts a skipped Snyk with SNYK_DISABLED='false'", plant("release.yml", "vars.SNYK_DISABLED == 'true' && needs.snyk.result == 'skipped'", "vars.SNYK_DISABLED != '' && needs.snyk.result == 'skipped'")],
+      ["publish does not run on a skipped Snyk with SNYK_DISABLED='true'", plant("release.yml", "${{ !cancelled() && needs.gate.result == 'success'", "${{ needs.gate.result == 'success'")],
+      ["release.yml's snyk job runs while the switch is on", plant("release.yml", " && vars.SNYK_DISABLED != 'true'\n", "\n")],
+      ["verify does not run after a publish that followed a skipped Snyk", plant("release.yml", "    if: ${{ !cancelled() && needs.publish.result == 'success' }}\n", "")],
+      ["tag does not run after a publish that followed a skipped Snyk", plant("release.yml", "    if: ${{ !cancelled() && needs.publish.result == 'success' && needs.verify.result == 'success' }}\n", "")],
+      ["release-page runs without a publish", plant("release.yml", "    if: ${{ !cancelled() && needs.publish.result == 'success' && needs.tag.result == 'success' }}\n", "    if: ${{ !cancelled() && needs.tag.result == 'success' }}\n")],
+      ["publish does not warn that Snyk was skipped by the switch", plant("release.yml", "        if: needs.snyk.result == 'skipped'\n", "        if: false\n")],
+      ["the release page does not say that Snyk was skipped by the switch", plant("release.yml", "    needs: [gate, publish, tag, snyk]\n", "    needs: [gate, publish, tag]\n")],
+      ["snyk.yml's scan is skipped", plant("snyk.yml", "    if: inputs.ref != '' || vars.SNYK_DISABLED != 'true'\n", "    if: vars.SNYK_DISABLED != 'true'\n")],
+      ["snyk.yml's scan runs while the switch is on", plant("snyk.yml", "    if: inputs.ref != '' || vars.SNYK_DISABLED != 'true'\n", "")],
+      ["snyk.yml does not say in its run that the switch skipped the scan", plant("snyk.yml", "    if: inputs.ref == '' && vars.SNYK_DISABLED == 'true'\n", "    if: vars.SNYK_DISABLED == 'true'\n")],
     ];
     for (const [want, f] of cases) expect(snykFaults(f).join("; "), want).toContain(want);
   });
