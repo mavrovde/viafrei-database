@@ -208,6 +208,7 @@ api_reader	relation	public.transit_delays	SELECT
 api_reader	relation	public.transit_delays_live	SELECT
 api_reader	relation	public.transit_punctuality_area_live	SELECT
 api_reader	relation	public.transit_stop_modes	SELECT
+api_reader	relation	public.translation_cache	SELECT
 api_reader	relation	public.trips	SELECT
 api_reader	relation	public.vbb_transit_delays	SELECT
 api_reader	relation	public.vbn_transit_delays	SELECT

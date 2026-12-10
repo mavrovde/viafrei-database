@@ -4200,3 +4200,5 @@ grant	api_reader@public.osm_street_tiles_lo	test/api-reader-map-streets-place-we
 grant	api_reader@public.osm_street_tiles_lo	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
 grant	api_reader@public.place_websites	test/api-reader-map-streets-place-websites-0371.db.test.ts > api_reader reads the streets, both tile drawings and the town websites, as itself
 grant	api_reader@public.place_websites	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
+grant	api_reader@public.translation_cache	test/api-reader-translations-spot-0373.db.test.ts > api_reader reads the cache as itself, by language, model and keys
+grant	api_reader@public.translation_cache	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held

@@ -1,6 +1,7 @@
 # pg_db_role_setting on production, measured read-only 2026-11-19 22:2x UTC, after the hand-applied memory settings and the owner role at work_mem 32MB (50 rows): role, database, setting=value.
 # (all roles) = a database-wide setting; (all dbs) = a role's setting in every database. One row per setting.
 # Read again read-only 2026-11-25 for one row more (51 rows): viafrei_digest random_page_cost=1.1 in every database, given by hand 2026-11-21, carried by 0353.
+# Two rows more (53 rows), NOT yet measured: api_reader log_parameter_max_length=0 and log_parameter_max_length_on_error=0, set by 0373; read prod again read-only after its deploy.
 # Every other role setting is held IN DATABASE viafrei; db/roles/settings.sql must hold, in force, exactly the role settings of database viafrei here, and its database-wide one.
 (all roles)	template_postgis	search_path="$user", public, topology, tiger
 (all roles)	viafrei	search_path="$user", public, topology, tiger
@@ -8,6 +9,8 @@ api_access	viafrei	idle_in_transaction_session_timeout=5s
 api_access	viafrei	statement_timeout=2s
 api_reader	viafrei	default_transaction_read_only=on
 api_reader	viafrei	idle_in_transaction_session_timeout=5s
+api_reader	viafrei	log_parameter_max_length=0
+api_reader	viafrei	log_parameter_max_length_on_error=0
 api_reader	viafrei	statement_timeout=2s
 viafrei	viafrei	effective_cache_size=40GB
 viafrei	viafrei	hash_mem_multiplier=2

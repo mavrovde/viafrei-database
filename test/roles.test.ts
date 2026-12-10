@@ -141,7 +141,7 @@ describe("applyRoleSettings (db/roles/settings.sql)", () => {
     const run: PsqlRunner = (s, a = []) => (seen.push({ script: String(s), args: a.join(" ") }), Promise.resolve({ code: 0, stdout: "", stderr: "" }));
     const r = await applyRoleSettings(run, join(REPO, "db", "roles"));
     expect(r.ok).toBe(true);
-    expect(r.line).toMatch(/^ {2}role settings: 49 applied to this database/);
+    expect(r.line).toMatch(/^ {2}role settings: 51 applied to this database/);
     expect(seen).toHaveLength(1);
     expect(seen[0]?.args).toBe("-f -");
     expect(seen[0]?.script).toBe(readFileSync(join(REPO, "db", "roles", SETTINGS_FILE), "utf8"));
@@ -174,7 +174,7 @@ describe("db/roles/settings.sql is the schema's role settings", () => {
 
   it("holds production's settings: every role's, value for value, and the database-wide search_path of database viafrei", () => {
     const prod = prodSettings();
-    expect(prod).toHaveLength(51);
+    expect(prod).toHaveLength(53);
     const norm = (x: string): string => {
       const [n = "", ...v] = x.split("=");
       return `${n.toLowerCase()}=${v.join("=").toLowerCase()}`;
@@ -228,7 +228,7 @@ describe("db/roles/settings.sql is the schema's role settings", () => {
 
   it("every statement parses to a role, a setting and a value, the readers' memory and jit among them", () => {
     const s = parseSettings(settingsFile());
-    expect(s).toHaveLength(48);
+    expect(s).toHaveLength(50);
     const m = byRole(s, "owner");
     expect(m.get("viafrei_mcp")).toContain("jit=off");
     expect(m.get("viafrei_digest")).toEqual(expect.arrayContaining(["jit=off", "work_mem=64MB", "hash_mem_multiplier=2", "max_parallel_workers_per_gather=0", "default_transaction_read_only=on"]));

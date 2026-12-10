@@ -129,6 +129,8 @@ DO $$ BEGIN EXECUTE format('ALTER ROLE viafrei_translate IN DATABASE %I SET "Tim
 DO $$ BEGIN EXECUTE format('ALTER ROLE api_reader IN DATABASE %I SET default_transaction_read_only TO ''on''', current_database()); END $$;
 DO $$ BEGIN EXECUTE format('ALTER ROLE api_reader IN DATABASE %I SET statement_timeout TO ''2s''', current_database()); END $$;
 DO $$ BEGIN EXECUTE format('ALTER ROLE api_reader IN DATABASE %I SET idle_in_transaction_session_timeout TO ''5s''', current_database()); END $$;
+DO $$ BEGIN EXECUTE format('ALTER ROLE api_reader IN DATABASE %I SET log_parameter_max_length TO ''0''', current_database()); END $$;
+DO $$ BEGIN EXECUTE format('ALTER ROLE api_reader IN DATABASE %I SET log_parameter_max_length_on_error TO ''0''', current_database()); END $$;
 DO $$ BEGIN EXECUTE format('ALTER ROLE api_access IN DATABASE %I SET statement_timeout TO ''2s''', current_database()); END $$;
 DO $$ BEGIN EXECUTE format('ALTER ROLE api_access IN DATABASE %I SET idle_in_transaction_session_timeout TO ''5s''', current_database()); END $$;
 DO $$ BEGIN EXECUTE format('ALTER ROLE viafrei_live_ingestor IN DATABASE %I SET statement_timeout TO ''30s''', current_database()); END $$;
