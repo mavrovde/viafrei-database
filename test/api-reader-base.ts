@@ -58,5 +58,8 @@ export const API_READER_0370: readonly string[] = ["energy_page_key_heads", "ene
 /** The relations 0371 grants api_reader whole: the map streets (the street lines and their two tile drawings) and the towns' websites. */
 export const API_READER_0371: readonly string[] = ["osm_street_tiles", "osm_street_tiles_lo", "osm_streets", "place_websites"].map((t) => `public.${t}`);
 
-/** Every relation outside contract that api_reader reads: 0336's, 0345's, 0347's, 0350's, 0354's, 0363's, 0367's, 0370's and 0371's. */
-export const API_READER_RELATIONS: readonly string[] = [...API_READER_BASE, ...API_READER_0345, ...API_READER_0347, ...API_READER_0350, ...API_READER_0354, ...API_READER_0363, ...API_READER_0367, ...API_READER_0370, ...API_READER_0371].sort((a, b) => a.localeCompare(b));
+/** 0373: the translation cache the API reads for the provider messages in the site's languages. */
+export const API_READER_0373: readonly string[] = ["public.translation_cache"];
+
+/** Every relation outside contract that api_reader reads: 0336's, 0345's, 0347's, 0350's, 0354's, 0363's, 0367's, 0370's, 0371's and 0373's. */
+export const API_READER_RELATIONS: readonly string[] = [...API_READER_BASE, ...API_READER_0345, ...API_READER_0347, ...API_READER_0350, ...API_READER_0354, ...API_READER_0363, ...API_READER_0367, ...API_READER_0370, ...API_READER_0371, ...API_READER_0373].sort((a, b) => a.localeCompare(b));
