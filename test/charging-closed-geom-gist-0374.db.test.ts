@@ -8,6 +8,12 @@
  *  - the open arm keeps charging_sites_geom_gist;
  *  - the file applied again, its ledger row deleted, is a no-op.
  *
+ * The arms carry the predicates of viafrei-api's spot read (spotCharging):
+ * not deleted, not private, of the asked feeds, within the charging radius.
+ * enable_seqscan and enable_bitmapscan off prove the index can order the
+ * closed arm; that the planner picks it on production's statistics rests on
+ * the production measurement in the migration's header.
+ *
  *   TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/empty npm run test:db
  *
  * Skipped without TEST_DATABASE_URL unless VF_REQUIRE_DB=1.
@@ -29,9 +35,14 @@ if (url === undefined && process.env["VF_REQUIRE_DB"] === "1") {
 
 const FILE = "0374_charging_sites_closed_geom_gist.sql";
 const HERE = "'SRID=4326;POINT(13.4 52.5)'::geography";
-const closedArm = `select site_id from public.charging_sites where closed_at is not null order by geom <-> ${HERE}, site_id limit 5`;
-const closedArmPlain = `select site_id from public.charging_sites where closed_at is not null order by geom <-> ${HERE} limit 5`;
-const openArm = `select site_id from public.charging_sites where closed_at is null order by geom <-> ${HERE} limit 5`;
+/** The spot read's charging arm over the sites `open` keeps, within 25 km of HERE. */
+const arm = (open: string): string =>
+  `select site_id from public.charging_sites
+    where ${open} and deleted_at is null and not access_private and source_feed = any(array['f0374'])
+      and st_dwithin(geom, ${HERE}, 25000)`;
+const closedArm = `${arm("closed_at is not null")} order by geom <-> ${HERE}, site_id limit 5`;
+const closedArmPlain = `${arm("closed_at is not null")} order by geom <-> ${HERE} limit 5`;
+const openArm = `${arm("closed_at is null")} order by geom <-> ${HERE} limit 5`;
 
 /** Plants 40 sites around Berlin, every third one closed. */
 async function plant(c: pg.PoolClient): Promise<void> {
@@ -41,6 +52,13 @@ async function plant(c: pg.PoolClient): Promise<void> {
             st_setsrid(st_makepoint(13.0 + i * 0.02, 52.3 + (i % 7) * 0.05), 4326)::geography,
             case when i % 3 = 0 then now() - interval '1 day' end
        from generate_series(1, 40) i`,
+  );
+  // Closed sites at HERE itself that the arm's other predicates refuse: deleted, private, another feed.
+  await c.query(
+    `insert into public.charging_sites (source_feed, site_id, name, geom, closed_at, deleted_at) values
+       ('f0374', 'gone', null, ${HERE}, now(), now()),
+       ('f0374', 'priv', 'Privat', ${HERE}, now(), null),
+       ('other', 'away', null, ${HERE}, now(), null)`,
   );
 }
 
@@ -55,6 +73,7 @@ describe.skipIf(url === undefined)("0374 charging closed geom gist", () => {
       await plant(c);
       await c.query("analyze public.charging_sites");
       await c.query("set local enable_seqscan = off");
+      await c.query("set local enable_bitmapscan = off");
       return planOf(c, closedArmPlain);
     });
     expect(plan).toMatch(/Index Scan using charging_sites_closed_geom_gist/);
@@ -67,17 +86,20 @@ describe.skipIf(url === undefined)("0374 charging closed geom gist", () => {
       await plant(c);
       await c.query("analyze public.charging_sites");
       await c.query("set local enable_seqscan = off");
+      await c.query("set local enable_bitmapscan = off");
       const plan = await planOf(c, closedArm);
       expect(plan).toMatch(/charging_sites_closed_geom_gist/);
       const a = (await c.query<{ site_id: string }>(closedArm)).rows.map((r) => r.site_id);
       await c.query("set local enable_seqscan = on");
       await c.query("set local enable_indexscan = off");
-      await c.query("set local enable_bitmapscan = off");
       expect(await planOf(c, closedArm)).toMatch(/Seq Scan on charging_sites/);
       const b = (await c.query<{ site_id: string }>(closedArm)).rows.map((r) => r.site_id);
       return [a, b];
     });
     expect(byIndex).toHaveLength(5);
+    expect(byIndex).not.toContain("gone");
+    expect(byIndex).not.toContain("priv");
+    expect(byIndex).not.toContain("away");
     expect(byIndex).toEqual(byScan);
   });
 
@@ -86,6 +108,7 @@ describe.skipIf(url === undefined)("0374 charging closed geom gist", () => {
       await plant(c);
       await c.query("analyze public.charging_sites");
       await c.query("set local enable_seqscan = off");
+      await c.query("set local enable_bitmapscan = off");
       return planOf(c, openArm);
     });
     expect(plan).toMatch(/Index Scan using charging_sites_geom_gist /);
