@@ -43,7 +43,11 @@
 #      built. This is the only run of the full set: no pull request, push or
 #      schedule runs it;
 #      snyk: Snyk over the dependencies of the same commit (snyk.yml, called);
-#      a high or critical advisory stops the release before anything is built;
+#      a high or critical advisory stops the release before anything is built.
+#      The repository variable SNYK_DISABLED == 'true' is the one off-switch
+#      (for when Snyk itself cannot run, e.g. an expired token): the job is
+#      skipped, publish accepts that skip and no other, the run warns and the
+#      release page says so. Unset, a skipped or failed Snyk stops the release;
 #   1. publish: linux/amd64 + linux/arm64 pushed BY DIGEST only (no tag),
 #      signed keyless with cosign, SLSA build provenance and an SPDX SBOM
 #      attested;
@@ -292,11 +296,12 @@ jobs:
 
   # Snyk once per release, on the commit about to be published (snyk.yml; it
   # also runs weekly on main). A high or critical advisory stops the release
-  # before anything is built, as a surviving mutant does.
+  # before anything is built, as a surviving mutant does. Skipped, and said so
+  # in publish and on the release page, while SNYK_DISABLED is 'true'.
   snyk:
     name: Snyk (dependencies)
     needs: gate
-    if: needs.gate.outputs.publish == 'true'
+    if: needs.gate.outputs.publish == 'true' && vars.SNYK_DISABLED != 'true'
     permissions:
       contents: read
       security-events: write
@@ -309,7 +314,12 @@ jobs:
   publish:
     name: Build, check, sign, attest, publish
     needs: [gate, mutants, snyk]
-    if: needs.gate.outputs.publish == 'true'
+    # !cancelled(): a skipped Snyk job would otherwise skip this one (a skipped ancestor skips every
+    # default-if descendant). The mutation check must have passed; Snyk must have passed, or have
+    # been skipped while the SNYK_DISABLED switch is on: a failed Snyk stops the release either way.
+    if: >-
+      ${{ !cancelled() && needs.gate.result == 'success' && needs.gate.outputs.publish == 'true' && needs.mutants.result == 'success' &&
+      (needs.snyk.result == 'success' || (vars.SNYK_DISABLED == 'true' && needs.snyk.result == 'skipped')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -320,6 +330,11 @@ jobs:
     outputs:
       digest: ${{ steps.build.outputs.digest }}
     steps:
+      - name: Snyk skipped by the SNYK_DISABLED switch
+        if: needs.snyk.result == 'skipped'
+        run: |
+          echo "::warning::Snyk was skipped by the repository variable SNYK_DISABLED; this release is published without a Snyk dependency scan"
+          echo "**Snyk was skipped** by the repository variable SNYK_DISABLED: no Snyk dependency scan for this release." >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.gate.outputs.commit }}
@@ -399,6 +414,7 @@ jobs:
   verify:
     name: Verify the published image
     needs: [gate, publish]
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -445,6 +461,7 @@ jobs:
   tag:
     name: Tag the verified digest
     needs: [gate, publish, verify]
+    if: ${{ !cancelled() && needs.publish.result == 'success' && needs.verify.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -489,7 +506,8 @@ jobs:
 
   release-page:
     name: Publish the release page
-    needs: [gate, publish, tag]
+    needs: [gate, publish, tag, snyk]
+    if: ${{ !cancelled() && needs.publish.result == 'success' && needs.tag.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -505,6 +523,7 @@ jobs:
           COMMIT: ${{ needs.gate.outputs.commit }}
           HIGHEST: ${{ needs.gate.outputs.highest }}
           HIGHEST_IN_MINOR: ${{ needs.gate.outputs.highest_in_minor }}
+          SNYK: ${{ needs.snyk.result }}
         run: |
           find_releases() { gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"$TAG\") | \"\(.id) \(.draft)\""; }
           found=$(find_releases)
@@ -532,6 +551,9 @@ jobs:
             printf "gh attestation verify oci://%s@%s --repo %s \\\\\n  --signer-workflow %s/.github/workflows/release.yml \\\\\n  --source-ref %s --source-digest %s\n" "$IMAGE" "$DIGEST" "$GH_REPO" "$GH_REPO" "$GITHUB_REF" "$COMMIT"
             printf "cosign verify-attestation %s@%s --type spdxjson \\\\\n  --certificate-identity-regexp '%s' \\\\\n  --certificate-oidc-issuer %s \\\\\n  --certificate-github-workflow-sha %s\n" "$IMAGE" "$DIGEST" "$IDENTITY" "$ISSUER" "$COMMIT"
             printf '```\n'
+            if [[ $SNYK != success ]]; then
+              printf '\n## Snyk\n\nSnyk was skipped by the repository variable SNYK_DISABLED: this release was published without a Snyk dependency scan.\n'
+            fi
           } > "$notes"
           gh api -X PATCH "repos/$GH_REPO/releases/$id" -F "body=@$notes" -F draft=false -f make_latest="$HIGHEST" > /dev/null
           got=$(gh api "repos/$GH_REPO/releases/tags/$TAG" --jq '"\(.id) \(.draft)"')

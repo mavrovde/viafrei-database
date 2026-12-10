@@ -53,7 +53,12 @@ its weekly run on `main` finds a new advisory against an unchanged tree, and
 the release workflow calls it on the commit it is about to publish, so a high
 or critical advisory stops the release before anything is built. Snyk needs
 `SNYK_TOKEN`, an Actions repository secret (Settings > Secrets and variables >
-Actions); without it the job fails and names the secret. The CI,
+Actions); without it the job fails and names the secret. When Snyk itself
+cannot run (an expired token, an outage), the repository variable
+`SNYK_DISABLED` set to `true` switches it off: the weekly and dispatched runs
+skip the scan and say so in a warning, and a release skips it, publishes
+only past that skip (a failed scan still stops it), and says on its release
+page that it was published without Snyk. Unset, nothing changes. The CI,
 Security and Scorecard workflows can also be started by hand, and Snyk can on
 `main`.
 
