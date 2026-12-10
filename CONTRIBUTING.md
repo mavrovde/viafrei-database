@@ -132,14 +132,14 @@ replaced by a newer pending one, so start one release at a time.
 
 **The mutation tally.** The release workflow runs every mutant of
 `npm run mutate` on the tagged commit, after the gate and before anything is
-built, in twelve parallel Mutation shard jobs (`--shard k/12`), gathered by the
+built, in the parallel Mutation shard jobs of release.yml's matrix (`--shard k/n`), gathered by the
 Mutation check job that the build waits for. The shards are cut by cost
 (scripts/mutate-run.ts planShards): scripts/mutant-costs.tsv holds the seconds
 each mutant took in a release, a mutant missing from it costs the median, and
 the mutants are dealt dearest first to the shard that ends cheapest, a shard
 paying a control run once per distinct run. test/mutants.test.ts proves the
-twelve are disjoint and together the whole set, and that by the committed file
-no shard plans more than 12 of the 15 minutes every job has (a minute of it
+shards are disjoint and together the whole set, and that by the committed file
+no shard plans more than 8 of the 15 minutes every job has (one of them
 setup). Each shard uploads the seconds it measured; the Mutation check joins
 them into the artifact `mutant-costs`. **After each release, commit that
 artifact as scripts/mutant-costs.tsv**; when the test says a shard is over
@@ -160,7 +160,7 @@ which recovery applies depends on how far the release got:
   failed for a reason outside the tagged commit, such as a registry or runner
   outage): start the release again on its tag,
   `gh workflow run release.yml --ref vX.Y.Z`. The gate runs again in full. A
-  run on the same tag repeats the same time limit and the same twelve shards,
+  run on the same tag repeats the same time limit and the same shards,
   so a mutation shard that times out again on that commit needs a new patch
   release with more shards (never a `timeout-minutes` over 15, which
   test/workflows.test.ts refuses); a tag is never reused.
