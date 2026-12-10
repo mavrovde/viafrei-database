@@ -193,13 +193,13 @@ describe("an image only for a confirmed release", () => {
   });
 
   it("runs every mutant on the gate's commit before anything is built, and only here", () => {
-    const MATRIX = "        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39]\n";
+    const MATRIX = "        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]\n";
     expect(release).toContain(MATRIX);
     expect(mutantsFaults(release)).toEqual([]);
     expect(mutantsFaults(release.replace("    needs: [gate, mutants, snyk]\n", "    needs: [gate, snyk]\n"))).toEqual(["publish does not wait for the mutation check"]);
     expect(mutantsFaults(release.replace(" && needs.mutants.result == 'success' &&", " &&"))).toEqual(["publish runs without a passed mutation check"]);
-    const run = '        run: npm run mutate -- --shard "$SHARD/39" --costs-out "mutant-costs-$SHARD.tsv"\n';
-    expect(mutantsFaults(release.replace(run, '        run: npm run mutate -- --shard "$SHARD/39" --only lint --costs-out "mutant-costs-$SHARD.tsv"\n'))).toEqual(["a shard does not run its whole slice"]);
+    const run = '        run: npm run mutate -- --shard "$SHARD/40" --costs-out "mutant-costs-$SHARD.tsv"\n';
+    expect(mutantsFaults(release.replace(run, '        run: npm run mutate -- --shard "$SHARD/40" --only lint --costs-out "mutant-costs-$SHARD.tsv"\n'))).toEqual(["a shard does not run its whole slice"]);
     expect(mutantsFaults(release.replace(run, "        run: npm run mutate\n"))).toEqual(["a shard does not run its whole slice"]);
     expect(mutantsFaults(release.replace(run, '        run: npm run mutate -- --shard "$SHARD/13" --costs-out "mutant-costs-$SHARD.tsv"\n'))).toEqual(["the matrix is not shards 1 to the count each shard is cut by"]);
     expect(mutantsFaults(release.replace(MATRIX, "        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]\n"))).toEqual(["the matrix is not shards 1 to the count each shard is cut by"]);
