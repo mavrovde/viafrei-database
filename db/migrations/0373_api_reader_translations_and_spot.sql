@@ -37,8 +37,12 @@
 --      list's only feed index orders by ord, so a probe by site would read
 --      every row of the site's feed in the generation; energy_page_keys_item
 --      makes it one index probe. The table holds a few generations of about
---      one row per charging site; the build takes seconds and blocks the
---      list refresh's insert, never a reader.
+--      one row per charging site. Measured on production 2026-12-10, read
+--      only: 195 800 rows (169 624 with a feed), 150 MB with its two indexes,
+--      and no index named energy_page_keys_item exists there, so `if not
+--      exists` cannot keep a different definition. At that size the build is
+--      a few seconds under the SHARE lock: it delays the list refresh's
+--      insert, never a reader, so it stays in this transaction.
 --
 -- A GRANT and an ALTER ROLE take no lock that blocks a reader of the table.
 -- Re-applied, its ledger row deleted, it is a no-op: the grant is idempotent,
