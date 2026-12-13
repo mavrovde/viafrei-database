@@ -360,9 +360,9 @@ describe("pins", () => {
     "docker/setup-buildx-action": "f87e5991a6d7451dcb8d9637bfbc97413f497069",
     "docker/login-action": "8aa5831fb8d48d8f76594c7ddde61ae58019f550",
     "docker/build-push-action": "c3c9e263c25d99ce0380d002d59b67737d91b0dc",
-    "sigstore/cosign-installer": "756fe2d284c7292c4e9b62c8a28f1e5629c59532",
+    "sigstore/cosign-installer": "881c63bd87e38389154debd8331404ce7ca8a3ab",
     "actions/attest-build-provenance": "4d101475d8b20a2381f78447822ac1eab6504dd8",
-    "anchore/sbom-action": "66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c",
+    "anchore/sbom-action": "dfcb83b97731532d72be422cbc51ee64adb6fd56",
     // the shards' measured costs, joined by the fan-in into the next cost file.
     "actions/upload-artifact": "cf430e030ddbb5b0abf93d22962f4752f3646cd9", // v7.0.2
     "actions/download-artifact": "9000827ccba6bdab643e8b6fd33ac0654aef8333", // v8.0.2
