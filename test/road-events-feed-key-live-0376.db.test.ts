@@ -52,7 +52,7 @@ const NATIONAL = `
 const HELD = "select max(feed_ts) as t from road_events_live where feed_key = $1::text";
 
 /**
- * A national field at production's proportions: 40 000 messages over forty feeds, half of them closed an hour ago, and
+ * A national field at production's proportions: 40 000 messages over forty feeds, a third of them closed an hour ago (by g % 3, so not by feed), and
  * a closed history of 150 000, all in force since yesterday; analyzed at target 1 000 so the plans are the same on
  * every run.
  */
@@ -60,7 +60,7 @@ async function plant(c: pg.PoolClient): Promise<void> {
   await c.query(
     `insert into public.road_events (feed_key, source_id, publication_id, version, event_type, overall_start, overall_end, payload, closed_at, feed_ts)
      select ($1::text[])[1 + g % cardinality($1::text[])], 'S', 'field-' || g, 1, 'roadworks', now() - interval '1 day', now() + interval '1 day',
-            jsonb_build_object('pad', repeat('x', 300)), case when g % 2 = 0 then now() - interval '1 hour' end, now()
+            jsonb_build_object('pad', repeat('x', 300)), case when g % 3 = 0 then now() - interval '1 hour' end, now()
        from generate_series(1, 40000) g`,
     [FEEDS],
   );
@@ -122,7 +122,7 @@ describe.skipIf(url === undefined)("0376 road events feed key live, closed_at ke
     expect(generic0375.join("\n")).toMatch(/BitmapAnd/);
     expect(generic0375.join("\n")).toMatch(/Bitmap Index Scan on road_events_feed_key_live/);
     expect(generic0375.join("\n")).toMatch(/Bitmap Index Scan on road_events_open\b/);
-    expect(rows.length).toBe(2000);
+    expect(rows.length).toBe(3334);
     expect(rows).toEqual(rows0375);
   }, 300_000);
 
@@ -166,6 +166,15 @@ describe.skipIf(url === undefined)("0376 road events feed key live, closed_at ke
     await t.pool.query("drop index public.road_events_feed_key_live");
     await t.pool.query(DEF_0375.replace("CREATE INDEX", "create index"));
     await reapply(t, service(), FILE);
+    expect(await indexRow()).toEqual([{ def: DEF, valid: true }]);
+    // an INVALID index of exactly 0376's definition (a concurrent build of this file that failed part-way): dropped
+    // and built again, not kept because its definition already matches
+    const oid = async (): Promise<number> => (await t.pool.query<{ o: number }>("select 'public.road_events_feed_key_live'::regclass::oid as o")).rows[0]!.o;
+    const before = await oid();
+    await t.pool.query("update pg_index set indisvalid = false where indexrelid = 'public.road_events_feed_key_live'::regclass");
+    expect(await indexRow()).toEqual([{ def: DEF, valid: false }]);
+    await reapply(t, service(), FILE);
+    expect(await oid()).not.toBe(before);
     expect(await indexRow()).toEqual([{ def: DEF, valid: true }]);
     await reapplyKeepsAndRebuildsInvalid(t, service(), FILE, {
       index: "road_events_feed_key_live",

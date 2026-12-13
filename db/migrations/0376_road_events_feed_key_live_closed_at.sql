@@ -35,6 +35,13 @@
 -- time reads by a sequential scan, as it did before 0375. The build reads the
 -- heap twice under SHARE UPDATE EXCLUSIVE, which blocks no writer.
 --
+-- Drop, then build, by choice. Building a second index under another name and
+-- renaming it into place would close that window, but it adds a half-applied
+-- state of its own (the second index left behind, valid or not, beside the
+-- old one or in its place) that every re-run must sort out. The window costs
+-- a few sequential scans of one scheduler read that runs a few times an hour,
+-- the plan it had before 0375; the build itself takes seconds.
+--
 -- rollback: back to 0375's definition
 --   drop index concurrently if exists public.road_events_feed_key_live;
 --   create index concurrently road_events_feed_key_live on public.road_events (feed_key) where deleted_at is null;
