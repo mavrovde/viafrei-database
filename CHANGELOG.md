@@ -11,6 +11,18 @@ own format (a version heading linking the comparison, entries linking their
 commits) under the Keep a Changelog section names; a released section is not
 edited by hand.
 
+## [0.16.1](https://github.com/mavrovde/viafrei-database/compare/v0.16.0...v0.16.1) (2026-12-13)
+
+
+### Fixed
+
+* **schema:** migration 0376, road_events_feed_key_live keys closed_at too ([#178](https://github.com/mavrovde/viafrei-database/issues/178)) ([84a0a81](https://github.com/mavrovde/viafrei-database/commit/84a0a819cf84e71ac4812796b96aae58caf7e83f))
+
+
+### Build and CI
+
+* bump GitHub Actions (codeql-action 4.39.5, cosign-installer 4.1.4, sbom-action 0.24.4) ([#177](https://github.com/mavrovde/viafrei-database/issues/177)) ([5090a04](https://github.com/mavrovde/viafrei-database/commit/5090a04f6747e7035f346757d94c2737c7677f55))
+
 ## [0.16.0](https://github.com/mavrovde/viafrei-database/compare/v0.15.0...v0.16.0) (2026-12-13)
 
 
