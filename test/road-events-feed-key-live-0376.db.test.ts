@@ -19,6 +19,7 @@
 import type pg from "pg";
 import { describe, expect, it } from "vitest";
 import { migratedSuite, reapply, reapplyKeepsAndRebuildsInvalid } from "./no-transaction-index.js";
+import { FEED_KEY_LIVE_DEF_0375, FEED_KEY_LIVE_DEF_0376, FEED_KEY_LIVE_INVALID, HELD, expectSightingHeapOnly, feedKeyLiveRow } from "./road-events-feed-key-live.js";
 
 const url = process.env["TEST_DATABASE_URL"];
 
@@ -31,8 +32,8 @@ if (url === undefined && process.env["VF_REQUIRE_DB"] === "1") {
 }
 
 const FILE = "0376_road_events_feed_key_live_closed_at.sql";
-const DEF = "CREATE INDEX road_events_feed_key_live ON public.road_events USING btree (feed_key, closed_at) WHERE (deleted_at IS NULL)";
-const DEF_0375 = "CREATE INDEX road_events_feed_key_live ON public.road_events USING btree (feed_key) WHERE (deleted_at IS NULL)";
+const DEF = FEED_KEY_LIVE_DEF_0376;
+const DEF_0375 = FEED_KEY_LIVE_DEF_0375;
 const FEEDS = Array.from({ length: 40 }, (_, i) => `feed_${String(i).padStart(2, "0")}`);
 
 /**
@@ -49,7 +50,6 @@ const NATIONAL = `
      and coalesce(e.confidentiality, 'noRestriction') = 'noRestriction'
      and road_event_in_force_known(e.overall_start, e.overall_end, e.suspended, e.payload, e.valid_windows, $1::timestamptz)
      and e.feed_key = any(array(select f from unnest($2::text[]) f where f <> ''))`;
-const HELD = "select max(feed_ts) as t from road_events_live where feed_key = $1::text";
 
 /**
  * A national field at production's proportions: 40 000 messages over forty feeds, a third of them closed an hour ago (by g % 3, so not by feed), and
@@ -94,8 +94,7 @@ const customPlan = async (c: pg.PoolClient): Promise<string[]> =>
 
 describe.skipIf(url === undefined)("0376 road events feed key live, closed_at keyed", () => {
   const { t, service } = migratedSuite(url ?? "postgresql://x@127.0.0.1/x", "rev0376");
-  const indexRow = async (): Promise<unknown[]> =>
-    (await t.pool.query<{ def: string; valid: boolean }>("select pg_get_indexdef(indexrelid) def, indisvalid valid from pg_index where indexrelid = 'public.road_events_feed_key_live'::regclass")).rows;
+  const indexRow = (): Promise<unknown[]> => feedKeyLiveRow(t.pool);
 
   it("holds road_events_feed_key_live VALID with its definition", async () => {
     expect(await indexRow()).toEqual([{ def: DEF, valid: true }]);
@@ -122,7 +121,7 @@ describe.skipIf(url === undefined)("0376 road events feed key live, closed_at ke
     expect(generic0375.join("\n")).toMatch(/BitmapAnd/);
     expect(generic0375.join("\n")).toMatch(/Bitmap Index Scan on road_events_feed_key_live/);
     expect(generic0375.join("\n")).toMatch(/Bitmap Index Scan on road_events_open\b/);
-    expect(rows.length).toBe(3334);
+    expect(rows).toHaveLength(3334);
     expect(rows).toEqual(rows0375);
   }, 300_000);
 
@@ -146,19 +145,7 @@ describe.skipIf(url === undefined)("0376 road events feed key live, closed_at ke
   }, 300_000);
 
   it("keeps a sighting (feed_ts and last_seen_at rewritten) a heap-only update", async () => {
-    await t.planted(async (c) => {
-      await c.query("alter table public.road_events set (fillfactor = 50)");
-      await c.query(
-        `insert into public.road_events (feed_key, source_id, publication_id, version, payload, feed_ts)
-         select 'feed_00', 'S', 'h' || g, 1, '{}', timestamptz '2026-12-13 00:00Z' from generate_series(1, 50) g`,
-      );
-      const n = (await c.query("update public.road_events set feed_ts = feed_ts + interval '5 minutes', last_seen_at = now() where feed_key = 'feed_00'")).rowCount;
-      const counted = (await c.query<{ upd: string; hot: string }>(
-        "select pg_stat_get_xact_tuples_updated(c.oid)::text as upd, pg_stat_get_xact_tuples_hot_updated(c.oid)::text as hot from pg_class c where c.oid = 'public.road_events'::regclass",
-      )).rows[0];
-      expect(n).toBe(50);
-      expect(counted).toEqual({ upd: "50", hot: "50" });
-    });
+    await expectSightingHeapOnly(t, "feed_00");
   });
 
   it("run again keeps everything, outside a transaction; 0375's definition or an INVALID index of its name is built again", async () => {
@@ -177,11 +164,7 @@ describe.skipIf(url === undefined)("0376 road events feed key live, closed_at ke
     expect(await oid()).not.toBe(before);
     expect(await indexRow()).toEqual([{ def: DEF, valid: true }]);
     await reapplyKeepsAndRebuildsInvalid(t, service(), FILE, {
-      index: "road_events_feed_key_live",
-      table: "road_events",
-      plant: "insert into public.road_events (feed_key, source_id, publication_id, version, payload) values ('boom', 'S', 'boom', 1, '{}')",
-      failsOn: "feed_key = 'boom'",
-      unplant: "delete from public.road_events where feed_key = 'boom'",
+      ...FEED_KEY_LIVE_INVALID,
       indexRow,
       def: DEF,
     });

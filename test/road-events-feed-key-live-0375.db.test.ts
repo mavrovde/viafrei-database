@@ -19,6 +19,7 @@
 import type pg from "pg";
 import { describe, expect, it } from "vitest";
 import { migratedSuite, reapplyKeepsAndRebuildsInvalid } from "./no-transaction-index.js";
+import { FEED_KEY_LIVE_DEF_0375, FEED_KEY_LIVE_DEF_0376, FEED_KEY_LIVE_INVALID, HELD, expectSightingHeapOnly, feedKeyLiveRow } from "./road-events-feed-key-live.js";
 
 const url = process.env["TEST_DATABASE_URL"];
 
@@ -31,11 +32,9 @@ if (url === undefined && process.env["VF_REQUIRE_DB"] === "1") {
 }
 
 const FILE = "0375_road_events_feed_key_live.sql";
-const DEF = "CREATE INDEX road_events_feed_key_live ON public.road_events USING btree (feed_key) WHERE (deleted_at IS NULL)";
+const DEF = FEED_KEY_LIVE_DEF_0375;
 // at head: 0376 keys closed_at too (road-events-feed-key-live-0376.db.test.ts); this file's re-run below still builds DEF
-const HEAD_DEF = "CREATE INDEX road_events_feed_key_live ON public.road_events USING btree (feed_key, closed_at) WHERE (deleted_at IS NULL)";
-// the main app's heldPublicationTime (packages/ingest/src/schedulers/bemas.ts), as it is sent
-const HELD = "select max(feed_ts) as t from road_events_live where feed_key = $1::text";
+const HEAD_DEF = FEED_KEY_LIVE_DEF_0376;
 
 /**
  * 20 000 events of 100 feeds, about six to a heap page (a payload of 1 200 bytes, as production's rows are wide).
@@ -70,9 +69,7 @@ const held = async (c: pg.PoolClient): Promise<string | null> =>
 
 describe.skipIf(url === undefined)("0375 road events feed key live", () => {
   const { t, service } = migratedSuite(url ?? "postgresql://x@127.0.0.1/x", "rev0375");
-  const q = async <T = Record<string, unknown>>(sql: string): Promise<T[]> => (await t.pool.query(sql)).rows as T[];
-  const indexRow = (): Promise<unknown[]> =>
-    q("select pg_get_indexdef(indexrelid) def, indisvalid valid from pg_index where indexrelid = 'public.road_events_feed_key_live'::regclass");
+  const indexRow = (): Promise<unknown[]> => feedKeyLiveRow(t.pool);
 
   it("holds road_events_feed_key_live VALID, as 0376 redefined it", async () => {
     expect(await indexRow()).toEqual([{ def: HEAD_DEF, valid: true }]);
@@ -98,30 +95,13 @@ describe.skipIf(url === undefined)("0375 road events feed key live", () => {
   }, 120_000);
 
   it("keeps a sighting (feed_ts and last_seen_at rewritten) a heap-only update", async () => {
-    await t.planted(async (c) => {
-      // Room on every page for the new versions, so only an index on a rewritten column can make an update non-HOT.
-      await c.query("alter table public.road_events set (fillfactor = 50)");
-      await c.query(
-        `insert into public.road_events (feed_key, source_id, publication_id, version, payload, feed_ts)
-         select 'bemas_bw', 'S', 'h' || g, 1, '{}', timestamptz '2026-12-13 00:00Z' from generate_series(1, 50) g`,
-      );
-      const n = (await c.query("update public.road_events set feed_ts = feed_ts + interval '5 minutes', last_seen_at = now() where feed_key = 'bemas_bw'")).rowCount;
-      const counted = (await c.query<{ upd: string; hot: string }>(
-        "select pg_stat_get_xact_tuples_updated(c.oid)::text as upd, pg_stat_get_xact_tuples_hot_updated(c.oid)::text as hot from pg_class c where c.oid = 'public.road_events'::regclass",
-      )).rows[0];
-      expect(n).toBe(50);
-      expect(counted).toEqual({ upd: "50", hot: "50" });
-    });
+    await expectSightingHeapOnly(t, "bemas_bw");
   });
 
   it("run again keeps everything, outside a transaction; an INVALID index of its name is built again", async () => {
     // A concurrent build that fails part-way leaves an INVALID index of the name: its expression divides by zero on one row.
     await reapplyKeepsAndRebuildsInvalid(t, service(), FILE, {
-      index: "road_events_feed_key_live",
-      table: "road_events",
-      plant: "insert into public.road_events (feed_key, source_id, publication_id, version, payload) values ('boom', 'S', 'boom', 1, '{}')",
-      failsOn: "feed_key = 'boom'",
-      unplant: "delete from public.road_events where feed_key = 'boom'",
+      ...FEED_KEY_LIVE_INVALID,
       indexRow,
       def: DEF,
     });
