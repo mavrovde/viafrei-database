@@ -11,6 +11,13 @@ own format (a version heading linking the comparison, entries linking their
 commits) under the Keep a Changelog section names; a released section is not
 edited by hand.
 
+## [0.16.0](https://github.com/mavrovde/viafrei-database/compare/v0.15.0...v0.16.0) (2026-12-13)
+
+
+### Added
+
+* migration 0375, the live road events of one feed get their own feed_key index ([#175](https://github.com/mavrovde/viafrei-database/issues/175)) ([13b09ec](https://github.com/mavrovde/viafrei-database/commit/13b09eccf5faa34154f76134f15c5818e29fb9d5))
+
 ## [0.15.0](https://github.com/mavrovde/viafrei-database/compare/v0.14.1...v0.15.0) (2026-12-10)
 
 
