@@ -2,7 +2,7 @@
  * 0375: road_events_feed_key_live, a B-tree on road_events (feed_key) where deleted_at is null (the main app's BEMaS
  * scheduler's held publication time).
  *
- *  - the index exists, VALID, with its definition;
+ *  - the index exists, VALID, with the definition 0376 gave it at head (closed_at added as its second key column);
  *  - the held publication time of one feed reads that feed's live rows through it, not by a sequential scan of the
  *    table, and returns what the same text returns with every index unused: the newest feed_ts of the feed's live
  *    rows, a closed row counted, a deleted row and every other feed left out;
@@ -32,6 +32,8 @@ if (url === undefined && process.env["VF_REQUIRE_DB"] === "1") {
 
 const FILE = "0375_road_events_feed_key_live.sql";
 const DEF = "CREATE INDEX road_events_feed_key_live ON public.road_events USING btree (feed_key) WHERE (deleted_at IS NULL)";
+// at head: 0376 keys closed_at too (road-events-feed-key-live-0376.db.test.ts); this file's re-run below still builds DEF
+const HEAD_DEF = "CREATE INDEX road_events_feed_key_live ON public.road_events USING btree (feed_key, closed_at) WHERE (deleted_at IS NULL)";
 // the main app's heldPublicationTime (packages/ingest/src/schedulers/bemas.ts), as it is sent
 const HELD = "select max(feed_ts) as t from road_events_live where feed_key = $1::text";
 
@@ -72,8 +74,8 @@ describe.skipIf(url === undefined)("0375 road events feed key live", () => {
   const indexRow = (): Promise<unknown[]> =>
     q("select pg_get_indexdef(indexrelid) def, indisvalid valid from pg_index where indexrelid = 'public.road_events_feed_key_live'::regclass");
 
-  it("holds road_events_feed_key_live VALID with its definition", async () => {
-    expect(await indexRow()).toEqual([{ def: DEF, valid: true }]);
+  it("holds road_events_feed_key_live VALID, as 0376 redefined it", async () => {
+    expect(await indexRow()).toEqual([{ def: HEAD_DEF, valid: true }]);
   });
 
   it("reads one feed's held publication time through it, with the value the text returns over a sequential scan", async () => {
