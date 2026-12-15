@@ -355,7 +355,7 @@ describe("pins", () => {
   // The versions the release was reviewed with; Dependabot proposes a change, a review accepts it here.
   const PINS: Record<string, string> = {
     "actions/checkout": "3d3c42e5aac5ba805825da76410c181273ba90b1",
-    "actions/setup-node": "949feb2413d6458794dcd2491c4babbbce0c15c1",
+    "actions/setup-node": "8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce", // v7.2.0
     "docker/setup-qemu-action": "99012661954931238ded8c8b007157a8430204e1",
     "docker/setup-buildx-action": "f87e5991a6d7451dcb8d9637bfbc97413f497069",
     "docker/login-action": "8aa5831fb8d48d8f76594c7ddde61ae58019f550",
