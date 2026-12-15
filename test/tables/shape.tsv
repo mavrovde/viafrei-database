@@ -1754,6 +1754,7 @@ public.db_stations	column	updated_at	timestamp with time zone not null
 public.db_stations	column	closed_at	timestamp with time zone
 public.db_stations	constraint	db_stations_pkey	p PRIMARY KEY (station_no)
 public.db_stations	index	db_stations_contract_ifopt	CREATE INDEX db_stations_contract_ifopt ON public.db_stations USING btree (ifopt) WHERE (ifopt IS NOT NULL)
+public.db_stations	index	db_stations_dhid	CREATE INDEX db_stations_dhid ON public.db_stations USING btree ("substring"(ifopt, '^(?:dhid:)?([a-z]{2}:[0-9]{5}:[0-9]+)'::text))
 public.db_stations	index	db_stations_evas	CREATE INDEX db_stations_evas ON public.db_stations USING gin (eva_nos)
 public.db_stations	index	db_stations_geom_open	CREATE INDEX db_stations_geom_open ON public.db_stations USING gist (geom) WHERE (closed_at IS NULL)
 public.db_stations	index	db_stations_pkey	CREATE UNIQUE INDEX db_stations_pkey ON public.db_stations USING btree (station_no)
@@ -3963,6 +3964,7 @@ public.station_equipment	column	provider_updated_at	timestamp with time zone
 public.station_equipment	column	created_at	timestamp with time zone not null default now()
 public.station_equipment	column	updated_at	timestamp with time zone not null default now()
 public.station_equipment	constraint	station_equipment_pkey	p PRIMARY KEY (equipment_id)
+public.station_equipment	index	station_equipment_dhid_open	CREATE INDEX station_equipment_dhid_open ON public.station_equipment USING btree ("substring"(stop_place_id, '^(?:dhid:)?([a-z]{2}:[0-9]{5}:[0-9]+)'::text)) WHERE (closed_at IS NULL)
 public.station_equipment	index	station_equipment_equipment_no	CREATE INDEX station_equipment_equipment_no ON public.station_equipment USING btree (equipment_no) WHERE (equipment_no IS NOT NULL)
 public.station_equipment	index	station_equipment_eva_open	CREATE INDEX station_equipment_eva_open ON public.station_equipment USING btree (eva_no) WHERE (closed_at IS NULL)
 public.station_equipment	index	station_equipment_pkey	CREATE UNIQUE INDEX station_equipment_pkey ON public.station_equipment USING btree (equipment_id)
