@@ -11,6 +11,18 @@ own format (a version heading linking the comparison, entries linking their
 commits) under the Keep a Changelog section names; a released section is not
 edited by hand.
 
+## [0.17.0](https://github.com/mavrovde/viafrei-database/compare/v0.16.1...v0.17.0) (2026-12-15)
+
+
+### Added
+
+* migration 0377, the DHID B-trees of the station facilities read ([74bc079](https://github.com/mavrovde/viafrei-database/commit/74bc0790228f697cfb0737864023cb4763c69a1a))
+
+
+### Documentation
+
+* how the schema ships and who reads it; name viafrei-web ([#182](https://github.com/mavrovde/viafrei-database/issues/182)) ([2a5f7fe](https://github.com/mavrovde/viafrei-database/commit/2a5f7fe1c0dcc5ac53280880bbf9c42740671a62))
+
 ## [0.16.1](https://github.com/mavrovde/viafrei-database/compare/v0.16.0...v0.16.1) (2026-12-13)
 
 
