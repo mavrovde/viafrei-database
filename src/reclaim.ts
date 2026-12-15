@@ -24,7 +24,7 @@
  */
 import type pg from "pg";
 
-/** The main repository's connectors/gtfs/load.ts GTFS_WRITE_LOCK, 0x67_74_66_73 ('gtfs'). */
+/** The GTFS loader's GTFS_WRITE_LOCK, 0x67_74_66_73 ('gtfs'). */
 export const GTFS_WRITE_LOCK = 1735681651;
 /** The one GTFS feed key the timetable is loaded under. */
 export const GTFS_FEED_KEY = 1;

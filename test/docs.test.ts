@@ -9,9 +9,9 @@ import { describe, expect, it } from "vitest";
 import { REPO } from "./helpers.js";
 
 // A project is named here only once a stranger can see it.
-export const PUBLIC_PROJECTS = ["viafrei-database", "viafrei-mcp", "viafrei-api"] as const;
+export const PUBLIC_PROJECTS = ["viafrei-database", "viafrei-mcp", "viafrei-api", "viafrei-web"] as const;
 /** Names and words a public document never carries: other projects, and where ViaFrei runs. */
-export const NOT_PUBLIC = /viafrei-(?!database\b|mcp\b|api\b|db\b)[a-z]+|github\.com\/mavrovde\/(?!viafrei-(?:database|mcp|api)\b)[\w.-]+|hetzner|contabo|hostinger|nürnberg|nuremberg|\b(?:admin|status)\.viafrei\.de/i;
+export const NOT_PUBLIC = /viafrei-(?!database\b|mcp\b|api\b|web\b|db\b)[a-z]+|github\.com\/mavrovde\/(?!viafrei-(?:database|mcp|api|web)\b)[\w.-]+|hetzner|contabo|hostinger|nürnberg|nuremberg|\b(?:admin|status)\.viafrei\.de/i;
 
 const DOCS = ["README.md", "CONTRIBUTING.md", "SECURITY.md", "CHANGELOG.md", "CODE_OF_CONDUCT.md", ...readdirSync(join(REPO, "docs")).filter((n) => n.endsWith(".md")).map((n) => `docs/${n}`)];
 
@@ -76,7 +76,7 @@ describe("the public documents", () => {
     const at = readme.indexOf("\n## The ViaFrei projects\n");
     const table = readme.slice(at, readme.indexOf("\n## ", at + 1));
     const named = [...table.matchAll(/^\| (?:\[([\w-]+)\]|\*\*([\w-]+)\*\*)/gm)].map((m) => m[1] ?? m[2] ?? "");
-    expect(named).toEqual(["viafrei-mcp", "viafrei-api", "viafrei-database"]);
+    expect(named).toEqual(["viafrei-web", "viafrei-mcp", "viafrei-api", "viafrei-database"]);
   });
 
   it("the check can say no", () => {
@@ -89,7 +89,7 @@ describe("the public documents", () => {
       "README.md: names 'github.com/mavrovde/another-project', which is not public",
     ]);
     expect(docFaults("README.md", "runs on hetzner", yes, none)).toEqual(["README.md: names 'hetzner', which is not public"]);
-    expect(docFaults("README.md", "see viafrei-web", yes, none)).toEqual(["README.md: names 'viafrei-web', which is not public"]);
+    expect(docFaults("README.md", "see viafrei-ingest", yes, none)).toEqual(["README.md: names 'viafrei-ingest', which is not public"]);
     expect(docFaults("README.md", "see viafrei-example", yes, none)).toEqual(["README.md: names 'viafrei-example', which is not public"]);
     expect(docFaults("README.md", "[x](#only) [y](docs/a.md#only) viafrei-db lint", yes, none)).toEqual([]);
   });

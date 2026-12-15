@@ -1,7 +1,7 @@
 /**
  * `partitions retain [--apply]`: the database's half of the tick retention,
  * driven by partition_retention (0296, 0305) and nothing else. Schema public's
- * daily ticks only, the tables the main repository's partition-archive pass
+ * daily ticks only, the tables the platform's partition-archive pass
  * kept until this command (its domains rows are not dropped by anybody yet,
  * and this command does not start doing so).
  *
@@ -37,7 +37,7 @@
  *     name, until somebody has looked.
  *
  * From viafrei-database 0.3.5 on this command is the ONLY dropper of a tick
- * partition: the cold store (the main repository's partition-archive pass)
+ * partition: the cold store (the platform's partition-archive pass)
  * keeps the dump, its file check and the partition_archives row with
  * dropped_at NULL, and detaches and drops nothing. The dump, its verification
  * and the restore read and write files, so they stay with the cold store;

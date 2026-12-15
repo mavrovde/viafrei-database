@@ -18,6 +18,12 @@ database's migrations, and a container that applies them, keeps the tick
 tables' partitions ahead of time and tells everyone else when the schema is
 ready.
 
+The schema ships only as this repository's signed image and its TypeScript
+migrator (`viafrei-db`): a schema change is a release here first, and every
+other service pins that release. Of the public services, viafrei-api reads
+this database; the site at viafrei.de and the MCP server read only
+viafrei-api, never the database.
+
 ```
 docker run --rm -e DATABASE_URL=postgresql://… ghcr.io/mavrovde/viafrei-database migrate
 ```
@@ -45,7 +51,7 @@ current by the loaders and stamped with when it was first and last seen.
 | Train boards (`domains.train_board_departures`) | append-only real-time ticks (day-partitioned, kept 14 days): the DB Timetables departure boards fetched for a person, one row per departure per fetch, appended by the live ingestor alone; `contract.train_board` publishes each station's newest fetch (0314, 0315) |
 | The API's access store (`access`) | plans, keys (stored as MACs, never secrets), terms acceptances, hourly usage, an append-only audit and the owner console's passkeys, written by `api_access` alone |
 | On-demand refreshes (`live`) | `live.refresh_requests` and `live.refresh_askers` (0315): a refresh viafrei-api records (`api_access` inserts and reads both) and the live ingestor claims and settles (`viafrei_live_ingestor` updates the claim and settle columns only); one open request per source and subject. Public ids only, never a person's position: only the sources `fuel-prices-de` (an AGS or a numeric BASt LCL anchor) and `train-board-de` (an EVA number) are accepted, each with a check pinning its subject's form, and `requested_by` is `site`, `mcp` or `dev` (debugging). `live_refresh_requested` is notified on insert, `live_refresh_settled` on settle. Kept 30 days after `created_at`, in any state: `live.prune_refresh_requests(before)` deletes older rows with their askers and refuses a date less than 30 days ago. No provider data passes through this schema |
-| The service roles | one login role per service, each granted only what it reads or writes: the platform's own; viafrei-api's `api_reader` (0307, the contract; 0336, SELECT on each platform relation the contract views read, named one by one, while the API moves off the views; 0337 states control.data_status again, beside the indexes the moved reads need; 0370, for the site's page catalogue, `place_slugs` and, through row-level security, only the charging rows of `energy_page_keys` and `energy_page_key_heads`: no fuel row of these two tables, while the writer (the tables' owner) and `viafrei_digest` read and write as before; `energy_page_slugs`, read whole since 0350, still carries the fuel pages' slugs to it, and awaits a data-steward ruling; 0371, for the site's maps and the cities card, the map streets `osm_streets`, `osm_street_tiles` and `osm_street_tiles_lo` and the towns' websites `place_websites`, whole) and `api_access` (0308, the access store and the refresh requests); and the live ingestor's `viafrei_live_ingestor` (0315: the claim and settle of a refresh request, the train boards, the fuel price path's tables and the request budget functions it calls) |
+| The service roles | one login role per service, each granted only what it reads or writes: the platform's own; viafrei-api's `api_reader` (0307, the contract; 0336, SELECT on each platform relation the contract views read, named one by one, while the API moves off the views; 0337 states control.data_status again, beside the indexes the moved reads need; 0370, for the site's page catalogue, `place_slugs` and, through row-level security, only the charging rows of `energy_page_keys` and `energy_page_key_heads`: no fuel row of these two tables, while the writer (the tables' owner) keeps its access, as does the role `viafrei_digest` of the retired page renderer; `energy_page_slugs`, read whole since 0350, still carries the fuel pages' slugs to it, and awaits a data-steward ruling; 0371, for the site's maps and the cities card, the map streets `osm_streets`, `osm_street_tiles` and `osm_street_tiles_lo` and the towns' websites `place_websites`, whole) and `api_access` (0308, the access store and the refresh requests); and the live ingestor's `viafrei_live_ingestor` (0315: the claim and settle of a refresh request, the train boards, the fuel price path's tables and the request budget functions it calls) |
 
 Prices are `numeric`, never floating point; places are mostly
 `geography(Point, 4326)` with a GiST index, and some `geometry`, including
@@ -92,7 +98,7 @@ To run it as a service instead (migrate, ensure partitions, then serve), see
 | `serve` (default) | Runs migrate, then partitions ensure (30 days ahead), then the role passwords. Then it serves `/healthz` and `/ready` on 8080, and the interface on 8090 when `DB_HOST` is set. A failed step is retried with backoff while the process stays up and not ready |
 | `migrate [--dry-run]` | Applies the pending migrations in order, each in its own transaction (except files marked `-- no-transaction:`), and reads the ledger back after each: a file psql reports as run but whose version is not in `schema_migrations` (it quit psql with `\q`, or switched `ON_ERROR_STOP` off before an error) fails the run with exit 1, naming the file. After every successful run (not a dry run) it applies the role settings of `db/roles/settings.sql` to this database, so a database copied from a template (`CREATE DATABASE … TEMPLATE`, which copies no role setting) gets them even when nothing is pending |
 | `partitions ensure [--days N] [--days-back B \| --from YYYY-MM-DD]` | Creates the daily partitions of every tick table from 3 days back (or B days back, or from the given date; at most 400) through today + N, so a test or a restore that needs a dated past row gets its partition without writing `partition of` |
-| `partitions retain [--apply]` | The database's half of the tick retention, driven by `partition_retention` (schema `public`): a no-archive day past `keep_days` on the Berlin calendar is detached concurrently (a pending detach of the parent finalized first) and dropped, an empty one inside the partition maker's three days back left alone, a detached leftover dropped too; an archived day past `keep_days` UTC days is dropped (its rows counted against the row count of its recorded dump under a SHARE lock, then detach, drop, `dropped_at` in one transaction) only once the cold store has recorded its dump as a `partition_archives` row with `dropped_at` NULL; a count that differs holds the day by name. A day the ledger says was dropped, with no restore since, is held too (exit 4). From 0.3.5 on this is the ONLY dropper of a tick partition: the cold store (the main repository's partition-archive pass) dumps, checks the file and writes the `partition_archives` row, and detaches and drops nothing; a day whose drop a crash interrupted is finished here, the count standing in for the file's re-hash. Without `--apply` it prints the plan and changes nothing. The dump, its verification and the restore read and write files and stay with the cold store; all they write here is a `partition_archives` row |
+| `partitions retain [--apply]` | The database's half of the tick retention, driven by `partition_retention` (schema `public`): a no-archive day past `keep_days` on the Berlin calendar is detached concurrently (a pending detach of the parent finalized first) and dropped, an empty one inside the partition maker's three days back left alone, a detached leftover dropped too; an archived day past `keep_days` UTC days is dropped (its rows counted against the row count of its recorded dump under a SHARE lock, then detach, drop, `dropped_at` in one transaction) only once the cold store has recorded its dump as a `partition_archives` row with `dropped_at` NULL; a count that differs holds the day by name. A day the ledger says was dropped, with no restore since, is held too (exit 4). From 0.3.5 on this is the ONLY dropper of a tick partition: the cold store (the platform's partition-archive pass) dumps, checks the file and writes the `partition_archives` row, and detaches and drops nothing; a day whose drop a crash interrupted is finished here, the count standing in for the file's re-hash. Without `--apply` it prints the plan and changes nothing. The dump, its verification and the restore read and write files and stay with the cold store; all they write here is a `partition_archives` row |
 | `reclaim [--dry-run]` | `VACUUM (FULL, ANALYZE)` of `stop_times` and `trips`, the space the GTFS prune freed returned to the disk. Refused (exit 2, nothing rewritten; a usage error also exits 2, as for every verb, so a caller that reads 2 as a skip passes only the fixed arguments it was tested with) while the prune is not done, a GTFS load runs, another session holds the GTFS write lock, or it is 22:00–23:30 UTC; the session takes the write lock, `lock_timeout` 5s, no statement timeout. The free disk the rewrite needs is a fact of the host and is judged by the caller first |
 | `roles settings` | Applies the role settings (`ALTER ROLE … IN DATABASE`: timeouts, memory, `jit`, read-only) and the one database-wide setting production holds (PostGIS's `search_path`) to this database alone, then viafrei-api's roles' connection limits (`VF_DB_ROLE_CONNLIMIT_API_READER`, default 16, and `VF_DB_ROLE_CONNLIMIT_API_ACCESS`, default 8; `migrate` applies both after every good run, unset resetting a hand-set limit to its default; all or nothing: a value that is no whole number from 1, or limits that add up to more than the server's `max_connections` less its reserved connections, fail the run and change neither) |
 | `roles passwords` | Applies the role passwords from `VF_DB_ROLE_DIR` outside `serve`, the same step `serve` runs at boot; without `VF_DB_ROLE_DIR` it is a usage error (exit 2) |
@@ -268,7 +274,7 @@ A release is published only from an annotated `vX.Y.Z` tag (no pre-release
 suffix: an `rc` tag publishes nothing) whose version equals `package.json`,
 whose commit is on `main` and whose CI and Security workflows concluded
 successfully on that commit (the newest run of each, a push to `main`).
-Every mutant of `npm run mutate` must then be killed on that commit (four
+Every mutant of `npm run mutate` must then be killed on that commit (forty
 Mutation shard jobs in parallel, gathered by the Mutation check job); a
 survivor stops the release before anything is built.
 Each image is built for `linux/amd64` and `linux/arm64`, carries the OCI
@@ -346,7 +352,8 @@ left out, and judges them against two files:
 - `test/coverage/schema.tsv` — `kind`, `object`, `<test file> > <test title>`,
   one row per object and test that proves it;
 - `test/coverage/gap.tsv` — `kind`, `object`: what has no test yet. It only
-  shrinks, and is empty at the release that closes #32.
+  shrinks, and has been empty since v0.2.0, so a new object needs its test in
+  the same pull request.
 
 It fails on an object with neither row, a row naming an object or a test that
 does not exist, and a gap row the manifest covers or the catalogue no longer
@@ -418,11 +425,12 @@ record; `--only` is for working on one mutant.
 
 | Repository | Area |
 |---|---|
-| [viafrei-mcp](https://github.com/mavrovde/viafrei-mcp) | the stdio bridge to the hosted MCP server |
-| [viafrei-api](https://github.com/mavrovde/viafrei-api) | the REST API's contract and server |
+| [viafrei-web](https://github.com/mavrovde/viafrei-web) | the site at viafrei.de, which reads only viafrei-api |
+| [viafrei-mcp](https://github.com/mavrovde/viafrei-mcp) | the MCP server, which reads only viafrei-api, and its stdio bridge |
+| [viafrei-api](https://github.com/mavrovde/viafrei-api) | the REST API's contract and server, the one public service that reads this database |
 | **viafrei-database** | the schema, its migrations and the service that owns them |
 
-ViaFrei itself runs at [viafrei.de](https://viafrei.de); its hosted MCP server is `mcp.viafrei.de`.
+ViaFrei itself runs at [viafrei.de](https://viafrei.de); its API is `api.viafrei.de` and its hosted MCP server `mcp.viafrei.de`.
 
 ## Licence
 
