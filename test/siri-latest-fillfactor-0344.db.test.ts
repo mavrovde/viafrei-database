@@ -1,8 +1,8 @@
 /**
  * 0344: delfi_siri_et_calls_latest keeps half of every page free (fillfactor 50).
  *
- *  - the table's storage parameters after 0344: fillfactor 50, its autovacuum
- *    settings unchanged;
+ *  - the table's storage parameters at the head: fillfactor 50, beside the
+ *    autovacuum thresholds 0383 sets (0344 left them as they were);
  *  - the file applied again is a no-op.
  *
  *   TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/empty npm run test:db
@@ -30,10 +30,12 @@ const options = async (q: { query: (s: string) => Promise<{ rows: { o: string[] 
 describe.skipIf(url === undefined)("0344 SIRI latest fillfactor 50", () => {
   const { t, service } = migratedSuite(url ?? "postgresql://x@127.0.0.1/x", "ff0344");
 
-  it("keeps half of every page free and its autovacuum settings", async () => {
+  it("keeps half of every page free beside 0383's autovacuum thresholds", async () => {
     expect(await options(t.pool)).toEqual([
-      "autovacuum_analyze_scale_factor=0.02",
-      "autovacuum_vacuum_scale_factor=0.02",
+      "autovacuum_analyze_scale_factor=0",
+      "autovacuum_analyze_threshold=2000000",
+      "autovacuum_vacuum_scale_factor=0",
+      "autovacuum_vacuum_threshold=1000000",
       "fillfactor=50",
     ]);
   });
