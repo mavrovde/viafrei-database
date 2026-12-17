@@ -11,6 +11,23 @@ own format (a version heading linking the comparison, entries linking their
 commits) under the Keep a Changelog section names; a released section is not
 edited by hand.
 
+## [0.17.1](https://github.com/mavrovde/viafrei-database/compare/v0.17.0...v0.17.1) (2026-12-17)
+
+
+### Fixed
+
+* **roles:** the role password step is not tracked by pg_stat_statements ([#186](https://github.com/mavrovde/viafrei-database/issues/186)) ([5b68685](https://github.com/mavrovde/viafrei-database/commit/5b68685b1dc3184b793d6e3ef4780abed3046472))
+
+
+### Dependencies
+
+* Bump node from 26.13.1-alpine3.24 to 26.14.0-alpine3.24 ([#180](https://github.com/mavrovde/viafrei-database/issues/180)) ([d8c3dde](https://github.com/mavrovde/viafrei-database/commit/d8c3dde30d2dacbd99051544cc66e830873d1c10))
+
+
+### Build and CI
+
+* Bump actions/setup-node from 7.1.0 to 7.2.0 ([#181](https://github.com/mavrovde/viafrei-database/issues/181)) ([fd88ec9](https://github.com/mavrovde/viafrei-database/commit/fd88ec94742e644d3acb0c6237eeec92380bfccb))
+
 ## [0.17.0](https://github.com/mavrovde/viafrei-database/compare/v0.16.1...v0.17.0) (2026-12-15)
 
 
