@@ -7,8 +7,11 @@
 -- read from the mounted secret file named viafrei_live_ingestor. The value is never a
 -- command-line argument and never logged by the service; psql quotes it
 -- (:'pw' below). The three settings switch statement logging off for this
--- session, so a slow-statement or error log cannot capture the value.
+-- session, so a slow-statement or error log cannot capture the value; the
+-- fourth keeps the statement out of pg_stat_statements, which otherwise
+-- stores a utility statement's text with its literal (the password).
 set log_min_duration_statement = -1;
 set log_min_error_statement = panic;
 set log_statement = 'none';
+set pg_stat_statements.track_utility = off;
 alter role viafrei_live_ingestor password :'pw';
