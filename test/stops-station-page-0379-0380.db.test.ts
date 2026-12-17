@@ -155,7 +155,13 @@ describe.skipIf(url === undefined)("0379 and 0380 stops station page", () => {
           .map((x) => x["QUERY PLAN"])
           .join("\n");
         await c.query("rollback");
-        expect(without, `${r.name}, without ${r.index}:\n${without}`).toMatch(/Seq Scan on stops|Index Scan using stops_(pkey|contract_stop_point) on stops/);
+        // without its index the page reads every stop: a whole scan of the table, or (a Kreis)
+        // the name order of 0379 walked whole, the area only a filter on it
+        const every = r.area
+          ? new RegExp(`Seq Scan on stops|Index Scan using (stops_(pkey|contract_stop_point)|${NAME.index}) on stops`)
+          : /Seq Scan on stops|Index Scan using stops_(pkey|contract_stop_point) on stops/;
+        expect(without, `${r.name}, without ${r.index}:\n${without}`).toMatch(every);
+        expect(without, `${r.name}, without ${r.index}:\n${without}`).not.toMatch(/Index Cond: \(split_part\(id/);
         expect(without, `${r.name}, without ${r.index}:\n${without}`).not.toMatch(new RegExp(r.index));
       }
     } finally {
