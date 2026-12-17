@@ -11,6 +11,13 @@ own format (a version heading linking the comparison, entries linking their
 commits) under the Keep a Changelog section names; a released section is not
 edited by hand.
 
+## [0.18.0](https://github.com/mavrovde/viafrei-database/compare/v0.17.1...v0.18.0) (2026-12-17)
+
+
+### Added
+
+* migrations 0378-0382, indexes for the charging energy read and the station list, the pause read once, small hot tables analysed less ([#187](https://github.com/mavrovde/viafrei-database/issues/187)) ([fb4b15a](https://github.com/mavrovde/viafrei-database/commit/fb4b15ad521a1aeeec25d50677d393e70440df46))
+
 ## [0.17.1](https://github.com/mavrovde/viafrei-database/compare/v0.17.0...v0.17.1) (2026-12-17)
 
 
