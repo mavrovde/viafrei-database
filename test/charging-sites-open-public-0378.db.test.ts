@@ -109,7 +109,7 @@ describe.skipIf(url === undefined)("0378 charging sites open public", () => {
           .map((x) => x["QUERY PLAN"])
           .join("\n");
         // the whole plan in the message: vitest cuts the received string in its headline (#149)
-        const onIndex = /Index Only Scan using charging_sites_open_public on charging_sites c[^\n]*\n(\s*(Index Cond|Filter):[^\n]*\n)*\s*Heap Fetches: 0\n/g;
+        const onIndex = /Index Only Scan using charging_sites_open_public on charging_sites c[^\n]*\n(\s*(Index Cond|Filter):[^\n]*\n)*\s*Heap Fetches: 0(\n|$)/g;
         expect(plan.match(onIndex)?.length, `${mode}, the whole plan:\n${plan}`).toBe(2);
         expect(plan, `${mode}, the whole plan:\n${plan}`).not.toMatch(/charging_sites_pkey|Seq Scan on charging_sites/);
       }

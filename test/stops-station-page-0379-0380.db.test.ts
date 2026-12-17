@@ -97,17 +97,19 @@ describe.skipIf(url === undefined)("0379 and 0380 stops station page", () => {
 
   it("reads each page from its index, custom and generic plan, with the hand query's rows; without it the same text reads every stop", async () => {
     // 3 feeds (fam_c not asked), 60 000 stops over 400 district keys of 8 Länder, rows about 300 bytes wide; every
-    // 13th retracted, every 7th a platform of a parent, every 101st with a district key of letters.
+    // 13th retracted, every 7th a platform of a parent, every 101st with a district key of letters. The district keys
+    // (Kreis 900-949 of each Land) are none of the seeded regions'; the Länder may be seeded already.
     await t.pool.query(`insert into feeds (provider, feed_version, gtfs_feed_key, source_feed)
       values ('pa', 'v', 71, 'fam_a'), ('pb', 'v', 72, 'fam_b'), ('pc', 'v', 73, 'fam_c')`);
     await t.pool.query(`insert into ags_regions (ags, level, name, name_norm, source_id)
-      select lpad(g::text, 2, '0'), 'land', 'L' || g, 'l' || g, 'destatis_gv' from generate_series(1, 8) g`);
+      select lpad(g::text, 2, '0'), 'land', 'L' || g, 'l' || g, 'destatis_gv' from generate_series(1, 8) g
+      on conflict (ags) do nothing`);
     await t.pool.query(`insert into ags_regions (ags, level, name, name_norm, parent_ags, source_id)
-      select lpad((g / 50 + 1)::text, 2, '0') || lpad((g % 50 + 100)::text, 3, '0'), 'kreis', 'K' || g, 'k' || g, lpad((g / 50 + 1)::text, 2, '0'), 'destatis_gv'
+      select lpad((g / 50 + 1)::text, 2, '0') || lpad((g % 50 + 900)::text, 3, '0'), 'kreis', 'K' || g, 'k' || g, lpad((g / 50 + 1)::text, 2, '0'), 'destatis_gv'
         from generate_series(0, 399) g`);
     await t.pool.query(`insert into stops (gtfs_feed_key, id, name, geom, location_type, parent_id, deleted_at, extras)
       select 71 + g % 3,
-             'de:' || case when g % 101 = 0 then 'x' || g % 7 else lpad((g % 400 / 50 + 1)::text, 2, '0') || lpad((g % 400 % 50 + 100)::text, 3, '0') end || ':' || g,
+             'de:' || case when g % 101 = 0 then 'x' || g % 7 else lpad((g % 400 / 50 + 1)::text, 2, '0') || lpad((g % 400 % 50 + 900)::text, 3, '0') end || ':' || g,
              'Halt ' || md5(g::text), st_setsrid(st_makepoint(9 + (g % 100) / 100.0, 49), 4326)::geography,
              0, case when g % 7 = 0 then 'de:p:' || g end, case when g % 13 = 0 then now() end,
              jsonb_build_object('pad', repeat('x', 200))
@@ -117,7 +119,7 @@ describe.skipIf(url === undefined)("0379 and 0380 stops station page", () => {
     await t.pool.query("analyze ags_regions");
     const reads = [
       { name: "every station", index: NAME.index, area: false, args: [FAMILIES, 11, null] },
-      { name: "a Kreis", index: AREA.index, area: true, args: [FAMILIES, 11, "03125"] },
+      { name: "a Kreis", index: AREA.index, area: true, args: [FAMILIES, 11, "03925"] },
     ];
     const c = await t.pool.connect();
     try {
@@ -164,8 +166,7 @@ describe.skipIf(url === undefined)("0379 and 0380 stops station page", () => {
       c.release();
     }
     await t.pool.query("delete from stops");
-    await t.pool.query("delete from ags_regions where level = 'kreis'");
-    await t.pool.query("delete from ags_regions");
+    await t.pool.query("delete from ags_regions where level = 'kreis' and ags ~ '^0[1-8]9'");
     await t.pool.query("delete from feeds where gtfs_feed_key in (71, 72, 73)");
   }, 300_000);
 
