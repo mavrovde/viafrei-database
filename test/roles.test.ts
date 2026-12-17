@@ -85,13 +85,16 @@ describe("applyRolePasswords", () => {
 });
 
 describe("the role table and its SQL", () => {
-  it("names a file in db/roles for every role, each altering exactly that role from :'pw' with statement logging off", async () => {
+  it("names a file in db/roles for every role, each altering exactly that role from :'pw' with statement logging and statement statistics off", async () => {
     const { readFileSync } = await import("node:fs");
     for (const r of ROLES) {
       const sql = readFileSync(join(sqlDir, r.sqlFile), "utf8");
       expect(sql).toContain(`alter role ${r.role} password :'pw';`);
       expect(sql.indexOf("\nset log_statement = 'none';")).toBeGreaterThan(-1);
       expect(sql.indexOf("\nset log_statement = 'none';")).toBeLessThan(sql.indexOf(`\nalter role ${r.role} password`));
+      // pg_stat_statements stores a utility statement's text with its literal, the password.
+      expect(sql.indexOf("\nset pg_stat_statements.track_utility = off;")).toBeGreaterThan(-1);
+      expect(sql.indexOf("\nset pg_stat_statements.track_utility = off;")).toBeLessThan(sql.indexOf(`\nalter role ${r.role} password`));
     }
   });
   it("holds viafrei-api's two roles and the live ingestor's as warnings: a deployment that runs neither stays ready", () => {
