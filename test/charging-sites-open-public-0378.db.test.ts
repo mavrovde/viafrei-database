@@ -34,7 +34,7 @@ if (url === undefined && process.env["VF_REQUIRE_DB"] === "1") {
 
 const FILE = "0378_charging_sites_open_public.sql";
 const DEF =
-  "CREATE INDEX charging_sites_open_public ON public.charging_sites USING btree (source_feed, site_id) WHERE ((deleted_at IS NULL) AND (closed_at IS NULL) AND (COALESCE(confidentiality, 'noRestriction'::text) = 'noRestriction'::text) AND (NOT COALESCE(access_private, false)))";
+  "CREATE INDEX charging_sites_open_public ON public.charging_sites USING btree (source_feed, site_id) WHERE ((deleted_at IS NULL) AND (closed_at IS NULL) AND (COALESCE(confidentiality, 'noRestriction'::text) = 'noRestriction'::text) AND (NOT COALESCE(access_private, false)) AND (geom IS NOT NULL))";
 
 /** The site conditions of the read, as the API sends them. */
 const OPEN = (c: string): string =>

@@ -101,7 +101,9 @@ describe.skipIf(url === undefined)("0379 and 0380 stops station page", () => {
     await t.pool.query(`insert into feeds (provider, feed_version, gtfs_feed_key, source_feed)
       values ('pa', 'v', 71, 'fam_a'), ('pb', 'v', 72, 'fam_b'), ('pc', 'v', 73, 'fam_c')`);
     await t.pool.query(`insert into ags_regions (ags, level, name, name_norm, source_id)
-      select lpad((g / 50 + 1)::text, 2, '0') || lpad((g % 50 + 100)::text, 3, '0'), 'kreis', 'K' || g, 'k' || g, 'test'
+      select lpad(g::text, 2, '0'), 'land', 'L' || g, 'l' || g, 'destatis_gv' from generate_series(1, 8) g`);
+    await t.pool.query(`insert into ags_regions (ags, level, name, name_norm, parent_ags, source_id)
+      select lpad((g / 50 + 1)::text, 2, '0') || lpad((g % 50 + 100)::text, 3, '0'), 'kreis', 'K' || g, 'k' || g, lpad((g / 50 + 1)::text, 2, '0'), 'destatis_gv'
         from generate_series(0, 399) g`);
     await t.pool.query(`insert into stops (gtfs_feed_key, id, name, geom, location_type, parent_id, deleted_at, extras)
       select 71 + g % 3,
@@ -162,6 +164,7 @@ describe.skipIf(url === undefined)("0379 and 0380 stops station page", () => {
       c.release();
     }
     await t.pool.query("delete from stops");
+    await t.pool.query("delete from ags_regions where level = 'kreis'");
     await t.pool.query("delete from ags_regions");
     await t.pool.query("delete from feeds where gtfs_feed_key in (71, 72, 73)");
   }, 300_000);
