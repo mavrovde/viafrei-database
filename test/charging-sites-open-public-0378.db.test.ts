@@ -122,7 +122,7 @@ describe.skipIf(url === undefined)("0378 charging sites open public", () => {
         .map((x) => x["QUERY PLAN"])
         .join("\n");
       await c.query("rollback");
-      expect(without).toMatch(/Index Scan using charging_sites_pkey on charging_sites c|Seq Scan on charging_sites c/);
+      expect(without).toMatch(/Index Scan using charging_sites_pkey on charging_sites c|Bitmap Index Scan on charging_sites_pkey|Seq Scan on charging_sites c/);
       expect(without).not.toMatch(/charging_sites_open_public/);
     } finally {
       await c.query("rollback").catch(() => undefined);

@@ -66,6 +66,7 @@ describe.skipIf(url === undefined)("0381 ledger status pause once", () => {
   it("every row and column is 0360's, over every pause path", async () => {
     await t.planted(async (c) => {
       await c.query(`create temp view ledger_0360 as ${before()}`);
+      await c.query("select set_config('viafrei.reason', 'planted by the 0381 test', true)");
       // a budget held for an hour (its shape trigger is deferred to a commit the rollback never reaches)
       await c.query("insert into control.budgets (budget_key, window_s, licence_max, licence_source, ceiling, hold_s) values ('t_budget', 3600, 10, 'the test', 10, 300)");
       await c.query("insert into control.budget_state (budget_key, held_until) values ('t_budget', now() + interval '1 hour')");
