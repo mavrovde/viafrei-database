@@ -30,10 +30,12 @@ FROM node:26.14.0-alpine3.24@sha256:0b8e30cad39525bc7475b098af04fae90f37a981945a
 # reads its database). libssl3/libcrypto3 3.5.10-r0: the base ships 3.5.9-r0, which
 # carries CVE-2026-124709 (HIGH, fixed since 3.5.9-r2), and libpq links them. Drop these
 # two pins once the node base image itself carries the fix. busybox, busybox-binsh and
-# ssl_client 1.37.0-r32: the base ships 1.37.0-r31, which carries CVE-2026-140044 (HIGH,
-# fixed in 1.37.0-r32); drop these three pins the same way.
+# ssl_client at least 1.37.0-r32: the base ships 1.37.0-r31, which carries CVE-2026-140044
+# (HIGH, fixed in 1.37.0-r32); drop these three the same way. A floor, not `=`: Alpine
+# withdraws a superseded revision (r32 left x86_64 for r34 on 2026-12-17 while aarch64
+# still served r32), so an exact pin breaks the build on one arch or the other.
 RUN apk add --no-cache tini=0.19.0-r3 postgresql16-client=16.16-r0 libssl3=3.5.10-r0 libcrypto3=3.5.10-r0 \
-      busybox=1.37.0-r32 busybox-binsh=1.37.0-r32 ssl_client=1.37.0-r32 \
+      'busybox>=1.37.0-r32' 'busybox-binsh>=1.37.0-r32' 'ssl_client>=1.37.0-r32' \
  && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx \
  && addgroup -g 10001 -S viafrei && adduser -u 10001 -S -G viafrei -H -h /tmp viafrei
 WORKDIR /app
