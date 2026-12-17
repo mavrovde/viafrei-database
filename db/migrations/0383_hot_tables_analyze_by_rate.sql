@@ -41,11 +41,14 @@
 --   * gbfs_vehicles, every row deleted and inserted again: analysed after 2 000 000 changes (about three hours), a
 --     vehicle population whose distribution is the same before and after a replacement; vacuumed after 50 000 dead
 --     or 50 000 inserted rows (about ten minutes), at most about four times its live rows dead in between.
---   * db_facilities, station_equipment_state, los_state, updated in place at several rows a second, most of them not
---     heap-only: analysed after 200 000 changes (two to seven hours) and vacuumed after 20 000 dead rows (40 min to
---     a few hours); their keys are fixed, so their statistics do not move with the updates.
---   * parking_facilities, gbfs_stations, street_bay_state, updated in place more slowly: 0333's 20 000 changes and
---     5 000 dead rows.
+--   * db_facilities, station_equipment_state, updated in place at several rows a second, most of them not heap-only:
+--     analysed after 200 000 changes (about 6.8 and 7.4 hours) and vacuumed after 20 000 dead rows (40 min to a few
+--     hours); their keys are fixed, so their statistics do not move with the updates.
+--   * los_state, parking_facilities, gbfs_stations, street_bay_state: 0333's 20 000 changes and 5 000 dead rows.
+--     los_state is read by api_motorway_measured through last_seen_at >= $2, a column no index covers, so its
+--     histogram must follow the clock: at 4.3 updates a second it is analysed about every 78 minutes. gbfs_stations
+--     changes at 2.4 or more a second (analysed within about 2.3 hours). street_bay_state changes about 0.05 a second
+--     and is analysed about every 4.6 days; no statement filters on its statistics' moving columns.
 -- Readers see the same rows; only the plans' cache keeps.
 --
 -- rollback:
@@ -90,9 +93,9 @@ alter table public.station_equipment_state set (
 
 alter table public.los_state set (
   autovacuum_vacuum_scale_factor = 0,
-  autovacuum_vacuum_threshold = 20000,
+  autovacuum_vacuum_threshold = 5000,
   autovacuum_analyze_scale_factor = 0,
-  autovacuum_analyze_threshold = 200000
+  autovacuum_analyze_threshold = 20000
 );
 
 alter table public.parking_facilities set (
