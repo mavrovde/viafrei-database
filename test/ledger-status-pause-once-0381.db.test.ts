@@ -2,9 +2,10 @@
  * 0381: control.ledger_status reads the owner's pauses once per read (two grouped sets joined by key), not by
  * correlated subqueries copied into every column that uses the pause (viafrei-api #339).
  *
- *  - every row and column is the one 0360's text reads, over every pause path: a paused schedule row (with and
- *    without its instant), a 'source.' and a 'mobilithek.' switch, both, a switch set to 'false', a schedule row
- *    not paused, a key with a dot, a hold, a budget refusal, and no pause at all;
+ *  - every row and column is the one 0360's text reads, over every pause path: a paused schedule row, a
+ *    'source.' and a 'mobilithek.' switch, both, a switch set to 'false', a schedule row not paused, a hold, a
+ *    budget refusal, and no pause at all (a paused row without its instant and a key with a dot are refused by
+ *    source_schedule_paused and runtime_config_key_check, so no ledger holds them);
  *  - the whole read runs no subquery over source_schedule or runtime_config per row; a reader of one key still
  *    hands its key to the read, with no materialized step;
  *  - control.data_status keeps its rows; run again over its own result, the file is a no-op.
@@ -72,29 +73,24 @@ describe.skipIf(url === undefined)("0381 ledger status pause once", () => {
       await c.query("insert into control.budget_state (budget_key, held_until) values ('t_budget', now() + interval '1 hour')");
       await plant(c, [
         { key: "t_sched" },
-        { key: "t_sched_null" },
         { key: "t_source" },
         { key: "t_both" },
         { key: "t_false" },
         { key: "t_active" },
-        { key: "t.dot" },
         { key: "t_none" },
         { key: "t_refused", refused: "2026-12-17 08:00Z" },
         { key: "t_feed", ledger: "feed" },
         { key: "t_hold", budget: "t_budget" },
       ]);
       await schedule(c, "t_sched", "paused", "2026-12-17 06:00Z");
-      await schedule(c, "t_sched_null", "paused", null);
       await schedule(c, "t_source", "active", null);
       await schedule(c, "t_both", "active", null);
       await schedule(c, "t_false", "active", null);
       await schedule(c, "t_active", "active", "2026-12-17 05:00Z");
-      await switchOf(c, "source.t_sched_null.paused", "true", "2026-12-17 07:00Z");
       await switchOf(c, "source.t_source.paused", "true", "2026-12-17 07:30Z");
       await switchOf(c, "source.t_both.paused", "true", "2026-12-17 07:45Z");
       await switchOf(c, "mobilithek.t_both.paused", "true", "2026-12-17 07:15Z");
       await switchOf(c, "source.t_false.paused", "false", "2026-12-17 07:00Z");
-      await switchOf(c, "mobilithek.t.dot.paused", "true", "2026-12-17 06:30Z");
       await switchOf(c, "mobilithek.t_feed.paused", "true", "2026-12-17 06:45Z");
 
       expect(await except(c, "control.ledger_status", "ledger_0360")).toBe(0);
@@ -106,7 +102,6 @@ describe.skipIf(url === undefined)("0381 ledger status pause once", () => {
         "select key, pause_reason, paused_since from control.ledger_status where key like 't%' order by key",
       );
       expect(paused).toEqual([
-        { key: "t.dot", pause_reason: "owner", paused_since: new Date("2026-12-17T06:30:00Z") },
         { key: "t_active", pause_reason: null, paused_since: null },
         { key: "t_both", pause_reason: "owner", paused_since: new Date("2026-12-17T07:15:00Z") },
         { key: "t_false", pause_reason: null, paused_since: null },
@@ -115,7 +110,6 @@ describe.skipIf(url === undefined)("0381 ledger status pause once", () => {
         { key: "t_none", pause_reason: null, paused_since: null },
         { key: "t_refused", pause_reason: "budget", paused_since: new Date("2026-12-17T08:00:00Z") },
         { key: "t_sched", pause_reason: "owner", paused_since: new Date("2026-12-17T06:00:00Z") },
-        { key: "t_sched_null", pause_reason: "owner", paused_since: new Date("2026-12-17T07:00:00Z") },
         { key: "t_source", pause_reason: "owner", paused_since: new Date("2026-12-17T07:30:00Z") },
       ]);
     });
