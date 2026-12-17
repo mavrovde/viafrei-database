@@ -69,3 +69,29 @@ export async function reapplyKeepsAndRebuildsInvalid(
   expect(await o.indexRow()).toEqual([{ def: o.def, valid: true }]);
   await t.pool.query(o.unplant);
 }
+
+/**
+ * Waits until no snapshot can still miss the rows transaction `xid` wrote (#149). VACUUM marks a page all-visible
+ * only when each row's inserter is older than the oldest snapshot of the database, and it does not wait for one.
+ * Here the only other backends of a suite's database are autovacuum workers, which visit a freshly migrated database
+ * and the tables just written; one that took its snapshot while the insert ran holds such a snapshot for as long as
+ * it works. The pages then stay not all-visible, relallvisible stays below relpages, and the planner prices an
+ * index-only scan with a heap fetch per row and takes another path. A transaction older than `xid` still running
+ * anywhere counts too: the next snapshot here would take it as its xmin.
+ */
+export async function noSnapshotMisses(t: DomainDb, xid: string): Promise<void> {
+  const holders = async (): Promise<Record<string, unknown>[]> =>
+    (
+      await t.pool.query<Record<string, unknown>>(
+        `select pid, datname, backend_type, backend_xid::text xid, backend_xmin::text xmin, left(query, 80) query from pg_stat_activity
+         where pid <> pg_backend_pid()
+           and ((backend_xid is not null and age(backend_xid) >= age($1::xid))
+             or (datname = current_database() and backend_xmin is not null and age(backend_xmin) >= age($1::xid)))`,
+        [xid],
+      )
+    ).rows;
+  for (const until = Date.now() + 60_000; Date.now() < until; await new Promise((r) => setTimeout(r, 50))) {
+    if ((await holders()).length === 0) return;
+  }
+  expect.fail(`a snapshot older than the rows' transaction ${xid} was still held after 60 s: ${JSON.stringify(await holders())}`);
+}

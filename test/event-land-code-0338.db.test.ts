@@ -23,7 +23,7 @@
  * Skipped without TEST_DATABASE_URL unless VF_REQUIRE_DB=1.
  */
 import { describe, expect, it } from "vitest";
-import { migratedSuite, reapply } from "./no-transaction-index.js";
+import { migratedSuite, noSnapshotMisses, reapply } from "./no-transaction-index.js";
 
 const url = process.env["TEST_DATABASE_URL"];
 
@@ -90,31 +90,6 @@ const WANT_AUTOBAHN = "public.contract_junction_land(st_pointonsurface(geom::geo
 describe.skipIf(url === undefined)("0338 the Land of a road event, stored at write time", () => {
   const { t, service } = migratedSuite(url ?? "postgresql://x@127.0.0.1/x", "evland");
   const q = async <T extends object>(sql: string, args: unknown[] = []): Promise<T[]> => (await t.pool.query<T & Record<string, unknown>>(sql, args)).rows;
-
-  /**
-   * Waits until no snapshot can still miss the rows transaction `xid` wrote (#149). VACUUM marks a page all-visible
-   * only when each row's inserter is older than the oldest snapshot of the database, and it does not wait for one.
-   * Here the only other backends of this database are autovacuum workers, which visit a freshly migrated database
-   * and the two tables just written; one that took its snapshot while the points' insert ran holds such a snapshot
-   * for as long as it works. The pages then stay not all-visible, relallvisible stays below relpages, and the planner
-   * prices the index-only scan with a heap fetch per row and takes a bitmap heap scan of charging_points_site. A
-   * transaction older than `xid` still running anywhere counts too: the next snapshot here would take it as its xmin.
-   */
-  const noSnapshotMisses = async (xid: string): Promise<void> => {
-    const holders = async (): Promise<Record<string, unknown>[]> =>
-      q(
-        `select pid, datname, backend_type, backend_xid::text xid, backend_xmin::text xmin, left(query, 80) query from pg_stat_activity
-         where pid <> pg_backend_pid()
-           and ((backend_xid is not null and age(backend_xid) >= age($1::xid))
-             or (datname = current_database() and backend_xmin is not null and age(backend_xmin) >= age($1::xid)))`,
-        [xid],
-      );
-    for (const until = Date.now() + 60_000; Date.now() < until; await new Promise((r) => setTimeout(r, 50))) {
-      if ((await holders()).length === 0) return;
-    }
-    expect.fail(`a snapshot older than the rows' transaction ${xid} was still held after 60 s: ${JSON.stringify(await holders())}`);
-  };
-
   const plantRoad = async (pub: string, geom: string, closed = false): Promise<void> => {
     await t.pool.query(`insert into road_events (feed_key, source_id, publication_id, version, payload, geom, closed_at)
       values ('f', 's', $1, 1, '{}'::jsonb, ${geom}, ${closed ? "now()" : "null"})`, [pub]);
@@ -212,7 +187,7 @@ describe.skipIf(url === undefined)("0338 the Land of a road event, stored at wri
       select 'f' || (g / 3 % 3), 'p' || g, case when g % 5 > 0 then 'e' || g end, 's' || (g / 3), st_setsrid(st_makepoint(9, 49), 4326)::geography from generate_series(3, 90000) g
       returning 1) select xid(pg_current_xact_id())::text x from i limit 1`)
     ).rows[0]!.x;
-    await noSnapshotMisses(xid);
+    await noSnapshotMisses(t, xid);
     // vacuum cannot run in a transaction: the rows go at the end of the test
     await t.pool.query("vacuum analyze charging_points");
     await t.pool.query("vacuum analyze charging_sites");

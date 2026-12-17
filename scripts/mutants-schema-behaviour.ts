@@ -83,11 +83,17 @@ const CREATED_AFTER_BASELINE: Readonly<Record<string, string>> = {
 // 0360 moved the baseline's control.data_status select, word for word, into control.ledger_status, which the new
 // data_status reads: a mutant of that select is planted in 0360, the definition a migrated database carries.
 const LEDGER_STATUS_0360 = readFileSync(join(ROOT, "db", "migrations", "0360_data_status_families.sql"), "utf8");
+// 0381 defines control.ledger_status again, its pause read once by key: a mutant of that select (the baseline's words
+// 0381 kept, or 0381's own pause read) is planted in 0381.
+const M0381 = join(ROOT, "db", "migrations", "0381_ledger_status_pause_once.sql");
+const LEDGER_STATUS_0381 = readFileSync(M0381, "utf8");
 const liveFile = (from: string): string => {
   const base = readFileSync(BASELINE, "utf8");
   const at = base.indexOf(from);
   const fn = base.lastIndexOf("CREATE FUNCTION", at);
   if (at >= 0 && REDEFINED_BY_0306.some((h) => base.startsWith(h, fn))) return M0306;
+  const inStatus = at >= 0 && base.lastIndexOf("CREATE VIEW control.data_status AS", at) > base.lastIndexOf(";\n", at);
+  if ((at < 0 || inStatus) && LEDGER_STATUS_0381.includes(from)) return M0381;
   return base.lastIndexOf("CREATE VIEW control.data_status AS", at) > base.lastIndexOf(";\n", at) && LEDGER_STATUS_0360.includes(from) ? join(ROOT, "db", "migrations", "0360_data_status_families.sql") : BASELINE;
 };
 
@@ -110,9 +116,9 @@ const ledgers: SchemaMutant[] = [
   { name: "ledgers: the recompute's feed success takes a degraded run with no count", from: "               and (r.status in ('ok', 'unchanged') or (r.status = 'degraded' and r.items_seen is not null))\n             order by r.finished_at desc limit 1),", to: "               and (r.status in ('ok', 'unchanged', 'degraded'))\n             order by r.finished_at desc limit 1)," },
   { name: "ledgers: the recompute's feed refusal is the oldest", from: "         where r.feed_key = k.key and r.finished_at is not null and r.budget_hit is not null\n           and r.status in ('ok', 'unchanged', 'degraded', 'error')\n         order by r.finished_at desc limit 1) h on true", to: "         where r.feed_key = k.key and r.finished_at is not null and r.budget_hit is not null\n           and r.status in ('ok', 'unchanged', 'degraded', 'error')\n         order by r.finished_at asc limit 1) h on true" },
   { name: "ledgers: the recompute's ingest change ignores rows", from: "         where r.provider = k.key and r.finished_at is not null and r.budget_hit is null and coalesce(r.rows, 0) > 0", to: "         where r.provider = k.key and r.finished_at is not null and r.budget_hit is null and coalesce(r.rows, 0) >= 0" },
-  { name: "ledgers: an owner pause in runtime_config is not read", from: "WHERE ((rc.key = ANY (ARRAY[(('source.'::text || fs.key) || '.paused'::text), (('mobilithek.'::text || fs.key) || '.paused'::text)])) AND (rc.value = 'true'::text))", to: "WHERE ((rc.key = ANY (ARRAY[(('mobilithek.'::text || fs.key) || '.paused'::text)])) AND (rc.value = 'true'::text))" },
-  { name: "ledgers: an owner pause set to false still pauses", from: "(('mobilithek.'::text || fs.key) || '.paused'::text)])) AND (rc.value = 'true'::text))", to: "(('mobilithek.'::text || fs.key) || '.paused'::text)])))" },
-  { name: "ledgers: a schedule pause is not read", from: "                          WHERE ((ss.source_key = fs.key) AND (ss.state = 'paused'::text))", to: "                          WHERE ((ss.source_key = fs.key) AND (ss.state = 'none'::text))" },
+  { name: "ledgers: an owner pause in runtime_config is not read", from: "                            WHEN (rc.key ~~ 'source.%.paused'::text) THEN substr(rc.key, 8, (length(rc.key) - 14))\n", to: "" },
+  { name: "ledgers: an owner pause set to false still pauses", from: "                   FROM public.runtime_config rc\n                  WHERE (rc.value = 'true'::text)) rk", to: "                   FROM public.runtime_config rc) rk" },
+  { name: "ledgers: a schedule pause is not read", from: "          WHERE (ss.state = 'paused'::text)\n", to: "          WHERE (ss.state = 'none'::text)\n" },
   { name: "ledgers: a hold comes before the owner", from: "                    WHEN (o.since IS NOT NULL) THEN 'owner'::text\n                    WHEN (bs.held_until > now()) THEN 'hold'::text", to: "                    WHEN (bs.held_until > now()) THEN 'hold'::text\n                    WHEN (o.since IS NOT NULL) THEN 'owner'::text" },
   { name: "ledgers: an ended hold still pauses", from: "                    WHEN (bs.held_until > now()) THEN 'hold'::text\n                    WHEN (fs.refused_since IS NOT NULL) THEN 'budget'::text", to: "                    WHEN (bs.held_until IS NOT NULL) THEN 'hold'::text\n                    WHEN (fs.refused_since IS NOT NULL) THEN 'budget'::text" },
   { name: "ledgers: a hold's pause starts at its end", from: "            WHEN 'hold'::text THEN (bs.held_until - make_interval(secs => (b.hold_s)::double precision))", to: "            WHEN 'hold'::text THEN bs.held_until" },

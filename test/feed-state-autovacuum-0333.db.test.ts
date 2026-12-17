@@ -57,11 +57,14 @@ describe.skipIf(url === undefined)("0333 small hot tables autovacuum", () => {
     ]);
   });
 
-  it("touches no other table's options", async () => {
+  it("touches no other table's options (0382 gives seven more small hot tables the same thresholds)", async () => {
     const r = await t.pool.query<{ t: string; o: string[] }>(
       `select c.oid::regclass::text as t, c.reloptions as o from pg_class c
-        where c.reloptions::text like '%autovacuum_analyze_threshold=20000%' order by 1`,
+        where c.reloptions::text like '%autovacuum_analyze_threshold=20000%'`,
     );
-    expect(r.rows.map((x) => x.t)).toEqual(["control.budget_state", "control.feed_state", "gbfs_systems", "road_event_twins", "source_schedule"]);
+    const of0382 = ["autobahn_roads", "autobahn_sweeps", "db_station_boards", "feed_run_extents", "feed_versions", "motorway_summary", "source_hosts"];
+    expect(r.rows.map((x) => x.t).sort()).toEqual(
+      ["control.budget_state", "control.feed_state", "gbfs_systems", "road_event_twins", "source_schedule", ...of0382].sort(),
+    );
   });
 });

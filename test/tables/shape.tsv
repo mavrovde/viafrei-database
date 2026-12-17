@@ -1561,6 +1561,7 @@ public.charging_sites	index	charging_sites_closed_geom_gist	CREATE INDEX chargin
 public.charging_sites	index	charging_sites_contract_location	CREATE INDEX charging_sites_contract_location ON public.charging_sites USING gist ((((geom)::public.geometry(Point,4326))::public.geography)) WHERE (closed_at IS NULL)
 public.charging_sites	index	charging_sites_deleted	CREATE INDEX charging_sites_deleted ON public.charging_sites USING btree (deleted_at) WHERE (deleted_at IS NOT NULL)
 public.charging_sites	index	charging_sites_geom_gist	CREATE INDEX charging_sites_geom_gist ON public.charging_sites USING gist (geom) WHERE (closed_at IS NULL)
+public.charging_sites	index	charging_sites_open_public	CREATE INDEX charging_sites_open_public ON public.charging_sites USING btree (source_feed, site_id) WHERE ((deleted_at IS NULL) AND (closed_at IS NULL) AND (COALESCE(confidentiality, 'noRestriction'::text) = 'noRestriction'::text) AND (NOT COALESCE(access_private, false)) AND (geom IS NOT NULL))
 public.charging_sites	index	charging_sites_page_key	CREATE INDEX charging_sites_page_key ON public.charging_sites USING btree (public.vf_page_key(((('charging:'::text || source_feed) || ':'::text) || site_id)))
 public.charging_sites	index	charging_sites_pkey	CREATE UNIQUE INDEX charging_sites_pkey ON public.charging_sites USING btree (source_feed, site_id)
 public.charging_sites	index	charging_sites_withheld_site	CREATE INDEX charging_sites_withheld_site ON public.charging_sites USING btree (site_id) WHERE ((closed_at IS NULL) AND (COALESCE(confidentiality, 'noRestriction'::text) <> 'noRestriction'::text))
@@ -4079,7 +4080,9 @@ public.stops	column	geom	public.geography(Point,4326) not null
 public.stops	column	extras	jsonb not null default '{}'::jsonb
 public.stops	column	search_fold	text
 public.stops	constraint	stops_pkey	p PRIMARY KEY (gtfs_feed_key, id)
+public.stops	index	stops_contract_area_key	CREATE INDEX stops_contract_area_key ON public.stops USING btree (split_part(id, ':'::text, 2) text_pattern_ops) WHERE (deleted_at IS NULL)
 public.stops	index	stops_contract_location	CREATE INDEX stops_contract_location ON public.stops USING gist ((((geom)::public.geometry(Point,4326))::public.geography)) WHERE (deleted_at IS NULL)
+public.stops	index	stops_contract_name_order	CREATE INDEX stops_contract_name_order ON public.stops USING btree (name, ((((gtfs_feed_key)::text || ':'::text) || id))) WHERE (deleted_at IS NULL)
 public.stops	index	stops_contract_search_fold	CREATE INDEX stops_contract_search_fold ON public.stops USING gin (public.contract_search_fold(name) public.gin_trgm_ops) WHERE (deleted_at IS NULL)
 public.stops	index	stops_contract_stop_place	CREATE INDEX stops_contract_stop_place ON public.stops USING btree (((((gtfs_feed_key)::text || ':'::text) || COALESCE(parent_id, id)))) WHERE (deleted_at IS NULL)
 public.stops	index	stops_contract_stop_point	CREATE INDEX stops_contract_stop_point ON public.stops USING btree (((((gtfs_feed_key)::text || ':'::text) || id))) WHERE (deleted_at IS NULL)
