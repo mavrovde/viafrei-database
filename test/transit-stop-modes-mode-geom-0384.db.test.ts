@@ -35,15 +35,30 @@ const MODES = ["rail", "sbahn", "subway", "tram"] as const;
 const def = (m: string): string =>
   `CREATE INDEX transit_stop_modes_geom_${m} ON public.transit_stop_modes USING gist (geom) WHERE (modes @> '{${m}}'::text[])`;
 
-/** The API's branch of one mode: $1 lon, $2 lat, $3 metres, $4 how many, $5 the families. */
+/**
+ * The API's branch of one mode (viafrei-api #338): $1 lon, $2 lat, $3 metres, $4 how many, $5 the families. The n
+ * nearest families nearest first from the index give the n-th distance (c.d); the families at most that far, found
+ * from the index by that distance, are taken by the distance and the family's key, so a tie at the n-th place is
+ * determined.
+ */
+const AT = "st_point((select $1::float8), (select $2::float8))::geography";
 const BRANCH = (pred: string): string => `select t.gtfs_feed_key, t.root_id,
-       st_distance(t.geom, st_point((select $1::float8), (select $2::float8))::geography) metres
-  from transit_stop_modes t
+       st_distance(t.geom, ${AT}) metres
+  from (select max(k.d) d
+          from (select t.geom <-> ${AT} d
+                  from transit_stop_modes t
+                  join feeds f on f.gtfs_feed_key = t.gtfs_feed_key
+                 where ${pred}
+                   and st_dwithin(t.geom, ${AT}, (select $3::float8))
+                   and f.source_feed = any((select $5::text[])::text[])
+                 order by t.geom <-> ${AT}
+                 limit (select $4::int)) k) c
+  join transit_stop_modes t on st_dwithin(t.geom, ${AT}, c.d * 1.01 + 1, false) and t.geom <-> ${AT} <= c.d
   join feeds f on f.gtfs_feed_key = t.gtfs_feed_key
  where ${pred}
-   and st_dwithin(t.geom, st_point((select $1::float8), (select $2::float8))::geography, (select $3::float8))
+   and st_dwithin(t.geom, ${AT}, (select $3::float8)) is true
    and f.source_feed = any((select $5::text[])::text[])
- order by t.geom <-> st_point((select $1::float8), (select $2::float8))::geography
+ order by t.geom <-> ${AT}, t.gtfs_feed_key, t.root_id
  limit (select $4::int)`;
 
 /** The same rows by hand, every family's distance computed and sorted. */
@@ -105,6 +120,9 @@ describe.skipIf(url === undefined)("0384 transit_stop_modes mode indexes", () =>
           // the whole plan in the message: vitest cuts the received string in its headline (#149)
           expect(plan, `${m}, ${mode}, the whole plan:\n${plan}`).toMatch(new RegExp(`Index Scan using ${index} on transit_stop_modes`));
           expect(plan, `${m}, ${mode}, the whole plan:\n${plan}`).toMatch(/Order By: \(geom <->/);
+          // both reads take the mode's index: nearest first, then the families within the n-th distance
+          expect(plan.split(`Index Scan using ${index} on transit_stop_modes`).length - 1, `${m}, ${mode}, the whole plan:\n${plan}`).toBe(2);
+          expect(plan, `${m}, ${mode}, the whole plan:\n${plan}`).toMatch(/_st_expand\(.*\(\(\(max\(/);
           const rows = (await c.query<{ root_id: string }>(`execute t_near(${lit})`)).rows;
           expect(
             rows.map((r) => r.root_id).sort(),

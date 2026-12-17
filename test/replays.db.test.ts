@@ -156,9 +156,13 @@ describe("0109: the stations-near relations of the digest", () => {
 
   it("transit_stop_modes is keyed (gtfs_feed_key, root_id) and searchable by its point", async () => {
     await tx(async (c) => {
-      const idx = await col(c, "select pg_get_indexdef(indexrelid) as v from pg_index where indrelid = 'transit_stop_modes'::regclass order by 1");
+      const idx = await col(c, `select pg_get_indexdef(indexrelid) as v from pg_index where indrelid = 'transit_stop_modes'::regclass order by pg_get_indexdef(indexrelid) collate "C"`);
       expect(idx).toEqual([
         "CREATE INDEX transit_stop_modes_geom ON public.transit_stop_modes USING gist (geom)",
+        // 0384: the families of each mode few families serve, by their point
+        ...["rail", "sbahn", "subway", "tram"].map(
+          (m) => `CREATE INDEX transit_stop_modes_geom_${m} ON public.transit_stop_modes USING gist (geom) WHERE (modes @> '{${m}}'::text[])`,
+        ),
         "CREATE UNIQUE INDEX transit_stop_modes_key ON public.transit_stop_modes USING btree (gtfs_feed_key, root_id)",
       ]);
     });

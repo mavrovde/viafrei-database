@@ -17,7 +17,10 @@
 -- filter: 96 % of the families are bus stops. From the release that names
 -- this migration the API asks each of the four modes in a branch of its own
 -- with the mode as a literal (modes @> '{rail}'), which these indexes answer;
--- the bus and any other mode keep transit_stop_modes_geom.
+-- the bus and any other mode keep transit_stop_modes_geom. Each branch reads
+-- the n nearest families nearest first for the n-th distance, then the
+-- families at most that far from the same index, and takes n by the distance
+-- and (gtfs_feed_key, root_id): a tie at the n-th place is determined.
 --
 -- Production, read only, 2026-12-17 21:30 UTC: 499 488 families, 210 MB;
 -- bus 480 672, tram 11 144, rail 8 128, subway 3 552, sbahn 2 895, ferry 125.
@@ -26,8 +29,8 @@
 -- 1 367 shared buffers, 195 families dropped by the filter for each mode.
 -- The same 499 488 rows copied to a local PostGIS 16-3.4, 60 positions
 -- (sampled stop positions and four open-country points) three times each,
--- generic plan: 3.42 ms before, 0.97 ms with these indexes and the API's
--- branches; custom plan 2.98 ms and 0.58 ms.
+-- generic plan: 3.19 ms before, 0.90 ms with these indexes and the API's
+-- branches; custom plan 3.33 ms and 2.64 ms.
 --
 -- Writes. The materialized view is refreshed whole (refresh materialized view
 -- concurrently, gtfs derived refresh); the four indexes hold 25 719 entries
