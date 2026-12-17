@@ -4080,7 +4080,9 @@ public.stops	column	geom	public.geography(Point,4326) not null
 public.stops	column	extras	jsonb not null default '{}'::jsonb
 public.stops	column	search_fold	text
 public.stops	constraint	stops_pkey	p PRIMARY KEY (gtfs_feed_key, id)
+public.stops	index	stops_contract_area_key	CREATE INDEX stops_contract_area_key ON public.stops USING btree (split_part(id, ':'::text, 2) text_pattern_ops) WHERE (deleted_at IS NULL)
 public.stops	index	stops_contract_location	CREATE INDEX stops_contract_location ON public.stops USING gist ((((geom)::public.geometry(Point,4326))::public.geography)) WHERE (deleted_at IS NULL)
+public.stops	index	stops_contract_name_order	CREATE INDEX stops_contract_name_order ON public.stops USING btree (name, ((((gtfs_feed_key)::text || ':'::text) || id))) WHERE (deleted_at IS NULL)
 public.stops	index	stops_contract_search_fold	CREATE INDEX stops_contract_search_fold ON public.stops USING gin (public.contract_search_fold(name) public.gin_trgm_ops) WHERE (deleted_at IS NULL)
 public.stops	index	stops_contract_stop_place	CREATE INDEX stops_contract_stop_place ON public.stops USING btree (((((gtfs_feed_key)::text || ':'::text) || COALESCE(parent_id, id)))) WHERE (deleted_at IS NULL)
 public.stops	index	stops_contract_stop_point	CREATE INDEX stops_contract_stop_point ON public.stops USING btree (((((gtfs_feed_key)::text || ':'::text) || id))) WHERE (deleted_at IS NULL)
