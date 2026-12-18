@@ -11,6 +11,18 @@ own format (a version heading linking the comparison, entries linking their
 commits) under the Keep a Changelog section names; a released section is not
 edited by hand.
 
+## [0.20.0](https://github.com/mavrovde/viafrei-database/compare/v0.19.0...v0.20.0) (2026-12-18)
+
+
+### Added
+
+* release migrations 0385-0388 as a minor, as the README's rule asks (a minor adds migrations) ([#195](https://github.com/mavrovde/viafrei-database/issues/195)) ([627f27a](https://github.com/mavrovde/viafrei-database/commit/627f27a3607c91b59d97a222aaaa241c1d83a29e))
+
+
+### Changed
+
+* migrations 0385-0388, the schema optimised from production's statements ([#144](https://github.com/mavrovde/viafrei-database/issues/144)) ([#193](https://github.com/mavrovde/viafrei-database/issues/193)) ([fec635d](https://github.com/mavrovde/viafrei-database/commit/fec635da69c0e3034916f77e87d7af942652c359))
+
 ## [0.19.0](https://github.com/mavrovde/viafrei-database/compare/v0.18.0...v0.19.0) (2026-12-18)
 
 
