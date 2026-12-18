@@ -1,5 +1,5 @@
 /**
- * 0385: 58 non-unique indexes no statement reads, dropped (viafrei-database #144, AC1).
+ * 0385: 53 non-unique indexes no statement reads, dropped (viafrei-database #144, AC1).
  *
  *  - at head none of them exists, and the indexes the file's header keeps on purpose still do;
  *  - the file bounds each drop's lock wait: lock_timeout set before the first drop, reset at its end;
@@ -28,7 +28,7 @@ if (url === undefined && process.env["VF_REQUIRE_DB"] === "1") {
 
 const FILE = "0385_drop_unused_indexes.sql";
 
-/** The 58 indexes, as the issue's production reading named them (schema-qualified). */
+/** The 53 indexes, as the issue's production reading named them (schema-qualified). */
 const DROPPED = [
   "control.changes_budget", "control.refusals_budget", "control.refusals_subject",
   "public.ags_regions_geom_gist", "public.ags_regions_name_trgm", "public.alarm_episodes_cleared_at_idx",
@@ -37,8 +37,7 @@ const DROPPED = [
   "public.fuel_station_watch_due_idx", "public.fuel_stations_detail_stale", "public.hh_cameras_open_geom",
   "public.hh_roadwork_versions_observed", "public.ingest_runs_provider_changed", "public.ingest_runs_provider_finished",
   "public.ingest_runs_provider_refused", "public.lez_zone_versions_observed", "public.lez_zones_open_geom",
-  "public.lorry_city_contract_geography", "public.lorry_hb_contract_geography", "public.lorry_ivm_contract_geography",
-  "public.lorry_long_network_contract_geography", "public.lorry_sevas_contract_geography", "public.los_lane_sites_site_open",
+  "public.los_lane_sites_site_open",
   "public.los_sites_geom_gist", "public.oom_kills_container_killed", "public.opendata_roadwork_versions_observed",
   "public.ops_requests_pending", "public.ops_requests_target", "public.osm_pois_everyday_geom", "public.osm_pois_place_name",
   "public.osm_streets_lo_secondary", "public.osm_streets_lo_trunk", "public.parking_facilities_bysa_road",
@@ -59,6 +58,8 @@ const KEPT = [
   "public.fuel_station_watch_sample_stratum", "public.stops_contract_name_order", "public.stops_contract_area_key",
   "public.road_events_geom_gist", "public.osm_pois_kind", "public.lorry_long_network_road_open", "public.lorry_ivm_geom_open",
   "public.watches_session", "public.parking_facilities_odbl_geom_gist", "public.parking_facilities_sid_geom_gist",
+  "public.lorry_city_contract_geography", "public.lorry_hb_contract_geography", "public.lorry_ivm_contract_geography",
+  "public.lorry_long_network_contract_geography", "public.lorry_sevas_contract_geography",
 ];
 
 const sql = readFileSync(new URL(`../db/migrations/${FILE}`, import.meta.url), "utf8");
@@ -74,8 +75,8 @@ describe.skipIf(url === undefined)("0385 unused indexes dropped", () => {
        from ingest_runs r where r.finished_at is not null and r.budget_hit is null and coalesce(r.rows, 0) > 0) x
      where x.rn <= 3 order by 1, 2`;
 
-  it("drops all 58, each named once by a drop of the file", () => {
-    expect(DROPPED).toHaveLength(58);
+  it("drops all 53, each named once by a drop of the file", () => {
+    expect(DROPPED).toHaveLength(53);
     const drops = [...sql.replace(/--[^\n]*/g, "").matchAll(/drop index concurrently if exists ([a-z_.]+);/g)].map((m) => m[1]);
     expect([...drops].sort()).toEqual([...DROPPED].sort());
   });
@@ -100,7 +101,7 @@ describe.skipIf(url === undefined)("0385 unused indexes dropped", () => {
               case when g % 3 = 0 then 'error' else 'ok' end, g % 5, case when g % 7 = 0 then 'ceiling' end
          from generate_series(1, 400) g`,
     );
-    expect(rollback).toHaveLength(58);
+    expect(rollback).toHaveLength(53);
     for (const create of rollback) await t.pool.query(create);
     expect(await present(DROPPED)).toEqual([...DROPPED].sort());
     await t.pool.query("analyze ingest_runs");

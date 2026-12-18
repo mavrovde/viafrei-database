@@ -93,6 +93,7 @@ describe.skipIf(url === undefined)("0323-0324 hand changes of 2026-11-22", () =>
   });
 
   it("sets stop_times' autovacuum scale factor and cost limit", async () => {
+    // 0387 (#144) leaves stop_times at these two: its vacuum threshold stays 0324's choice.
     expect([...(await relOptions(t.pool))].sort()).toEqual(["autovacuum_vacuum_cost_limit=1000", "autovacuum_vacuum_scale_factor=0.1"]);
   });
 

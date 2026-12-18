@@ -3,8 +3,9 @@
  * trips, stops (fillfactor 70), weather_warnings and road_events (80) leave room for heap-only updates
  * (viafrei-database #144, AC4).
  *
- *  - each table holds exactly the options it should: 0387's beside the ones it had (stop_times' cost limit,
- *    charging_point_status_newest's fillfactor), the analyse thresholds untouched;
+ *  - each table holds exactly the options it should: 0387's beside the ones it had (charging_point_status_newest's
+ *    fillfactor), the analyse thresholds untouched;
+ *  - stop_times keeps 0324's options, untouched by 0387 (test/prod-fixes-1122 holds them too);
  *  - the tables earlier files set from measured rates keep theirs, and the platform's domains.* tables the defaults;
  *  - rows identical (AC7): a page of trips updated in place keeps its rows and, with room on the page, the update is
  *    heap-only.
@@ -33,7 +34,6 @@ const WANT: Record<string, string[]> = {
   "public.stops": [...VACUUM, "fillfactor=70"],
   "public.weather_warnings": [...VACUUM, "fillfactor=80"],
   "public.road_events": [...VACUUM, "fillfactor=80"],
-  "public.stop_times": [...VACUUM, "autovacuum_vacuum_cost_limit=1000"],
   "public.charging_point_status_newest": [...VACUUM, "fillfactor=80"],
   "public.charging_point_status_newest_delta": [...VACUUM, "fillfactor=80"],
   "public.road_weather_forecast": VACUUM,
@@ -63,6 +63,7 @@ describe.skipIf(url === undefined)("0387 dead rows vacuum and fillfactor", () =>
 
   it("keeps the thresholds earlier files set from measured rates, and the platform's tables at the defaults", async () => {
     expect(await options("public.charging_points")).toEqual(["autovacuum_vacuum_scale_factor=0.02"]);
+    expect(await options("public.stop_times")).toEqual(["autovacuum_vacuum_cost_limit=1000", "autovacuum_vacuum_scale_factor=0.1"]);
     expect(await options("public.charging_sites")).toEqual(["autovacuum_vacuum_scale_factor=0.02", "fillfactor=60"]);
     expect(await options("public.delfi_siri_et_calls_latest")).toContain("autovacuum_vacuum_threshold=1000000");
     expect(await options("domains.road_events")).toEqual([]);

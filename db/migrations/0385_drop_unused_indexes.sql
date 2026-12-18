@@ -1,11 +1,11 @@
--- no-transaction: drops 58 indexes with drop index concurrently, which
+-- no-transaction: drops 53 indexes with drop index concurrently, which
 -- PostgreSQL refuses inside a transaction block. Idempotent: every drop is if
 -- exists, so a database that no longer holds an index is left as it is, and a
 -- file stopped part-way is run again from the top.
 --
 -- Non-unique indexes no statement reads (viafrei-database #144, AC1: every
--- non-unique index has scans over 7 days, or is dropped). 387 MB together on
--- production; every write to their tables maintained them.
+-- non-unique index has scans over 7 days, or is dropped). Most of 387 MB on
+-- production (the 58 first counted); every write to their tables maintained them.
 --
 -- Production, read only, 2026-12-18 about 10:00 UTC: pg_stat_user_indexes,
 -- whose counters run since 2026-11-14 (34 days; the restart of 2026-12-15 kept
@@ -17,7 +17,7 @@
 -- workers and this repository's jobs; no statement of them filters, joins or
 -- orders the way one of these indexes serves, or its reader is retired.
 --
--- 1. The contract views' expression indexes (13). The API read the contract.*
+-- 1. The contract views' expression indexes (8). The API read the contract.*
 --    views until it moved to SQL over the base tables; no role has run a
 --    statement over contract.* since, and none of the API's statements builds
 --    these expressions in a filter. Last scans 2026-11-23 to 2026-11-26.
@@ -38,7 +38,9 @@
 -- 0380, applied 2026-12-17); road_events_geom_gist, osm_pois_kind,
 -- lorry_long_network_road_open, lorry_ivm_geom_open, watches_session (the main
 -- application's watch and search code and its tests still name them); the
--- leading-column indexes of foreign keys; the empty geography indexes of
+-- leading-column indexes of foreign keys; the five lorry tables'
+-- *_contract_geography (contract.lorry_rule's distance read takes them, and
+-- test/plan-estimates-0332 holds that read to them); the empty geography indexes of
 -- parking_facilities_odbl and parking_facilities_sid, which the API's parking
 -- reads by position once their feeds load; the access.* and live.* tables'
 -- indexes (owned by the API and the live ingestor); the domains.* tables (the
@@ -53,11 +55,6 @@
 --   create index concurrently if not exists stops_contract_stop_place on public.stops USING btree (((((gtfs_feed_key)::text || ':'::text) || COALESCE(parent_id, id)))) WHERE (deleted_at IS NULL);
 --   create index concurrently if not exists charging_points_contract_site on public.charging_points USING btree ((((source_feed || ':'::text) || site_id))) WHERE (deleted_at IS NULL);
 --   create index concurrently if not exists charging_sites_contract_location on public.charging_sites USING gist ((((geom)::geometry(Point,4326))::geography)) WHERE (closed_at IS NULL);
---   create index concurrently if not exists lorry_sevas_contract_geography on public.lorry_sevas USING gist ((((geom)::geometry)::geography)) WHERE (closed_at IS NULL);
---   create index concurrently if not exists lorry_city_contract_geography on public.lorry_city USING gist ((((geom)::geometry)::geography)) WHERE (closed_at IS NULL);
---   create index concurrently if not exists lorry_long_network_contract_geography on public.lorry_long_network USING gist ((((geom)::geometry)::geography)) WHERE (closed_at IS NULL);
---   create index concurrently if not exists lorry_hb_contract_geography on public.lorry_hb USING gist ((((geom)::geometry)::geography)) WHERE (closed_at IS NULL);
---   create index concurrently if not exists lorry_ivm_contract_geography on public.lorry_ivm USING gist ((((geom)::geometry)::geography)) WHERE (closed_at IS NULL);
 --   create index concurrently if not exists parking_facilities_contract_id on public.parking_facilities USING btree ((('p:'::text || id)));
 --   create index concurrently if not exists parking_facilities_odbl_contract_id on public.parking_facilities_odbl USING btree ((('odbl:'::text || id)));
 --   create index concurrently if not exists parking_facilities_sid_contract_id on public.parking_facilities_sid USING btree ((('sid:'::text || id)));
@@ -120,11 +117,6 @@ set lock_timeout = '5s';
 drop index concurrently if exists public.stops_contract_stop_place;
 drop index concurrently if exists public.charging_points_contract_site;
 drop index concurrently if exists public.charging_sites_contract_location;
-drop index concurrently if exists public.lorry_sevas_contract_geography;
-drop index concurrently if exists public.lorry_city_contract_geography;
-drop index concurrently if exists public.lorry_long_network_contract_geography;
-drop index concurrently if exists public.lorry_hb_contract_geography;
-drop index concurrently if exists public.lorry_ivm_contract_geography;
 drop index concurrently if exists public.parking_facilities_contract_id;
 drop index concurrently if exists public.parking_facilities_odbl_contract_id;
 drop index concurrently if exists public.parking_facilities_sid_contract_id;

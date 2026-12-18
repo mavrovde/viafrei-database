@@ -7,11 +7,13 @@
 -- climbs to about 17 %. Over 5 % at the reading: road_event_locations 14.3 %, charging_point_status_newest_delta
 -- 9.5 %, error_events 8.0 %, stops 7.9 %, weather_warnings 6.4 %, ingest_runs 6.2 %, road_events 6.1 %,
 -- charging_point_status_newest 5.8 %, energy_page_slugs 5.1 %; transit_stop_modes 4.9 % and trips 4.5 % on their way
--- up. stop_times, at its own 0.1 (35 M rows), may reach 9 %.
+-- up. stop_times keeps 0324's 0.1 and cost limit 1000: 0324 chose not to go lower, since every vacuum of it
+-- reads its four indexes (about 22 GB) on a host that is CPU-bound in the day, and no reading here shows it
+-- over 5 %; its dead share is read again after the deploy.
 --
--- Vacuum. Every such table without a vacuum setting of its own, and stop_times, is vacuumed after 1 000 + 4 % dead
+-- Vacuum. Every such table without a vacuum setting of its own is vacuumed after 1 000 + 4 % dead
 -- rows: at most 4.6 % of a table of 155 000 rows (road_events), under 4.1 % of the larger ones. The analyse
--- thresholds are not touched, and neither are the tables 0333, 0344, 0382 and 0383 set from their measured rates
+-- thresholds are not touched, and neither are stop_times (0324) and the tables 0333, 0344, 0382 and 0383 set from their measured rates
 -- (each already vacuumed under 5 %), nor the platform's domains.* tables.
 --
 -- Each vacuum updates the table's pg_class row, which makes every cached plan over it plan again once (0383's root
@@ -35,8 +37,6 @@
 -- rollback:
 --   alter table <each table below> reset (autovacuum_vacuum_scale_factor, autovacuum_vacuum_threshold);
 --   alter materialized view public.transit_stop_modes reset (autovacuum_vacuum_scale_factor, autovacuum_vacuum_threshold);
---   alter table public.stop_times set (autovacuum_vacuum_scale_factor = 0.1);
---   alter table public.stop_times reset (autovacuum_vacuum_threshold);
 --   alter table public.trips reset (fillfactor); alter table public.stops reset (fillfactor);
 --   alter table public.weather_warnings reset (fillfactor); alter table public.road_events reset (fillfactor);
 --   delete from schema_migrations where version = 387;
@@ -48,7 +48,6 @@ alter table public.stops set (fillfactor = 70, autovacuum_vacuum_scale_factor = 
 alter table public.weather_warnings set (fillfactor = 80, autovacuum_vacuum_scale_factor = 0.04, autovacuum_vacuum_threshold = 1000);
 alter table public.road_events set (fillfactor = 80, autovacuum_vacuum_scale_factor = 0.04, autovacuum_vacuum_threshold = 1000);
 
-alter table public.stop_times set (autovacuum_vacuum_scale_factor = 0.04, autovacuum_vacuum_threshold = 1000);
 alter table public.road_weather_forecast set (autovacuum_vacuum_scale_factor = 0.04, autovacuum_vacuum_threshold = 1000);
 alter table public.charging_point_status_newest set (autovacuum_vacuum_scale_factor = 0.04, autovacuum_vacuum_threshold = 1000);
 alter table public.charging_point_status_newest_delta set (autovacuum_vacuum_scale_factor = 0.04, autovacuum_vacuum_threshold = 1000);
