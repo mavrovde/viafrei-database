@@ -198,9 +198,9 @@ describe.skipIf(url === undefined)("autobahn and road derived columns (0330)", (
     );
     // rows written before 0330: the trigger fills every new one, so the backfill's rows are made unfilled
     await t.pool.query("update road_events set entry_static = null");
-    // the backfill's walk has its own index: the unfilled ids, in order
-    const ix = await one<{ d: string }>(t.pool, "select indexdef as d from pg_indexes where indexname = 'road_events_entry_static_unfilled'");
-    expect(ix.d).toBe("CREATE INDEX road_events_entry_static_unfilled ON public.road_events USING btree (id) WHERE (entry_static IS NULL)");
+    // the backfill's walk had its own index (road_events_entry_static_unfilled), dropped by 0385 once no row was left
+    const ix = await one<{ gone: boolean }>(t.pool, "select to_regclass('public.road_events_entry_static_unfilled') is null as gone");
+    expect(ix.gone).toBe(true);
     const fill = (n: number): Promise<number> => one<{ n: number }>(t.pool, `select road_events_entry_static_backfill($1) as n`, [n]).then((x) => x.n);
     expect(await fill(2)).toBe(2);
     expect((await rows<{ id: string }>(t.pool, `select publication_id as id from road_events where entry_static is null`)).map((x) => x.id)).toEqual(["p3"]);

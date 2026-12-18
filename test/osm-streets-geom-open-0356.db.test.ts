@@ -3,7 +3,7 @@
  * streets' geom, dropped.
  *
  *  - at head the index is gone, and the table keeps its other indexes (the
- *    geom_lo bands, the open-land close, the keys);
+ *    open-land close, the keys; 0385 dropped the geom_lo bands');
  *  - the file bounds the drop's lock wait: lock_timeout set before the drop,
  *    reset at its end;
  *  - over a database that holds the index (the rollback's definition, which is
@@ -31,7 +31,8 @@ if (url === undefined && process.env["VF_REQUIRE_DB"] === "1") {
 const FILE = "0356_drop_osm_streets_geom_open.sql";
 /** The baseline's definition (0293_baseline.sql), as pg_get_indexdef prints it. */
 const DEF = "CREATE INDEX osm_streets_geom_open ON public.osm_streets USING gist (geom) WHERE (closed_at IS NULL)";
-const KEPT = ["osm_streets_lo_secondary", "osm_streets_lo_trunk", "osm_streets_open_land", "osm_streets_osm_type_osm_id_key", "osm_streets_pkey"];
+/** 0385 dropped the geom_lo bands' indexes (osm_streets_lo_secondary, osm_streets_lo_trunk), never scanned. */
+const KEPT = ["osm_streets_open_land", "osm_streets_osm_type_osm_id_key", "osm_streets_pkey"];
 
 describe.skipIf(url === undefined)("0356 drop osm_streets_geom_open", () => {
   const { t, service } = migratedSuite(url ?? "postgresql://x@127.0.0.1/x", "osm0356");
