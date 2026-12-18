@@ -11,6 +11,19 @@ own format (a version heading linking the comparison, entries linking their
 commits) under the Keep a Changelog section names; a released section is not
 edited by hand.
 
+## [0.19.0](https://github.com/mavrovde/viafrei-database/compare/v0.18.0...v0.19.0) (2026-12-18)
+
+
+### Added
+
+* release migrations 0383 and 0384 as a minor, as the README's rule asks (a minor adds migrations) ([#192](https://github.com/mavrovde/viafrei-database/issues/192)) ([3bee109](https://github.com/mavrovde/viafrei-database/commit/3bee10982de66076573f6d8a0ecb4eae5d08a943))
+
+
+### Changed
+
+* migration 0383, eight hot tables analysed and vacuumed by their measured change rate ([#189](https://github.com/mavrovde/viafrei-database/issues/189)) ([7815ad8](https://github.com/mavrovde/viafrei-database/commit/7815ad862345144423fa871a12adb045867f1095))
+* migration 0384, a partial GiST of transit_stop_modes for each of rail, S-Bahn, underground and tram (api [#338](https://github.com/mavrovde/viafrei-database/issues/338)) ([#190](https://github.com/mavrovde/viafrei-database/issues/190)) ([5cc46bd](https://github.com/mavrovde/viafrei-database/commit/5cc46bda65f97b3a245b9414e9f369580507c31d))
+
 ## [0.18.0](https://github.com/mavrovde/viafrei-database/compare/v0.17.1...v0.18.0) (2026-12-17)
 
 
