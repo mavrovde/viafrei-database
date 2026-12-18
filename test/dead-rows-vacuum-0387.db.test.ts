@@ -72,19 +72,23 @@ describe.skipIf(url === undefined)("0387 dead rows vacuum and fillfactor", () =>
   it("a trip rewritten in place by the timetable load's upsert keeps its row and, with room on its page, stays heap-only", async () => {
     await t.pool.query("insert into feeds (provider, feed_version, gtfs_feed_key, source_feed) values ('pz', 'v', 77, 'fam_z')");
     await t.pool.query("insert into routes (gtfs_feed_key, id, route_type, short_name) values (77, 'r', 3, 'L')");
+    // 2 000 rows fill several pages up to the fillfactor; the load then rewrites every fifth row. At 70 a page keeps 30 %
+    // free, room for each rewritten row's new version beside it; at 100 a page is full and almost every new version
+    // moves to another page, so the update is no longer heap-only.
     await t.pool.query(`insert into trips (gtfs_feed_key, id, route_id, service_id, headsign)
-      select 77, 't' || g, 'r', 'daily', 'Nach ' || g from generate_series(1, 40) g`);
+      select 77, 't' || lpad(g::text, 4, '0'), 'r', 'daily', 'Nach ' || lpad(g::text, 4, '0') from generate_series(1, 2000) g`);
+    expect(Number((await t.pool.query<{ n: string }>("select count(distinct (ctid::text::point)[0]) n from trips where gtfs_feed_key = 77")).rows[0]?.n)).toBeGreaterThan(3);
     const before = (await t.pool.query("select id, route_id, service_id, headsign from trips where gtfs_feed_key = 77 order by id")).rows;
     const c = await t.pool.connect();
     try {
       await c.query("begin");
       const h0 = Number((await c.query<{ n: string }>("select pg_stat_get_xact_tuples_hot_updated('public.trips'::regclass) n")).rows[0]?.n);
       await c.query(`insert into trips (gtfs_feed_key, id, route_id, service_id, headsign)
-        select 77, 't' || g, 'r', 'daily', 'Nach ' || g from generate_series(1, 40) g
+        select 77, 't' || lpad(g::text, 4, '0'), 'r', 'daily', 'Nach ' || lpad(g::text, 4, '0') from generate_series(5, 2000, 5) g
         on conflict (gtfs_feed_key, id) do update set route_id = excluded.route_id, service_id = excluded.service_id, headsign = excluded.headsign`);
       const h1 = Number((await c.query<{ n: string }>("select pg_stat_get_xact_tuples_hot_updated('public.trips'::regclass) n")).rows[0]?.n);
       await c.query("commit");
-      expect(h1 - h0).toBe(40);
+      expect(h1 - h0).toBe(400);
     } finally {
       await c.query("rollback").catch(() => undefined);
       c.release();
