@@ -11,6 +11,24 @@ own format (a version heading linking the comparison, entries linking their
 commits) under the Keep a Changelog section names; a released section is not
 edited by hand.
 
+## [0.20.0](https://github.com/mavrovde/viafrei-database/compare/v0.19.0...v0.20.0) (2026-12-18)
+
+
+### Added
+
+* release migrations 0385-0388 as a minor, as the README's rule asks (a minor adds migrations) ([#195](https://github.com/mavrovde/viafrei-database/issues/195)) ([627f27a](https://github.com/mavrovde/viafrei-database/commit/627f27a3607c91b59d97a222aaaa241c1d83a29e))
+
+
+### Changed
+
+* migrations 0385-0388, the schema optimised from production's statements ([#144](https://github.com/mavrovde/viafrei-database/issues/144)) ([#193](https://github.com/mavrovde/viafrei-database/issues/193)) ([fec635d](https://github.com/mavrovde/viafrei-database/commit/fec635da69c0e3034916f77e87d7af942652c359))
+
+### For the deployment
+
+* 0385 drops 53 indexes that no statement scanned for at least 7 days (`drop index concurrently if exists`, outside a transaction, `lock_timeout` 5s). Each drop waits for open transactions on its table but blocks no reader or writer. A drop that hits the timeout stops the migration; the file is idempotent, so run it again. The five lorry `*_contract_geography` indexes stay. It frees less than 387 MB, the size counted for the 58 first candidates.
+* 0386 and 0388 build their indexes concurrently (`lock_timeout` 30s). 0387 sets per-table autovacuum thresholds and fillfactor (trips and stops 70, weather_warnings and road_events 80; `lock_timeout` 5s). The fillfactor applies to pages written after it.
+* Rollback: an older image does not recreate the dropped indexes, and it does not need to. Its migrator ignores the newer ledger rows (AHEAD), and no statement of viafrei-api 2.15.0, which runs in production, reads a dropped index. Every statement returns the same rows. If a plan turns out to need one of the indexes, a later migration recreates it from 0385's `-- rollback:` lines (`create index concurrently if not exists …`).
+
 ## [0.19.0](https://github.com/mavrovde/viafrei-database/compare/v0.18.0...v0.19.0) (2026-12-18)
 
 
