@@ -215,6 +215,22 @@ function carried(): { keyword: string; identity: string; text: string }[] {
  */
 const SUPERSEDED: Readonly<Record<string, string>> = { "VIEW control.data_status": "0360_data_status_families.sql" };
 
+/**
+ * The 0303 statements whose object a later migration dropped on purpose, with that migration: 0385 dropped indexes no
+ * statement read (#144), two of them described here. The object holds no description because it is gone, and the
+ * named file must drop it by that name.
+ */
+const DROPPED: Readonly<Record<string, string>> = {
+  "INDEX public.ingest_runs_provider_finished": "0385_drop_unused_indexes.sql",
+  "INDEX public.stops_name_trgm": "0385_drop_unused_indexes.sql",
+};
+
+/** Whether a migration drops the index `identity` (schema-qualified) by name. */
+function dropsIndex(file: string, identity: string): boolean {
+  const sql = readFileSync(join(REPO, "db", "migrations", file), "utf8");
+  return sql.split("\n").some((l) => l === `drop index concurrently if exists ${identity};` || l === `drop index if exists ${identity};`);
+}
+
 /** The text of `comment on <keyword> <identity> is '…';` in a migration (lower or upper case), '' unescaped. */
 function laterComment(file: string, key: string): string | undefined {
   const sql = readFileSync(join(REPO, "db", "migrations", file), "utf8");
@@ -239,6 +255,7 @@ describe("2 — the original migrations' comments are in a database the baseline
     }
     const want = (s: { keyword: string; identity: string; text: string }): string | undefined => {
       const k = `${s.keyword} ${s.identity}`;
+      if (DROPPED[k] !== undefined) return undefined;
       const later = SUPERSEDED[k];
       return later === undefined ? s.text : laterComment(later, k);
     };
@@ -250,6 +267,13 @@ describe("2 — the original migrations' comments are in a database the baseline
       expect(s, k).toBeDefined();
       expect(laterComment(file, k), k).toBeDefined();
       expect(laterComment(file, k), k).not.toBe(s?.text);
+    }
+    // each dropped object is one of 0303's, the named migration drops it by that name, and it is gone
+    for (const [k, file] of Object.entries(DROPPED)) {
+      expect(stmts.some((x) => `${x.keyword} ${x.identity}` === k), k).toBe(true);
+      const identity = k.replace(/^INDEX /, "");
+      expect(dropsIndex(file, identity), k).toBe(true);
+      expect((await pool.query<{ r: string | null }>("select to_regclass($1)::text r", [identity])).rows[0]?.r, k).toBeNull();
     }
   });
 

@@ -116,9 +116,8 @@ describe.skipIf(url === undefined)("0351 each record's entry facts, stored at wr
     expect(await records("b1")).toHaveLength(2);
     expect(await records("b2")).toEqual([]);
     expect(await records("b3")).toEqual(["kept"]);
-    expect(await q("select pg_get_indexdef('public.road_events_entry_records_unfilled'::regclass) d")).toEqual([
-      { d: "CREATE INDEX road_events_entry_records_unfilled ON public.road_events USING btree (id) WHERE (entry_records IS NULL)" },
-    ]);
+    // the walk's own index (road_events_entry_records_unfilled) was dropped by 0385 once no row was left to fill
+    expect(await q("select to_regclass('public.road_events_entry_records_unfilled') is null gone")).toEqual([{ gone: true }]);
   });
 
   it("road_events_entry_records_backfill skips a row a writer holds, and fills it once the writer is done", async () => {

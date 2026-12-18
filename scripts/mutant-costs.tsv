@@ -905,7 +905,7 @@
 10.3	db: 0355 catches up from a day before 0354, not an hour
 13	db: 0355 catches up over a row held for the same instant
 11.5	db: 0356 keeps the unused index
-15.1	db: 0356 drops a geom_lo band's index too
+15.1	db: 0356 drops the open-land close's index too
 24.8	db: 0319 indexes the geography, not the geometry the box reads test
 26.7	db: 0319 builds a second index where a matching one waits to be adopted
 34.4	db: 0319 never attaches the partitions' indexes

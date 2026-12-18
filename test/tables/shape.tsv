@@ -127,7 +127,6 @@ control.changes	column	field	text not null
 control.changes	column	before	text
 control.changes	column	after	text
 control.changes	constraint	changes_pkey	p PRIMARY KEY (id)
-control.changes	index	changes_budget	CREATE INDEX changes_budget ON control.changes USING btree (budget_key, at DESC)
 control.changes	index	changes_pkey	CREATE UNIQUE INDEX changes_pkey ON control.changes USING btree (id)
 control.family_holdings	column	dataset	text not null
 control.family_holdings	column	source_ref	text not null
@@ -182,9 +181,7 @@ control.refusals	column	outcome	text not null
 control.refusals	column	wait_ms	integer
 control.refusals	constraint	refusals_pkey	p PRIMARY KEY (id)
 control.refusals	index	refusals_at	CREATE INDEX refusals_at ON control.refusals USING btree (at)
-control.refusals	index	refusals_budget	CREATE INDEX refusals_budget ON control.refusals USING btree (budget_key, at DESC)
 control.refusals	index	refusals_pkey	CREATE UNIQUE INDEX refusals_pkey ON control.refusals USING btree (id)
-control.refusals	index	refusals_subject	CREATE INDEX refusals_subject ON control.refusals USING btree (subject, at DESC) WHERE (subject IS NOT NULL)
 control.shares	column	budget_key	text not null
 control.shares	column	caller	text not null
 control.shares	column	floor	integer not null
@@ -1191,6 +1188,7 @@ ingestor.runs	column	projected_at	timestamp with time zone
 ingestor.runs	constraint	runs_pkey	p PRIMARY KEY (id)
 ingestor.runs	constraint	runs_source_id_fkey	f FOREIGN KEY (source_id) REFERENCES ingestor.sources(id) ON UPDATE CASCADE
 ingestor.runs	index	runs_pkey	CREATE UNIQUE INDEX runs_pkey ON ingestor.runs USING btree (id)
+ingestor.runs	index	runs_running	CREATE INDEX runs_running ON ingestor.runs USING btree (source_id, started_at) WHERE (status = 'running'::text)
 ingestor.runs	index	runs_source_started	CREATE INDEX runs_source_started ON ingestor.runs USING btree (source_id, started_at DESC)
 ingestor.runs	index	runs_started	CREATE INDEX runs_started ON ingestor.runs USING btree (started_at)
 ingestor.source_state	column	source_id	text not null
@@ -1284,8 +1282,6 @@ public.ags_regions	column	first_seen_at	timestamp with time zone not null defaul
 public.ags_regions	column	refreshed_at	timestamp with time zone not null default now()
 public.ags_regions	constraint	ags_regions_parent_ags_fkey	f FOREIGN KEY (parent_ags) REFERENCES public.ags_regions(ags)
 public.ags_regions	constraint	ags_regions_pkey	p PRIMARY KEY (ags)
-public.ags_regions	index	ags_regions_geom_gist	CREATE INDEX ags_regions_geom_gist ON public.ags_regions USING gist (geom) WHERE (geom IS NOT NULL)
-public.ags_regions	index	ags_regions_name_trgm	CREATE INDEX ags_regions_name_trgm ON public.ags_regions USING gin (name_norm public.gin_trgm_ops)
 public.ags_regions	index	ags_regions_parent	CREATE INDEX ags_regions_parent ON public.ags_regions USING btree (parent_ags) WHERE (parent_ags IS NOT NULL)
 public.ags_regions	index	ags_regions_pkey	CREATE UNIQUE INDEX ags_regions_pkey ON public.ags_regions USING btree (ags)
 public.alarm_episodes	column	id	bigint not null identity always
@@ -1296,7 +1292,6 @@ public.alarm_episodes	column	last_seen_at	timestamp with time zone not null
 public.alarm_episodes	column	cleared_at	timestamp with time zone
 public.alarm_episodes	column	detail	text not null
 public.alarm_episodes	constraint	alarm_episodes_pkey	p PRIMARY KEY (id)
-public.alarm_episodes	index	alarm_episodes_cleared_at_idx	CREATE INDEX alarm_episodes_cleared_at_idx ON public.alarm_episodes USING btree (cleared_at) WHERE (cleared_at IS NOT NULL)
 public.alarm_episodes	index	alarm_episodes_open_uq	CREATE UNIQUE INDEX alarm_episodes_open_uq ON public.alarm_episodes USING btree (feed_key, kind) WHERE (cleared_at IS NULL)
 public.alarm_episodes	index	alarm_episodes_pkey	CREATE UNIQUE INDEX alarm_episodes_pkey ON public.alarm_episodes USING btree (id)
 public.autobahn_event_texts	column	road	text not null
@@ -1393,7 +1388,6 @@ public.bfrk_stops	column	entrances	integer not null default 0
 public.bfrk_stops	column	entrances_lift	integer not null default 0
 public.bfrk_stops	constraint	bfrk_stops_pkey	p PRIMARY KEY (source_feed, dhid)
 public.bfrk_stops	index	bfrk_stops_dhid	CREATE INDEX bfrk_stops_dhid ON public.bfrk_stops USING btree (dhid) WHERE (closed_at IS NULL)
-public.bfrk_stops	index	bfrk_stops_geom	CREATE INDEX bfrk_stops_geom ON public.bfrk_stops USING gist (geom) WHERE (closed_at IS NULL)
 public.bfrk_stops	index	bfrk_stops_pkey	CREATE UNIQUE INDEX bfrk_stops_pkey ON public.bfrk_stops USING btree (source_feed, dhid)
 public.bw_detours	column	id	bigint not null identity always
 public.bw_detours	column	version_date	date not null
@@ -1516,7 +1510,6 @@ public.charging_points	column	price_adhoc_zero	boolean
 public.charging_points	constraint	charging_points_pkey	p PRIMARY KEY (source_feed, point_key)
 public.charging_points	constraint	charging_points_source_feed_site_id_fkey	f FOREIGN KEY (source_feed, site_id) REFERENCES public.charging_sites(source_feed, site_id)
 public.charging_points	index	charging_points_contract_count	CREATE INDEX charging_points_contract_count ON public.charging_points USING btree (source_feed, site_id) INCLUDE (evse_id, point_key) WHERE ((deleted_at IS NULL) AND (site_id IS NOT NULL) AND (COALESCE(confidentiality, 'noRestriction'::text) = 'noRestriction'::text))
-public.charging_points	index	charging_points_contract_site	CREATE INDEX charging_points_contract_site ON public.charging_points USING btree ((((source_feed || ':'::text) || site_id))) WHERE (deleted_at IS NULL)
 public.charging_points	index	charging_points_deleted	CREATE INDEX charging_points_deleted ON public.charging_points USING btree (deleted_at) WHERE (deleted_at IS NOT NULL)
 public.charging_points	index	charging_points_evse	CREATE INDEX charging_points_evse ON public.charging_points USING btree (evse_id) WHERE (evse_id IS NOT NULL)
 public.charging_points	index	charging_points_evse_norm	CREATE INDEX charging_points_evse_norm ON public.charging_points USING btree (upper(translate(evse_id, '*-'::text, ''::text))) WHERE (evse_id IS NOT NULL)
@@ -1558,7 +1551,6 @@ public.charging_sites	column	house_key	text generated public.charging_house_key(
 public.charging_sites	column	access_private	boolean generated (COALESCE(name, ''::text) ~* '((?<![[:alpha:]])privat(e|er|es)?(?![[:alpha:]])(?![ _-]+((fach)?hochschulen?|universit(ä|ae)t(en)?|uni|kliniken|klinik(um)?|krankenh(a|ä|ae)us(er)?|schulen?|akademie|gymnasium|bank|brauerei|university|school|clinic|hospital|college)(?![[:alpha:]]))|(?<![[:alpha:]])privat(parkpl(a|ä|ae)tz(e|es)?|grundst(ü|ue)ck(e|es|s)?|gel(ä|ae)nde(s)?|einfahrt(en)?)(?![[:alpha:]])|nicht[ _-]?(ö|oe)ffentlich|kein(e|en)?[ _-](ö|oe)ffentlich|(?<![[:alpha:]])not[ _](for[ _])?public(?![[:alpha:]])|(?<![[:alpha:]])non[ _-]public(?![[:alpha:]])|nur[ _]f(ü|ue)r[ _](mitarbeiter|bewohner|anwohner|mieter))'::text)
 public.charging_sites	constraint	charging_sites_pkey	p PRIMARY KEY (source_feed, site_id)
 public.charging_sites	index	charging_sites_closed_geom_gist	CREATE INDEX charging_sites_closed_geom_gist ON public.charging_sites USING gist (geom) WHERE (closed_at IS NOT NULL)
-public.charging_sites	index	charging_sites_contract_location	CREATE INDEX charging_sites_contract_location ON public.charging_sites USING gist ((((geom)::public.geometry(Point,4326))::public.geography)) WHERE (closed_at IS NULL)
 public.charging_sites	index	charging_sites_deleted	CREATE INDEX charging_sites_deleted ON public.charging_sites USING btree (deleted_at) WHERE (deleted_at IS NOT NULL)
 public.charging_sites	index	charging_sites_geom_gist	CREATE INDEX charging_sites_geom_gist ON public.charging_sites USING gist (geom) WHERE (closed_at IS NULL)
 public.charging_sites	index	charging_sites_open_public	CREATE INDEX charging_sites_open_public ON public.charging_sites USING btree (source_feed, site_id) WHERE ((deleted_at IS NULL) AND (closed_at IS NULL) AND (COALESCE(confidentiality, 'noRestriction'::text) = 'noRestriction'::text) AND (NOT COALESCE(access_private, false)) AND (geom IS NOT NULL))
@@ -1793,7 +1785,6 @@ public.delfi_service_alerts	constraint	delfi_service_alerts_key	u UNIQUE (source
 public.delfi_service_alerts	constraint	delfi_service_alerts_pkey	p PRIMARY KEY (id)
 public.delfi_service_alerts	index	delfi_service_alerts_key	CREATE UNIQUE INDEX delfi_service_alerts_key ON public.delfi_service_alerts USING btree (source_feed, alert_id)
 public.delfi_service_alerts	index	delfi_service_alerts_open	CREATE INDEX delfi_service_alerts_open ON public.delfi_service_alerts USING gin (lands) WHERE (closed_at IS NULL)
-public.delfi_service_alerts	index	delfi_service_alerts_open_kreise	CREATE INDEX delfi_service_alerts_open_kreise ON public.delfi_service_alerts USING gin (kreise) WHERE (closed_at IS NULL)
 public.delfi_service_alerts	index	delfi_service_alerts_pkey	CREATE UNIQUE INDEX delfi_service_alerts_pkey ON public.delfi_service_alerts USING btree (id)
 public.delfi_siri_et_calls	column	observed_at	timestamp with time zone not null
 public.delfi_siri_et_calls	column	feed_ts	timestamp with time zone
@@ -2009,12 +2000,10 @@ public.feed_runs	column	exchange_protocol	text
 public.feed_runs	column	budget_hit	text
 public.feed_runs	constraint	feed_runs_pkey	p PRIMARY KEY (id)
 public.feed_runs	index	feed_runs_feed_body_refused	CREATE INDEX feed_runs_feed_body_refused ON public.feed_runs USING btree (feed_key, started_at DESC) WHERE (((status = ANY (ARRAY['degraded'::text, 'error'::text])) AND (body_sha256 IS NOT NULL) AND (etag IS NULL) AND (last_modified IS NULL)) OR ((status = ANY (ARRAY['pending'::text, 'skipped'::text])) AND (COALESCE(items_closed, 0) > 0) AND (body_sha256 IS NULL)))
-public.feed_runs	index	feed_runs_feed_changed	CREATE INDEX feed_runs_feed_changed ON public.feed_runs USING btree (feed_key, finished_at DESC) WHERE ((finished_at IS NOT NULL) AND (budget_hit IS NULL) AND (((COALESCE(items_inserted, 0) + COALESCE(items_updated, 0)) + COALESCE(items_closed, 0)) > 0))
 public.feed_runs	index	feed_runs_feed_etag	CREATE INDEX feed_runs_feed_etag ON public.feed_runs USING btree (feed_key, started_at DESC) INCLUDE (reader_epoch) WHERE (etag IS NOT NULL)
 public.feed_runs	index	feed_runs_feed_finished	CREATE INDEX feed_runs_feed_finished ON public.feed_runs USING btree (feed_key, finished_at DESC) INCLUDE (status, items_seen, started_at) WHERE (finished_at IS NOT NULL)
 public.feed_runs	index	feed_runs_feed_jumped	CREATE INDEX feed_runs_feed_jumped ON public.feed_runs USING btree (feed_key, started_at DESC) WHERE jumped
 public.feed_runs	index	feed_runs_feed_last_modified	CREATE INDEX feed_runs_feed_last_modified ON public.feed_runs USING btree (feed_key, started_at DESC) INCLUDE (reader_epoch) WHERE (last_modified IS NOT NULL)
-public.feed_runs	index	feed_runs_feed_refused	CREATE INDEX feed_runs_feed_refused ON public.feed_runs USING btree (feed_key, finished_at DESC) INCLUDE (status, budget_hit) WHERE ((finished_at IS NOT NULL) AND (budget_hit IS NOT NULL))
 public.feed_runs	index	feed_runs_feed_snapshot	CREATE INDEX feed_runs_feed_snapshot ON public.feed_runs USING btree (feed_key, started_at DESC) INCLUDE (status, items_seen) WHERE COALESCE((lower(btrim(exchange_protocol)) ~~ 'snapshot%'::text), false)
 public.feed_runs	index	feed_runs_feed_started	CREATE INDEX feed_runs_feed_started ON public.feed_runs USING btree (feed_key, started_at DESC)
 public.feed_runs	index	feed_runs_feed_validator	CREATE INDEX feed_runs_feed_validator ON public.feed_runs USING btree (feed_key, started_at DESC) WHERE (COALESCE(etag, last_modified) IS NOT NULL)
@@ -2072,6 +2061,7 @@ public.fuel_price_latest	constraint	fuel_price_latest_pkey	p PRIMARY KEY (statio
 public.fuel_price_latest	constraint	fuel_price_latest_product_fkey	f FOREIGN KEY (product) REFERENCES public.fuel_products(code)
 public.fuel_price_latest	constraint	fuel_price_latest_station_id_fkey	f FOREIGN KEY (station_id) REFERENCES public.fuel_stations(id) ON DELETE CASCADE
 public.fuel_price_latest	index	fuel_price_latest_deleted	CREATE INDEX fuel_price_latest_deleted ON public.fuel_price_latest USING btree (deleted_at) WHERE (deleted_at IS NOT NULL)
+public.fuel_price_latest	index	fuel_price_latest_observed	CREATE INDEX fuel_price_latest_observed ON public.fuel_price_latest USING btree (observed_at) WHERE ((deleted_at IS NULL) AND (price IS NOT NULL))
 public.fuel_price_latest	index	fuel_price_latest_pkey	CREATE UNIQUE INDEX fuel_price_latest_pkey ON public.fuel_price_latest USING btree (station_id, product)
 public.fuel_prices	column	observed_at	timestamp with time zone not null
 public.fuel_prices	column	station_id	text not null
@@ -2140,7 +2130,8 @@ public.fuel_station_watch	column	city_ags	text
 public.fuel_station_watch	constraint	fuel_station_watch_pkey	p PRIMARY KEY (station_id)
 public.fuel_station_watch	constraint	fuel_station_watch_sample_draw_id_fkey	f FOREIGN KEY (sample_draw_id) REFERENCES public.fuel_sample_draws(id) ON DELETE SET NULL
 public.fuel_station_watch	constraint	fuel_station_watch_station_id_fkey	f FOREIGN KEY (station_id) REFERENCES public.fuel_stations(id) ON DELETE CASCADE
-public.fuel_station_watch	index	fuel_station_watch_due_idx	CREATE INDEX fuel_station_watch_due_idx ON public.fuel_station_watch USING btree (active, priority, last_polled_at NULLS FIRST)
+public.fuel_station_watch	index	fuel_station_watch_active_asked	CREATE INDEX fuel_station_watch_active_asked ON public.fuel_station_watch USING btree (asked_at) WHERE active
+public.fuel_station_watch	index	fuel_station_watch_detail_attempted	CREATE INDEX fuel_station_watch_detail_attempted ON public.fuel_station_watch USING btree (detail_attempted_at)
 public.fuel_station_watch	index	fuel_station_watch_pkey	CREATE UNIQUE INDEX fuel_station_watch_pkey ON public.fuel_station_watch USING btree (station_id)
 public.fuel_station_watch	index	fuel_station_watch_sample_stratum	CREATE INDEX fuel_station_watch_sample_stratum ON public.fuel_station_watch USING btree (sample_stratum) WHERE (sample_stratum IS NOT NULL)
 public.fuel_stations	column	id	text not null
@@ -2172,7 +2163,6 @@ public.fuel_stations	column	land	text
 public.fuel_stations	column	town_places	jsonb
 public.fuel_stations	constraint	fuel_stations_pkey	p PRIMARY KEY (id)
 public.fuel_stations	index	fuel_stations_deleted	CREATE INDEX fuel_stations_deleted ON public.fuel_stations USING btree (deleted_at) WHERE (deleted_at IS NOT NULL)
-public.fuel_stations	index	fuel_stations_detail_stale	CREATE INDEX fuel_stations_detail_stale ON public.fuel_stations USING btree (detail_refreshed_at NULLS FIRST)
 public.fuel_stations	index	fuel_stations_geom_gist	CREATE INDEX fuel_stations_geom_gist ON public.fuel_stations USING gist (geom)
 public.fuel_stations	index	fuel_stations_page_key	CREATE INDEX fuel_stations_page_key ON public.fuel_stations USING btree (public.vf_page_key(('fuel:'::text || id)))
 public.fuel_stations	index	fuel_stations_pkey	CREATE UNIQUE INDEX fuel_stations_pkey ON public.fuel_stations USING btree (id)
@@ -2330,7 +2320,6 @@ public.hh_cameras	column	provider_updated_at	timestamp with time zone
 public.hh_cameras	column	created_at	timestamp with time zone not null default now()
 public.hh_cameras	column	updated_at	timestamp with time zone not null default now()
 public.hh_cameras	constraint	hh_cameras_pkey	p PRIMARY KEY (camera_id)
-public.hh_cameras	index	hh_cameras_open_geom	CREATE INDEX hh_cameras_open_geom ON public.hh_cameras USING gist (geom) WHERE (closed_at IS NULL)
 public.hh_cameras	index	hh_cameras_pkey	CREATE UNIQUE INDEX hh_cameras_pkey ON public.hh_cameras USING btree (camera_id)
 public.hh_roadwork_versions	column	site_id	text not null
 public.hh_roadwork_versions	column	content_hash	text not null
@@ -2343,7 +2332,6 @@ public.hh_roadwork_versions	column	props	jsonb not null
 public.hh_roadwork_versions	column	geom	public.geometry(Point,4326) not null
 public.hh_roadwork_versions	column	source_run_id	bigint
 public.hh_roadwork_versions	constraint	hh_roadwork_versions_pkey	p PRIMARY KEY (site_id, content_hash)
-public.hh_roadwork_versions	index	hh_roadwork_versions_observed	CREATE INDEX hh_roadwork_versions_observed ON public.hh_roadwork_versions USING btree (site_id, observed_at DESC)
 public.hh_roadwork_versions	index	hh_roadwork_versions_pkey	CREATE UNIQUE INDEX hh_roadwork_versions_pkey ON public.hh_roadwork_versions USING btree (site_id, content_hash)
 public.hh_roadworks	column	site_id	text not null
 public.hh_roadworks	column	title	text not null
@@ -2422,10 +2410,7 @@ public.ingest_runs	column	budget_hit	text
 public.ingest_runs	constraint	ingest_runs_pkey	p PRIMARY KEY (id)
 public.ingest_runs	index	ingest_runs_pkey	CREATE UNIQUE INDEX ingest_runs_pkey ON public.ingest_runs USING btree (id)
 public.ingest_runs	index	ingest_runs_provider	CREATE INDEX ingest_runs_provider ON public.ingest_runs USING btree (provider, started_at DESC)
-public.ingest_runs	index	ingest_runs_provider_changed	CREATE INDEX ingest_runs_provider_changed ON public.ingest_runs USING btree (provider, finished_at DESC) WHERE ((finished_at IS NOT NULL) AND (budget_hit IS NULL) AND (COALESCE(rows, 0) > 0))
-public.ingest_runs	index	ingest_runs_provider_finished	CREATE INDEX ingest_runs_provider_finished ON public.ingest_runs USING btree (provider, finished_at DESC) INCLUDE (status) WHERE (finished_at IS NOT NULL)
 public.ingest_runs	index	ingest_runs_provider_ok_finished	CREATE INDEX ingest_runs_provider_ok_finished ON public.ingest_runs USING btree (provider, finished_at DESC) WHERE (status = 'ok'::text)
-public.ingest_runs	index	ingest_runs_provider_refused	CREATE INDEX ingest_runs_provider_refused ON public.ingest_runs USING btree (provider, finished_at DESC) INCLUDE (status, budget_hit) WHERE ((finished_at IS NOT NULL) AND (budget_hit IS NOT NULL))
 public.landing_collect_cursor	column	stream	text not null
 public.landing_collect_cursor	column	signature	text not null
 public.landing_collect_cursor	column	byte_offset	bigint not null
@@ -2497,7 +2482,6 @@ public.lez_zone_versions	column	props	jsonb not null
 public.lez_zone_versions	column	geom	public.geometry(Geometry,4326) not null
 public.lez_zone_versions	column	source_run_id	bigint
 public.lez_zone_versions	constraint	lez_zone_versions_pkey	p PRIMARY KEY (source_feed, zone_id, content_hash)
-public.lez_zone_versions	index	lez_zone_versions_observed	CREATE INDEX lez_zone_versions_observed ON public.lez_zone_versions USING btree (source_feed, zone_id, observed_at DESC)
 public.lez_zone_versions	index	lez_zone_versions_pkey	CREATE UNIQUE INDEX lez_zone_versions_pkey ON public.lez_zone_versions USING btree (source_feed, zone_id, content_hash)
 public.lez_zones	column	source_feed	text not null
 public.lez_zones	column	source_publisher	text not null
@@ -2517,7 +2501,6 @@ public.lez_zones	column	updated_at	timestamp with time zone not null default now
 public.lez_zones	column	geom_m	public.geometry(Geometry,25832) generated public.st_transform(geom, 25832)
 public.lez_zones	column	place_name	text
 public.lez_zones	constraint	lez_zones_pkey	p PRIMARY KEY (source_feed, zone_id)
-public.lez_zones	index	lez_zones_open_geom	CREATE INDEX lez_zones_open_geom ON public.lez_zones USING gist (geom) WHERE (closed_at IS NULL)
 public.lez_zones	index	lez_zones_open_geom_m	CREATE INDEX lez_zones_open_geom_m ON public.lez_zones USING gist (geom_m) WHERE (closed_at IS NULL)
 public.lez_zones	index	lez_zones_pkey	CREATE UNIQUE INDEX lez_zones_pkey ON public.lez_zones USING btree (source_feed, zone_id)
 public.licence_texts	column	licence_label	text not null
@@ -2754,7 +2737,6 @@ public.los_lane_sites	column	created_at	timestamp with time zone not null defaul
 public.los_lane_sites	column	updated_at	timestamp with time zone not null default now()
 public.los_lane_sites	constraint	los_lane_sites_pkey	p PRIMARY KEY (lane_id)
 public.los_lane_sites	index	los_lane_sites_pkey	CREATE UNIQUE INDEX los_lane_sites_pkey ON public.los_lane_sites USING btree (lane_id)
-public.los_lane_sites	index	los_lane_sites_site_open	CREATE INDEX los_lane_sites_site_open ON public.los_lane_sites USING btree (site_id) WHERE (closed_at IS NULL)
 public.los_lane_state	column	lane_id	text not null
 public.los_lane_state	column	site_id	text not null
 public.los_lane_state	column	status	text not null
@@ -2790,7 +2772,6 @@ public.los_sites	column	provider_updated_at	timestamp with time zone
 public.los_sites	column	created_at	timestamp with time zone not null default now()
 public.los_sites	column	updated_at	timestamp with time zone not null default now()
 public.los_sites	constraint	los_sites_pkey	p PRIMARY KEY (site_id)
-public.los_sites	index	los_sites_geom_gist	CREATE INDEX los_sites_geom_gist ON public.los_sites USING gist (geom) WHERE (closed_at IS NULL)
 public.los_sites	index	los_sites_pkey	CREATE UNIQUE INDEX los_sites_pkey ON public.los_sites USING btree (site_id)
 public.los_sites	index	los_sites_road_open	CREATE INDEX los_sites_road_open ON public.los_sites USING btree (road) WHERE (closed_at IS NULL)
 public.los_state	column	site_id	text not null
@@ -2914,7 +2895,6 @@ public.oom_kills	column	line_sha256	text not null
 public.oom_kills	column	collected_at	timestamp with time zone not null default clock_timestamp()
 public.oom_kills	constraint	oom_kills_line_sha256_key	u UNIQUE (line_sha256)
 public.oom_kills	constraint	oom_kills_pkey	p PRIMARY KEY (id)
-public.oom_kills	index	oom_kills_container_killed	CREATE INDEX oom_kills_container_killed ON public.oom_kills USING btree (container, killed_at DESC)
 public.oom_kills	index	oom_kills_killed_at	CREATE INDEX oom_kills_killed_at ON public.oom_kills USING btree (killed_at DESC)
 public.oom_kills	index	oom_kills_line_sha256_key	CREATE UNIQUE INDEX oom_kills_line_sha256_key ON public.oom_kills USING btree (line_sha256)
 public.oom_kills	index	oom_kills_pkey	CREATE UNIQUE INDEX oom_kills_pkey ON public.oom_kills USING btree (id)
@@ -2929,7 +2909,6 @@ public.opendata_roadwork_versions	column	props	jsonb not null
 public.opendata_roadwork_versions	column	geom	public.geometry(Geometry,4326) not null
 public.opendata_roadwork_versions	column	source_run_id	bigint
 public.opendata_roadwork_versions	constraint	opendata_roadwork_versions_pkey	p PRIMARY KEY (source_feed, site_id, content_hash)
-public.opendata_roadwork_versions	index	opendata_roadwork_versions_observed	CREATE INDEX opendata_roadwork_versions_observed ON public.opendata_roadwork_versions USING btree (source_feed, site_id, observed_at DESC)
 public.opendata_roadwork_versions	index	opendata_roadwork_versions_pkey	CREATE UNIQUE INDEX opendata_roadwork_versions_pkey ON public.opendata_roadwork_versions USING btree (source_feed, site_id, content_hash)
 public.opendata_roadworks	column	source_feed	text not null
 public.opendata_roadworks	column	source_publisher	text not null
@@ -3001,9 +2980,7 @@ public.ops_requests	column	state	text not null default 'pending'::text
 public.ops_requests	column	handled_at	timestamp with time zone
 public.ops_requests	column	result	text
 public.ops_requests	constraint	ops_requests_pkey	p PRIMARY KEY (id)
-public.ops_requests	index	ops_requests_pending	CREATE INDEX ops_requests_pending ON public.ops_requests USING btree (requested_at) WHERE (state = 'pending'::text)
 public.ops_requests	index	ops_requests_pkey	CREATE UNIQUE INDEX ops_requests_pkey ON public.ops_requests USING btree (id)
-public.ops_requests	index	ops_requests_target	CREATE INDEX ops_requests_target ON public.ops_requests USING btree (target, requested_at DESC)
 public.ops_rollup_daily	column	day	date not null
 public.ops_rollup_daily	column	ledger	text not null
 public.ops_rollup_daily	column	key	text not null
@@ -3138,7 +3115,6 @@ public.osm_pois	constraint	osm_pois_pkey	p PRIMARY KEY (id)
 public.osm_pois	index	osm_pois_bigrams_gin	CREATE INDEX osm_pois_bigrams_gin ON public.osm_pois USING gin (public.contract_bigrams(name_norm, lower(brand))) WHERE (closed_at IS NULL)
 public.osm_pois	index	osm_pois_brand_lower_trgm	CREATE INDEX osm_pois_brand_lower_trgm ON public.osm_pois USING gin (lower(brand) public.gin_trgm_ops) WHERE (brand IS NOT NULL)
 public.osm_pois	index	osm_pois_brand_trgm	CREATE INDEX osm_pois_brand_trgm ON public.osm_pois USING gin (brand public.gin_trgm_ops) WHERE (brand IS NOT NULL)
-public.osm_pois	index	osm_pois_everyday_geom	CREATE INDEX osm_pois_everyday_geom ON public.osm_pois USING gist (geom) WHERE ((closed_at IS NULL) AND (((category || '='::text) || category_value) = ANY (ARRAY['amenity=pharmacy'::text, 'healthcare=pharmacy'::text, 'amenity=hospital'::text, 'amenity=clinic'::text, 'amenity=doctors'::text, 'healthcare=hospital'::text, 'healthcare=clinic'::text, 'healthcare=doctor'::text, 'building=hospital'::text, 'shop=supermarket'::text, 'building=supermarket'::text, 'amenity=atm'::text, 'amenity=bank'::text, 'amenity=police'::text, 'amenity=toilets'::text, 'amenity=post_office'::text])))
 public.osm_pois	index	osm_pois_fuel_geom	CREATE INDEX osm_pois_fuel_geom ON public.osm_pois USING gist (geom) WHERE ((closed_at IS NULL) AND (category = 'amenity'::text) AND (category_value = 'fuel'::text))
 public.osm_pois	index	osm_pois_geom	CREATE INDEX osm_pois_geom ON public.osm_pois USING gist (geom)
 public.osm_pois	index	osm_pois_junction_geom	CREATE INDEX osm_pois_junction_geom ON public.osm_pois USING gist (geom) WHERE ((closed_at IS NULL) AND (category = 'highway'::text) AND (category_value = 'motorway_junction'::text))
@@ -3160,7 +3136,6 @@ public.osm_pois	index	osm_pois_osm_type_osm_id_key	CREATE UNIQUE INDEX osm_pois_
 public.osm_pois	index	osm_pois_parking_geom	CREATE INDEX osm_pois_parking_geom ON public.osm_pois USING gist (geom) WHERE ((closed_at IS NULL) AND (category = 'amenity'::text) AND (category_value = 'parking'::text))
 public.osm_pois	index	osm_pois_pkey	CREATE UNIQUE INDEX osm_pois_pkey ON public.osm_pois USING btree (id)
 public.osm_pois	index	osm_pois_place_kind	CREATE INDEX osm_pois_place_kind ON public.osm_pois USING btree (place_norm, category_value, category) WHERE ((closed_at IS NULL) AND (place_norm IS NOT NULL))
-public.osm_pois	index	osm_pois_place_name	CREATE INDEX osm_pois_place_name ON public.osm_pois USING btree (place_norm, name_norm) WHERE ((closed_at IS NULL) AND (place_norm IS NOT NULL))
 public.osm_replication_state	column	land	text not null
 public.osm_replication_state	column	sequence	bigint not null
 public.osm_replication_state	column	sequence_timestamp	timestamp with time zone not null
@@ -3204,8 +3179,6 @@ public.osm_streets	column	last_seen_at	timestamp with time zone not null
 public.osm_streets	column	closed_at	timestamp with time zone
 public.osm_streets	constraint	osm_streets_osm_type_osm_id_key	u UNIQUE (osm_type, osm_id)
 public.osm_streets	constraint	osm_streets_pkey	p PRIMARY KEY (id)
-public.osm_streets	index	osm_streets_lo_secondary	CREATE INDEX osm_streets_lo_secondary ON public.osm_streets USING gist (geom_lo) WHERE ((closed_at IS NULL) AND (cls <= 4))
-public.osm_streets	index	osm_streets_lo_trunk	CREATE INDEX osm_streets_lo_trunk ON public.osm_streets USING gist (geom_lo) WHERE ((closed_at IS NULL) AND (cls <= 2))
 public.osm_streets	index	osm_streets_open_land	CREATE INDEX osm_streets_open_land ON public.osm_streets USING btree (land, last_seen_at) WHERE (closed_at IS NULL)
 public.osm_streets	index	osm_streets_osm_type_osm_id_key	CREATE UNIQUE INDEX osm_streets_osm_type_osm_id_key ON public.osm_streets USING btree (osm_type, osm_id)
 public.osm_streets	index	osm_streets_pkey	CREATE UNIQUE INDEX osm_streets_pkey ON public.osm_streets USING btree (id)
@@ -3253,14 +3226,12 @@ public.parking_facilities	column	facilities_extra	text[] not null default '{}'::
 public.parking_facilities	column	facilities_source	text
 public.parking_facilities	constraint	parking_facilities_pkey	p PRIMARY KEY (id)
 public.parking_facilities	constraint	parking_facilities_source_key	u UNIQUE (source_feed, external_id)
-public.parking_facilities	index	parking_facilities_contract_id	CREATE INDEX parking_facilities_contract_id ON public.parking_facilities USING btree ((('p:'::text || id)))
 public.parking_facilities	index	parking_facilities_contract_location	CREATE INDEX parking_facilities_contract_location ON public.parking_facilities USING gist ((((public.st_pointonsurface((geom)::public.geometry))::public.geometry(Point,4326))::public.geography)) WHERE (closed_at IS NULL)
 public.parking_facilities	index	parking_facilities_deleted	CREATE INDEX parking_facilities_deleted ON public.parking_facilities USING btree (deleted_at) WHERE (deleted_at IS NOT NULL)
 public.parking_facilities	index	parking_facilities_geom_gist	CREATE INDEX parking_facilities_geom_gist ON public.parking_facilities USING gist (geom)
 public.parking_facilities	index	parking_facilities_pkey	CREATE UNIQUE INDEX parking_facilities_pkey ON public.parking_facilities USING btree (id)
 public.parking_facilities	index	parking_facilities_road	CREATE INDEX parking_facilities_road ON public.parking_facilities USING btree (road, kind) WHERE ((closed_at IS NULL) AND (deleted_at IS NULL))
 public.parking_facilities	index	parking_facilities_source_key	CREATE UNIQUE INDEX parking_facilities_source_key ON public.parking_facilities USING btree (source_feed, external_id)
-public.parking_facilities	index	parking_facilities_station	CREATE INDEX parking_facilities_station ON public.parking_facilities USING btree (station_name_norm, kind) WHERE ((station_name_norm IS NOT NULL) AND (closed_at IS NULL) AND (deleted_at IS NULL))
 public.parking_facilities_bysa	column	id	bigint not null default nextval('public.parking_facilities_bysa_id_seq'::regclass)
 public.parking_facilities_bysa	column	source_feed	text not null
 public.parking_facilities_bysa	column	external_id	text not null
@@ -3290,7 +3261,6 @@ public.parking_facilities_bysa	constraint	parking_facilities_bysa_source_key	u U
 public.parking_facilities_bysa	index	parking_facilities_bysa_contract_location	CREATE INDEX parking_facilities_bysa_contract_location ON public.parking_facilities_bysa USING gist ((((public.st_pointonsurface((geom)::public.geometry))::public.geometry(Point,4326))::public.geography)) WHERE (closed_at IS NULL)
 public.parking_facilities_bysa	index	parking_facilities_bysa_geom_gist	CREATE INDEX parking_facilities_bysa_geom_gist ON public.parking_facilities_bysa USING gist (geom)
 public.parking_facilities_bysa	index	parking_facilities_bysa_pkey	CREATE UNIQUE INDEX parking_facilities_bysa_pkey ON public.parking_facilities_bysa USING btree (id)
-public.parking_facilities_bysa	index	parking_facilities_bysa_road	CREATE INDEX parking_facilities_bysa_road ON public.parking_facilities_bysa USING btree (road, kind) WHERE (closed_at IS NULL)
 public.parking_facilities_bysa	index	parking_facilities_bysa_source_key	CREATE UNIQUE INDEX parking_facilities_bysa_source_key ON public.parking_facilities_bysa USING btree (source_feed, external_id)
 public.parking_facilities_odbl	column	id	bigint not null default nextval('public.parking_facilities_odbl_id_seq'::regclass)
 public.parking_facilities_odbl	column	source_feed	text not null
@@ -3318,11 +3288,8 @@ public.parking_facilities_odbl	column	updated_at	timestamp with time zone not nu
 public.parking_facilities_odbl	column	confidentiality	text
 public.parking_facilities_odbl	constraint	parking_facilities_odbl_pkey	p PRIMARY KEY (id)
 public.parking_facilities_odbl	constraint	parking_facilities_odbl_source_key	u UNIQUE (source_feed, external_id)
-public.parking_facilities_odbl	index	parking_facilities_odbl_contract_id	CREATE INDEX parking_facilities_odbl_contract_id ON public.parking_facilities_odbl USING btree ((('odbl:'::text || id)))
-public.parking_facilities_odbl	index	parking_facilities_odbl_contract_location	CREATE INDEX parking_facilities_odbl_contract_location ON public.parking_facilities_odbl USING gist ((((public.st_pointonsurface((geom)::public.geometry))::public.geometry(Point,4326))::public.geography)) WHERE (closed_at IS NULL)
 public.parking_facilities_odbl	index	parking_facilities_odbl_geom_gist	CREATE INDEX parking_facilities_odbl_geom_gist ON public.parking_facilities_odbl USING gist (geom)
 public.parking_facilities_odbl	index	parking_facilities_odbl_pkey	CREATE UNIQUE INDEX parking_facilities_odbl_pkey ON public.parking_facilities_odbl USING btree (id)
-public.parking_facilities_odbl	index	parking_facilities_odbl_road	CREATE INDEX parking_facilities_odbl_road ON public.parking_facilities_odbl USING btree (road, kind) WHERE (closed_at IS NULL)
 public.parking_facilities_odbl	index	parking_facilities_odbl_source_key	CREATE UNIQUE INDEX parking_facilities_odbl_source_key ON public.parking_facilities_odbl USING btree (source_feed, external_id)
 public.parking_facilities_sid	column	id	bigint not null default nextval('public.parking_facilities_id_seq'::regclass)
 public.parking_facilities_sid	column	source_feed	text not null
@@ -3350,8 +3317,6 @@ public.parking_facilities_sid	column	facilities_extra	text[] not null default '{
 public.parking_facilities_sid	column	facilities_source	text
 public.parking_facilities_sid	constraint	parking_facilities_sid_pkey	p PRIMARY KEY (id)
 public.parking_facilities_sid	constraint	parking_facilities_sid_source_key	u UNIQUE (source_feed, external_id)
-public.parking_facilities_sid	index	parking_facilities_sid_contract_id	CREATE INDEX parking_facilities_sid_contract_id ON public.parking_facilities_sid USING btree ((('sid:'::text || id)))
-public.parking_facilities_sid	index	parking_facilities_sid_contract_location	CREATE INDEX parking_facilities_sid_contract_location ON public.parking_facilities_sid USING gist ((((public.st_pointonsurface((geom)::public.geometry))::public.geometry(Point,4326))::public.geography)) WHERE (closed_at IS NULL)
 public.parking_facilities_sid	index	parking_facilities_sid_geom_gist	CREATE INDEX parking_facilities_sid_geom_gist ON public.parking_facilities_sid USING gist (geom)
 public.parking_facilities_sid	index	parking_facilities_sid_pkey	CREATE UNIQUE INDEX parking_facilities_sid_pkey ON public.parking_facilities_sid USING btree (id)
 public.parking_facilities_sid	index	parking_facilities_sid_source_key	CREATE UNIQUE INDEX parking_facilities_sid_source_key ON public.parking_facilities_sid USING btree (source_feed, external_id)
@@ -3455,8 +3420,6 @@ public.parking_sites	column	deleted_at	timestamp with time zone
 public.parking_sites	column	deleted_reason	text
 public.parking_sites	column	deleted_run_id	bigint
 public.parking_sites	constraint	parking_sites_pkey	p PRIMARY KEY (site_id)
-public.parking_sites	index	parking_sites_deleted	CREATE INDEX parking_sites_deleted ON public.parking_sites USING btree (deleted_at) WHERE (deleted_at IS NOT NULL)
-public.parking_sites	index	parking_sites_geom_gist	CREATE INDEX parking_sites_geom_gist ON public.parking_sites USING gist (geom)
 public.parking_sites	index	parking_sites_pkey	CREATE UNIQUE INDEX parking_sites_pkey ON public.parking_sites USING btree (site_id)
 public.partition_archives	column	id	bigint not null default nextval('public.partition_archives_id_seq'::regclass)
 public.partition_archives	column	table_name	text not null
@@ -3566,7 +3529,6 @@ public.road_event_locations	column	deleted_reason	text
 public.road_event_locations	column	deleted_run_id	bigint
 public.road_event_locations	constraint	road_event_locations_pkey	p PRIMARY KEY (road_event_id, seq)
 public.road_event_locations	constraint	road_event_locations_road_event_id_fkey	f FOREIGN KEY (road_event_id) REFERENCES public.road_events(id) ON DELETE CASCADE
-public.road_event_locations	index	road_event_locations_deleted	CREATE INDEX road_event_locations_deleted ON public.road_event_locations USING btree (deleted_at) WHERE (deleted_at IS NOT NULL)
 public.road_event_locations	index	road_event_locations_pkey	CREATE UNIQUE INDEX road_event_locations_pkey ON public.road_event_locations USING btree (road_event_id, seq)
 public.road_event_record_types	column	feed_key	text not null
 public.road_event_record_types	column	record_type	text not null
@@ -3638,8 +3600,6 @@ public.road_events	constraint	road_events_source_id_publication_id_key	u UNIQUE 
 public.road_events	index	road_events_contract_event_id	CREATE INDEX road_events_contract_event_id ON public.road_events USING btree ((((('datex:'::text || source_id) || ':'::text) || publication_id))) WHERE (deleted_at IS NULL)
 public.road_events	index	road_events_contract_location	CREATE INDEX road_events_contract_location ON public.road_events USING gist ((((public.st_pointonsurface(geom))::public.geometry(Point,4326))::public.geography)) WHERE ((closed_at IS NULL) AND (deleted_at IS NULL))
 public.road_events	index	road_events_deleted	CREATE INDEX road_events_deleted ON public.road_events USING btree (deleted_at) WHERE (deleted_at IS NOT NULL)
-public.road_events	index	road_events_entry_records_unfilled	CREATE INDEX road_events_entry_records_unfilled ON public.road_events USING btree (id) WHERE (entry_records IS NULL)
-public.road_events	index	road_events_entry_static_unfilled	CREATE INDEX road_events_entry_static_unfilled ON public.road_events USING btree (id) WHERE (entry_static IS NULL)
 public.road_events	index	road_events_feed_key_live	CREATE INDEX road_events_feed_key_live ON public.road_events USING btree (feed_key, closed_at) WHERE (deleted_at IS NULL)
 public.road_events	index	road_events_geom_gist	CREATE INDEX road_events_geom_gist ON public.road_events USING gist (geom) WHERE (geom IS NOT NULL)
 public.road_events	index	road_events_open	CREATE INDEX road_events_open ON public.road_events USING btree (road_number, overall_start DESC) WHERE (closed_at IS NULL)
@@ -3852,7 +3812,6 @@ public.source_schedule	column	paused_at	timestamp with time zone
 public.source_schedule	column	paused_reason	text
 public.source_schedule	column	updated_at	timestamp with time zone not null default now()
 public.source_schedule	constraint	source_schedule_pkey	p PRIMARY KEY (source_key)
-public.source_schedule	index	source_schedule_host	CREATE INDEX source_schedule_host ON public.source_schedule USING btree (host)
 public.source_schedule	index	source_schedule_pkey	CREATE UNIQUE INDEX source_schedule_pkey ON public.source_schedule USING btree (source_key)
 public.source_terms	column	terms_gate	text not null
 public.source_terms	column	terms_id	text not null
@@ -3944,7 +3903,6 @@ public.station_accessibility	column	updated_at	timestamp with time zone not null
 public.station_accessibility	constraint	station_accessibility_pkey	p PRIMARY KEY (element_id)
 public.station_accessibility	index	station_accessibility_evas_open	CREATE INDEX station_accessibility_evas_open ON public.station_accessibility USING gin (eva_nos) WHERE (closed_at IS NULL)
 public.station_accessibility	index	station_accessibility_pkey	CREATE UNIQUE INDEX station_accessibility_pkey ON public.station_accessibility USING btree (element_id)
-public.station_accessibility	index	station_accessibility_stop_place	CREATE INDEX station_accessibility_stop_place ON public.station_accessibility USING btree (stop_place_id) WHERE (closed_at IS NULL)
 public.station_equipment	column	equipment_id	text not null
 public.station_equipment	column	kind	text not null
 public.station_equipment	column	equipment_no	text
@@ -3966,7 +3924,6 @@ public.station_equipment	column	created_at	timestamp with time zone not null def
 public.station_equipment	column	updated_at	timestamp with time zone not null default now()
 public.station_equipment	constraint	station_equipment_pkey	p PRIMARY KEY (equipment_id)
 public.station_equipment	index	station_equipment_dhid_open	CREATE INDEX station_equipment_dhid_open ON public.station_equipment USING btree ("substring"(stop_place_id, '^(?:dhid:)?([a-z]{2}:[0-9]{5}:[0-9]+)'::text)) WHERE (closed_at IS NULL)
-public.station_equipment	index	station_equipment_equipment_no	CREATE INDEX station_equipment_equipment_no ON public.station_equipment USING btree (equipment_no) WHERE (equipment_no IS NOT NULL)
 public.station_equipment	index	station_equipment_eva_open	CREATE INDEX station_equipment_eva_open ON public.station_equipment USING btree (eva_no) WHERE (closed_at IS NULL)
 public.station_equipment	index	station_equipment_pkey	CREATE UNIQUE INDEX station_equipment_pkey ON public.station_equipment USING btree (equipment_id)
 public.station_equipment	index	station_equipment_stop_place_open	CREATE INDEX station_equipment_stop_place_open ON public.station_equipment USING btree (stop_place_id) WHERE ((closed_at IS NULL) AND (stop_place_id IS NOT NULL))
@@ -4048,7 +4005,6 @@ public.stop_access_odbl	column	source_run_id	bigint
 public.stop_access_odbl	column	created_at	timestamp with time zone not null default now()
 public.stop_access_odbl	column	updated_at	timestamp with time zone not null default now()
 public.stop_access_odbl	constraint	stop_access_odbl_pkey	p PRIMARY KEY (source_feed, dhid)
-public.stop_access_odbl	index	stop_access_odbl_geom	CREATE INDEX stop_access_odbl_geom ON public.stop_access_odbl USING gist (geom) WHERE (closed_at IS NULL)
 public.stop_access_odbl	index	stop_access_odbl_pkey	CREATE UNIQUE INDEX stop_access_odbl_pkey ON public.stop_access_odbl USING btree (source_feed, dhid)
 public.stop_times	column	arrival	interval
 public.stop_times	column	departure	interval
@@ -4084,13 +4040,11 @@ public.stops	index	stops_contract_area_key	CREATE INDEX stops_contract_area_key 
 public.stops	index	stops_contract_location	CREATE INDEX stops_contract_location ON public.stops USING gist ((((geom)::public.geometry(Point,4326))::public.geography)) WHERE (deleted_at IS NULL)
 public.stops	index	stops_contract_name_order	CREATE INDEX stops_contract_name_order ON public.stops USING btree (name, ((((gtfs_feed_key)::text || ':'::text) || id))) WHERE (deleted_at IS NULL)
 public.stops	index	stops_contract_search_fold	CREATE INDEX stops_contract_search_fold ON public.stops USING gin (public.contract_search_fold(name) public.gin_trgm_ops) WHERE (deleted_at IS NULL)
-public.stops	index	stops_contract_stop_place	CREATE INDEX stops_contract_stop_place ON public.stops USING btree (((((gtfs_feed_key)::text || ':'::text) || COALESCE(parent_id, id)))) WHERE (deleted_at IS NULL)
 public.stops	index	stops_contract_stop_point	CREATE INDEX stops_contract_stop_point ON public.stops USING btree (((((gtfs_feed_key)::text || ':'::text) || id))) WHERE (deleted_at IS NULL)
 public.stops	index	stops_deleted	CREATE INDEX stops_deleted ON public.stops USING btree (deleted_at) WHERE (deleted_at IS NOT NULL)
 public.stops	index	stops_geom_connect	CREATE INDEX stops_geom_connect ON public.stops USING gist (geom) WHERE ((gtfs_feed_key = 2) AND (deleted_at IS NULL))
 public.stops	index	stops_geom_gist	CREATE INDEX stops_geom_gist ON public.stops USING gist (geom)
 public.stops	index	stops_id_prefix	CREATE INDEX stops_id_prefix ON public.stops USING btree (gtfs_feed_key, id text_pattern_ops)
-public.stops	index	stops_name_trgm	CREATE INDEX stops_name_trgm ON public.stops USING gin (lower(name) public.gin_trgm_ops)
 public.stops	index	stops_parent	CREATE INDEX stops_parent ON public.stops USING btree (gtfs_feed_key, parent_id) WHERE (parent_id IS NOT NULL)
 public.stops	index	stops_pkey	CREATE UNIQUE INDEX stops_pkey ON public.stops USING btree (gtfs_feed_key, id)
 public.stops	index	stops_search_fold_trgm	CREATE INDEX stops_search_fold_trgm ON public.stops USING gin (search_fold public.gin_trgm_ops) WHERE (deleted_at IS NULL)
@@ -4356,7 +4310,6 @@ public.watch_events	column	revision	integer not null default 1
 public.watch_events	constraint	watch_events_pkey	p PRIMARY KEY (id)
 public.watch_events	constraint	watch_events_watch_id_fkey	f FOREIGN KEY (watch_id) REFERENCES public.watches(id) ON DELETE CASCADE
 public.watch_events	index	watch_events_by_watch	CREATE INDEX watch_events_by_watch ON public.watch_events USING btree (watch_id, id DESC)
-public.watch_events	index	watch_events_created	CREATE INDEX watch_events_created ON public.watch_events USING btree (created_at)
 public.watch_events	index	watch_events_pkey	CREATE UNIQUE INDEX watch_events_pkey ON public.watch_events USING btree (id)
 public.watches	column	id	bigint not null identity always
 public.watches	column	session_id	text not null
@@ -4368,7 +4321,6 @@ public.watches	column	expires_at	timestamp with time zone not null
 public.watches	column	stopped_at	timestamp with time zone
 public.watches	constraint	watches_pkey	p PRIMARY KEY (id)
 public.watches	index	watches_expires	CREATE INDEX watches_expires ON public.watches USING btree (expires_at)
-public.watches	index	watches_open_by_kind	CREATE INDEX watches_open_by_kind ON public.watches USING btree (kind, key) WHERE (stopped_at IS NULL)
 public.watches	index	watches_pkey	CREATE UNIQUE INDEX watches_pkey ON public.watches USING btree (id)
 public.watches	index	watches_session	CREATE INDEX watches_session ON public.watches USING btree (session_id)
 public.weather_warnings	column	id	bigint not null identity always
@@ -4444,7 +4396,6 @@ public.weather_warnings_en	column	closed_reason	text
 public.weather_warnings_en	column	created_at	timestamp with time zone not null default now()
 public.weather_warnings_en	column	updated_at	timestamp with time zone not null default now()
 public.weather_warnings_en	constraint	weather_warnings_en_pkey	p PRIMARY KEY (id)
-public.weather_warnings_en	index	weather_warnings_en_live_base	CREATE INDEX weather_warnings_en_live_base ON public.weather_warnings_en USING btree (base_identifier, sent_at DESC) WHERE (closed_at IS NULL)
 public.weather_warnings_en	index	weather_warnings_en_live_key	CREATE UNIQUE INDEX weather_warnings_en_live_key ON public.weather_warnings_en USING btree (source_feed, identifier, content_sha256) WHERE (closed_at IS NULL)
 public.weather_warnings_en	index	weather_warnings_en_live_sent	CREATE INDEX weather_warnings_en_live_sent ON public.weather_warnings_en USING btree (sent_at, valid_from) WHERE (closed_at IS NULL)
 public.weather_warnings_en	index	weather_warnings_en_pkey	CREATE UNIQUE INDEX weather_warnings_en_pkey ON public.weather_warnings_en USING btree (id)
