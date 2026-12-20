@@ -1,5 +1,5 @@
 /**
- * 0393: viafrei-ingestor inserts the runs of its own charging feeds into public.feed_runs, and the API's readers of
+ * 0394: viafrei-ingestor inserts the runs of its own charging feeds into public.feed_runs, and the API's readers of
  * feed_runs stay as they were.
  *
  *  - the ingestor inserts a run of a feed the register gives it (writer = 'ingestor') under its viafrei.source_id,
@@ -20,7 +20,7 @@ import { requireDatabase } from "./charging-status-fixture.js";
 import { migratedSuite } from "./no-transaction-index.js";
 
 const url = process.env["TEST_DATABASE_URL"];
-requireDatabase(url, "0393 feed_runs ingestor insert", "0393");
+requireDatabase(url, "0394 feed_runs ingestor insert", "0394");
 
 const REG = "insert into public.charging_feed_register (feed_key, source_id, role, site_rank, stale_after_s, statement_max_age_s, writer) values ";
 /** A finished, conclusive snapshot cycle of `feed`, started 10 minutes before the transaction's now(). */
@@ -152,8 +152,8 @@ select k.key, (select max(r.started_at) from feed_runs r where r.feed_key = k.ke
 from unnest((select $1::text[])) k(key)
 order by k.key`;
 
-describe.skipIf(url === undefined)("0393 feed_runs ingestor insert", () => {
-  const { t } = migratedSuite(url ?? "postgresql://x@127.0.0.1/x", "frun0393");
+describe.skipIf(url === undefined)("0394 feed_runs ingestor insert", () => {
+  const { t } = migratedSuite(url ?? "postgresql://x@127.0.0.1/x", "frun0394");
 
   /** Runs fn as viafrei_ingestor with viafrei.source_id = source, in a transaction rolled back; the register rows planted first. */
   const asIngestor = async <R>(source: string | null, fn: (c: pg.PoolClient) => Promise<R>): Promise<R> =>
@@ -167,7 +167,7 @@ describe.skipIf(url === undefined)("0393 feed_runs ingestor insert", () => {
     await expect(asIngestor(source, (c) => c.query(sql)), sql).rejects.toMatchObject({ code: "42501" });
   };
 
-  it("0393: the liveness statement finds the ingestor's cycle, and the last-body read dates it", async () => {
+  it("0394: the liveness statement finds the ingestor's cycle, and the last-body read dates it", async () => {
     const got = await asIngestor("ing1", async (c) => {
       await c.query(RUN("ing1"));
       await c.query("reset role");
@@ -186,14 +186,14 @@ describe.skipIf(url === undefined)("0393 feed_runs ingestor insert", () => {
     expect(got.versions).toBe(1);
   });
 
-  it("0393: the ingestor inserts no run of a platform feed, of another source's feed, or without its source set", async () => {
+  it("0394: the ingestor inserts no run of a platform feed, of another source's feed, or without its source set", async () => {
     await refused("app1", RUN("app1"));
     await refused("other", RUN("ing1"));
     await refused(null, RUN("ing1"));
     await refused("ing1", RUN("app1"));
   });
 
-  it("0393: the ingestor names no run's id: the identity numbers every run, so no chosen id collides with the platform's next", async () => {
+  it("0394: the ingestor names no run's id: the identity numbers every run, so no chosen id collides with the platform's next", async () => {
     await refused("ing1", RUN("ing1").replace("(feed_key, ", "(id, feed_key, ").replace("values ('ing1', ", "values (9000000000000000000, 'ing1', "));
     await refused("ing1", RUN("ing1").replace("(feed_key, ", "(id, feed_key, ").replace("values ('ing1', ", "values (default, 'ing1', "));
     const ids = await asIngestor("ing1", async (c) => {
@@ -204,7 +204,7 @@ describe.skipIf(url === undefined)("0393 feed_runs ingestor insert", () => {
     expect(ids).toEqual([{ ok: true }]);
   });
 
-  it("0393: the ingestor reads back its run's id, sees no other feed's run, and its snapshot ticks count as the liveness's restatement", async () => {
+  it("0394: the ingestor reads back its run's id, sees no other feed's run, and its snapshot ticks count as the liveness's restatement", async () => {
     const got = await asIngestor("ing1", async (c) => {
       await c.query("reset role");
       await c.query(REG + "('ing2', 'ing2', 'site', 92, null, null, 'ingestor')");
@@ -232,12 +232,12 @@ describe.skipIf(url === undefined)("0393 feed_runs ingestor insert", () => {
     await refused("ing1", "select status from feed_runs limit 1");
   });
 
-  it("0393: the ingestor neither updates nor deletes a run", async () => {
+  it("0394: the ingestor neither updates nor deletes a run", async () => {
     await refused("ing1", "update feed_runs set status = 'error' where feed_key = 'ing1'");
     await refused("ing1", "delete from feed_runs where feed_key = 'ing1'");
   });
 
-  it("0393: every reader still reads every row: the read policy filters nothing", async () => {
+  it("0394: every reader still reads every row: the read policy filters nothing", async () => {
     const counts = await t.planted(async (c) => {
       await c.query(RUN("app1"));
       await c.query(RUN("ing1"));
@@ -251,7 +251,7 @@ describe.skipIf(url === undefined)("0393 feed_runs ingestor insert", () => {
     expect(counts).toEqual({ owner: 2, reader: 2 });
   });
 
-  it("0393: api_reader's plans of the liveness and last-body statements are the plans without row-level security", async () => {
+  it("0394: api_reader's plans of the liveness and last-body statements are the plans without row-level security", async () => {
     const plans = await t.planted(async (c) => {
       const explain = async (): Promise<string[]> => {
         await c.query("set local role api_reader");
@@ -275,7 +275,7 @@ describe.skipIf(url === undefined)("0393 feed_runs ingestor insert", () => {
     expect(plans.withRls.join("\n")).not.toMatch(/Filter: true/);
   });
 
-  it("0393: row-level security is on and not forced on feed_runs, with the read, the ingestor insert and the ingestor's own-feed read policy; the ingestor inserts every column but id and reads id and feed_key", async () => {
+  it("0394: row-level security is on and not forced on feed_runs, with the read, the ingestor insert and the ingestor's own-feed read policy; the ingestor inserts every column but id and reads id and feed_key", async () => {
     const r = await t.pool.query<{ rls: boolean; forced: boolean }>("select relrowsecurity rls, relforcerowsecurity forced from pg_class where oid = 'public.feed_runs'::regclass");
     expect(r.rows).toEqual([{ rls: true, forced: false }]);
     const p = await t.pool.query<{ p: string }>(

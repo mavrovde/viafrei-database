@@ -11,7 +11,7 @@
 --     the derived tables' triggers) bypasses it and writes as before;
 --   - feed_runs_read: SELECT for every role, using (true). It filters nothing: every role that holds SELECT on the
 --     table (api_reader's column grants among them) reads every row it read before, and a constant-true qualifier
---     leaves the planner's plans as they were (test/feed-runs-ingestor-0393);
+--     leaves the planner's plans as they were (test/feed-runs-ingestor-0394);
 --   - feed_runs_ingestor_insert: viafrei_ingestor inserts a run whose feed_key is the transaction's viafrei.source_id
 --     and whose register row (charging_feed_register) says writer = 'ingestor'. A platform feed, another source's
 --     feed, or a transaction with no source set is refused;
@@ -39,7 +39,7 @@
 --   drop policy feed_runs_ingestor_insert on public.feed_runs;
 --   drop policy feed_runs_read on public.feed_runs;
 --   alter table public.feed_runs disable row level security;
---   delete from schema_migrations where version = 393;
+--   delete from schema_migrations where version = 394;
 
 set local lock_timeout = '5s';
 

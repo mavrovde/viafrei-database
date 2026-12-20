@@ -88,14 +88,14 @@ describe("the policy table", () => {
     const want = expectedPolicies().map(policyLine);
     expect(held.filter((k) => !want.includes(k))).toEqual([]);
     expect(want.filter((k) => !held.includes(k))).toEqual([]);
-    expect(want.length).toBe(98); // 0390 +8 on the public charging tables, 0392 -5 with the domain charging tables, 0393 +3 on feed_runs
+    expect(want.length).toBe(98); // 0390 +8 on the public charging tables, 0392 -5 with the domain charging tables, 0394 +3 on feed_runs
   });
 
   it("every role that can read or write a row-level secured table is its owner, a superuser, BYPASSRLS, or named by a policy for that command", async () => {
     const tables = await db.pool.query<{ n: string }>(
       "select count(*) n from pg_class c join pg_namespace s on s.oid = c.relnamespace where s.nspname in ('public', 'domains') and c.relrowsecurity and c.relkind in ('r', 'p')",
     );
-    expect(Number(tables.rows[0]?.n)).toBe(35); // 0390 +3 public charging tables, 0392 -2 domain ones, 0393 feed_runs
+    expect(Number(tables.rows[0]?.n)).toBe(35); // 0390 +3 public charging tables, 0392 -2 domain ones, 0394 feed_runs
     const stray = await db.pool.query<{ stray: string }>(RLS_UNCOVERED_SQL);
     expect(stray.rows.map((r) => r.stray)).toEqual([]);
   });
