@@ -217,18 +217,21 @@ const SUPERSEDED: Readonly<Record<string, string>> = { "VIEW control.data_status
 
 /**
  * The 0303 statements whose object a later migration dropped on purpose, with that migration: 0385 dropped indexes no
- * statement read (#144), two of them described here. The object holds no description because it is gone, and the
+ * statement read (#144), two of them described here; 0392 dropped three views no live role read. The object holds no description because it is gone, and the
  * named file must drop it by that name.
  */
 const DROPPED: Readonly<Record<string, string>> = {
   "INDEX public.ingest_runs_provider_finished": "0385_drop_unused_indexes.sql",
   "INDEX public.stops_name_trgm": "0385_drop_unused_indexes.sql",
+  "VIEW public.motorway_summary_live": "0392_drop_unread_views_and_domain_charging.sql",
+  "VIEW public.service_alert_lands_live": "0392_drop_unread_views_and_domain_charging.sql",
+  "VIEW public.transit_station_live": "0392_drop_unread_views_and_domain_charging.sql",
 };
 
-/** Whether a migration drops the index `identity` (schema-qualified) by name. */
-function dropsIndex(file: string, identity: string): boolean {
+/** Whether a migration drops the index or view `identity` (schema-qualified) by name. */
+function drops(file: string, identity: string): boolean {
   const sql = readFileSync(join(REPO, "db", "migrations", file), "utf8");
-  return sql.split("\n").some((l) => l === `drop index concurrently if exists ${identity};` || l === `drop index if exists ${identity};`);
+  return sql.split("\n").some((l) => [`drop index concurrently if exists ${identity};`, `drop index if exists ${identity};`, `drop view ${identity};`].includes(l));
 }
 
 /** The text of `comment on <keyword> <identity> is '…';` in a migration (lower or upper case), '' unescaped. */
@@ -271,8 +274,8 @@ describe("2 — the original migrations' comments are in a database the baseline
     // each dropped object is one of 0303's, the named migration drops it by that name, and it is gone
     for (const [k, file] of Object.entries(DROPPED)) {
       expect(stmts.some((x) => `${x.keyword} ${x.identity}` === k), k).toBe(true);
-      const identity = k.replace(/^INDEX /, "");
-      expect(dropsIndex(file, identity), k).toBe(true);
+      const identity = k.replace(/^(INDEX|VIEW) /, "");
+      expect(drops(file, identity), k).toBe(true);
       expect((await pool.query<{ r: string | null }>("select to_regclass($1)::text r", [identity])).rows[0]?.r, k).toBeNull();
     }
   });
