@@ -6,6 +6,7 @@
  *  - each of the API's reads they serve (the map's next weather change, a Land's lamp warnings, the affected
  *    stations' lifts, the meets of a motorway) takes its index under the custom and the generic plan, with no
  *    sequential read of the table, and answers the same rows as without it;
+ *  - station_equipment_state is analysed after 20 000 changes, and the file's analyze sets a drifted row count right;
  *  - the file run again keeps the indexes, outside a transaction; an INVALID index of a name is built again.
  *
  *   TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/empty npm run test:db
@@ -231,6 +232,27 @@ describe.skipIf(url === undefined)("0393 plan gate reads", () => {
       await t.pool.query(r.clean);
     }, 300_000);
   }
+
+  it("analyses station_equipment_state after 20 000 changes, and its run analyses the table: a drifted row count is set right", async () => {
+    const opts = await t.pool.query<{ o: string[] }>("select reloptions o from pg_class where oid = 'public.station_equipment_state'::regclass");
+    expect([...opts.rows[0]!.o].sort()).toEqual([
+      "autovacuum_analyze_scale_factor=0",
+      "autovacuum_analyze_threshold=20000",
+      "autovacuum_vacuum_scale_factor=0",
+      "autovacuum_vacuum_threshold=20000",
+    ]);
+    // 3 500 state rows; the catalog's count drifted to four times that, as vacuum's estimate did on prod
+    await t.pool.query(`insert into station_equipment_state (equipment_id, status, state, status_since, last_seen_at, known_equipment, source_feed, source_publisher)
+      select 'dr' || g, 'X', 'active', now(), now(), true, 'openstation_siri_fm', 'DB' from generate_series(1, 3500) g`);
+    await t.pool.query("analyze station_equipment_state");
+    await t.pool.query("update pg_class set reltuples = 14000 where oid = 'public.station_equipment_state'::regclass");
+    const estimate = async (): Promise<number> =>
+      Number(/rows=(\d+)/.exec((await t.pool.query<{ "QUERY PLAN": string }>("explain select 1 from station_equipment_state")).rows[0]!["QUERY PLAN"])![1]);
+    expect(await estimate()).toBeGreaterThan(10000);
+    await reapply(t, service(), FILE);
+    expect(await estimate()).toBe(3500);
+    await t.pool.query("delete from station_equipment_state where equipment_id like 'dr%'");
+  }, 300_000);
 
   it(`${FILE} run again keeps the indexes, outside a transaction; an INVALID index of a name is built again`, async () => {
     const oids = async (): Promise<number[]> =>

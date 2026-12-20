@@ -1,7 +1,8 @@
 -- no-transaction: builds five indexes with create index concurrently, which
 -- PostgreSQL refuses inside a transaction block. Idempotent: each build is if
 -- not exists, and an INVALID index of its name (a concurrent build that
--- failed) is dropped first and built again.
+-- failed) is dropped first and built again; the analyze setting is set
+-- again and the table analysed again.
 --
 -- The site's API plan gate after the API's 2.17.0 deploy (2026-12-20): every
 -- statement the site uses within its exec budget and with no sequential read
@@ -54,7 +55,24 @@
 --    of prod's tmc_locations: every motorway 8.05 -> 4.77 ms, one road 0.52 ->
 --    0.26 ms, same rows. The table is the static location code list.
 --
--- Rows read and written are the same; only access paths change.
+-- 4. station_equipment_state analysed after 20 000 changes, not 0383's 200 000,
+--    and analysed now. Every poll rewrites each state row (7.5 updates a
+--    second, none heap-only), so the table holds 3 497 rows on 2 414 pages, and
+--    vacuum, every 20 000 dead rows (about 45 minutes), extrapolates reltuples
+--    from the pages it scanned: on prod, 17.7 hours after the last analyze,
+--    reltuples was 14 332 against 3 497 rows, and api_national_accessibility's
+--    read of the table was estimated at 14 017 rows, over the plan gate's 10 000
+--    for a sequential read. Analysed as often as it is vacuumed, the estimate
+--    stays within about one vacuum's drift of the rows. On a copy of prod's rows
+--    with prod's 2 414 pages and its reltuples, the statement's estimate went
+--    from 14 700 to 3 497 rows after the analyze, under the custom and the
+--    generic plan; the read stays whole, as the statement counts every row. The
+--    statements reading the table plan again after each analyze, about every 45
+--    minutes rather than every 7.4 hours (api_station_facilities: 169 plans in
+--    97 918 calls at 0383's rate). The rewrite of unchanged rows is the
+--    ingestor's to stop.
+--
+-- Rows read and written are the same; only access paths and estimates change.
 --
 -- rollback:
 --   drop index concurrently if exists public.weather_warnings_live_from;
@@ -62,6 +80,7 @@
 --   drop index concurrently if exists public.station_equipment_state_inactive;
 --   drop index concurrently if exists public.tmc_locations_junction_road;
 --   drop index concurrently if exists public.tmc_locations_junction_geom;
+--   alter table public.station_equipment_state set (autovacuum_analyze_threshold = 200000);
 --   delete from schema_migrations where version = 393;
 
 set lock_timeout = '30s';
@@ -88,7 +107,9 @@ create index concurrently if not exists tmc_locations_junction_road
 create index concurrently if not exists tmc_locations_junction_geom
   on public.tmc_locations using gist (geom)
   where cid = 58 and tabcd = 1 and tcd = 1 and stcd in (1, 2) and road_number ~ '^A[1-9][0-9]{0,2}$' and geom is not null;
+alter table public.station_equipment_state set (autovacuum_analyze_threshold = 20000);
 reset lock_timeout;
+analyze public.station_equipment_state;
 comment on index public.weather_warnings_live_from is 'The open warnings by start (0393): the earliest start to come and the warnings begun are read here, not on every open warning''s page.';
 comment on index public.weather_warnings_live_land is 'The open warnings by the Land of their cell (0393): a Land''s lamp reads its own warnings here.';
 comment on index public.station_equipment_state_inactive is 'The lifts and escalators out of service (0393): the affected stations read them here, not every state row.';
