@@ -5,7 +5,7 @@
 -- Why one set. The readers (viafrei-api's charging statements, the twin and derived refreshes, the newest-status
 -- tables 0354/0367 keep) all read these public tables by source_feed. The domain tables 0295/0296 made for the
 -- ingestor (domains.charging_points, domains.charging_point_status) have the national register's shape, no
--- writer and no reader (0 rows on production, 2026-12-20); a second set would need every read twice. 0393 drops
+-- writer and no reader (0 rows on production, 2026-12-20); a second set would need every read twice. 0392 drops
 -- them. The ingestor writes here instead, row-level security deciding which rows, as on its domain tables.
 --
 -- 1. charging_feed_register.writer: 'app' (the platform's loads, every row today) or 'ingestor'. A feed moves by one

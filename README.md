@@ -145,7 +145,7 @@ The names are a function of the day everywhere but three parent indexes of schem
 `domains` — `parking_occupancy_sid_owner_key`, `road_weather_forecast_owner_key` and
 `road_weather_forecast_station` — where the cut reaches the day, so every day's clone
 shares one base and is numbered in the order the days were made
-(`parking_occupancy_sid_2026111_source_id_feed_external_id_o_key3`).
+(`parking_occupancy_sid_2026121_source_id_feed_external_id_o_key1`).
 Name a partition's index by its parent (`pg_inherits`), never by the clone's name.
 
 ## The baseline

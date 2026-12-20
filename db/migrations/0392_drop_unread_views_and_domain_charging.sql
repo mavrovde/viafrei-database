@@ -7,7 +7,7 @@
 --     viafrei-mcp), their tests included: no hit for any view below;
 --   - production, read only: pg_stat_statements (since 2026-11-14) has no statement over any of them by a role that
 --     still connects. The four public views below were read only by viafrei_digest (the retired digest),
---     viafrei_mcp (the MCP server before it read the API, #1374) and viafrei_status (the retired status console);
+--     viafrei_mcp (the MCP server before it read the API) and viafrei_status (the retired status console);
 --     none of those roles has had a session since, and no deployment runs as them;
 --   - the database: no view, function or policy depends on any of them (pg_depend, function bodies).
 --
