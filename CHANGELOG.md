@@ -11,6 +11,18 @@ own format (a version heading linking the comparison, entries linking their
 commits) under the Keep a Changelog section names; a released section is not
 edited by hand.
 
+## [0.21.1](https://github.com/mavrovde/viafrei-database/compare/v0.21.0...v0.21.1) (2026-12-20)
+
+
+### Fixed
+
+* **release:** publish the 0.21.0 schema as 0.21.1, its tag having failed at the mutation check ([#199](https://github.com/mavrovde/viafrei-database/issues/199)) ([5ba3bac](https://github.com/mavrovde/viafrei-database/commit/5ba3bac18cfbfe57450db663a6c90586fc288e0c))
+
+
+### Build and CI
+
+* **release:** sixty mutation shards on v0.21.0's measured costs, so each plans 7.1 of its 15 minutes ([#200](https://github.com/mavrovde/viafrei-database/issues/200)) ([b93b1c6](https://github.com/mavrovde/viafrei-database/commit/b93b1c622fc2155436688fcb1dc150b07ed16d42))
+
 ## [0.21.0](https://github.com/mavrovde/viafrei-database/compare/v0.20.0...v0.21.0) (2026-12-20)
 
 
