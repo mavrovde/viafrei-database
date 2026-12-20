@@ -193,6 +193,17 @@ describe.skipIf(url === undefined)("0393 feed_runs ingestor insert", () => {
     await refused("ing1", RUN("app1"));
   });
 
+  it("0393: the ingestor names no run's id: the identity numbers every run, so no chosen id collides with the platform's next", async () => {
+    await refused("ing1", RUN("ing1").replace("(feed_key, ", "(id, feed_key, ").replace("values ('ing1', ", "values (9000000000000000000, 'ing1', "));
+    await refused("ing1", RUN("ing1").replace("(feed_key, ", "(id, feed_key, ").replace("values ('ing1', ", "values (default, 'ing1', "));
+    const ids = await asIngestor("ing1", async (c) => {
+      await c.query(RUN("ing1"));
+      await c.query("reset role");
+      return (await c.query<{ ok: boolean }>("select max(id) <= (select last_value from feed_runs_id_seq) as ok from feed_runs")).rows;
+    });
+    expect(ids).toEqual([{ ok: true }]);
+  });
+
   it("0393: the ingestor neither reads, updates nor deletes a run", async () => {
     await refused("ing1", "select 1 from feed_runs limit 1");
     await refused("ing1", "update feed_runs set status = 'error' where feed_key = 'ing1'");
@@ -237,16 +248,27 @@ describe.skipIf(url === undefined)("0393 feed_runs ingestor insert", () => {
     expect(plans.withRls.join("\n")).not.toMatch(/Filter: true/);
   });
 
-  it("0393: row-level security is on and not forced on feed_runs, with the read and the ingestor insert policy, and the ingestor holds INSERT alone", async () => {
+  it("0393: row-level security is on and not forced on feed_runs, with the read and the ingestor insert policy, and the ingestor holds INSERT on every column but id", async () => {
     const r = await t.pool.query<{ rls: boolean; forced: boolean }>("select relrowsecurity rls, relforcerowsecurity forced from pg_class where oid = 'public.feed_runs'::regclass");
     expect(r.rows).toEqual([{ rls: true, forced: false }]);
     const p = await t.pool.query<{ p: string }>(
       "select policyname || ':' || cmd || ':' || array_to_string(roles, ',') p from pg_policies where schemaname = 'public' and tablename = 'feed_runs' order by 1",
     );
     expect(p.rows.map((x) => x.p)).toEqual(["feed_runs_ingestor_insert:INSERT:viafrei_ingestor", "feed_runs_read:SELECT:public"]);
-    const g = await t.pool.query<{ g: string }>(
+    const g = await t.pool.query<{ g: string | null }>(
       "select string_agg(privilege_type, ',' order by privilege_type) g from information_schema.role_table_grants where table_schema = 'public' and table_name = 'feed_runs' and grantee = 'viafrei_ingestor'",
     );
-    expect(g.rows).toEqual([{ g: "INSERT" }]);
+    expect(g.rows).toEqual([{ g: null }]);
+    const cols = await t.pool.query<{ c: string; p: string }>(
+      `select a.attname c, string_agg(x.privilege_type, ',' order by x.privilege_type) p
+         from pg_attribute a
+         left join information_schema.column_privileges x
+           on x.table_schema = 'public' and x.table_name = 'feed_runs' and x.column_name = a.attname and x.grantee = 'viafrei_ingestor'
+        where a.attrelid = 'public.feed_runs'::regclass and a.attnum > 0 and not a.attisdropped
+        group by a.attname, a.attnum order by a.attnum`,
+    );
+    expect(cols.rows[0]).toEqual({ c: "id", p: null });
+    expect(cols.rows.slice(1).filter((x) => x.p !== "INSERT")).toEqual([]);
+    expect(cols.rows.length).toBe(26);
   });
 });

@@ -356,6 +356,31 @@ viafrei_ingestor	column	ingestor.runs.source_id	INSERT
 viafrei_ingestor	column	ingestor.runs.status	INSERT,UPDATE
 viafrei_ingestor	column	ingestor.runs.unit	INSERT
 viafrei_ingestor	column	ingestor.runs.updated	UPDATE
+viafrei_ingestor	column	public.feed_runs.body_sha256	INSERT
+viafrei_ingestor	column	public.feed_runs.budget_hit	INSERT
+viafrei_ingestor	column	public.feed_runs.bytes	INSERT
+viafrei_ingestor	column	public.feed_runs.duration_ms	INSERT
+viafrei_ingestor	column	public.feed_runs.error	INSERT
+viafrei_ingestor	column	public.feed_runs.etag	INSERT
+viafrei_ingestor	column	public.feed_runs.exchange_protocol	INSERT
+viafrei_ingestor	column	public.feed_runs.feed_key	INSERT
+viafrei_ingestor	column	public.feed_runs.finished_at	INSERT
+viafrei_ingestor	column	public.feed_runs.http_status	INSERT
+viafrei_ingestor	column	public.feed_runs.items_changed	INSERT
+viafrei_ingestor	column	public.feed_runs.items_closed	INSERT
+viafrei_ingestor	column	public.feed_runs.items_inserted	INSERT
+viafrei_ingestor	column	public.feed_runs.items_seen	INSERT
+viafrei_ingestor	column	public.feed_runs.items_updated	INSERT
+viafrei_ingestor	column	public.feed_runs.jumped	INSERT
+viafrei_ingestor	column	public.feed_runs.last_modified	INSERT
+viafrei_ingestor	column	public.feed_runs.next_due_at	INSERT
+viafrei_ingestor	column	public.feed_runs.note	INSERT
+viafrei_ingestor	column	public.feed_runs.raw_path	INSERT
+viafrei_ingestor	column	public.feed_runs.reader_epoch	INSERT
+viafrei_ingestor	column	public.feed_runs.started_at	INSERT
+viafrei_ingestor	column	public.feed_runs.status	INSERT
+viafrei_ingestor	column	public.feed_runs.wire_bytes	INSERT
+viafrei_ingestor	column	public.feed_runs.worker_version	INSERT
 viafrei_ingestor	function	control.family_holdings_refresh(p_tables text[])	EXECUTE
 viafrei_ingestor	function	ingestor.project_run(p_run_id bigint)	EXECUTE
 viafrei_ingestor	function	ingestor.register_feed(p_feed_key text, p_display_name text, p_provider text, p_licence_id text, p_licence_label text, p_attribution text, p_cadence_s integer, p_min_interval_s integer, p_enabled boolean, p_registry_version text)	EXECUTE
@@ -413,7 +438,6 @@ viafrei_ingestor	relation	public.charging_feed_register	SELECT
 viafrei_ingestor	relation	public.charging_point_status	INSERT,SELECT
 viafrei_ingestor	relation	public.charging_points	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.charging_sites	INSERT,SELECT,UPDATE
-viafrei_ingestor	relation	public.feed_runs	INSERT
 viafrei_ingestor	schema	control	USAGE
 viafrei_ingestor	schema	domains	USAGE
 viafrei_ingestor	schema	ingestor	USAGE

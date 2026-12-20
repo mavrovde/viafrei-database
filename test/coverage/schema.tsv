@@ -4070,8 +4070,6 @@ policy	public.charging_sites.charging_sites_ingestor_insert	test/charging-single
 policy	public.charging_sites.charging_sites_ingestor_insert	test/charging-single-set-0390.db.test.ts > 0390: the ingestor writes a site, a point and a status tick of its own feed, and the tick reaches the newest tables
 policy	public.charging_sites.charging_sites_ingestor_update	test/charging-single-set-0390.db.test.ts > 0390: the ingestor writes no row of a platform feed, of another source's feed, or without its source set
 policy	public.charging_sites.charging_sites_ingestor_update	test/charging-single-set-0390.db.test.ts > 0390: the ingestor writes a site, a point and a status tick of its own feed, and the tick reaches the newest tables
-grant	viafrei_ingestor@public.feed_runs	test/feed-runs-ingestor-0393.db.test.ts > 0393: the liveness statement finds the ingestor's cycle, and the last-body read dates it
-grant	viafrei_ingestor@public.feed_runs	test/feed-runs-ingestor-0393.db.test.ts > 0393: row-level security is on and not forced on feed_runs, with the read and the ingestor insert policy, and the ingestor holds INSERT alone
 policy	public.feed_runs.feed_runs_ingestor_insert	test/feed-runs-ingestor-0393.db.test.ts > 0393: the liveness statement finds the ingestor's cycle, and the last-body read dates it
 policy	public.feed_runs.feed_runs_ingestor_insert	test/feed-runs-ingestor-0393.db.test.ts > 0393: the ingestor inserts no run of a platform feed, of another source's feed, or without its source set
 policy	public.feed_runs.feed_runs_read	test/feed-runs-ingestor-0393.db.test.ts > 0393: every reader still reads every row: the read policy filters nothing
