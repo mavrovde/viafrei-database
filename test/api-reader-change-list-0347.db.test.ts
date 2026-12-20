@@ -45,7 +45,6 @@ const FORBIDDEN: readonly string[] = [
   "public.hh_roadworks_live",
   "public.los_lane_now_live",
   "public.los_now_live",
-  "public.motorway_summary_live",
   "public.road_context_live",
   "public.mvv_bus_load_live",
   "public.opendata_roadworks_live",

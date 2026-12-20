@@ -31,12 +31,14 @@ type Table = { readonly relation: string; readonly domain: string; readonly upda
  * The domains tables the ingestor writes by source: those with an insert
  * policy for viafrei_ingestor. domains.train_board_departures is appended by
  * the live ingestor under a policy of its own (0315), whose behaviour
- * test/train-board.db.test.ts proves.
+ * test/train-board.db.test.ts proves. The public charging tables the ingestor
+ * writes for the register's ingestor feeds (0390) key on the feed, not on a
+ * domain: test/charging-single-set-0390.db.test.ts proves their policies.
  */
 function tables(): Table[] {
   const rows = expectedPolicies();
   const ingestor = new Set(rows.filter((r) => r.cmd === "INSERT" && r.roles === "viafrei_ingestor").map((r) => r.relation));
-  return [...new Set(rows.map((r) => r.relation))].filter((relation) => ingestor.has(relation)).map((relation) => {
+  return [...new Set(rows.map((r) => r.relation))].filter((relation) => ingestor.has(relation) && relation.startsWith("domains.")).map((relation) => {
     const own = rows.filter((r) => r.relation === relation);
     const insert = own.find((r) => r.cmd === "INSERT");
     const domain = insert === undefined ? null : domainOf(insert.check);
@@ -86,14 +88,14 @@ describe("the policy table", () => {
     const want = expectedPolicies().map(policyLine);
     expect(held.filter((k) => !want.includes(k))).toEqual([]);
     expect(want.filter((k) => !held.includes(k))).toEqual([]);
-    expect(want.length).toBe(92);
+    expect(want.length).toBe(95); // 0390 +8 on the public charging tables, 0392 -5 with the domain charging tables
   });
 
   it("every role that can read or write a row-level secured table is its owner, a superuser, BYPASSRLS, or named by a policy for that command", async () => {
     const tables = await db.pool.query<{ n: string }>(
       "select count(*) n from pg_class c join pg_namespace s on s.oid = c.relnamespace where s.nspname in ('public', 'domains') and c.relrowsecurity and c.relkind in ('r', 'p')",
     );
-    expect(Number(tables.rows[0]?.n)).toBe(33);
+    expect(Number(tables.rows[0]?.n)).toBe(34); // 0390 +3 public charging tables, 0392 -2 domain ones
     const stray = await db.pool.query<{ stray: string }>(RLS_UNCOVERED_SQL);
     expect(stray.rows.map((r) => r.stray)).toEqual([]);
   });
@@ -104,7 +106,7 @@ describe("the policy table", () => {
       const names = rows.filter((r) => r.relation === t.relation).map((r) => `${r.cmd}:${r.roles}`).sort();
       expect(names, t.relation).toEqual(t.update ? ["INSERT:viafrei_ingestor", "SELECT:public", "UPDATE:viafrei_ingestor"] : ["INSERT:viafrei_ingestor", "SELECT:public"]);
     }
-    expect(tables().length).toBe(30);
+    expect(tables().length).toBe(28); // 0392 dropped domains.charging_points and charging_point_status
   });
 });
 

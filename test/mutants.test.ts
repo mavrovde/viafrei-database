@@ -38,13 +38,15 @@ const esc = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /**
  * Whether a later migration's `sql` defines the view or function `name`
  * (whose definition is `block`) again, so that no migrated database carries
- * the earlier definition: it replaces, alters or drops it (a view, a
+ * the earlier definition: it replaces, renames, moves or drops it (a view, a
  * materialized view or a function), or drops with cascade an object the
- * definition reads.
+ * definition reads. An alter that sets an attribute (security definer, a
+ * setting, the owner) keeps the body, and the mutant in it (0390).
  */
 function redefines(sql: string, name: string, block: string): boolean {
   const kind = "(?:materialized )?(?:view|function)";
-  if (new RegExp(`^(?:create or replace|alter) ${kind} ${esc(name)}\\b`, "im").test(sql)) return true;
+  if (new RegExp(`^create or replace ${kind} ${esc(name)}\\b`, "im").test(sql)) return true;
+  if (new RegExp(`^alter ${kind} ${esc(name)}\\b[^;]*\\b(?:rename|set schema)\\b`, "im").test(sql)) return true;
   if (new RegExp(`^drop ${kind}(?: if exists)? ${esc(name)}\\b`, "im").test(sql)) return true;
   for (const m of sql.matchAll(/^drop (?:table|view|materialized view|function|type|schema)(?: if exists)? ([\w.]+)[^;]*\bcascade\b/gim)) {
     if (new RegExp(`\\b${esc(m[1] ?? "")}\\b`, "i").test(block)) return true;

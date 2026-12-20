@@ -12,7 +12,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type pg from "pg";
-import { appendSql, DomainDb, MERGE_COLUMNS, refusal, SYSTEM, upsertSql } from "./domain-db.js";
+import { appendSql, DomainDb, refusal, upsertSql } from "./domain-db.js";
 import { expectSystemThenDomainColumns, expectTickShape } from "./domain-expect.js";
 
 const url = process.env["TEST_DATABASE_URL"];
@@ -235,21 +235,16 @@ describe.skipIf(url === undefined)("the parking domains", () => {
     }
   });
 
-  it("has a merged view for each state table and none for a tick table", async () => {
-    for (const table of STATES) expect((await t.columnsOf(`${table.name}_merged`)).map((x) => x.column_name), table.name).toEqual([...SYSTEM, ...Object.keys(table.cols), ...MERGE_COLUMNS]);
-    for (const table of TICKS) expect(await t.columnsOf(`${table.name}_merged`), table.name).toEqual([]);
+  it("has no merged view for any table (0392: no statement read one)", async () => {
+    for (const table of TABLES) expect(await t.columnsOf(`${table.name}_merged`), table.name).toEqual([]);
   });
 
   it("grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything — the gated pair included", async () => {
-    const rels = [...TABLES.map((x) => x.name), ...STATES.map((x) => `${x.name}_merged`), "speed_cameras", "speed_cameras_merged"];
-    const g = await t.grants(rels);
-    for (const table of STATES) {
-      expect(g.get(table.name), table.name).toEqual(g.get("speed_cameras"));
-      expect(g.get(`${table.name}_merged`), table.name).toEqual(g.get("speed_cameras_merged"));
-    }
+    const g = await t.grants([...TABLES.map((x) => x.name), "speed_cameras"]);
+    for (const table of STATES) expect(g.get(table.name), table.name).toEqual(g.get("speed_cameras"));
     for (const table of TICKS) expect(g.get(table.name), table.name).toEqual(["viafrei_ingestor:INSERT,SELECT"]);
-    const r = await t.readable([...TABLES.map((x) => `domains.${x.name}`), ...STATES.map((x) => `domains.${x.name}_merged`)]);
-    expect(r.checked).toBe(5 * (TABLES.length + STATES.length));
+    const r = await t.readable(TABLES.map((x) => `domains.${x.name}`));
+    expect(r.checked).toBe(5 * TABLES.length);
     expect(r.open).toEqual([]);
   });
 
@@ -400,17 +395,6 @@ describe.skipIf(url === undefined)("the parking domains", () => {
         "explain select spaces_free, observed_at from domains.parking_occupancy where external_id = 'P42' and observed_at > now() - interval '2 hours' order by observed_at desc limit 1",
       )).rows.map((x) => x["QUERY PLAN"]).join("\n");
       expect(plan).toMatch(/parking_occupancy_\d{8}_external_id_observed_at_idx/);
-    });
-  });
-
-  it("merges open facilities by trust, then freshness", async () => {
-    await t.planted(async (c) => {
-      const plant = (source: string, id: string, observed: string): Promise<unknown> =>
-        c.query("insert into domains.parking_facilities (source_id, external_id, match_key, observed_at, kind) values ($1, $2, 'K1', $3::timestamptz, 'truck')", [source, id, observed]);
-      await plant("parking-facilities-a", "A", "2026-11-01T00:00:00Z");
-      await plant("parking-facilities-b", "B", "2026-11-05T00:00:00Z");
-      const r = await c.query<{ source_id: string; source_count: number }>("select source_id, source_count from domains.parking_facilities_merged where entity_key = 'K1'");
-      expect(r.rows).toEqual([{ source_id: "parking-facilities-a", source_count: 2 }]);
     });
   });
 

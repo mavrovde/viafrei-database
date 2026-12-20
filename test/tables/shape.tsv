@@ -219,74 +219,6 @@ control.usage_hourly	column	floor_at	integer
 control.usage_hourly	column	computed_at	timestamp with time zone not null
 control.usage_hourly	constraint	usage_hourly_pkey	p PRIMARY KEY (hour, budget_key, caller)
 control.usage_hourly	index	usage_hourly_pkey	CREATE UNIQUE INDEX usage_hourly_pkey ON control.usage_hourly USING btree (hour, budget_key, caller)
-domains.charging_point_status	column	id	bigint not null identity always
-domains.charging_point_status	column	source_id	text not null
-domains.charging_point_status	column	feed	text not null default 'default'::text
-domains.charging_point_status	column	external_id	text not null
-domains.charging_point_status	column	match_key	text
-domains.charging_point_status	column	observed_at	timestamp with time zone not null default clock_timestamp()
-domains.charging_point_status	column	first_seen_at	timestamp with time zone not null default clock_timestamp()
-domains.charging_point_status	column	updated_at	timestamp with time zone not null default clock_timestamp()
-domains.charging_point_status	column	closed_at	timestamp with time zone
-domains.charging_point_status	column	geom	public.geometry(Geometry,4326)
-domains.charging_point_status	column	extras	jsonb not null default '{}'::jsonb
-domains.charging_point_status	column	evse_id	text
-domains.charging_point_status	column	site_key	text
-domains.charging_point_status	column	station_id	text
-domains.charging_point_status	column	status	text
-domains.charging_point_status	column	operation_status	text
-domains.charging_point_status	column	opening_status	text
-domains.charging_point_status	column	exchange_protocol	text
-domains.charging_point_status	column	feed_ts	timestamp with time zone
-domains.charging_point_status	column	last_updated	timestamp with time zone
-domains.charging_point_status	column	confidentiality	text
-domains.charging_point_status	column	source_run_id	bigint
-domains.charging_point_status	constraint	charging_point_status_owner_key	u UNIQUE (source_id, feed, external_id, observed_at)
-domains.charging_point_status	constraint	charging_point_status_pkey	p PRIMARY KEY (id, observed_at)
-domains.charging_point_status	index	charging_point_status_brin	CREATE INDEX charging_point_status_brin ON ONLY domains.charging_point_status USING brin (observed_at)
-domains.charging_point_status	index	charging_point_status_evse	CREATE INDEX charging_point_status_evse ON ONLY domains.charging_point_status USING btree (evse_id, observed_at DESC) WHERE (evse_id IS NOT NULL)
-domains.charging_point_status	index	charging_point_status_geom	CREATE INDEX charging_point_status_geom ON ONLY domains.charging_point_status USING gist (geom)
-domains.charging_point_status	index	charging_point_status_match	CREATE INDEX charging_point_status_match ON ONLY domains.charging_point_status USING btree (match_key) WHERE (closed_at IS NULL)
-domains.charging_point_status	index	charging_point_status_owner_key	CREATE UNIQUE INDEX charging_point_status_owner_key ON ONLY domains.charging_point_status USING btree (source_id, feed, external_id, observed_at)
-domains.charging_point_status	index	charging_point_status_owner_open	CREATE INDEX charging_point_status_owner_open ON ONLY domains.charging_point_status USING btree (source_id, feed) WHERE (closed_at IS NULL)
-domains.charging_point_status	index	charging_point_status_pkey	CREATE UNIQUE INDEX charging_point_status_pkey ON ONLY domains.charging_point_status USING btree (id, observed_at)
-domains.charging_points	column	id	bigint not null identity always
-domains.charging_points	column	source_id	text not null
-domains.charging_points	column	feed	text not null default 'default'::text
-domains.charging_points	column	external_id	text not null
-domains.charging_points	column	match_key	text
-domains.charging_points	column	observed_at	timestamp with time zone not null default clock_timestamp()
-domains.charging_points	column	first_seen_at	timestamp with time zone not null default clock_timestamp()
-domains.charging_points	column	updated_at	timestamp with time zone not null default clock_timestamp()
-domains.charging_points	column	closed_at	timestamp with time zone
-domains.charging_points	column	geom	public.geometry(Geometry,4326)
-domains.charging_points	column	extras	jsonb not null default '{}'::jsonb
-domains.charging_points	column	device_id	text not null
-domains.charging_points	column	point_no	integer not null
-domains.charging_points	column	site_key	text not null
-domains.charging_points	column	operator	text
-domains.charging_points	column	site_name	text
-domains.charging_points	column	street	text
-domains.charging_points	column	house_number	text
-domains.charging_points	column	postcode	text
-domains.charging_points	column	city	text
-domains.charging_points	column	status	text
-domains.charging_points	column	device_kind	text
-domains.charging_points	column	connector_types	jsonb
-domains.charging_points	column	plugs	jsonb
-domains.charging_points	column	current_type	text
-domains.charging_points	column	max_power_kw	double precision
-domains.charging_points	column	evse_id	text
-domains.charging_points	column	evse_id_published	text
-domains.charging_points	column	commissioned_on	date
-domains.charging_points	column	published_on	date
-domains.charging_points	constraint	charging_points_owner_key	u UNIQUE (source_id, feed, external_id)
-domains.charging_points	constraint	charging_points_pkey	p PRIMARY KEY (id)
-domains.charging_points	index	charging_points_geom	CREATE INDEX charging_points_geom ON domains.charging_points USING gist (geom)
-domains.charging_points	index	charging_points_match	CREATE INDEX charging_points_match ON domains.charging_points USING btree (match_key) WHERE (closed_at IS NULL)
-domains.charging_points	index	charging_points_owner_key	CREATE UNIQUE INDEX charging_points_owner_key ON domains.charging_points USING btree (source_id, feed, external_id)
-domains.charging_points	index	charging_points_owner_open	CREATE INDEX charging_points_owner_open ON domains.charging_points USING btree (source_id, feed) WHERE (closed_at IS NULL)
-domains.charging_points	index	charging_points_pkey	CREATE UNIQUE INDEX charging_points_pkey ON domains.charging_points USING btree (id)
 domains.hydrogen_stations	column	id	bigint not null identity always
 domains.hydrogen_stations	column	source_id	text not null
 domains.hydrogen_stations	column	feed	text not null default 'default'::text
@@ -1428,6 +1360,7 @@ public.charging_feed_register	column	statement_max_age_s	integer
 public.charging_feed_register	column	frozen_after_s	integer
 public.charging_feed_register	column	points_from	text
 public.charging_feed_register	column	answers_until	timestamp with time zone
+public.charging_feed_register	column	writer	text not null default 'app'::text
 public.charging_feed_register	constraint	charging_feed_register_pkey	p PRIMARY KEY (feed_key)
 public.charging_feed_register	constraint	charging_feed_register_points_from_fkey	f FOREIGN KEY (points_from) REFERENCES public.charging_feed_register(feed_key)
 public.charging_feed_register	index	charging_feed_register_pkey	CREATE UNIQUE INDEX charging_feed_register_pkey ON public.charging_feed_register USING btree (feed_key)
@@ -1507,6 +1440,8 @@ public.charging_points	column	deleted_run_id	bigint
 public.charging_points	column	confidentiality	text
 public.charging_points	column	extras	jsonb
 public.charging_points	column	price_adhoc_zero	boolean
+public.charging_points	column	price_per_minute	numeric(6,3)
+public.charging_points	column	price_per_session	numeric(6,3)
 public.charging_points	constraint	charging_points_pkey	p PRIMARY KEY (source_feed, point_key)
 public.charging_points	constraint	charging_points_source_feed_site_id_fkey	f FOREIGN KEY (source_feed, site_id) REFERENCES public.charging_sites(source_feed, site_id)
 public.charging_points	index	charging_points_contract_count	CREATE INDEX charging_points_contract_count ON public.charging_points USING btree (source_feed, site_id) INCLUDE (evse_id, point_key) WHERE ((deleted_at IS NULL) AND (site_id IS NOT NULL) AND (COALESCE(confidentiality, 'noRestriction'::text) = 'noRestriction'::text))
@@ -1519,6 +1454,19 @@ public.charging_points	index	charging_points_operator	CREATE INDEX charging_poin
 public.charging_points	index	charging_points_pkey	CREATE UNIQUE INDEX charging_points_pkey ON public.charging_points USING btree (source_feed, point_key)
 public.charging_points	index	charging_points_provider_point	CREATE INDEX charging_points_provider_point ON public.charging_points USING btree (source_feed, provider_point_id) WHERE (provider_point_id IS NOT NULL)
 public.charging_points	index	charging_points_site	CREATE INDEX charging_points_site ON public.charging_points USING btree (source_feed, site_id)
+public.charging_site_twin_claims	column	register_feed	text not null
+public.charging_site_twin_claims	column	register_site_id	text not null
+public.charging_site_twin_claims	column	twin_feed	text not null
+public.charging_site_twin_claims	column	twin_site_id	text not null
+public.charging_site_twin_claims	constraint	charging_site_twin_claims_pkey	p PRIMARY KEY (register_feed, register_site_id, twin_feed, twin_site_id)
+public.charging_site_twin_claims	index	charging_site_twin_claims_pkey	CREATE UNIQUE INDEX charging_site_twin_claims_pkey ON public.charging_site_twin_claims USING btree (register_feed, register_site_id, twin_feed, twin_site_id)
+public.charging_site_twin_pairs	column	register_feed	text not null
+public.charging_site_twin_pairs	column	register_site_id	text not null
+public.charging_site_twin_pairs	column	twin_feed	text not null
+public.charging_site_twin_pairs	column	twin_site_id	text not null
+public.charging_site_twin_pairs	constraint	charging_site_twin_pairs_pkey	p PRIMARY KEY (register_feed, register_site_id, twin_feed, twin_site_id)
+public.charging_site_twin_pairs	index	charging_site_twin_pairs_pkey	CREATE UNIQUE INDEX charging_site_twin_pairs_pkey ON public.charging_site_twin_pairs USING btree (register_feed, register_site_id, twin_feed, twin_site_id)
+public.charging_site_twin_pairs	index	charging_site_twin_pairs_twin	CREATE INDEX charging_site_twin_pairs_twin ON public.charging_site_twin_pairs USING btree (twin_feed, twin_site_id)
 public.charging_sites	column	source_feed	text not null
 public.charging_sites	column	site_id	text not null
 public.charging_sites	column	source_version	text
@@ -1557,19 +1505,6 @@ public.charging_sites	index	charging_sites_open_public	CREATE INDEX charging_sit
 public.charging_sites	index	charging_sites_page_key	CREATE INDEX charging_sites_page_key ON public.charging_sites USING btree (public.vf_page_key(((('charging:'::text || source_feed) || ':'::text) || site_id)))
 public.charging_sites	index	charging_sites_pkey	CREATE UNIQUE INDEX charging_sites_pkey ON public.charging_sites USING btree (source_feed, site_id)
 public.charging_sites	index	charging_sites_withheld_site	CREATE INDEX charging_sites_withheld_site ON public.charging_sites USING btree (site_id) WHERE ((closed_at IS NULL) AND (COALESCE(confidentiality, 'noRestriction'::text) <> 'noRestriction'::text))
-public.charging_site_twin_pairs	column	register_feed	text not null
-public.charging_site_twin_pairs	column	register_site_id	text not null
-public.charging_site_twin_pairs	column	twin_feed	text not null
-public.charging_site_twin_pairs	column	twin_site_id	text not null
-public.charging_site_twin_pairs	constraint	charging_site_twin_pairs_pkey	p PRIMARY KEY (register_feed, register_site_id, twin_feed, twin_site_id)
-public.charging_site_twin_pairs	index	charging_site_twin_pairs_pkey	CREATE UNIQUE INDEX charging_site_twin_pairs_pkey ON public.charging_site_twin_pairs USING btree (register_feed, register_site_id, twin_feed, twin_site_id)
-public.charging_site_twin_pairs	index	charging_site_twin_pairs_twin	CREATE INDEX charging_site_twin_pairs_twin ON public.charging_site_twin_pairs USING btree (twin_feed, twin_site_id)
-public.charging_site_twin_claims	column	register_feed	text not null
-public.charging_site_twin_claims	column	register_site_id	text not null
-public.charging_site_twin_claims	column	twin_feed	text not null
-public.charging_site_twin_claims	column	twin_site_id	text not null
-public.charging_site_twin_claims	constraint	charging_site_twin_claims_pkey	p PRIMARY KEY (register_feed, register_site_id, twin_feed, twin_site_id)
-public.charging_site_twin_claims	index	charging_site_twin_claims_pkey	CREATE UNIQUE INDEX charging_site_twin_claims_pkey ON public.charging_site_twin_claims USING btree (register_feed, register_site_id, twin_feed, twin_site_id)
 public.charging_status_runs	column	observed_at	timestamp with time zone not null
 public.charging_status_runs	column	source_feed	text not null
 public.charging_status_runs	column	source_run_id	bigint
@@ -3608,8 +3543,8 @@ public.road_events	index	road_events_open_geom	CREATE INDEX road_events_open_geo
 public.road_events	index	road_events_open_land	CREATE INDEX road_events_open_land ON public.road_events USING btree (land_code) WHERE ((closed_at IS NULL) AND (deleted_at IS NULL))
 public.road_events	index	road_events_pkey	CREATE UNIQUE INDEX road_events_pkey ON public.road_events USING btree (id)
 public.road_events	index	road_events_ref_key	CREATE INDEX road_events_ref_key ON public.road_events USING btree (public.road_ref_key(road_number), feed_key) WHERE (road_number IS NOT NULL)
-public.road_events	index	road_events_source_id_publication_id_key	CREATE UNIQUE INDEX road_events_source_id_publication_id_key ON public.road_events USING btree (source_id, publication_id)
 public.road_events	index	road_events_source_feed_live	CREATE INDEX road_events_source_feed_live ON public.road_events USING btree (source_feed) WHERE (deleted_at IS NULL)
+public.road_events	index	road_events_source_id_publication_id_key	CREATE UNIQUE INDEX road_events_source_id_publication_id_key ON public.road_events USING btree (source_id, publication_id)
 public.road_weather_forecast	column	station_id	text not null
 public.road_weather_forecast	column	valid_at	timestamp with time zone not null
 public.road_weather_forecast	column	run_at	timestamp with time zone not null

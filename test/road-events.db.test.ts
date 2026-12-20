@@ -11,7 +11,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type pg from "pg";
-import { DomainDb, MERGE_COLUMNS, refusal, SYSTEM, upsertSql, WRITER_TYPES } from "./domain-db.js";
+import { DomainDb, refusal, SYSTEM, upsertSql, WRITER_TYPES } from "./domain-db.js";
 
 const url = process.env["TEST_DATABASE_URL"];
 const required = process.env["VF_REQUIRE_DB"] === "1";
@@ -137,19 +137,18 @@ describe.skipIf(url === undefined)("domains.road_events", () => {
     expect(shape.filter((d) => !own.test(d))).toEqual(await t.convention());
   });
 
-  it("enables and forces row-level security with the policies of speed_cameras, and the merged view", async () => {
+  it("enables and forces row-level security with the policies of speed_cameras, and has no merged view (0392)", async () => {
     expect(await t.rls("road_events")).toEqual({ e: true, f: true });
     expect(await t.policies("road_events")).toEqual(await t.policies("speed_cameras"));
-    expect((await t.columnsOf("road_events_merged")).map((x) => x.column_name)).toEqual([...SYSTEM, ...Object.keys(ROAD), ...MERGE_COLUMNS]);
+    expect(await t.columnsOf("road_events_merged")).toEqual([]);
   });
 
   it("grants what speed_cameras grants, and no reader anything", async () => {
-    const g = await t.grants(["road_events", "road_events_merged", "speed_cameras", "speed_cameras_merged"]);
+    const g = await t.grants(["road_events", "speed_cameras"]);
     expect(g.get("road_events")).toEqual(g.get("speed_cameras"));
-    expect(g.get("road_events_merged")).toEqual(g.get("speed_cameras_merged"));
     expect(g.get("road_events")).toEqual(["viafrei_ingestor:INSERT,SELECT,UPDATE"]);
-    const r = await t.readable([E, `${E}_merged`]);
-    expect(r.checked).toBe(10);
+    const r = await t.readable([E]);
+    expect(r.checked).toBe(5);
     expect(r.open).toEqual([]);
   });
 
@@ -251,21 +250,6 @@ describe.skipIf(url === undefined)("domains.road_events", () => {
       const plan = async (sql: string): Promise<string> => (await c.query<{ "QUERY PLAN": string }>(`explain ${sql}`)).rows.map((x) => x["QUERY PLAN"]).join("\n");
       expect(await plan(`select publication_id from ${E} where road_number = 'A7' and closed_at is null order by overall_start desc limit 20`)).toMatch(/road_events_open/);
       expect(await plan(`select publication_id from ${E} where road_ref_key(road_number) = 'A7' and road_number is not null and closed_at is null`)).toMatch(/road_events_ref_key/);
-    });
-  });
-
-  it("merges open events by trust, then freshness", async () => {
-    await t.planted(async (c) => {
-      const plant = (source: string, id: string, observed: string): Promise<unknown> =>
-        c.query(
-          `insert into ${E} (source_id, external_id, match_key, observed_at, publication_creator, publication_id, version, payload)
-           values ($1, 'C:' || $2, 'K1', $3::timestamptz, 'C', $2, 1, '{}')`,
-          [source, id, observed],
-        );
-      await plant("roads-high", "A", "2026-11-01T00:00:00Z");
-      await plant("roads-low", "B", "2026-11-05T00:00:00Z");
-      const r = await c.query<{ source_id: string; source_count: number }>(`select source_id, source_count from ${E}_merged where entity_key = 'K1'`);
-      expect(r.rows).toEqual([{ source_id: "roads-high", source_count: 2 }]);
     });
   });
 

@@ -12,8 +12,8 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type pg from "pg";
-import { appendSql, DomainDb, MERGE_COLUMNS, refusal, SYSTEM, upsertSql, WRITER_TYPES } from "./domain-db.js";
-import { expectMergedGrantsReadable, expectTickShape, tableNamed } from "./domain-expect.js";
+import { appendSql, DomainDb, refusal, SYSTEM, upsertSql, WRITER_TYPES } from "./domain-db.js";
+import { expectGrantsReadable, expectTickShape, tableNamed } from "./domain-expect.js";
 
 const url = process.env["TEST_DATABASE_URL"];
 const required = process.env["VF_REQUIRE_DB"] === "1";
@@ -197,7 +197,7 @@ describe.skipIf(url === undefined)("the road context and webcam domains", () => 
     }
   });
 
-  it("has the policies, merged views and grants of the convention, and no reader anything", async () => {
+  it("has the policies and grants of the convention, no merged view (0392), and no reader anything", async () => {
     const cameras = await t.policies("speed_cameras");
     for (const table of TABLES) {
       expect(await t.rls(table.name), table.name).toEqual({ e: true, f: true });
@@ -205,7 +205,7 @@ describe.skipIf(url === undefined)("the road context and webcam domains", () => 
       const want = table.kind === "state" ? cameras : cameras.filter((p) => p.cmd !== "UPDATE").map((p) => ({ ...p, with_check: p.with_check?.replace("s.domain = 'T'::text", "s.domain = 'road_context_features'::text") ?? null }));
       expect(await t.policies(table.name), table.name).toEqual(want);
     }
-    await expectMergedGrantsReadable(t, TABLES, "road_context_feature_versions", (table) => [...SYSTEM, ...Object.keys(table.cols), ...(table.generated ?? []), ...MERGE_COLUMNS]);
+    await expectGrantsReadable(t, TABLES, "road_context_feature_versions");
   });
 
   it("keeps the version history unpartitioned and out of the retention job, as its old twin", async () => {

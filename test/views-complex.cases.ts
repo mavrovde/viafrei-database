@@ -354,26 +354,6 @@ export const COMPLEX_CASES: readonly ComplexCase[] = [
     ],
   },
   {
-    view: "public.service_alert_lands_live",
-    seed: [
-      ["public.delfi_service_alerts", { alert_id: "'a1'", lands: "'{05,09}'", placed_by: "'stop'", last_seen_at: T(1) }],
-      ["public.delfi_service_alerts", { alert_id: "'a2'", lands: "'{05}'", placed_by: "'route'", last_seen_at: T(2) }],
-      ["public.delfi_service_alerts", { alert_id: "'a3'", lands: "'{11}'", placed_by: "'agency'", last_seen_at: T(3) }],
-      ["public.delfi_service_alerts", { alert_id: "'a4'", lands: "'{14}'", placed_by: "'stop'", confidentiality: "'restrictedToAuthorities'", last_seen_at: T(3) }],
-      ["public.delfi_service_alerts", { alert_id: "'a5'", lands: "'{05}'", placed_by: "'stop'", confidentiality: "'noRestriction'", last_seen_at: T(0) }],
-    ],
-    query: "select land, to_char(last_seen_at at time zone 'UTC', 'HH24:MI') as seen, alerts from public.service_alert_lands_live order by 1",
-    expect: [
-      { land: "05", seen: "12:02", alerts: 3 },
-      { land: "09", seen: "12:01", alerts: 1 },
-    ],
-    mutants: [
-      ["an alert placed by agency", "(a.placed_by = ANY (ARRAY['stop'::text, 'route'::text])) AND", "true AND"],
-      ["a restricted alert", "(COALESCE(a.confidentiality, 'noRestriction'::text) = 'noRestriction'::text))", "true)"],
-      ["the oldest sighting", "max(a.last_seen_at) AS last_seen_at", "min(a.last_seen_at) AS last_seen_at"],
-    ],
-  },
-  {
     view: "public.station_index_live",
     seed: [
       ["public.db_stations", { station_no: "'1'", name: "'One'" }],
@@ -575,38 +555,6 @@ export const COMPLEX_CASES: readonly ComplexCase[] = [
       ["a four-digit area code", "= ANY (ARRAY[2, 3, 5, 8]))", "= ANY (ARRAY[2, 3, 4, 5, 8]))"],
       ["late from a minute", "bool_or((d.delay_s > 300)) AS late", "bool_or((d.delay_s > 59)) AS late"],
       ["a Land with no trip", "  WHERE (t.trips_observed > 0);", "  WHERE true;"],
-    ],
-  },
-  {
-    view: "public.transit_station_live",
-    before: [TD_PART],
-    seed: [
-      ...["de:11000:900003201", "de:11000:900003201:1:2", "de:11000:900003201_x", "de:11000:9000032010", "de:11000:900003202"].map((id): Seed => ["public.stops", { gtfs_feed_key: "1", id: q(id) }]),
-      ["public.stops", { gtfs_feed_key: "1", id: "'de:11000:900003201:9'", deleted_at: "now()" }],
-      ["public.stops", { gtfs_feed_key: "2", id: "'de:11000:900003201:7'" }],
-      delay("a", "de:11000:900003201:1:2", 5, "400"),
-      delay("b", "de:11000:900003201", 5, "0"),
-      delay("c", "de:11000:9000032010", 5, "900"),
-      delay("d", "de:11000:900003201_x", 5, "null", { schedule_relationship: "'SKIPPED'" }),
-      delay("e", "de:11000:900003201", 40, "900"),
-      delay("u", "de:11000:900003201", 5, "0"),
-      ...untimed("u"),
-    ],
-    refresh: ["public.gtfs_untimed_trips"],
-    query: `select ord, stops_known as stops, trips_observed as obs, trips_late as late, trips_skipped_stop as skipped, trips_untimed as untimed, median_worst_delay_s as median
-              from public.transit_station_live order by ord`,
-    expect: [
-      { ord: 1, stops: 3, obs: 2, late: 1, skipped: 1, untimed: 1, median: 200 },
-      ...[2, 3, 4, 5, 6, 7, 8].map((ord) => ({ ord, stops: 0, obs: 0, late: 0, skipped: 0, untimed: 0, median: null })),
-    ],
-    mutants: [
-      ["another feed's stop", "JOIN public.stops st ON (((st.gtfs_feed_key = 1) AND", "JOIN public.stops st ON ((true AND"],
-      ["a deleted stop", "(st.deleted_at IS NULL) AND ((st.id = h.dhid)", "true AND ((st.id = h.dhid)"],
-      ["a stop past the platform range", "(st.id ~<~ (h.dhid || ';'::text))", "true"],
-      ["a delay older than half an hour", "(d.observed_at >= (now() - '00:30:00'::interval)) AND", "true AND"],
-      ["no skipped stop", "((d.delay_s IS NOT NULL) OR (d.schedule_relationship = 'SKIPPED'::text))", "(d.delay_s IS NOT NULL)"],
-      ["late on time", "bool_or((w.delay_s > 300)) AS late", "bool_or((w.delay_s >= 0)) AS late"],
-      ["an untimed trip in the median", "FILTER (WHERE (t.timed AND (NOT t.untimed))))::integer AS median_worst_delay_s", "FILTER (WHERE t.timed))::integer AS median_worst_delay_s"],
     ],
   },
   {

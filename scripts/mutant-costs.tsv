@@ -593,7 +593,6 @@
 9.6	views: public.parking_occupancy_odbl_live shows nothing
 12.4	views: public.charging_point_status_live shows nothing
 14.7	views: public.charging_point_status_newest_live shows nothing
-9.7	views: public.motorway_summary_live shows nothing
 13.5	views: public.parking_facilities_sid_live shows nothing
 9.5	views: public.gbfs_stations_live shows what it should leave out
 9.3	views: public.gbfs_stations_live without (st.closed_at IS NULL)
@@ -658,9 +657,6 @@
 14.3	views: public.osm_street_tiles_lo shows the minor classes
 15.3	views: public.osm_street_tiles_lo shows a street with no simplified line
 9.1	views: public.osm_street_tiles_lo shows tiles of one kilometre
-12.4	views: public.service_alert_lands_live shows an alert placed by agency
-11.9	views: public.service_alert_lands_live shows a restricted alert
-15.4	views: public.service_alert_lands_live shows the oldest sighting
 12.1	views: public.station_index_live shows a closed station
 14.1	views: public.station_index_live shows the first slug
 9.3	views: public.station_index_live shows the last of two slugs of one instant
@@ -700,13 +696,6 @@
 9.3	views: public.transit_punctuality_live shows a four-digit area code
 9.4	views: public.transit_punctuality_live shows late from a minute
 14.9	views: public.transit_punctuality_live shows a Land with no trip
-12.7	views: public.transit_station_live shows another feed's stop
-9.3	views: public.transit_station_live shows a deleted stop
-13.1	views: public.transit_station_live shows a stop past the platform range
-11.9	views: public.transit_station_live shows a delay older than half an hour
-9.3	views: public.transit_station_live shows no skipped stop
-13.5	views: public.transit_station_live shows late on time
-8.8	views: public.transit_station_live shows an untimed trip in the median
 14.3	views: public.transit_stop_modes shows the S-Bahn as rail
 10.7	views: public.transit_stop_modes shows the other mode
 9.4	views: public.transit_stop_modes shows a stop with no mode
@@ -922,9 +911,6 @@
 5.6	db: 0327 indexes the DELFI stops, not Connect
 5.6	db: 0327 indexes the deleted stops too
 17.7	db: 0327 keeps an INVALID leftover
-9.8	db: 0328 reads the deleted warnings too
-9.1	db: 0328 drops the instruction
-11.5	db: 0328 grants the digest nothing
 11.6	db: 0329 sets no existing partition
 12.6	db: 0329 leaves a new day without the settings
 14.5	db: 0329 sets every tick table's partitions
