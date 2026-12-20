@@ -4070,3 +4070,11 @@ policy	public.charging_sites.charging_sites_ingestor_insert	test/charging-single
 policy	public.charging_sites.charging_sites_ingestor_insert	test/charging-single-set-0390.db.test.ts > 0390: the ingestor writes a site, a point and a status tick of its own feed, and the tick reaches the newest tables
 policy	public.charging_sites.charging_sites_ingestor_update	test/charging-single-set-0390.db.test.ts > 0390: the ingestor writes no row of a platform feed, of another source's feed, or without its source set
 policy	public.charging_sites.charging_sites_ingestor_update	test/charging-single-set-0390.db.test.ts > 0390: the ingestor writes a site, a point and a status tick of its own feed, and the tick reaches the newest tables
+policy	public.feed_runs.feed_runs_ingestor_insert	test/feed-runs-ingestor-0394.db.test.ts > 0394: the liveness statement finds the ingestor's cycle, and the last-body read dates it
+policy	public.feed_runs.feed_runs_ingestor_insert	test/feed-runs-ingestor-0394.db.test.ts > 0394: the ingestor inserts no run of a platform feed, of another source's feed, or without its source set
+policy	public.feed_runs.feed_runs_ingestor_own	test/feed-runs-ingestor-0394.db.test.ts > 0394: the ingestor reads back its run's id, sees no other feed's run, and its snapshot ticks count as the liveness's restatement
+policy	public.feed_runs.feed_runs_read	test/feed-runs-ingestor-0394.db.test.ts > 0394: every reader still reads every row: the read policy filters nothing
+policy	public.feed_runs.feed_runs_read	test/feed-runs-ingestor-0394.db.test.ts > 0394: api_reader's plans of the liveness and last-body statements are the plans without row-level security
+check	public.charging_feed_register.charging_feed_register_attribution_url_check	test/feed-runs-ingestor-0394.db.test.ts > 0394: the attribution URL is null or an https URL
+policy	public.charging_feed_register.charging_feed_register_ingestor_update	test/feed-runs-ingestor-0394.db.test.ts > 0394: the ingestor writes no other writer's or other source's register row, and no writer, rank or new row
+policy	public.charging_feed_register.charging_feed_register_read	test/feed-runs-ingestor-0394.db.test.ts > 0394: api_reader reads every register row, by the plan it had without row-level security
