@@ -62,7 +62,7 @@ describe.skipIf(url === undefined)("0387 dead rows vacuum and fillfactor", () =>
   }
 
   it("keeps the thresholds earlier files set from measured rates, and the platform's tables at the defaults", async () => {
-    expect(await options("public.charging_points")).toEqual(["autovacuum_vacuum_scale_factor=0.02"]);
+    expect(await options("public.charging_points")).toEqual(["autovacuum_vacuum_scale_factor=0.02", "fillfactor=60"]); // fillfactor: 0389
     expect(await options("public.stop_times")).toEqual(["autovacuum_vacuum_cost_limit=1000", "autovacuum_vacuum_scale_factor=0.1"]);
     expect(await options("public.charging_sites")).toEqual(["autovacuum_vacuum_scale_factor=0.02", "fillfactor=60"]);
     expect(await options("public.delfi_siri_et_calls_latest")).toContain("autovacuum_vacuum_threshold=1000000");

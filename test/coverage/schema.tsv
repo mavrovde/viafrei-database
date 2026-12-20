@@ -2,39 +2,17 @@
 # One row per (object, test); an object may have several. The test is <file> > <title>.
 # Read by scripts/coverage-schema.ts (npm run coverage:schema) against a database migrated to head.
 # kinds: table view function trigger check policy grant role partitioned
-check	domains.charging_point_status.charging_point_status_external_id_check	test/charging-status-hydrogen.db.test.ts > has the constraints and indexes of the convention, a tick table's owner key and primary key carrying observed_at
-check	domains.charging_point_status.charging_point_status_external_id_check	test/charging-status-hydrogen.db.test.ts > refuses a tick for another source, for a source of another domain, without a source, with an empty key, a line or no day partition
-check	domains.charging_point_status.charging_point_status_geom_point	test/charging-status-hydrogen.db.test.ts > has the constraints and indexes of the convention, a tick table's owner key and primary key carrying observed_at
-check	domains.charging_point_status.charging_point_status_geom_point	test/charging-status-hydrogen.db.test.ts > refuses a tick for another source, for a source of another domain, without a source, with an empty key, a line or no day partition
-check	domains.charging_point_status.charging_point_status_source_id_check	test/charging-status-hydrogen.db.test.ts > has the constraints and indexes of the convention, a tick table's owner key and primary key carrying observed_at
-check	domains.charging_point_status.charging_point_status_source_id_check	test/charging-status-hydrogen.db.test.ts > refuses a tick for another source, for a source of another domain, without a source, with an empty key, a line or no day partition
-check	domains.charging_points.charging_points_connector_types_array	test/charging-points.db.test.ts > has the constraints and indexes of speed_cameras, under its own names
-check	domains.charging_points.charging_points_connector_types_array	test/charging-points.db.test.ts > refuses a point without its device, its number or its site, an empty key, and what is not a point's data
-check	domains.charging_points.charging_points_current_type	test/charging-points.db.test.ts > has the constraints and indexes of speed_cameras, under its own names
-check	domains.charging_points.charging_points_current_type	test/charging-points.db.test.ts > refuses a point without its device, its number or its site, an empty key, and what is not a point's data
-check	domains.charging_points.charging_points_external_id_check	test/charging-points.db.test.ts > has the constraints and indexes of speed_cameras, under its own names
-check	domains.charging_points.charging_points_external_id_check	test/charging-points.db.test.ts > refuses a point without its device, its number or its site, an empty key, and what is not a point's data
-check	domains.charging_points.charging_points_geom_point	test/charging-points.db.test.ts > has the constraints and indexes of speed_cameras, under its own names
-check	domains.charging_points.charging_points_geom_point	test/charging-points.db.test.ts > refuses a point without its device, its number or its site, an empty key, and what is not a point's data
-check	domains.charging_points.charging_points_max_power_kw	test/charging-points.db.test.ts > has the constraints and indexes of speed_cameras, under its own names
-check	domains.charging_points.charging_points_max_power_kw	test/charging-points.db.test.ts > refuses a point without its device, its number or its site, an empty key, and what is not a point's data
-check	domains.charging_points.charging_points_plugs_array	test/charging-points.db.test.ts > has the constraints and indexes of speed_cameras, under its own names
-check	domains.charging_points.charging_points_plugs_array	test/charging-points.db.test.ts > refuses a point without its device, its number or its site, an empty key, and what is not a point's data
-check	domains.charging_points.charging_points_point_no	test/charging-points.db.test.ts > has the constraints and indexes of speed_cameras, under its own names
-check	domains.charging_points.charging_points_point_no	test/charging-points.db.test.ts > refuses a point without its device, its number or its site, an empty key, and what is not a point's data
-check	domains.charging_points.charging_points_source_id_check	test/charging-points.db.test.ts > has the constraints and indexes of speed_cameras, under its own names
-check	domains.charging_points.charging_points_source_id_check	test/charging-points.db.test.ts > refuses a point without its device, its number or its site, an empty key, and what is not a point's data
-check	domains.hydrogen_stations.hydrogen_stations_address_object	test/charging-status-hydrogen.db.test.ts > has the constraints and indexes of the convention, a tick table's owner key and primary key carrying observed_at
+check	domains.hydrogen_stations.hydrogen_stations_address_object	test/charging-status-hydrogen.db.test.ts > has the constraints and indexes of the convention
 check	domains.hydrogen_stations.hydrogen_stations_address_object	test/charging-status-hydrogen.db.test.ts > refuses a station without refill points, with refill points that are not a list, an address that is not an object, a line, or an empty key
-check	domains.hydrogen_stations.hydrogen_stations_external_id_check	test/charging-status-hydrogen.db.test.ts > has the constraints and indexes of the convention, a tick table's owner key and primary key carrying observed_at
+check	domains.hydrogen_stations.hydrogen_stations_external_id_check	test/charging-status-hydrogen.db.test.ts > has the constraints and indexes of the convention
 check	domains.hydrogen_stations.hydrogen_stations_external_id_check	test/charging-status-hydrogen.db.test.ts > refuses a station without refill points, with refill points that are not a list, an address that is not an object, a line, or an empty key
-check	domains.hydrogen_stations.hydrogen_stations_geom_point	test/charging-status-hydrogen.db.test.ts > has the constraints and indexes of the convention, a tick table's owner key and primary key carrying observed_at
+check	domains.hydrogen_stations.hydrogen_stations_geom_point	test/charging-status-hydrogen.db.test.ts > has the constraints and indexes of the convention
 check	domains.hydrogen_stations.hydrogen_stations_geom_point	test/charging-status-hydrogen.db.test.ts > refuses a station without refill points, with refill points that are not a list, an address that is not an object, a line, or an empty key
-check	domains.hydrogen_stations.hydrogen_stations_refill_nonempty	test/charging-status-hydrogen.db.test.ts > has the constraints and indexes of the convention, a tick table's owner key and primary key carrying observed_at
+check	domains.hydrogen_stations.hydrogen_stations_refill_nonempty	test/charging-status-hydrogen.db.test.ts > has the constraints and indexes of the convention
 check	domains.hydrogen_stations.hydrogen_stations_refill_nonempty	test/charging-status-hydrogen.db.test.ts > refuses a station without refill points, with refill points that are not a list, an address that is not an object, a line, or an empty key
 check	domains.hydrogen_stations.hydrogen_stations_refill_nonempty	test/required-columns.db.test.ts > holds every listed column NOT NULL, and each text one non-empty by a check of its own name
 check	domains.hydrogen_stations.hydrogen_stations_refill_nonempty	test/required-columns.db.test.ts > refuses the empty string in a listed text column, by its check
-check	domains.hydrogen_stations.hydrogen_stations_source_id_check	test/charging-status-hydrogen.db.test.ts > has the constraints and indexes of the convention, a tick table's owner key and primary key carrying observed_at
+check	domains.hydrogen_stations.hydrogen_stations_source_id_check	test/charging-status-hydrogen.db.test.ts > has the constraints and indexes of the convention
 check	domains.hydrogen_stations.hydrogen_stations_source_id_check	test/charging-status-hydrogen.db.test.ts > refuses a station without refill points, with refill points that are not a list, an address that is not an object, a line, or an empty key
 check	domains.parking_facilities.parking_facilities_address_object	test/parking.db.test.ts > has the constraints and indexes of the convention, and each table its own
 check	domains.parking_facilities.parking_facilities_address_object	test/parking.db.test.ts > refuses what the old tables refused, by constraint name
@@ -320,73 +298,42 @@ function	domains.jsonb_texts(a jsonb)	test/parking.db.test.ts > splits a JSON ar
 function	domains.road_events_note_suspended()	test/road-events.db.test.ts > derives suspended from the payload: a writer's own value is overwritten, on insert and on any update
 function	public.analyze_after_load(VARIADIC p_tables text[])	test/db-owned-maintenance.db.test.ts > analyze_after_load analyses the named loaded tables, in the caller's transaction, and refuses the whole call over any other name
 function	public.analyze_after_load(VARIADIC p_tables text[])	test/db-owned-maintenance.db.test.ts > viafrei_ingestor runs them as the owner; a reader role is refused
-function	public.ensure_daily_partitions(days_ahead integer)	test/charging-status-hydrogen.db.test.ts > records the twin's retention for the domains tick table, and the helper refuses a domains tick table without one
+function	public.ensure_daily_partitions(days_ahead integer)	test/charging-status-hydrogen.db.test.ts > keeps the public status ticks' retention, the domains row gone with its table, and the helper refuses a domains tick table without one
 function	public.ensure_daily_partitions(days_ahead integer)	test/charging-status-hydrogen.db.test.ts > the partition helper keeps both schemas: a second run makes nothing, a missing day of a domain tick table is made again
 function	public.ensure_daily_partitions(days_ahead integer)	test/charging-status-hydrogen.db.test.ts > the partition helper refuses a range-partitioned domain table that is not keyed on observed_at, naming its schema
 function	public.ensure_daily_partitions(days_ahead integer)	test/charging-status-hydrogen.db.test.ts > the partition helper still refuses a public schema below its floor
-grant	viafrei_ingestor@domains.charging_point_status	test/charging-status-hydrogen.db.test.ts > grants the ingestor select and insert on the ticks, what speed_cameras grants on the state table, and no reader anything
-grant	viafrei_ingestor@domains.charging_points	test/charging-points.db.test.ts > grants the ingestor what speed_cameras grants it, and nobody else anything
-grant	viafrei_ingestor@domains.charging_points_merged	test/charging-points.db.test.ts > grants the ingestor what speed_cameras grants it, and nobody else anything
-grant	viafrei_ingestor@domains.hydrogen_stations	test/charging-status-hydrogen.db.test.ts > grants the ingestor select and insert on the ticks, what speed_cameras grants on the state table, and no reader anything
-grant	viafrei_ingestor@domains.hydrogen_stations_merged	test/charging-status-hydrogen.db.test.ts > grants the ingestor select and insert on the ticks, what speed_cameras grants on the state table, and no reader anything
+grant	viafrei_ingestor@domains.hydrogen_stations	test/charging-status-hydrogen.db.test.ts > grants what speed_cameras grants on the state table, no day partition a grant of its own, and no reader anything
 grant	viafrei_ingestor@domains.parking_facilities	test/parking.db.test.ts > grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything — the gated pair included
 grant	viafrei_ingestor@domains.parking_facilities_bysa	test/parking.db.test.ts > grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything — the gated pair included
-grant	viafrei_ingestor@domains.parking_facilities_bysa_merged	test/parking.db.test.ts > grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything — the gated pair included
-grant	viafrei_ingestor@domains.parking_facilities_merged	test/parking.db.test.ts > grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything — the gated pair included
 grant	viafrei_ingestor@domains.parking_facilities_odbl	test/parking.db.test.ts > grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything — the gated pair included
-grant	viafrei_ingestor@domains.parking_facilities_odbl_merged	test/parking.db.test.ts > grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything — the gated pair included
 grant	viafrei_ingestor@domains.parking_facilities_sid	test/parking.db.test.ts > grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything — the gated pair included
-grant	viafrei_ingestor@domains.parking_facilities_sid_merged	test/parking.db.test.ts > grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything — the gated pair included
 grant	viafrei_ingestor@domains.parking_occupancy	test/parking.db.test.ts > grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything — the gated pair included
 grant	viafrei_ingestor@domains.parking_occupancy_odbl	test/parking.db.test.ts > grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything — the gated pair included
 grant	viafrei_ingestor@domains.parking_occupancy_sid	test/parking.db.test.ts > grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything — the gated pair included
-grant	viafrei_ingestor@domains.road_context_feature_versions	test/road-context-webcams.db.test.ts > has the policies, merged views and grants of the convention, and no reader anything
-grant	viafrei_ingestor@domains.road_context_features	test/road-context-webcams.db.test.ts > has the policies, merged views and grants of the convention, and no reader anything
-grant	viafrei_ingestor@domains.road_context_features_merged	test/road-context-webcams.db.test.ts > has the policies, merged views and grants of the convention, and no reader anything
+grant	viafrei_ingestor@domains.road_context_feature_versions	test/road-context-webcams.db.test.ts > has the policies and grants of the convention, no merged view (0392), and no reader anything
+grant	viafrei_ingestor@domains.road_context_features	test/road-context-webcams.db.test.ts > has the policies and grants of the convention, no merged view (0392), and no reader anything
 grant	viafrei_ingestor@domains.road_events	test/road-events.db.test.ts > grants what speed_cameras grants, and no reader anything
-grant	viafrei_ingestor@domains.road_events_merged	test/road-events.db.test.ts > grants what speed_cameras grants, and no reader anything
-grant	viafrei_ingestor@domains.road_weather_forecast	test/weather.db.test.ts > has the policies, merged views and grants of the convention, and no reader anything
-grant	viafrei_ingestor@domains.road_weather_stations	test/weather.db.test.ts > has the policies, merged views and grants of the convention, and no reader anything
-grant	viafrei_ingestor@domains.road_weather_stations_merged	test/weather.db.test.ts > has the policies, merged views and grants of the convention, and no reader anything
+grant	viafrei_ingestor@domains.road_weather_forecast	test/weather.db.test.ts > has the policies and grants of the convention, no merged view (0392), and no reader anything
+grant	viafrei_ingestor@domains.road_weather_stations	test/weather.db.test.ts > has the policies and grants of the convention, no merged view (0392), and no reader anything
 grant	viafrei_ingestor@domains.road_works	test/road-works-columns.db.test.ts > keeps the merged view's grant through the recreate: the owner and viafrei_ingestor's select, nothing else
 grant	viafrei_ingestor@domains.road_works	test/road-works-columns.db.test.ts > rebuilds the merged view over the new shape, the same statement as speed_cameras', with its grant and no reader
 grant	viafrei_ingestor@domains.road_works_merged	test/road-works-columns.db.test.ts > keeps the merged view's grant through the recreate: the owner and viafrei_ingestor's select, nothing else
 grant	viafrei_ingestor@domains.road_works_merged	test/road-works-columns.db.test.ts > rebuilds the merged view over the new shape, the same statement as speed_cameras', with its grant and no reader
 grant	viafrei_ingestor@domains.street_bay_state	test/parking.db.test.ts > grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything — the gated pair included
-grant	viafrei_ingestor@domains.street_bay_state_merged	test/parking.db.test.ts > grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything — the gated pair included
 grant	viafrei_ingestor@domains.street_bays	test/parking.db.test.ts > grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything — the gated pair included
-grant	viafrei_ingestor@domains.street_bays_merged	test/parking.db.test.ts > grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything — the gated pair included
-grant	viafrei_ingestor@domains.weather_warnings	test/weather.db.test.ts > has the policies, merged views and grants of the convention, and no reader anything
-grant	viafrei_ingestor@domains.weather_warnings_en	test/weather.db.test.ts > has the policies, merged views and grants of the convention, and no reader anything
-grant	viafrei_ingestor@domains.weather_warnings_en_merged	test/weather.db.test.ts > has the policies, merged views and grants of the convention, and no reader anything
-grant	viafrei_ingestor@domains.weather_warnings_merged	test/weather.db.test.ts > has the policies, merged views and grants of the convention, and no reader anything
-grant	viafrei_ingestor@domains.webcams	test/road-context-webcams.db.test.ts > has the policies, merged views and grants of the convention, and no reader anything
-grant	viafrei_ingestor@domains.webcams_merged	test/road-context-webcams.db.test.ts > has the policies, merged views and grants of the convention, and no reader anything
-partitioned	domains.charging_point_status	test/charging-status-hydrogen.db.test.ts > makes charging_point_status a tick table: partitioned by day on observed_at, no default partition, today and tomorrow covered
-partitioned	domains.charging_point_status	test/charging-status-hydrogen.db.test.ts > records the twin's retention for the domains tick table, and the helper refuses a domains tick table without one
+grant	viafrei_ingestor@domains.weather_warnings	test/weather.db.test.ts > has the policies and grants of the convention, no merged view (0392), and no reader anything
+grant	viafrei_ingestor@domains.weather_warnings_en	test/weather.db.test.ts > has the policies and grants of the convention, no merged view (0392), and no reader anything
+grant	viafrei_ingestor@domains.webcams	test/road-context-webcams.db.test.ts > has the policies and grants of the convention, no merged view (0392), and no reader anything
 partitioned	domains.parking_occupancy	test/parking.db.test.ts > partitions the two daily ticks by day with no default partition and a retention row, and leaves the ODbL ticks whole
 partitioned	domains.parking_occupancy_sid	test/parking.db.test.ts > partitions the two daily ticks by day with no default partition and a retention row, and leaves the ODbL ticks whole
 partitioned	domains.road_weather_forecast	test/weather.db.test.ts > partitions the forecast by day with no default partition, and records its one-day window with no archive
-policy	domains.charging_point_status.charging_point_status_own_insert	test/charging-status-hydrogen.db.test.ts > enables and forces row-level security; the state table has the policies of speed_cameras, the tick table no update policy
-policy	domains.charging_point_status.charging_point_status_own_insert	test/charging-status-hydrogen.db.test.ts > refuses a tick for another source, for a source of another domain, without a source, with an empty key, a line or no day partition
-policy	domains.charging_point_status.charging_point_status_read	test/charging-status-hydrogen.db.test.ts > enables and forces row-level security; the state table has the policies of speed_cameras, the tick table no update policy
-policy	domains.charging_point_status.charging_point_status_read	test/charging-status-hydrogen.db.test.ts > refuses a tick for another source, for a source of another domain, without a source, with an empty key, a line or no day partition
-policy	domains.charging_points.charging_points_own_insert	test/charging-points.db.test.ts > enables and forces row-level security with the policies of speed_cameras
-policy	domains.charging_points.charging_points_own_insert	test/charging-points.db.test.ts > lets a source update and close only its own rows
-policy	domains.charging_points.charging_points_own_insert	test/charging-points.db.test.ts > refuses a write for another source, for a source of another domain, and without a source set
-policy	domains.charging_points.charging_points_own_update	test/charging-points.db.test.ts > enables and forces row-level security with the policies of speed_cameras
-policy	domains.charging_points.charging_points_own_update	test/charging-points.db.test.ts > lets a source update and close only its own rows
-policy	domains.charging_points.charging_points_own_update	test/charging-points.db.test.ts > refuses a write for another source, for a source of another domain, and without a source set
-policy	domains.charging_points.charging_points_read	test/charging-points.db.test.ts > enables and forces row-level security with the policies of speed_cameras
-policy	domains.charging_points.charging_points_read	test/charging-points.db.test.ts > lets a source update and close only its own rows
-policy	domains.charging_points.charging_points_read	test/charging-points.db.test.ts > refuses a write for another source, for a source of another domain, and without a source set
-policy	domains.hydrogen_stations.hydrogen_stations_own_insert	test/charging-status-hydrogen.db.test.ts > enables and forces row-level security; the state table has the policies of speed_cameras, the tick table no update policy
+policy	domains.hydrogen_stations.hydrogen_stations_own_insert	test/charging-status-hydrogen.db.test.ts > enables and forces row-level security with the policies of speed_cameras
 policy	domains.hydrogen_stations.hydrogen_stations_own_insert	test/charging-status-hydrogen.db.test.ts > lets a source close only its own stations
 policy	domains.hydrogen_stations.hydrogen_stations_own_insert	test/charging-status-hydrogen.db.test.ts > refuses a station write for another source, a source of another domain, and without a source
-policy	domains.hydrogen_stations.hydrogen_stations_own_update	test/charging-status-hydrogen.db.test.ts > enables and forces row-level security; the state table has the policies of speed_cameras, the tick table no update policy
+policy	domains.hydrogen_stations.hydrogen_stations_own_update	test/charging-status-hydrogen.db.test.ts > enables and forces row-level security with the policies of speed_cameras
 policy	domains.hydrogen_stations.hydrogen_stations_own_update	test/charging-status-hydrogen.db.test.ts > lets a source close only its own stations
 policy	domains.hydrogen_stations.hydrogen_stations_own_update	test/charging-status-hydrogen.db.test.ts > refuses a station write for another source, a source of another domain, and without a source
-policy	domains.hydrogen_stations.hydrogen_stations_read	test/charging-status-hydrogen.db.test.ts > enables and forces row-level security; the state table has the policies of speed_cameras, the tick table no update policy
+policy	domains.hydrogen_stations.hydrogen_stations_read	test/charging-status-hydrogen.db.test.ts > enables and forces row-level security with the policies of speed_cameras
 policy	domains.hydrogen_stations.hydrogen_stations_read	test/charging-status-hydrogen.db.test.ts > lets a source close only its own stations
 policy	domains.hydrogen_stations.hydrogen_stations_read	test/charging-status-hydrogen.db.test.ts > refuses a station write for another source, a source of another domain, and without a source
 policy	domains.parking_facilities.parking_facilities_own_insert	test/parking.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
@@ -425,24 +372,24 @@ policy	domains.parking_occupancy_sid.parking_occupancy_sid_own_insert	test/parki
 policy	domains.parking_occupancy_sid.parking_occupancy_sid_own_insert	test/parking.db.test.ts > keeps the licence pairs apart: a source registered for one parking domain cannot write another
 policy	domains.parking_occupancy_sid.parking_occupancy_sid_read	test/parking.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
 policy	domains.parking_occupancy_sid.parking_occupancy_sid_read	test/parking.db.test.ts > keeps the licence pairs apart: a source registered for one parking domain cannot write another
-policy	domains.road_context_feature_versions.road_context_feature_versions_own_insert	test/road-context-webcams.db.test.ts > has the policies, merged views and grants of the convention, and no reader anything
+policy	domains.road_context_feature_versions.road_context_feature_versions_own_insert	test/road-context-webcams.db.test.ts > has the policies and grants of the convention, no merged view (0392), and no reader anything
 policy	domains.road_context_feature_versions.road_context_feature_versions_own_insert	test/road-context-webcams.db.test.ts > one source writes a feature and its version in one transaction, and a source of another domain may append no version
-policy	domains.road_context_feature_versions.road_context_feature_versions_read	test/road-context-webcams.db.test.ts > has the policies, merged views and grants of the convention, and no reader anything
+policy	domains.road_context_feature_versions.road_context_feature_versions_read	test/road-context-webcams.db.test.ts > has the policies and grants of the convention, no merged view (0392), and no reader anything
 policy	domains.road_context_feature_versions.road_context_feature_versions_read	test/road-context-webcams.db.test.ts > one source writes a feature and its version in one transaction, and a source of another domain may append no version
-policy	domains.road_context_features.road_context_features_own_insert	test/road-context-webcams.db.test.ts > has the policies, merged views and grants of the convention, and no reader anything
-policy	domains.road_context_features.road_context_features_own_update	test/road-context-webcams.db.test.ts > has the policies, merged views and grants of the convention, and no reader anything
-policy	domains.road_context_features.road_context_features_read	test/road-context-webcams.db.test.ts > has the policies, merged views and grants of the convention, and no reader anything
-policy	domains.road_events.road_events_own_insert	test/road-events.db.test.ts > enables and forces row-level security with the policies of speed_cameras, and the merged view
+policy	domains.road_context_features.road_context_features_own_insert	test/road-context-webcams.db.test.ts > has the policies and grants of the convention, no merged view (0392), and no reader anything
+policy	domains.road_context_features.road_context_features_own_update	test/road-context-webcams.db.test.ts > has the policies and grants of the convention, no merged view (0392), and no reader anything
+policy	domains.road_context_features.road_context_features_read	test/road-context-webcams.db.test.ts > has the policies and grants of the convention, no merged view (0392), and no reader anything
+policy	domains.road_events.road_events_own_insert	test/road-events.db.test.ts > enables and forces row-level security with the policies of speed_cameras, and has no merged view (0392)
 policy	domains.road_events.road_events_own_insert	test/road-events.db.test.ts > refuses a write for another source, a source of another domain, and without a source
-policy	domains.road_events.road_events_own_update	test/road-events.db.test.ts > enables and forces row-level security with the policies of speed_cameras, and the merged view
+policy	domains.road_events.road_events_own_update	test/road-events.db.test.ts > enables and forces row-level security with the policies of speed_cameras, and has no merged view (0392)
 policy	domains.road_events.road_events_own_update	test/road-events.db.test.ts > refuses a write for another source, a source of another domain, and without a source
-policy	domains.road_events.road_events_read	test/road-events.db.test.ts > enables and forces row-level security with the policies of speed_cameras, and the merged view
+policy	domains.road_events.road_events_read	test/road-events.db.test.ts > enables and forces row-level security with the policies of speed_cameras, and has no merged view (0392)
 policy	domains.road_events.road_events_read	test/road-events.db.test.ts > refuses a write for another source, a source of another domain, and without a source
-policy	domains.road_weather_forecast.road_weather_forecast_own_insert	test/weather.db.test.ts > has the policies, merged views and grants of the convention, and no reader anything
-policy	domains.road_weather_forecast.road_weather_forecast_read	test/weather.db.test.ts > has the policies, merged views and grants of the convention, and no reader anything
-policy	domains.road_weather_stations.road_weather_stations_own_insert	test/weather.db.test.ts > has the policies, merged views and grants of the convention, and no reader anything
-policy	domains.road_weather_stations.road_weather_stations_own_update	test/weather.db.test.ts > has the policies, merged views and grants of the convention, and no reader anything
-policy	domains.road_weather_stations.road_weather_stations_read	test/weather.db.test.ts > has the policies, merged views and grants of the convention, and no reader anything
+policy	domains.road_weather_forecast.road_weather_forecast_own_insert	test/weather.db.test.ts > has the policies and grants of the convention, no merged view (0392), and no reader anything
+policy	domains.road_weather_forecast.road_weather_forecast_read	test/weather.db.test.ts > has the policies and grants of the convention, no merged view (0392), and no reader anything
+policy	domains.road_weather_stations.road_weather_stations_own_insert	test/weather.db.test.ts > has the policies and grants of the convention, no merged view (0392), and no reader anything
+policy	domains.road_weather_stations.road_weather_stations_own_update	test/weather.db.test.ts > has the policies and grants of the convention, no merged view (0392), and no reader anything
+policy	domains.road_weather_stations.road_weather_stations_read	test/weather.db.test.ts > has the policies and grants of the convention, no merged view (0392), and no reader anything
 policy	domains.road_works.road_works_own_insert	test/road-works-columns.db.test.ts > has its own checks and the anchor index, the rest as speed_cameras
 policy	domains.road_works.road_works_own_update	test/road-works-columns.db.test.ts > has its own checks and the anchor index, the rest as speed_cameras
 policy	domains.road_works.road_works_read	test/road-works-columns.db.test.ts > has its own checks and the anchor index, the rest as speed_cameras
@@ -458,19 +405,15 @@ policy	domains.street_bays.street_bays_own_update	test/parking.db.test.ts > enab
 policy	domains.street_bays.street_bays_own_update	test/parking.db.test.ts > keeps the licence pairs apart: a source registered for one parking domain cannot write another
 policy	domains.street_bays.street_bays_read	test/parking.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
 policy	domains.street_bays.street_bays_read	test/parking.db.test.ts > keeps the licence pairs apart: a source registered for one parking domain cannot write another
-policy	domains.weather_warnings.weather_warnings_own_insert	test/weather.db.test.ts > has the policies, merged views and grants of the convention, and no reader anything
-policy	domains.weather_warnings.weather_warnings_own_update	test/weather.db.test.ts > has the policies, merged views and grants of the convention, and no reader anything
-policy	domains.weather_warnings.weather_warnings_read	test/weather.db.test.ts > has the policies, merged views and grants of the convention, and no reader anything
-policy	domains.weather_warnings_en.weather_warnings_en_own_insert	test/weather.db.test.ts > has the policies, merged views and grants of the convention, and no reader anything
-policy	domains.weather_warnings_en.weather_warnings_en_own_update	test/weather.db.test.ts > has the policies, merged views and grants of the convention, and no reader anything
-policy	domains.weather_warnings_en.weather_warnings_en_read	test/weather.db.test.ts > has the policies, merged views and grants of the convention, and no reader anything
-policy	domains.webcams.webcams_own_insert	test/road-context-webcams.db.test.ts > has the policies, merged views and grants of the convention, and no reader anything
-policy	domains.webcams.webcams_own_update	test/road-context-webcams.db.test.ts > has the policies, merged views and grants of the convention, and no reader anything
-policy	domains.webcams.webcams_read	test/road-context-webcams.db.test.ts > has the policies, merged views and grants of the convention, and no reader anything
-table	domains.charging_point_status	test/charging-status-hydrogen.db.test.ts > appends status ticks: a repeat of the same observation is a no-op, a later one is a new row, and nothing is updated
-table	domains.charging_point_status	test/charging-status-hydrogen.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares
-table	domains.charging_points	test/charging-points.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares
-table	domains.charging_points	test/charging-points.db.test.ts > takes a register point through the ingestor's upsert, and an unchanged one moves no row
+policy	domains.weather_warnings.weather_warnings_own_insert	test/weather.db.test.ts > has the policies and grants of the convention, no merged view (0392), and no reader anything
+policy	domains.weather_warnings.weather_warnings_own_update	test/weather.db.test.ts > has the policies and grants of the convention, no merged view (0392), and no reader anything
+policy	domains.weather_warnings.weather_warnings_read	test/weather.db.test.ts > has the policies and grants of the convention, no merged view (0392), and no reader anything
+policy	domains.weather_warnings_en.weather_warnings_en_own_insert	test/weather.db.test.ts > has the policies and grants of the convention, no merged view (0392), and no reader anything
+policy	domains.weather_warnings_en.weather_warnings_en_own_update	test/weather.db.test.ts > has the policies and grants of the convention, no merged view (0392), and no reader anything
+policy	domains.weather_warnings_en.weather_warnings_en_read	test/weather.db.test.ts > has the policies and grants of the convention, no merged view (0392), and no reader anything
+policy	domains.webcams.webcams_own_insert	test/road-context-webcams.db.test.ts > has the policies and grants of the convention, no merged view (0392), and no reader anything
+policy	domains.webcams.webcams_own_update	test/road-context-webcams.db.test.ts > has the policies and grants of the convention, no merged view (0392), and no reader anything
+policy	domains.webcams.webcams_read	test/road-context-webcams.db.test.ts > has the policies and grants of the convention, no merged view (0392), and no reader anything
 table	domains.hydrogen_stations	test/charging-status-hydrogen.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares
 table	domains.hydrogen_stations	test/charging-status-hydrogen.db.test.ts > takes a hydrogen station through the ingestor's upsert, and an unchanged one moves no row
 table	domains.parking_facilities	test/parking.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares
@@ -511,40 +454,11 @@ table	domains.weather_warnings_en	test/weather.db.test.ts > has the system colum
 table	domains.weather_warnings_en	test/weather.db.test.ts > takes a row into each state table through the ingestor's upsert, and an unchanged one moves no row
 table	domains.webcams	test/road-context-webcams.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares, and the generated anchor last
 table	domains.webcams	test/road-context-webcams.db.test.ts > takes rows into each state table through the ingestor's upsert, generates the anchor, and an unchanged row moves nothing
-table	public.partition_retention	test/charging-status-hydrogen.db.test.ts > records the twin's retention for the domains tick table, and the helper refuses a domains tick table without one
+table	public.partition_retention	test/charging-status-hydrogen.db.test.ts > keeps the public status ticks' retention, the domains row gone with its table, and the helper refuses a domains tick table without one
 trigger	domains.road_events.road_events_suspended	test/road-events.db.test.ts > derives suspended from the payload: a writer's own value is overwritten, on insert and on any update
-view	domains.charging_points_merged	test/charging-points.db.test.ts > breaks a tie of trust by the freshest observation, whichever source sorts first
-view	domains.charging_points_merged	test/charging-points.db.test.ts > has a merged view of every table column plus the merge columns
-view	domains.charging_points_merged	test/charging-points.db.test.ts > keeps a row whose source is not registered, ranked after every registered one
-view	domains.charging_points_merged	test/charging-points.db.test.ts > merges one entity per match key, the most trusted source first, every source attributed
-view	domains.charging_points_merged	test/charging-points.db.test.ts > merges only open rows: a closed winner gives way, and an entity with only closed rows is absent
-view	domains.hydrogen_stations_merged	test/charging-status-hydrogen.db.test.ts > has a merged view for the state table only
-view	domains.hydrogen_stations_merged	test/charging-status-hydrogen.db.test.ts > merges open stations by trust, then freshness; a closed row gives way; an unregistered source ranks last
-view	domains.parking_facilities_bysa_merged	test/parking.db.test.ts > has a merged view for each state table and none for a tick table
-view	domains.parking_facilities_bysa_merged	test/parking.db.test.ts > merges open facilities by trust, then freshness
-view	domains.parking_facilities_merged	test/parking.db.test.ts > has a merged view for each state table and none for a tick table
-view	domains.parking_facilities_merged	test/parking.db.test.ts > merges open facilities by trust, then freshness
-view	domains.parking_facilities_odbl_merged	test/parking.db.test.ts > has a merged view for each state table and none for a tick table
-view	domains.parking_facilities_odbl_merged	test/parking.db.test.ts > merges open facilities by trust, then freshness
-view	domains.parking_facilities_sid_merged	test/parking.db.test.ts > has a merged view for each state table and none for a tick table
-view	domains.parking_facilities_sid_merged	test/parking.db.test.ts > merges open facilities by trust, then freshness
-view	domains.road_context_features_merged	test/road-context-webcams.db.test.ts > answers the old near read over the new table, kind by kind, through the gist index
-view	domains.road_context_features_merged	test/road-context-webcams.db.test.ts > has the policies, merged views and grants of the convention, and no reader anything
-view	domains.road_events_merged	test/road-events.db.test.ts > enables and forces row-level security with the policies of speed_cameras, and the merged view
-view	domains.road_events_merged	test/road-events.db.test.ts > merges open events by trust, then freshness
-view	domains.road_weather_stations_merged	test/weather.db.test.ts > has the policies, merged views and grants of the convention, and no reader anything
 view	domains.road_works_merged	test/road-works-columns.db.test.ts > decides two rows of equal trust and the same observed_at by completeness, the baseline's tie-break
 view	domains.road_works_merged	test/road-works-columns.db.test.ts > its rollback note restores exactly the baseline's view and grant
 view	domains.road_works_merged	test/road-works-columns.db.test.ts > rebuilds the merged view over the new shape, the same statement as speed_cameras', with its grant and no reader
-view	domains.street_bay_state_merged	test/parking.db.test.ts > has a merged view for each state table and none for a tick table
-view	domains.street_bay_state_merged	test/parking.db.test.ts > merges open facilities by trust, then freshness
-view	domains.street_bays_merged	test/parking.db.test.ts > has a merged view for each state table and none for a tick table
-view	domains.street_bays_merged	test/parking.db.test.ts > merges open facilities by trust, then freshness
-view	domains.weather_warnings_en_merged	test/weather.db.test.ts > has the policies, merged views and grants of the convention, and no reader anything
-view	domains.weather_warnings_en_merged	test/weather.db.test.ts > joins a German warning to its English text by content, as the old function does
-view	domains.weather_warnings_merged	test/weather.db.test.ts > has the policies, merged views and grants of the convention, and no reader anything
-view	domains.weather_warnings_merged	test/weather.db.test.ts > joins a German warning to its English text by content, as the old function does
-view	domains.webcams_merged	test/road-context-webcams.db.test.ts > has the policies, merged views and grants of the convention, and no reader anything
 function	control.admit(p_provider text, p_caller text, p_subject text)	test/control-plane.db.test.ts > share, reserved and ceiling: a caller stops at its cap, the others where they would eat an unmet floor, and the floor's owner still goes to the ceiling
 function	control.admit(p_provider text, p_caller text, p_subject text)	test/control-plane.db.test.ts > no-budget and no-share: an unknown provider, an unknown caller and a caller without a share each leave a refusal row
 function	control.admit(p_provider text, p_caller text, p_subject text)	test/control-plane.db.test.ts > spacing, the person's stamp and the owed mark: a person refused for the spacing below its floor is owed the next slot; the background yields to it
@@ -785,7 +699,6 @@ view	public.parking_occupancy_live	test/views-filter.db.test.ts > public.parking
 view	public.parking_occupancy_sid_live	test/views-filter.db.test.ts > public.parking_occupancy_sid_live: returns the row it is for and none it leaves out
 view	public.parking_occupancy_odbl_live	test/views-filter.db.test.ts > public.parking_occupancy_odbl_live: returns the row it is for and none it leaves out
 view	public.charging_point_status_live	test/views-filter.db.test.ts > public.charging_point_status_live: returns the row it is for and none it leaves out
-view	public.motorway_summary_live	test/views-filter.db.test.ts > public.motorway_summary_live: returns the row it is for and none it leaves out
 view	public.parking_facilities_sid_live	test/views-filter.db.test.ts > public.parking_facilities_sid_live: returns the row it is for and none it leaves out
 view	public.gbfs_stations_live	test/views-filter.db.test.ts > public.gbfs_stations_live: returns the row it is for and none it leaves out
 view	public.street_bays_live	test/views-filter.db.test.ts > public.street_bays_live: returns the row it is for and none it leaves out
@@ -816,7 +729,6 @@ view	public.los_now_live	test/views-complex.db.test.ts > public.los_now_live: an
 view	public.motorway_register_live	test/views-complex.db.test.ts > public.motorway_register_live: every motorway number, once, from the German TMC table and the Autobahn API
 view	public.osm_street_tiles	test/views-complex.db.test.ts > public.osm_street_tiles: the open streets from class 2 in one-kilometre tiles per class
 view	public.osm_street_tiles_lo	test/views-complex.db.test.ts > public.osm_street_tiles_lo: the open simplified streets of classes 2 to 4 in ten-kilometre tiles
-view	public.service_alert_lands_live	test/views-complex.db.test.ts > public.service_alert_lands_live: per Land, the public alerts placed by stop or route and the newest sighting
 view	public.station_index_live	test/views-complex.db.test.ts > public.station_index_live: each open station with its newest slug, the first of one instant
 view	public.traffic_count_now_live	test/views-complex.db.test.ts > public.traffic_count_now_live: every open site with its vehicle and heavy counts, if any
 view	public.traffic_count_profiles_live	test/views-complex.db.test.ts > public.traffic_count_profiles_live: the open sites' profiles of their feed's newest month
@@ -824,7 +736,6 @@ view	public.transit_departures_odbl_live	test/views-complex.db.test.ts > public.
 view	public.transit_odbl_service_days_live	test/views-complex.db.test.ts > public.transit_odbl_service_days_live: four service days in Berlin's and every open agency's zone
 view	public.transit_punctuality_area_live	test/views-complex.db.test.ts > public.transit_punctuality_area_live: the last half hour of DELFI delays per nation, Land, city and Kreis, untimed trips apart
 view	public.transit_punctuality_live	test/views-complex.db.test.ts > public.transit_punctuality_live: per Land, the trips with a DELFI delay in the last half hour and the late ones
-view	public.transit_station_live	test/views-complex.db.test.ts > public.transit_station_live: the eight main stations, their stops and platforms and the last half hour of their delays
 view	public.transit_stop_modes	test/views-complex.db.test.ts > public.transit_stop_modes: per stop family, its modes and lines from live trips, routes and stops
 view	public.transit_stop_modes	test/replays.db.test.ts > transit_stop_modes: one row per family under the parent's name, sbahn only for 109, the lines trimmed and sorted; a family of 'other' only is left out
 view	public.transit_stop_modes	test/replays.db.test.ts > transit_stop_modes is keyed (gtfs_feed_key, root_id) and searchable by its point
@@ -942,8 +853,6 @@ grant	viafrei_digest@public.motorway_points_live	test/roles-grants.db.test.ts > 
 grant	viafrei_digest@public.motorway_points_live	test/roles-grants.db.test.ts > viafrei_digest: every relation, column, schema and function of ours
 grant	viafrei_digest@public.motorway_register_live	test/roles-grants.db.test.ts > viafrei_digest: every privilege it holds is a row, every row is held
 grant	viafrei_digest@public.motorway_register_live	test/roles-grants.db.test.ts > viafrei_digest: every relation, column, schema and function of ours
-grant	viafrei_digest@public.motorway_summary_live	test/roles-grants.db.test.ts > viafrei_digest: every privilege it holds is a row, every row is held
-grant	viafrei_digest@public.motorway_summary_live	test/roles-grants.db.test.ts > viafrei_digest: every relation, column, schema and function of ours
 grant	viafrei_digest@public.mvv_bus_load_live	test/roles-grants.db.test.ts > viafrei_digest: every privilege it holds is a row, every row is held
 grant	viafrei_digest@public.mvv_bus_load_live	test/roles-grants.db.test.ts > viafrei_digest: every relation, column, schema and function of ours
 grant	viafrei_digest@public.opendata_roadworks_live	test/roles-grants.db.test.ts > viafrei_digest: every privilege it holds is a row, every row is held
@@ -1028,8 +937,6 @@ grant	viafrei_digest@public.transit_odbl_service_days_live	test/roles-grants.db.
 grant	viafrei_digest@public.transit_odbl_service_days_live	test/roles-grants.db.test.ts > viafrei_digest: every relation, column, schema and function of ours
 grant	viafrei_digest@public.transit_punctuality_area_live	test/roles-grants.db.test.ts > viafrei_digest: every privilege it holds is a row, every row is held
 grant	viafrei_digest@public.transit_punctuality_area_live	test/roles-grants.db.test.ts > viafrei_digest: every relation, column, schema and function of ours
-grant	viafrei_digest@public.transit_station_live	test/roles-grants.db.test.ts > viafrei_digest: every privilege it holds is a row, every row is held
-grant	viafrei_digest@public.transit_station_live	test/roles-grants.db.test.ts > viafrei_digest: every relation, column, schema and function of ours
 grant	viafrei_digest@public.transit_stop_modes	test/roles-grants.db.test.ts > viafrei_digest: every privilege it holds is a row, every row is held
 grant	viafrei_digest@public.transit_stop_modes	test/roles-grants.db.test.ts > viafrei_digest: every relation, column, schema and function of ours
 grant	viafrei_digest@public.transit_stops_odbl_live	test/roles-grants.db.test.ts > viafrei_digest: every privilege it holds is a row, every row is held
@@ -1046,32 +953,16 @@ grant	viafrei_digest@public.vrn_transit_delays_live	test/roles-grants.db.test.ts
 grant	viafrei_digest@public.vrn_transit_delays_live	test/roles-grants.db.test.ts > viafrei_digest: every relation, column, schema and function of ours
 grant	viafrei_digest@public.weather_warnings_area_live	test/roles-grants.db.test.ts > viafrei_digest: every privilege it holds is a row, every row is held
 grant	viafrei_digest@public.weather_warnings_area_live	test/roles-grants.db.test.ts > viafrei_digest: every relation, column, schema and function of ours
-grant	viafrei_ingestor@domains.charging_point_status	test/roles-grants.db.test.ts > viafrei_ingestor: every privilege it holds is a row, every row is held
-grant	viafrei_ingestor@domains.charging_point_status	test/roles-grants.db.test.ts > viafrei_ingestor: every relation, column, schema and function of ours
-grant	viafrei_ingestor@domains.charging_points	test/roles-grants.db.test.ts > viafrei_ingestor: every privilege it holds is a row, every row is held
-grant	viafrei_ingestor@domains.charging_points	test/roles-grants.db.test.ts > viafrei_ingestor: every relation, column, schema and function of ours
-grant	viafrei_ingestor@domains.charging_points_merged	test/roles-grants.db.test.ts > viafrei_ingestor: every privilege it holds is a row, every row is held
-grant	viafrei_ingestor@domains.charging_points_merged	test/roles-grants.db.test.ts > viafrei_ingestor: every relation, column, schema and function of ours
 grant	viafrei_ingestor@domains.hydrogen_stations	test/roles-grants.db.test.ts > viafrei_ingestor: every privilege it holds is a row, every row is held
 grant	viafrei_ingestor@domains.hydrogen_stations	test/roles-grants.db.test.ts > viafrei_ingestor: every relation, column, schema and function of ours
-grant	viafrei_ingestor@domains.hydrogen_stations_merged	test/roles-grants.db.test.ts > viafrei_ingestor: every privilege it holds is a row, every row is held
-grant	viafrei_ingestor@domains.hydrogen_stations_merged	test/roles-grants.db.test.ts > viafrei_ingestor: every relation, column, schema and function of ours
 grant	viafrei_ingestor@domains.parking_facilities	test/roles-grants.db.test.ts > viafrei_ingestor: every privilege it holds is a row, every row is held
 grant	viafrei_ingestor@domains.parking_facilities	test/roles-grants.db.test.ts > viafrei_ingestor: every relation, column, schema and function of ours
 grant	viafrei_ingestor@domains.parking_facilities_bysa	test/roles-grants.db.test.ts > viafrei_ingestor: every privilege it holds is a row, every row is held
 grant	viafrei_ingestor@domains.parking_facilities_bysa	test/roles-grants.db.test.ts > viafrei_ingestor: every relation, column, schema and function of ours
-grant	viafrei_ingestor@domains.parking_facilities_bysa_merged	test/roles-grants.db.test.ts > viafrei_ingestor: every privilege it holds is a row, every row is held
-grant	viafrei_ingestor@domains.parking_facilities_bysa_merged	test/roles-grants.db.test.ts > viafrei_ingestor: every relation, column, schema and function of ours
-grant	viafrei_ingestor@domains.parking_facilities_merged	test/roles-grants.db.test.ts > viafrei_ingestor: every privilege it holds is a row, every row is held
-grant	viafrei_ingestor@domains.parking_facilities_merged	test/roles-grants.db.test.ts > viafrei_ingestor: every relation, column, schema and function of ours
 grant	viafrei_ingestor@domains.parking_facilities_odbl	test/roles-grants.db.test.ts > viafrei_ingestor: every privilege it holds is a row, every row is held
 grant	viafrei_ingestor@domains.parking_facilities_odbl	test/roles-grants.db.test.ts > viafrei_ingestor: every relation, column, schema and function of ours
-grant	viafrei_ingestor@domains.parking_facilities_odbl_merged	test/roles-grants.db.test.ts > viafrei_ingestor: every privilege it holds is a row, every row is held
-grant	viafrei_ingestor@domains.parking_facilities_odbl_merged	test/roles-grants.db.test.ts > viafrei_ingestor: every relation, column, schema and function of ours
 grant	viafrei_ingestor@domains.parking_facilities_sid	test/roles-grants.db.test.ts > viafrei_ingestor: every privilege it holds is a row, every row is held
 grant	viafrei_ingestor@domains.parking_facilities_sid	test/roles-grants.db.test.ts > viafrei_ingestor: every relation, column, schema and function of ours
-grant	viafrei_ingestor@domains.parking_facilities_sid_merged	test/roles-grants.db.test.ts > viafrei_ingestor: every privilege it holds is a row, every row is held
-grant	viafrei_ingestor@domains.parking_facilities_sid_merged	test/roles-grants.db.test.ts > viafrei_ingestor: every relation, column, schema and function of ours
 grant	viafrei_ingestor@domains.parking_occupancy	test/roles-grants.db.test.ts > viafrei_ingestor: every privilege it holds is a row, every row is held
 grant	viafrei_ingestor@domains.parking_occupancy	test/roles-grants.db.test.ts > viafrei_ingestor: every relation, column, schema and function of ours
 grant	viafrei_ingestor@domains.parking_occupancy_odbl	test/roles-grants.db.test.ts > viafrei_ingestor: every privilege it holds is a row, every row is held
@@ -1082,18 +973,12 @@ grant	viafrei_ingestor@domains.road_context_feature_versions	test/roles-grants.d
 grant	viafrei_ingestor@domains.road_context_feature_versions	test/roles-grants.db.test.ts > viafrei_ingestor: every relation, column, schema and function of ours
 grant	viafrei_ingestor@domains.road_context_features	test/roles-grants.db.test.ts > viafrei_ingestor: every privilege it holds is a row, every row is held
 grant	viafrei_ingestor@domains.road_context_features	test/roles-grants.db.test.ts > viafrei_ingestor: every relation, column, schema and function of ours
-grant	viafrei_ingestor@domains.road_context_features_merged	test/roles-grants.db.test.ts > viafrei_ingestor: every privilege it holds is a row, every row is held
-grant	viafrei_ingestor@domains.road_context_features_merged	test/roles-grants.db.test.ts > viafrei_ingestor: every relation, column, schema and function of ours
 grant	viafrei_ingestor@domains.road_events	test/roles-grants.db.test.ts > viafrei_ingestor: every privilege it holds is a row, every row is held
 grant	viafrei_ingestor@domains.road_events	test/roles-grants.db.test.ts > viafrei_ingestor: every relation, column, schema and function of ours
-grant	viafrei_ingestor@domains.road_events_merged	test/roles-grants.db.test.ts > viafrei_ingestor: every privilege it holds is a row, every row is held
-grant	viafrei_ingestor@domains.road_events_merged	test/roles-grants.db.test.ts > viafrei_ingestor: every relation, column, schema and function of ours
 grant	viafrei_ingestor@domains.road_weather_forecast	test/roles-grants.db.test.ts > viafrei_ingestor: every privilege it holds is a row, every row is held
 grant	viafrei_ingestor@domains.road_weather_forecast	test/roles-grants.db.test.ts > viafrei_ingestor: every relation, column, schema and function of ours
 grant	viafrei_ingestor@domains.road_weather_stations	test/roles-grants.db.test.ts > viafrei_ingestor: every privilege it holds is a row, every row is held
 grant	viafrei_ingestor@domains.road_weather_stations	test/roles-grants.db.test.ts > viafrei_ingestor: every relation, column, schema and function of ours
-grant	viafrei_ingestor@domains.road_weather_stations_merged	test/roles-grants.db.test.ts > viafrei_ingestor: every privilege it holds is a row, every row is held
-grant	viafrei_ingestor@domains.road_weather_stations_merged	test/roles-grants.db.test.ts > viafrei_ingestor: every relation, column, schema and function of ours
 grant	viafrei_ingestor@domains.road_works	test/roles-grants.db.test.ts > viafrei_ingestor: every privilege it holds is a row, every row is held
 grant	viafrei_ingestor@domains.road_works	test/roles-grants.db.test.ts > viafrei_ingestor: every relation, column, schema and function of ours
 grant	viafrei_ingestor@domains.road_works_merged	test/roles-grants.db.test.ts > viafrei_ingestor: every privilege it holds is a row, every row is held
@@ -1108,12 +993,8 @@ grant	viafrei_ingestor@domains.speed_cameras_merged	test/roles-grants.db.test.ts
 grant	viafrei_ingestor@domains.speed_cameras_merged	test/roles-grants.db.test.ts > viafrei_ingestor: every relation, column, schema and function of ours
 grant	viafrei_ingestor@domains.street_bay_state	test/roles-grants.db.test.ts > viafrei_ingestor: every privilege it holds is a row, every row is held
 grant	viafrei_ingestor@domains.street_bay_state	test/roles-grants.db.test.ts > viafrei_ingestor: every relation, column, schema and function of ours
-grant	viafrei_ingestor@domains.street_bay_state_merged	test/roles-grants.db.test.ts > viafrei_ingestor: every privilege it holds is a row, every row is held
-grant	viafrei_ingestor@domains.street_bay_state_merged	test/roles-grants.db.test.ts > viafrei_ingestor: every relation, column, schema and function of ours
 grant	viafrei_ingestor@domains.street_bays	test/roles-grants.db.test.ts > viafrei_ingestor: every privilege it holds is a row, every row is held
 grant	viafrei_ingestor@domains.street_bays	test/roles-grants.db.test.ts > viafrei_ingestor: every relation, column, schema and function of ours
-grant	viafrei_ingestor@domains.street_bays_merged	test/roles-grants.db.test.ts > viafrei_ingestor: every privilege it holds is a row, every row is held
-grant	viafrei_ingestor@domains.street_bays_merged	test/roles-grants.db.test.ts > viafrei_ingestor: every relation, column, schema and function of ours
 grant	viafrei_ingestor@domains.transit_agencies_odbl	test/roles-grants.db.test.ts > viafrei_ingestor: every privilege it holds is a row, every row is held
 grant	viafrei_ingestor@domains.transit_agencies_odbl	test/roles-grants.db.test.ts > viafrei_ingestor: every relation, column, schema and function of ours
 grant	viafrei_ingestor@domains.transit_agencies_odbl_merged	test/roles-grants.db.test.ts > viafrei_ingestor: every privilege it holds is a row, every row is held
@@ -1146,14 +1027,8 @@ grant	viafrei_ingestor@domains.weather_warnings	test/roles-grants.db.test.ts > v
 grant	viafrei_ingestor@domains.weather_warnings	test/roles-grants.db.test.ts > viafrei_ingestor: every relation, column, schema and function of ours
 grant	viafrei_ingestor@domains.weather_warnings_en	test/roles-grants.db.test.ts > viafrei_ingestor: every privilege it holds is a row, every row is held
 grant	viafrei_ingestor@domains.weather_warnings_en	test/roles-grants.db.test.ts > viafrei_ingestor: every relation, column, schema and function of ours
-grant	viafrei_ingestor@domains.weather_warnings_en_merged	test/roles-grants.db.test.ts > viafrei_ingestor: every privilege it holds is a row, every row is held
-grant	viafrei_ingestor@domains.weather_warnings_en_merged	test/roles-grants.db.test.ts > viafrei_ingestor: every relation, column, schema and function of ours
-grant	viafrei_ingestor@domains.weather_warnings_merged	test/roles-grants.db.test.ts > viafrei_ingestor: every privilege it holds is a row, every row is held
-grant	viafrei_ingestor@domains.weather_warnings_merged	test/roles-grants.db.test.ts > viafrei_ingestor: every relation, column, schema and function of ours
 grant	viafrei_ingestor@domains.webcams	test/roles-grants.db.test.ts > viafrei_ingestor: every privilege it holds is a row, every row is held
 grant	viafrei_ingestor@domains.webcams	test/roles-grants.db.test.ts > viafrei_ingestor: every relation, column, schema and function of ours
-grant	viafrei_ingestor@domains.webcams_merged	test/roles-grants.db.test.ts > viafrei_ingestor: every privilege it holds is a row, every row is held
-grant	viafrei_ingestor@domains.webcams_merged	test/roles-grants.db.test.ts > viafrei_ingestor: every relation, column, schema and function of ours
 grant	viafrei_ingestor@ingestor.limit_claims	test/roles-grants.db.test.ts > viafrei_ingestor: every privilege it holds is a row, every row is held
 grant	viafrei_ingestor@ingestor.limit_claims	test/roles-grants.db.test.ts > viafrei_ingestor: every relation, column, schema and function of ours
 grant	viafrei_ingestor@ingestor.run_errors	test/roles-grants.db.test.ts > viafrei_ingestor: every privilege it holds is a row, every row is held
@@ -1472,8 +1347,6 @@ grant	viafrei_status@public.search_console_weekly	test/roles-grants.db.test.ts >
 grant	viafrei_status@public.search_console_weekly	test/roles-grants.db.test.ts > viafrei_status: every relation, column, schema and function of ours
 grant	viafrei_status@public.search_console_weekly_parts	test/roles-grants.db.test.ts > viafrei_status: every privilege it holds is a row, every row is held
 grant	viafrei_status@public.search_console_weekly_parts	test/roles-grants.db.test.ts > viafrei_status: every relation, column, schema and function of ours
-grant	viafrei_status@public.service_alert_lands_live	test/roles-grants.db.test.ts > viafrei_status: every privilege it holds is a row, every row is held
-grant	viafrei_status@public.service_alert_lands_live	test/roles-grants.db.test.ts > viafrei_status: every relation, column, schema and function of ours
 grant	viafrei_status@public.site_visits_daily	test/roles-grants.db.test.ts > viafrei_status: every privilege it holds is a row, every row is held
 grant	viafrei_status@public.site_visits_daily	test/roles-grants.db.test.ts > viafrei_status: every relation, column, schema and function of ours
 grant	viafrei_status@public.site_visits_devices	test/roles-grants.db.test.ts > viafrei_status: every privilege it holds is a row, every row is held
@@ -1548,17 +1421,6 @@ check	control.shares.shares_floor_cap	test/checks.db.test.ts > every check of sc
 check	control.shares.shares_floor_check	test/checks.db.test.ts > every check of schema control refuses its plant with its own name
 check	control.usage.usage_admitted_check	test/checks.db.test.ts > every check of schema control refuses its plant with its own name
 check	control.usage.usage_not_sent	test/checks.db.test.ts > every check of schema control refuses its plant with its own name
-check	domains.charging_point_status.charging_point_status_external_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.charging_point_status.charging_point_status_geom_point	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.charging_point_status.charging_point_status_source_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.charging_points.charging_points_connector_types_array	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.charging_points.charging_points_current_type	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.charging_points.charging_points_external_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.charging_points.charging_points_geom_point	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.charging_points.charging_points_max_power_kw	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.charging_points.charging_points_plugs_array	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.charging_points.charging_points_point_no	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.charging_points.charging_points_source_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
 check	domains.hydrogen_stations.hydrogen_stations_address_object	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
 check	domains.hydrogen_stations.hydrogen_stations_external_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
 check	domains.hydrogen_stations.hydrogen_stations_geom_point	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
@@ -2403,16 +2265,6 @@ partitioned	public.vrn_transit_delays	test/partitioned.db.test.ts > every daily 
 partitioned	public.vrn_transit_delays	test/partitioned.db.test.ts > serve's boot covers today-3 … today+30 for every daily tick, one partition per UTC day named <table>_YYYYMMDD, and nothing else
 partitioned	public.vrn_transit_delays	test/partitioned.db.test.ts > every day partition carries each of its parent's indexes, the BRIN on observed_at included
 partitioned	public.vrn_transit_delays	test/partitioned.db.test.ts > the no-archive ticks drop their oldest day in one transaction, detach and drop, and the window stays whole
-policy	domains.charging_point_status.charging_point_status_own_insert	test/policies.db.test.ts > every policy of ours is a row of the table, and every row a policy the database holds
-policy	domains.charging_point_status.charging_point_status_own_insert	test/policies.db.test.ts > own insert: the ingestor writes its own source's row of the table's domain and is refused another source's, another domain's and a row with no source set
-policy	domains.charging_point_status.charging_point_status_read	test/policies.db.test.ts > every policy of ours is a row of the table, and every row a policy the database holds
-policy	domains.charging_point_status.charging_point_status_read	test/policies.db.test.ts > read: the PUBLIC read policy lets the one role that may select (the ingestor) read every source's rows, as one source and with none set
-policy	domains.charging_points.charging_points_own_insert	test/policies.db.test.ts > every policy of ours is a row of the table, and every row a policy the database holds
-policy	domains.charging_points.charging_points_own_insert	test/policies.db.test.ts > own insert: the ingestor writes its own source's row of the table's domain and is refused another source's, another domain's and a row with no source set
-policy	domains.charging_points.charging_points_own_update	test/policies.db.test.ts > every policy of ours is a row of the table, and every row a policy the database holds
-policy	domains.charging_points.charging_points_own_update	test/policies.db.test.ts > own update: the ingestor updates its own rows and no other, and cannot move one to another source; with no update policy it updates nothing
-policy	domains.charging_points.charging_points_read	test/policies.db.test.ts > every policy of ours is a row of the table, and every row a policy the database holds
-policy	domains.charging_points.charging_points_read	test/policies.db.test.ts > read: the PUBLIC read policy lets the one role that may select (the ingestor) read every source's rows, as one source and with none set
 policy	domains.hydrogen_stations.hydrogen_stations_own_insert	test/policies.db.test.ts > every policy of ours is a row of the table, and every row a policy the database holds
 policy	domains.hydrogen_stations.hydrogen_stations_own_insert	test/policies.db.test.ts > own insert: the ingestor writes its own source's row of the table's domain and is refused another source's, another domain's and a row with no source set
 policy	domains.hydrogen_stations.hydrogen_stations_own_update	test/policies.db.test.ts > every policy of ours is a row of the table, and every row a policy the database holds
@@ -2601,12 +2453,6 @@ table	control.usage	test/tables.db.test.ts > every table of schema control refus
 table	control.usage_hourly	test/tables.db.test.ts > every column, constraint and index of every table of ours is a row of the shape table
 table	control.usage_hourly	test/tables.db.test.ts > every row of the shape table is held, and the table names every table of ours
 table	control.usage_hourly	test/tables.db.test.ts > every table of schema control refuses each null, duplicate key and dangling reference by name
-table	domains.charging_point_status	test/tables.db.test.ts > every column, constraint and index of every table of ours is a row of the shape table
-table	domains.charging_point_status	test/tables.db.test.ts > every row of the shape table is held, and the table names every table of ours
-table	domains.charging_point_status	test/tables.db.test.ts > every table of schema domains refuses each null, duplicate key and dangling reference by name
-table	domains.charging_points	test/tables.db.test.ts > every column, constraint and index of every table of ours is a row of the shape table
-table	domains.charging_points	test/tables.db.test.ts > every row of the shape table is held, and the table names every table of ours
-table	domains.charging_points	test/tables.db.test.ts > every table of schema domains refuses each null, duplicate key and dangling reference by name
 table	domains.hydrogen_stations	test/tables.db.test.ts > every column, constraint and index of every table of ours is a row of the shape table
 table	domains.hydrogen_stations	test/tables.db.test.ts > every row of the shape table is held, and the table names every table of ours
 table	domains.hydrogen_stations	test/tables.db.test.ts > every table of schema domains refuses each null, duplicate key and dangling reference by name
@@ -4050,10 +3896,6 @@ trigger	public.road_events.road_events_land	test/event-land-code-0338.db.test.ts
 trigger	public.road_events.road_events_land	test/event-land-code-0338.db.test.ts > follows an update of geom and leaves a write of another column alone
 function	public.contract_stop_place_of(ref text)	test/contract-mapping.db.test.ts > station_facility: the stop place lookup reads the stops under the DHID through the id-prefix index, not every stop (#49)
 view	contract.road	test/contract-mapping.db.test.ts > road: a read of no shape column draws no shape, and a read of one road draws that road's alone (#49)
-view	public.weather_warnings_area_live_de	test/prod-fixes-1122-evening.db.test.ts > weather_warnings_area_live_de returns area_live's rows minus the English, and never calls weather_warning_english()
-view	public.weather_warnings_area_live_de	test/prod-fixes-1122-evening.db.test.ts > weather_warnings_area_live_de has area_live's columns, in order, without the en_* ones
-grant	viafrei_digest@public.weather_warnings_area_live_de	test/roles-grants.db.test.ts > viafrei_digest: every privilege it holds is a row, every row is held
-grant	viafrei_digest@public.weather_warnings_area_live_de	test/roles-grants.db.test.ts > viafrei_digest: every relation, column, schema and function of ours
 function	public.tick_partition_options(part regclass)	test/prod-fixes-1122-evening.db.test.ts > tick_partition_options sets a partition that lost them once, then nothing; another relation it leaves alone
 function	public.tick_partition_options(part regclass)	test/prod-fixes-1122-evening.db.test.ts > a day ensure_daily_partitions makes later gets them too
 function	public.charging_twin_claims_of(p_feed text)	test/charging-stored-references.db.test.ts > equal today's rule over six seeded neighbourhoods, each with something to compare; the first fill's one pass equals the per-feed refreshes
@@ -4202,3 +4044,29 @@ grant	api_reader@public.place_websites	test/api-reader-map-streets-place-website
 grant	api_reader@public.place_websites	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
 grant	api_reader@public.translation_cache	test/api-reader-translations-spot-0373.db.test.ts > api_reader reads the cache as itself, by language, model and keys
 grant	api_reader@public.translation_cache	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
+check	public.charging_feed_register.charging_feed_register_writer_check	test/charging-single-set-0390.db.test.ts > 0390: every register row is the platform's until moved; a writer other than app or ingestor is refused
+check	public.charging_points.charging_points_price_per_minute_check	test/charging-single-set-0390.db.test.ts > 0390: the AFIR per-minute and per-session prices are numeric(6,3), null by default, never negative
+check	public.charging_points.charging_points_price_per_session_check	test/charging-single-set-0390.db.test.ts > 0390: the AFIR per-minute and per-session prices are numeric(6,3), null by default, never negative
+grant	viafrei_ingestor@public.charging_feed_register	test/charging-single-set-0390.db.test.ts > 0390: the ingestor writes a site, a point and a status tick of its own feed, and the tick reaches the newest tables
+grant	viafrei_ingestor@public.charging_point_status	test/charging-single-set-0390.db.test.ts > 0390: the ingestor writes a site, a point and a status tick of its own feed, and the tick reaches the newest tables
+grant	viafrei_ingestor@public.charging_points	test/charging-single-set-0390.db.test.ts > 0390: the ingestor writes a site, a point and a status tick of its own feed, and the tick reaches the newest tables
+grant	viafrei_ingestor@public.charging_sites	test/charging-single-set-0390.db.test.ts > 0390: the ingestor writes a site, a point and a status tick of its own feed, and the tick reaches the newest tables
+grant	viafrei_ingestor@public.charging_point_status	test/charging-single-set-0390.db.test.ts > 0390: the ingestor neither updates nor deletes a tick, deletes no site or point, and reads the newest tables not at all
+grant	viafrei_ingestor@public.charging_points	test/charging-single-set-0390.db.test.ts > 0390: the ingestor neither updates nor deletes a tick, deletes no site or point, and reads the newest tables not at all
+grant	viafrei_ingestor@public.charging_sites	test/charging-single-set-0390.db.test.ts > 0390: the ingestor neither updates nor deletes a tick, deletes no site or point, and reads the newest tables not at all
+policy	public.charging_point_status.charging_point_status_read	test/charging-single-set-0390.db.test.ts > 0390: every reader still reads every row: the read policy filters nothing
+policy	public.charging_point_status.charging_point_status_read	test/charging-single-set-0390.db.test.ts > 0390: row-level security is on and not forced on the three tables, so the owner's loads write as before
+policy	public.charging_point_status.charging_point_status_ingestor_insert	test/charging-single-set-0390.db.test.ts > 0390: the ingestor writes no row of a platform feed, of another source's feed, or without its source set
+policy	public.charging_point_status.charging_point_status_ingestor_insert	test/charging-single-set-0390.db.test.ts > 0390: the ingestor writes a site, a point and a status tick of its own feed, and the tick reaches the newest tables
+policy	public.charging_points.charging_points_read	test/charging-single-set-0390.db.test.ts > 0390: every reader still reads every row: the read policy filters nothing
+policy	public.charging_points.charging_points_read	test/charging-single-set-0390.db.test.ts > 0390: row-level security is on and not forced on the three tables, so the owner's loads write as before
+policy	public.charging_points.charging_points_ingestor_insert	test/charging-single-set-0390.db.test.ts > 0390: the ingestor writes no row of a platform feed, of another source's feed, or without its source set
+policy	public.charging_points.charging_points_ingestor_insert	test/charging-single-set-0390.db.test.ts > 0390: the ingestor writes a site, a point and a status tick of its own feed, and the tick reaches the newest tables
+policy	public.charging_points.charging_points_ingestor_update	test/charging-single-set-0390.db.test.ts > 0390: the ingestor writes no row of a platform feed, of another source's feed, or without its source set
+policy	public.charging_points.charging_points_ingestor_update	test/charging-single-set-0390.db.test.ts > 0390: the ingestor writes a site, a point and a status tick of its own feed, and the tick reaches the newest tables
+policy	public.charging_sites.charging_sites_read	test/charging-single-set-0390.db.test.ts > 0390: every reader still reads every row: the read policy filters nothing
+policy	public.charging_sites.charging_sites_read	test/charging-single-set-0390.db.test.ts > 0390: row-level security is on and not forced on the three tables, so the owner's loads write as before
+policy	public.charging_sites.charging_sites_ingestor_insert	test/charging-single-set-0390.db.test.ts > 0390: the ingestor writes no row of a platform feed, of another source's feed, or without its source set
+policy	public.charging_sites.charging_sites_ingestor_insert	test/charging-single-set-0390.db.test.ts > 0390: the ingestor writes a site, a point and a status tick of its own feed, and the tick reaches the newest tables
+policy	public.charging_sites.charging_sites_ingestor_update	test/charging-single-set-0390.db.test.ts > 0390: the ingestor writes no row of a platform feed, of another source's feed, or without its source set
+policy	public.charging_sites.charging_sites_ingestor_update	test/charging-single-set-0390.db.test.ts > 0390: the ingestor writes a site, a point and a status tick of its own feed, and the tick reaches the newest tables

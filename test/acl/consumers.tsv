@@ -27,9 +27,7 @@ viafrei_digest	public.transit_punctuality_area_live	select	digest: declared read
 viafrei_digest	public.hydrogen_stations_live	select	digest: declared reads
 viafrei_digest	public.speed_enforcement_live	select	digest: declared reads
 viafrei_digest	public.osm_speed_cameras_live	select	digest: declared reads
-viafrei_digest	public.transit_station_live	select	digest: declared reads
 viafrei_digest	public.weather_warnings_area_live	select	digest: declared reads
-viafrei_digest	public.weather_warnings_area_live_de	select	digest: declared reads
 viafrei_digest	public.transit_departures_odbl_live	select	digest: declared reads
 viafrei_digest	public.transit_odbl_service_days_live	select	digest: declared reads
 viafrei_digest	public.transit_stops_odbl_live	select	digest: declared reads
@@ -88,7 +86,6 @@ viafrei_digest	public.parking_occupancy_odbl_live	select	digest: declared reads
 viafrei_digest	public.parking_facilities_bysa_live	select	digest: declared reads
 viafrei_digest	public.motorway_points_live	select	digest: declared reads
 viafrei_digest	public.motorway_register_live	select	digest: declared reads
-viafrei_digest	public.motorway_summary_live	select	digest: declared reads
 viafrei_digest	public.los_now_live	select	digest: declared reads
 viafrei_digest	public.los_lane_now_live	select	digest: declared reads
 viafrei_digest	public.runtime_config	select	digest: declared reads
@@ -361,7 +358,6 @@ viafrei_status	public.runtime_config	select	status: declared reads
 viafrei_status	public.schema_migrations	select	status: declared reads
 viafrei_status	public.search_console_weekly	select	status: declared reads
 viafrei_status	public.search_console_weekly_parts	select	status: declared reads
-viafrei_status	public.service_alert_lands_live	select	status: declared reads
 viafrei_status	public.site_visits_daily	select	status: declared reads
 viafrei_status	public.site_visits_devices	select	status: declared reads
 viafrei_status	public.site_visits_entries	select	status: declared reads

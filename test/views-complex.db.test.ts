@@ -57,7 +57,6 @@ describe.skipIf(url === undefined)("the joined and aggregating views", () => {
   it("public.motorway_register_live: every motorway number, once, from the German TMC table and the Autobahn API", () => check("public.motorway_register_live"));
   it("public.osm_street_tiles: the open streets from class 2 in one-kilometre tiles per class", () => check("public.osm_street_tiles"));
   it("public.osm_street_tiles_lo: the open simplified streets of classes 2 to 4 in ten-kilometre tiles", () => check("public.osm_street_tiles_lo"));
-  it("public.service_alert_lands_live: per Land, the public alerts placed by stop or route and the newest sighting", () => check("public.service_alert_lands_live"));
   it("public.station_index_live: each open station with its newest slug, the first of one instant", () => check("public.station_index_live"));
   it("public.traffic_count_now_live: every open site with its vehicle and heavy counts, if any", () => check("public.traffic_count_now_live"));
   it("public.traffic_count_profiles_live: the open sites' profiles of their feed's newest month", () => check("public.traffic_count_profiles_live"));
@@ -65,7 +64,6 @@ describe.skipIf(url === undefined)("the joined and aggregating views", () => {
   it("public.transit_odbl_service_days_live: four service days in Berlin's and every open agency's zone", () => check("public.transit_odbl_service_days_live"));
   it("public.transit_punctuality_area_live: the last half hour of DELFI delays per nation, Land, city and Kreis, untimed trips apart", () => check("public.transit_punctuality_area_live"));
   it("public.transit_punctuality_live: per Land, the trips with a DELFI delay in the last half hour and the late ones", () => check("public.transit_punctuality_live"));
-  it("public.transit_station_live: the eight main stations, their stops and platforms and the last half hour of their delays", () => check("public.transit_station_live"));
   it("public.transit_stop_modes: per stop family, its modes and lines from live trips, routes and stops", () => check("public.transit_stop_modes"));
   it("public.weather_warnings_area_live: every live warning with its English text, when there is one", () => check("public.weather_warnings_area_live"));
 

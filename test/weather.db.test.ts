@@ -12,8 +12,8 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type pg from "pg";
-import { appendSql, DomainDb, MERGE_COLUMNS, refusal, SYSTEM, upsertSql } from "./domain-db.js";
-import { expectMergedGrantsReadable, expectSystemThenDomainColumns, expectTickShape, tableNamed } from "./domain-expect.js";
+import { appendSql, DomainDb, refusal, upsertSql } from "./domain-db.js";
+import { expectGrantsReadable, expectSystemThenDomainColumns, expectTickShape, tableNamed } from "./domain-expect.js";
 
 const url = process.env["TEST_DATABASE_URL"];
 const required = process.env["VF_REQUIRE_DB"] === "1";
@@ -300,13 +300,13 @@ describe.skipIf(url === undefined)("the weather domains", () => {
     }
   });
 
-  it("has the policies, merged views and grants of the convention, and no reader anything", async () => {
+  it("has the policies and grants of the convention, no merged view (0392), and no reader anything", async () => {
     const cameras = await t.policies("speed_cameras");
     for (const table of TABLES) {
       expect(await t.rls(table.name), table.name).toEqual({ e: true, f: true });
       expect(await t.policies(table.name), table.name).toEqual(table.kind === "state" ? cameras : cameras.filter((p) => p.cmd !== "UPDATE"));
     }
-    await expectMergedGrantsReadable(t, TABLES, "road_weather_forecast", (table) => [...SYSTEM, ...Object.keys(table.cols), ...MERGE_COLUMNS]);
+    await expectGrantsReadable(t, TABLES, "road_weather_forecast");
   });
 
   it("partitions the forecast by day with no default partition, and records its one-day window with no archive", async () => {

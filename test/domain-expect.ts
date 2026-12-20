@@ -59,21 +59,16 @@ export function expectTickShape(rest: readonly string[], model: readonly string[
 }
 
 /**
- * Each state table has a merged view with `mergedColumns(table)`, the tick
- * table none; the grants of each state table and its view are speed_cameras',
- * the tick table's the ingestor's INSERT and SELECT; no reader reads any of them.
+ * No table has a merged view (0392 dropped them: no statement read one); the grants of each state table are
+ * speed_cameras', the tick table's the ingestor's INSERT and SELECT; no reader reads any of them.
  */
-export async function expectMergedGrantsReadable<T extends DomainTable>(t: DomainDb, tables: readonly T[], tick: string, mergedColumns: (table: T) => string[]): Promise<void> {
+export async function expectGrantsReadable(t: DomainDb, tables: readonly DomainTable[], tick: string): Promise<void> {
   const states = tables.filter((x) => x.kind === "state");
-  for (const table of states) expect((await t.columnsOf(`${table.name}_merged`)).map((x) => x.column_name), table.name).toEqual(mergedColumns(table));
-  expect(await t.columnsOf(`${tick}_merged`)).toEqual([]);
-  const g = await t.grants([...tables.map((x) => x.name), ...states.map((x) => `${x.name}_merged`), "speed_cameras", "speed_cameras_merged"]);
-  for (const table of states) {
-    expect(g.get(table.name), table.name).toEqual(g.get("speed_cameras"));
-    expect(g.get(`${table.name}_merged`), table.name).toEqual(g.get("speed_cameras_merged"));
-  }
+  for (const table of tables) expect(await t.columnsOf(`${table.name}_merged`), table.name).toEqual([]);
+  const g = await t.grants([...tables.map((x) => x.name), "speed_cameras"]);
+  for (const table of states) expect(g.get(table.name), table.name).toEqual(g.get("speed_cameras"));
   expect(g.get(tick)).toEqual(["viafrei_ingestor:INSERT,SELECT"]);
-  const r = await t.readable([...tables.map((x) => `domains.${x.name}`), ...states.map((x) => `domains.${x.name}_merged`)]);
-  expect(r.checked).toBe(5 * (tables.length + states.length));
+  const r = await t.readable(tables.map((x) => `domains.${x.name}`));
+  expect(r.checked).toBe(5 * tables.length);
   expect(r.open).toEqual([]);
 }

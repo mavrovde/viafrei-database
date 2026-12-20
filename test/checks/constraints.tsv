@@ -72,17 +72,6 @@ control.shares	shares_floor_cap	CHECK ((floor <= cap))	{"floor":"5","cap":"4"}
 control.shares	shares_floor_check	CHECK ((floor >= 0))	{"floor":"-1"}
 control.usage	usage_admitted_check	CHECK ((admitted > 0))	{"admitted":"-1"}
 control.usage	usage_not_sent	CHECK (((not_sent >= 0) AND (not_sent <= admitted)))	{"admitted":"-1"}
-domains.charging_point_status	charging_point_status_external_id_check	CHECK ((external_id <> ''::text))	{"external_id":""}
-domains.charging_point_status	charging_point_status_geom_point	CHECK (((geom IS NULL) OR (public.geometrytype(geom) = 'POINT'::text)))	{"geom":"SRID=4326;LINESTRING(0 0,1 1)"}
-domains.charging_point_status	charging_point_status_source_id_check	CHECK ((source_id ~ '^[a-z][a-z0-9_-]{2,62}$'::text))	{"source_id":""}
-domains.charging_points	charging_points_connector_types_array	CHECK (((connector_types IS NULL) OR (jsonb_typeof(connector_types) = 'array'::text)))	{"connector_types":"\"x\""}
-domains.charging_points	charging_points_current_type	CHECK (((current_type IS NULL) OR (current_type = ANY (ARRAY['ac'::text, 'dc'::text, 'both'::text]))))	{"current_type":""}
-domains.charging_points	charging_points_external_id_check	CHECK ((external_id <> ''::text))	{"external_id":""}
-domains.charging_points	charging_points_geom_point	CHECK (((geom IS NULL) OR (public.geometrytype(geom) = 'POINT'::text)))	{"geom":"SRID=4326;LINESTRING(0 0,1 1)"}
-domains.charging_points	charging_points_max_power_kw	CHECK (((max_power_kw IS NULL) OR (max_power_kw >= (0)::double precision)))	{"max_power_kw":"-1"}
-domains.charging_points	charging_points_plugs_array	CHECK (((plugs IS NULL) OR (jsonb_typeof(plugs) = 'array'::text)))	{"plugs":"\"x\""}
-domains.charging_points	charging_points_point_no	CHECK ((point_no >= 1))	{"point_no":"0"}
-domains.charging_points	charging_points_source_id_check	CHECK ((source_id ~ '^[a-z][a-z0-9_-]{2,62}$'::text))	{"source_id":""}
 domains.hydrogen_stations	hydrogen_stations_address_object	CHECK (((address IS NULL) OR (jsonb_typeof(address) = 'object'::text)))	{"address":"\"x\""}
 domains.hydrogen_stations	hydrogen_stations_external_id_check	CHECK ((external_id <> ''::text))	{"external_id":""}
 domains.hydrogen_stations	hydrogen_stations_geom_point	CHECK (((geom IS NULL) OR (public.geometrytype(geom) = 'POINT'::text)))	{"geom":"SRID=4326;LINESTRING(0 0,1 1)"}
@@ -319,6 +308,9 @@ public.charging_feed_register	charging_feed_register_stale_after_s_check	CHECK (
 public.charging_feed_register	charging_feed_register_statement_max_age_s_check	CHECK ((statement_max_age_s > 0))	{"statement_max_age_s":"-1"}
 public.charging_feed_register	charging_feed_register_status_check	CHECK ((((role = 'status'::text) = ((stale_after_s IS NOT NULL) AND (statement_max_age_s IS NOT NULL))) AND ((role = 'status'::text) OR ((frozen_after_s IS NULL) AND (points_from IS NULL)))))	{"role":"status"}
 public.charging_feed_register	charging_feed_register_twin_radius_m_check	CHECK ((twin_radius_m > 0))	{"twin_radius_m":"-1"}
+public.charging_feed_register	charging_feed_register_writer_check	CHECK ((writer = ANY (ARRAY['app'::text, 'ingestor'::text])))	{"writer":""}
+public.charging_points	charging_points_price_per_minute_check	CHECK ((price_per_minute >= (0)::numeric)) NOT VALID	{"price_per_minute":"-1"}
+public.charging_points	charging_points_price_per_session_check	CHECK ((price_per_session >= (0)::numeric)) NOT VALID	{"price_per_session":"-1"}
 public.charging_sites	charging_sites_point_count	CHECK ((COALESCE(point_count, 0) >= 0))	{"point_count":"-1"}
 public.charging_sites	charging_sites_postcode_five_digits	CHECK ((postcode ~ '^[0-9]{5}$'::text))	{"postcode":""}
 public.charging_status_runs	charging_status_runs_ticks_check	CHECK ((ticks > 0))	{"ticks":"-1"}
