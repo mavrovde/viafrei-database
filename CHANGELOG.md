@@ -11,6 +11,13 @@ own format (a version heading linking the comparison, entries linking their
 commits) under the Keep a Changelog section names; a released section is not
 edited by hand.
 
+## [0.23.0](https://github.com/mavrovde/viafrei-database/compare/v0.22.0...v0.23.0) (2026-12-20)
+
+
+### Added
+
+* **db:** 0394 the ingestor writes its own feed_runs; the AFIR display ruling in contract_source_rules, fail-closed ([#204](https://github.com/mavrovde/viafrei-database/issues/204)) ([b3dab4d](https://github.com/mavrovde/viafrei-database/commit/b3dab4d7d36ba1a7f4748aaf6c551d30a74a65d2))
+
 ## [0.22.0](https://github.com/mavrovde/viafrei-database/compare/v0.21.1...v0.22.0) (2026-12-20)
 
 
