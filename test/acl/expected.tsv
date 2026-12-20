@@ -363,9 +363,10 @@ viafrei_ingestor	column	public.feed_runs.duration_ms	INSERT
 viafrei_ingestor	column	public.feed_runs.error	INSERT
 viafrei_ingestor	column	public.feed_runs.etag	INSERT
 viafrei_ingestor	column	public.feed_runs.exchange_protocol	INSERT
-viafrei_ingestor	column	public.feed_runs.feed_key	INSERT
+viafrei_ingestor	column	public.feed_runs.feed_key	INSERT,SELECT
 viafrei_ingestor	column	public.feed_runs.finished_at	INSERT
 viafrei_ingestor	column	public.feed_runs.http_status	INSERT
+viafrei_ingestor	column	public.feed_runs.id	SELECT
 viafrei_ingestor	column	public.feed_runs.items_changed	INSERT
 viafrei_ingestor	column	public.feed_runs.items_closed	INSERT
 viafrei_ingestor	column	public.feed_runs.items_inserted	INSERT

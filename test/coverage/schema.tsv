@@ -4072,5 +4072,6 @@ policy	public.charging_sites.charging_sites_ingestor_update	test/charging-single
 policy	public.charging_sites.charging_sites_ingestor_update	test/charging-single-set-0390.db.test.ts > 0390: the ingestor writes a site, a point and a status tick of its own feed, and the tick reaches the newest tables
 policy	public.feed_runs.feed_runs_ingestor_insert	test/feed-runs-ingestor-0393.db.test.ts > 0393: the liveness statement finds the ingestor's cycle, and the last-body read dates it
 policy	public.feed_runs.feed_runs_ingestor_insert	test/feed-runs-ingestor-0393.db.test.ts > 0393: the ingestor inserts no run of a platform feed, of another source's feed, or without its source set
+policy	public.feed_runs.feed_runs_ingestor_own	test/feed-runs-ingestor-0393.db.test.ts > 0393: the ingestor reads back its run's id, sees no other feed's run, and its snapshot ticks count as the liveness's restatement
 policy	public.feed_runs.feed_runs_read	test/feed-runs-ingestor-0393.db.test.ts > 0393: every reader still reads every row: the read policy filters nothing
 policy	public.feed_runs.feed_runs_read	test/feed-runs-ingestor-0393.db.test.ts > 0393: api_reader's plans of the liveness and last-body statements are the plans without row-level security

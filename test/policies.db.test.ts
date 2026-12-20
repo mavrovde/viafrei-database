@@ -88,7 +88,7 @@ describe("the policy table", () => {
     const want = expectedPolicies().map(policyLine);
     expect(held.filter((k) => !want.includes(k))).toEqual([]);
     expect(want.filter((k) => !held.includes(k))).toEqual([]);
-    expect(want.length).toBe(97); // 0390 +8 on the public charging tables, 0392 -5 with the domain charging tables, 0393 +2 on feed_runs
+    expect(want.length).toBe(98); // 0390 +8 on the public charging tables, 0392 -5 with the domain charging tables, 0393 +3 on feed_runs
   });
 
   it("every role that can read or write a row-level secured table is its owner, a superuser, BYPASSRLS, or named by a policy for that command", async () => {

@@ -204,8 +204,35 @@ describe.skipIf(url === undefined)("0393 feed_runs ingestor insert", () => {
     expect(ids).toEqual([{ ok: true }]);
   });
 
-  it("0393: the ingestor neither reads, updates nor deletes a run", async () => {
-    await refused("ing1", "select 1 from feed_runs limit 1");
+  it("0393: the ingestor reads back its run's id, sees no other feed's run, and its snapshot ticks count as the liveness's restatement", async () => {
+    const got = await asIngestor("ing1", async (c) => {
+      await c.query("reset role");
+      await c.query(REG + "('ing2', 'ing2', 'site', 92, null, null, 'ingestor')");
+      await c.query(RUN("app1"));
+      await c.query(RUN("ing2"));
+      await c.query("set local role viafrei_ingestor");
+      const run = await c.query<{ id: string }>(`${RUN("ing1")} returning id`);
+      const id = run.rows[0]?.id;
+      const seen = (await c.query<{ feed_key: string }>("select feed_key from feed_runs order by feed_key")).rows.map((x) => x.feed_key);
+      await c.query(
+        `insert into public.charging_point_status (evse_id, observed_at, source_feed, status, exchange_protocol, feed_ts, raw, source_run_id)
+         values ('DE*ABC*E1', now(), 'ing1', 'AVAILABLE', 'snapshotPull', now() - interval '9 minutes', '{}', $1)`,
+        [id],
+      );
+      await c.query("reset role");
+      await c.query("set local role api_reader");
+      const live = await c.query<{ restated: boolean }>(
+        `select l.restated_at = now() - interval '9 minutes' as restated from (${LIVENESS}) l`,
+        [["ing1"], ["ok", "unchanged", "degraded"], new Date().toISOString(), 2, 3600, ["ing1"]],
+      );
+      return { id: id !== undefined && Number(id) > 0, seen, live: live.rows };
+    });
+    expect(got).toEqual({ id: true, seen: ["ing1"], live: [{ restated: true }] });
+    // a column other than id and feed_key stays unreadable
+    await refused("ing1", "select status from feed_runs limit 1");
+  });
+
+  it("0393: the ingestor neither updates nor deletes a run", async () => {
     await refused("ing1", "update feed_runs set status = 'error' where feed_key = 'ing1'");
     await refused("ing1", "delete from feed_runs where feed_key = 'ing1'");
   });
@@ -248,18 +275,20 @@ describe.skipIf(url === undefined)("0393 feed_runs ingestor insert", () => {
     expect(plans.withRls.join("\n")).not.toMatch(/Filter: true/);
   });
 
-  it("0393: row-level security is on and not forced on feed_runs, with the read and the ingestor insert policy, and the ingestor holds INSERT on every column but id", async () => {
+  it("0393: row-level security is on and not forced on feed_runs, with the read, the ingestor insert and the ingestor's own-feed read policy; the ingestor inserts every column but id and reads id and feed_key", async () => {
     const r = await t.pool.query<{ rls: boolean; forced: boolean }>("select relrowsecurity rls, relforcerowsecurity forced from pg_class where oid = 'public.feed_runs'::regclass");
     expect(r.rows).toEqual([{ rls: true, forced: false }]);
     const p = await t.pool.query<{ p: string }>(
       "select policyname || ':' || cmd || ':' || array_to_string(roles, ',') p from pg_policies where schemaname = 'public' and tablename = 'feed_runs' order by 1",
     );
-    expect(p.rows.map((x) => x.p)).toEqual(["feed_runs_ingestor_insert:INSERT:viafrei_ingestor", "feed_runs_read:SELECT:public"]);
+    expect(p.rows.map((x) => x.p)).toEqual(["feed_runs_ingestor_insert:INSERT:viafrei_ingestor", "feed_runs_ingestor_own:SELECT:viafrei_ingestor", "feed_runs_read:SELECT:public"]);
+    const restrictive = await t.pool.query<{ permissive: string }>("select permissive from pg_policies where policyname = 'feed_runs_ingestor_own'");
+    expect(restrictive.rows).toEqual([{ permissive: "RESTRICTIVE" }]);
     const g = await t.pool.query<{ g: string | null }>(
       "select string_agg(privilege_type, ',' order by privilege_type) g from information_schema.role_table_grants where table_schema = 'public' and table_name = 'feed_runs' and grantee = 'viafrei_ingestor'",
     );
     expect(g.rows).toEqual([{ g: null }]);
-    const cols = await t.pool.query<{ c: string; p: string }>(
+    const cols = await t.pool.query<{ c: string; p: string | null }>(
       `select a.attname c, string_agg(x.privilege_type, ',' order by x.privilege_type) p
          from pg_attribute a
          left join information_schema.column_privileges x
@@ -267,8 +296,8 @@ describe.skipIf(url === undefined)("0393 feed_runs ingestor insert", () => {
         where a.attrelid = 'public.feed_runs'::regclass and a.attnum > 0 and not a.attisdropped
         group by a.attname, a.attnum order by a.attnum`,
     );
-    expect(cols.rows[0]).toEqual({ c: "id", p: null });
-    expect(cols.rows.slice(1).filter((x) => x.p !== "INSERT")).toEqual([]);
+    expect(cols.rows.slice(0, 2)).toEqual([{ c: "id", p: "SELECT" }, { c: "feed_key", p: "INSERT,SELECT" }]);
+    expect(cols.rows.slice(2).filter((x) => x.p !== "INSERT")).toEqual([]);
     expect(cols.rows.length).toBe(26);
   });
 });
