@@ -356,6 +356,8 @@ viafrei_ingestor	column	ingestor.runs.source_id	INSERT
 viafrei_ingestor	column	ingestor.runs.status	INSERT,UPDATE
 viafrei_ingestor	column	ingestor.runs.unit	INSERT
 viafrei_ingestor	column	ingestor.runs.updated	UPDATE
+viafrei_ingestor	column	public.charging_feed_register.attribution_url	UPDATE
+viafrei_ingestor	column	public.charging_feed_register.display_class	UPDATE
 viafrei_ingestor	column	public.feed_runs.body_sha256	INSERT
 viafrei_ingestor	column	public.feed_runs.budget_hit	INSERT
 viafrei_ingestor	column	public.feed_runs.bytes	INSERT

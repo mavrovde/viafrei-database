@@ -1,5 +1,7 @@
 -- viafrei-ingestor records the cycles of the charging feeds it writes in public.feed_runs, as the platform's loads do:
--- an INSERT of its own feed's runs and a read of their ids, nothing else (AFIR, after 0390).
+-- an INSERT of its own feed's runs and a read of their ids, nothing else (AFIR, after 0390). And the charging feed
+-- register gains the AFIR display ruling the API reads beside each feed's rank: a display class and an attribution
+-- URL, which the ingestor states for its own feeds.
 --
 -- Why. The API's charging liveness (api_charging_status_liveness: the newest conclusive cycle, the jump, the
 -- validator) and its last-body read (api_charging_last_bodies) read feed_runs by feed_key. 0390 lets the ingestor
@@ -29,8 +31,23 @@
 --     (control.feed_state_after_change, public.feed_versions_bump) are security definer since the baseline, so the
 --     ingestor's run folds into control.feed_state and bumps feed_versions as a platform run does.
 --
--- Locks: ENABLE ROW LEVEL SECURITY, CREATE POLICY and GRANT take ACCESS EXCLUSIVE on feed_runs for a catalogue update
--- only (no rewrite, no scan); the lock_timeout gives up instead of queueing behind a long read.
+--
+-- The register (public.charging_feed_register, the table the API's api_charging_feed_register reads):
+--   - display_class text NOT NULL DEFAULT 'held', check show | held: whether the feed's rows may be shown. A feed no
+--     one has ruled on is held, so an unruled feed is never shown; a row that names no class gets 'held';
+--   - attribution_url text, null or an https URL: the attribution link the display names. Its value is the
+--     provider's offer page, which is never written into this repository; tests use a placeholder;
+--   - row-level security enabled (not forced): the owner (the platform's register loads) bypasses it.
+--     charging_feed_register_read: SELECT for every role, using (true), so api_reader and the ingestor policies'
+--     exists () reads see every row as before and api_reader's plan is unchanged;
+--     charging_feed_register_ingestor_update: viafrei_ingestor updates the row of the transaction's viafrei.source_id
+--     whose writer is 'ingestor', and the row it leaves must still be so. With UPDATE granted on display_class and
+--     attribution_url alone, it changes neither a writer, a rank nor another feed's row; a platform feed's or another
+--     source's row is not touched (0 rows). No INSERT or DELETE: the platform registers a feed.
+--
+-- Locks: ENABLE ROW LEVEL SECURITY, CREATE POLICY and GRANT take ACCESS EXCLUSIVE on feed_runs and the register for
+-- a catalogue update only (no rewrite, no scan); ADD COLUMN with a constant default and a check reads the register's
+-- few rows once, without a rewrite. The lock_timeout gives up instead of queueing behind a long read.
 --
 -- rollback:
 --   revoke select (id, feed_key) on public.feed_runs from viafrei_ingestor;
@@ -39,6 +56,11 @@
 --   drop policy feed_runs_ingestor_insert on public.feed_runs;
 --   drop policy feed_runs_read on public.feed_runs;
 --   alter table public.feed_runs disable row level security;
+--   revoke update (display_class, attribution_url) on public.charging_feed_register from viafrei_ingestor;
+--   drop policy charging_feed_register_ingestor_update on public.charging_feed_register;
+--   drop policy charging_feed_register_read on public.charging_feed_register;
+--   alter table public.charging_feed_register disable row level security;
+--   alter table public.charging_feed_register drop column attribution_url, drop column display_class;
 --   delete from schema_migrations where version = 394;
 
 set local lock_timeout = '5s';
@@ -61,3 +83,20 @@ create policy feed_runs_ingestor_own on public.feed_runs as restrictive for sele
          and exists (select 1 from public.charging_feed_register r where r.feed_key = feed_runs.feed_key and r.writer = 'ingestor'));
 
 grant select (id, feed_key) on public.feed_runs to viafrei_ingestor;
+
+alter table public.charging_feed_register
+  add column display_class text not null default 'held'
+    constraint charging_feed_register_display_class_check check (display_class in ('show', 'held')),
+  add column attribution_url text
+    constraint charging_feed_register_attribution_url_check check (attribution_url ~ '^https://[^[:space:]]+$');
+comment on column public.charging_feed_register.display_class is 'AFIR display ruling: show (the feed''s rows may be shown) or held (not shown); a feed no one has ruled on is held.';
+comment on column public.charging_feed_register.attribution_url is 'The attribution link a display of the feed names (an https URL), or null.';
+
+alter table public.charging_feed_register enable row level security;
+
+create policy charging_feed_register_read on public.charging_feed_register for select using (true);
+create policy charging_feed_register_ingestor_update on public.charging_feed_register for update to viafrei_ingestor
+  using (feed_key = current_setting('viafrei.source_id', true) and writer = 'ingestor')
+  with check (feed_key = current_setting('viafrei.source_id', true) and writer = 'ingestor');
+
+grant update (display_class, attribution_url) on public.charging_feed_register to viafrei_ingestor;

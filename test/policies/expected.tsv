@@ -81,6 +81,8 @@ domains.weather_warnings_en	weather_warnings_en_read	SELECT	public	PERMISSIVE	tr
 domains.webcams	webcams_own_insert	INSERT	viafrei_ingestor	PERMISSIVE	-	((source_id = current_setting('viafrei.source_id'::text, true)) AND (EXISTS ( SELECT 1 FROM ingestor.sources s WHERE ((s.id = webcams.source_id) AND (s.domain = 'webcams'::text)))))
 domains.webcams	webcams_own_update	UPDATE	viafrei_ingestor	PERMISSIVE	(source_id = current_setting('viafrei.source_id'::text, true))	(source_id = current_setting('viafrei.source_id'::text, true))
 domains.webcams	webcams_read	SELECT	public	PERMISSIVE	true	-
+public.charging_feed_register	charging_feed_register_ingestor_update	UPDATE	viafrei_ingestor	PERMISSIVE	((feed_key = current_setting('viafrei.source_id'::text, true)) AND (writer = 'ingestor'::text))	((feed_key = current_setting('viafrei.source_id'::text, true)) AND (writer = 'ingestor'::text))
+public.charging_feed_register	charging_feed_register_read	SELECT	public	PERMISSIVE	true	-
 public.charging_point_status	charging_point_status_ingestor_insert	INSERT	viafrei_ingestor	PERMISSIVE	-	((source_feed = current_setting('viafrei.source_id'::text, true)) AND (EXISTS ( SELECT 1 FROM charging_feed_register r WHERE ((r.feed_key = charging_point_status.source_feed) AND (r.writer = 'ingestor'::text)))))
 public.charging_point_status	charging_point_status_read	SELECT	public	PERMISSIVE	true	-
 public.charging_points	charging_points_ingestor_insert	INSERT	viafrei_ingestor	PERMISSIVE	-	((source_feed = current_setting('viafrei.source_id'::text, true)) AND (EXISTS ( SELECT 1 FROM charging_feed_register r WHERE ((r.feed_key = charging_points.source_feed) AND (r.writer = 'ingestor'::text)))))

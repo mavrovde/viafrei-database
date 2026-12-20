@@ -1361,6 +1361,8 @@ public.charging_feed_register	column	frozen_after_s	integer
 public.charging_feed_register	column	points_from	text
 public.charging_feed_register	column	answers_until	timestamp with time zone
 public.charging_feed_register	column	writer	text not null default 'app'::text
+public.charging_feed_register	column	display_class	text not null default 'held'::text
+public.charging_feed_register	column	attribution_url	text
 public.charging_feed_register	constraint	charging_feed_register_pkey	p PRIMARY KEY (feed_key)
 public.charging_feed_register	constraint	charging_feed_register_points_from_fkey	f FOREIGN KEY (points_from) REFERENCES public.charging_feed_register(feed_key)
 public.charging_feed_register	index	charging_feed_register_pkey	CREATE UNIQUE INDEX charging_feed_register_pkey ON public.charging_feed_register USING btree (feed_key)

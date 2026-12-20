@@ -8,7 +8,10 @@
  *  - the API's liveness statement (api_charging_status_liveness, verbatim from viafrei-api) finds the ingestor's
  *    cycle, and its last-body read (api_charging_last_bodies) dates it;
  *  - every reader reads every row (a constant-true read policy), and api_reader's plans of both statements are the
- *    plans without row-level security.
+ *    plans without row-level security;
+ *  - the register's AFIR display ruling: a feed no one ruled on is held; the ingestor states the class and the
+ *    attribution URL of its own feed only, never a platform feed's or another source's, never a writer or a rank;
+ *    api_reader reads the register as before. The URL is a placeholder: the real one names the provider's offer.
  *
  *   TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/empty npm run test:db
  *
@@ -299,5 +302,101 @@ describe.skipIf(url === undefined)("0394 feed_runs ingestor insert", () => {
     expect(cols.rows.slice(0, 2)).toEqual([{ c: "id", p: "SELECT" }, { c: "feed_key", p: "INSERT,SELECT" }]);
     expect(cols.rows.slice(2).filter((x) => x.p !== "INSERT")).toEqual([]);
     expect(cols.rows.length).toBe(26);
+  });
+
+  /** A placeholder attribution URL: the real one names the provider's offer and is never written into the repository. */
+  const PLACEHOLDER_URL = "https://example.invalid/attribution";
+  const REGISTER_READ = `select r.feed_key, r.role, r.site_rank, r.twin_radius_m, r.stale_after_s, r.statement_max_age_s, r.frozen_after_s,
+       r.points_from, r.answers_until
+from charging_feed_register r
+where r.feed_key = any($1::text[])
+order by r.role, r.feed_key`;
+
+  it("0394: a register row that names no display class is held, and the class is show or held, never null", async () => {
+    const got = await t.planted(async (c) => {
+      await c.query(REG + "('nc1', 'nc1', 'site', 93, null, null, 'app')");
+      const row = await c.query<{ display_class: string; attribution_url: string | null }>(
+        "select display_class, attribution_url from public.charging_feed_register where feed_key = 'nc1'",
+      );
+      return row.rows;
+    });
+    expect(got).toEqual([{ display_class: "held", attribution_url: null }]);
+    for (const bad of ["update public.charging_feed_register set display_class = null", "update public.charging_feed_register set display_class = 'open'"]) {
+      await expect(t.planted(async (c) => { await c.query(REG + "('nc1', 'nc1', 'site', 93, null, null, 'app')"); return c.query(bad); }), bad).rejects.toMatchObject({ code: expect.stringMatching(/^23(502|514)$/) as unknown });
+    }
+    await expect(t.planted(async (c) => { await c.query(REG + "('nc1', 'nc1', 'site', 93, null, null, 'app')"); return c.query("update public.charging_feed_register set attribution_url = 'http://example.invalid/x'"); })).rejects.toMatchObject({ code: "23514" });
+  });
+
+  it("0394: the ingestor states its own feed's display class and attribution URL", async () => {
+    const got = await asIngestor("ing1", async (c) => {
+      const n = await c.query("update public.charging_feed_register set display_class = 'show', attribution_url = $1 where feed_key = 'ing1'", [PLACEHOLDER_URL]);
+      await c.query("reset role");
+      const row = await c.query<{ display_class: string; attribution_url: string | null }>(
+        "select display_class, attribution_url from public.charging_feed_register where feed_key = 'ing1'",
+      );
+      return { n: n.rowCount, row: row.rows };
+    });
+    expect(got).toEqual({ n: 1, row: [{ display_class: "show", attribution_url: PLACEHOLDER_URL }] });
+  });
+
+  it("0394: the ingestor writes no other writer's or other source's register row, and no writer, rank or new row", async () => {
+    const got = await asIngestor("ing1", async (c) => {
+      await c.query("reset role");
+      await c.query(REG + "('ing2', 'ing2', 'site', 92, null, null, 'ingestor')");
+      await c.query("set local role viafrei_ingestor");
+      const app = await c.query("update public.charging_feed_register set display_class = 'show', attribution_url = $1 where feed_key = 'app1'", [PLACEHOLDER_URL]);
+      const other = await c.query("update public.charging_feed_register set display_class = 'show' where feed_key = 'ing2'");
+      await c.query("reset role");
+      const rows = await c.query<{ feed_key: string; display_class: string; attribution_url: string | null }>(
+        "select feed_key, display_class, attribution_url from public.charging_feed_register where feed_key in ('app1', 'ing2') order by feed_key",
+      );
+      return { app: app.rowCount, other: other.rowCount, rows: rows.rows };
+    });
+    expect(got).toEqual({
+      app: 0,
+      other: 0,
+      rows: [
+        { feed_key: "app1", display_class: "held", attribution_url: null },
+        { feed_key: "ing2", display_class: "held", attribution_url: null },
+      ],
+    });
+    // no source set: no row is the ingestor's
+    expect(await asIngestor(null, async (c) => (await c.query("update public.charging_feed_register set display_class = 'show' where feed_key = 'ing1'")).rowCount)).toBe(0);
+    await refused("ing1", "update public.charging_feed_register set writer = 'app' where feed_key = 'ing1'");
+    await refused("ing1", "update public.charging_feed_register set site_rank = 1 where feed_key = 'ing1'");
+    await refused("ing1", REG + "('ing3', 'ing1', 'site', 94, null, null, 'ingestor')");
+    await refused("ing1", "delete from public.charging_feed_register where feed_key = 'ing1'");
+  });
+
+  it("0394: api_reader reads every register row, by the plan it had without row-level security", async () => {
+    const got = await t.planted(async (c) => {
+      await c.query(REG + "('ing1', 'ing1', 'site', 90, null, null, 'ingestor'), ('app1', 'app1', 'site', 91, null, null, 'app')");
+      await c.query("set local role api_reader");
+      await c.query(`prepare reg_read(text[]) as ${REGISTER_READ}`);
+      const rows = (await c.query<{ feed_key: string }>("execute reg_read('{ing1,app1}')")).rows.map((r) => r.feed_key);
+      const plan = async (): Promise<string> =>
+        (await c.query<{ "QUERY PLAN": string }>("explain (costs off) execute reg_read('{ing1,app1}')")).rows.map((r) => r["QUERY PLAN"]).join("\n");
+      const withRls = await plan();
+      await c.query("reset role");
+      await c.query("alter table public.charging_feed_register disable row level security");
+      await c.query("set local role api_reader");
+      await c.query("deallocate reg_read");
+      await c.query(`prepare reg_read(text[]) as ${REGISTER_READ}`);
+      return { rows, same: withRls === (await plan()) };
+    });
+    expect(got).toEqual({ rows: ["app1", "ing1"], same: true });
+  });
+
+  it("0394: the register has row-level security on, not forced, with the read and the ingestor update policy, and the ingestor may update the two ruling columns only", async () => {
+    const r = await t.pool.query<{ rls: boolean; forced: boolean }>("select relrowsecurity rls, relforcerowsecurity forced from pg_class where oid = 'public.charging_feed_register'::regclass");
+    expect(r.rows).toEqual([{ rls: true, forced: false }]);
+    const p = await t.pool.query<{ p: string }>(
+      "select policyname || ':' || cmd || ':' || array_to_string(roles, ',') p from pg_policies where schemaname = 'public' and tablename = 'charging_feed_register' order by 1",
+    );
+    expect(p.rows.map((x) => x.p)).toEqual(["charging_feed_register_ingestor_update:UPDATE:viafrei_ingestor", "charging_feed_register_read:SELECT:public"]);
+    const cols = await t.pool.query<{ c: string }>(
+      "select column_name c from information_schema.column_privileges where table_schema = 'public' and table_name = 'charging_feed_register' and grantee = 'viafrei_ingestor' and privilege_type = 'UPDATE' order by 1",
+    );
+    expect(cols.rows.map((x) => x.c)).toEqual(["attribution_url", "display_class"]);
   });
 });
