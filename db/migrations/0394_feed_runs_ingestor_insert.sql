@@ -1,7 +1,7 @@
 -- viafrei-ingestor records the cycles of the charging feeds it writes in public.feed_runs, as the platform's loads do:
--- an INSERT of its own feed's runs and a read of their ids, nothing else (AFIR, after 0390). And the charging feed
--- register gains the AFIR display ruling the API reads beside each feed's rank: a display class and an attribution
--- URL, which the ingestor states for its own feeds.
+-- an INSERT of its own feed's runs and a read of their ids, nothing else (AFIR, after 0390). The AFIR display ruling
+-- joins the one display rule the API applies (public.contract_source_rules), and the charging feed register gains an
+-- attribution URL, which the ingestor states for its own feeds.
 --
 -- Why. The API's charging liveness (api_charging_status_liveness: the newest conclusive cycle, the jump, the
 -- validator) and its last-body read (api_charging_last_bodies) read feed_runs by feed_key. 0390 lets the ingestor
@@ -32,22 +32,34 @@
 --     ingestor's run folds into control.feed_state and bumps feed_versions as a platform run does.
 --
 --
+-- The AFIR display ruling (data steward, 2026-12-20; the same table as viafrei-ingestor's src/core/afir/display.ts):
+-- two rules ahead of every other in public.contract_source_rules, the first rule by priority whose pattern
+-- matches a key deciding (the API's sourceRuled, the contract views):
+--   - priority 1: the 15 held feeds (class B, restricted use and no terms) by exact key, display_class withhold,
+--     hold_reason afir_held. Stored, never shown;
+--   - priority 2: the 37 shown feeds (classes A, C, D) by exact key: public, open;
+--   No '^afir_' rule for the feeds no ruling covers: the platform's own AFIR feeds (none of them among the 52) are
+--   unruled here and shown today; a catch-all would withhold them all.
+--   An AFIR feed of neither list keeps the rules it had (no match: public, open); viafrei-ingestor selects only its
+--   ruled-show feeds for display (forDisplay), so an unruled ingestor feed is held there.
+-- Ahead of priority 10 and 70 on purpose: 'enerando_stat' (10, excluded) and 'chargepool' (70, consumer_only) also
+-- match AFIR keys by substring; the ruling, not those older platform rules, decides an AFIR feed. A new ruling is a
+-- migration that edits these two key lists. The other six rules are unchanged; the view keeps its columns and types.
+--
 -- The register (public.charging_feed_register, the table the API's api_charging_feed_register reads):
---   - display_class text NOT NULL DEFAULT 'held', check show | held: whether the feed's rows may be shown. A feed no
---     one has ruled on is held, so an unruled feed is never shown; a row that names no class gets 'held';
---   - attribution_url text, null or an https URL: the attribution link the display names. Its value is the
---     provider's offer page, which is never written into this repository; tests use a placeholder;
+--   - attribution_url text, null or an https URL: the attribution link a display of the feed names. Its value is
+--     the provider's offer page, which is never written into this repository; tests use a placeholder;
 --   - row-level security enabled (not forced): the owner (the platform's register loads) bypasses it.
 --     charging_feed_register_read: SELECT for every role, using (true), so api_reader and the ingestor policies'
 --     exists () reads see every row as before and api_reader's plan is unchanged;
 --     charging_feed_register_ingestor_update: viafrei_ingestor updates the row of the transaction's viafrei.source_id
---     whose writer is 'ingestor', and the row it leaves must still be so. With UPDATE granted on display_class and
---     attribution_url alone, it changes neither a writer, a rank nor another feed's row; a platform feed's or another
---     source's row is not touched (0 rows). No INSERT or DELETE: the platform registers a feed.
+--     whose writer is 'ingestor', and the row it leaves must still be so. With UPDATE granted on attribution_url
+--     alone, it changes neither a writer, a rank nor another feed's row; a platform feed's or another source's row is
+--     not touched (0 rows). No INSERT or DELETE: the platform registers a feed.
 --
 -- Locks: ENABLE ROW LEVEL SECURITY, CREATE POLICY and GRANT take ACCESS EXCLUSIVE on feed_runs and the register for
--- a catalogue update only (no rewrite, no scan); ADD COLUMN with a constant default and a check reads the register's
--- few rows once, without a rewrite. The lock_timeout gives up instead of queueing behind a long read.
+-- a catalogue update only (no rewrite, no scan); ADD COLUMN with a check reads the register's few rows once, without
+-- a rewrite; CREATE OR REPLACE VIEW locks the view alone. The lock_timeout gives up instead of queueing behind a long read.
 --
 -- rollback:
 --   revoke select (id, feed_key) on public.feed_runs from viafrei_ingestor;
@@ -56,11 +68,12 @@
 --   drop policy feed_runs_ingestor_insert on public.feed_runs;
 --   drop policy feed_runs_read on public.feed_runs;
 --   alter table public.feed_runs disable row level security;
---   revoke update (display_class, attribution_url) on public.charging_feed_register from viafrei_ingestor;
+--   revoke update (attribution_url) on public.charging_feed_register from viafrei_ingestor;
 --   drop policy charging_feed_register_ingestor_update on public.charging_feed_register;
 --   drop policy charging_feed_register_read on public.charging_feed_register;
 --   alter table public.charging_feed_register disable row level security;
---   alter table public.charging_feed_register drop column attribution_url, drop column display_class;
+--   alter table public.charging_feed_register drop column attribution_url;
+--   create or replace view public.contract_source_rules as 0312 defined it (the six rules from priority 10);
 --   delete from schema_migrations where version = 394;
 
 set local lock_timeout = '5s';
@@ -85,11 +98,8 @@ create policy feed_runs_ingestor_own on public.feed_runs as restrictive for sele
 grant select (id, feed_key) on public.feed_runs to viafrei_ingestor;
 
 alter table public.charging_feed_register
-  add column display_class text not null default 'held'
-    constraint charging_feed_register_display_class_check check (display_class in ('show', 'held')),
   add column attribution_url text
     constraint charging_feed_register_attribution_url_check check (attribution_url ~ '^https://[^[:space:]]+$');
-comment on column public.charging_feed_register.display_class is 'AFIR display ruling: show (the feed''s rows may be shown) or held (not shown); a feed no one has ruled on is held.';
 comment on column public.charging_feed_register.attribution_url is 'The attribution link a display of the feed names (an https URL), or null.';
 
 alter table public.charging_feed_register enable row level security;
@@ -99,4 +109,19 @@ create policy charging_feed_register_ingestor_update on public.charging_feed_reg
   using (feed_key = current_setting('viafrei.source_id', true) and writer = 'ingestor')
   with check (feed_key = current_setting('viafrei.source_id', true) and writer = 'ingestor');
 
-grant update (display_class, attribution_url) on public.charging_feed_register to viafrei_ingestor;
+grant update (attribution_url) on public.charging_feed_register to viafrei_ingestor;
+
+create or replace view public.contract_source_rules as
+select t.priority, t.pattern, t.excluded, t.audience, t.display_class, t.terms_gate, t.hold_reason, t.origin_restriction
+  from (values
+    (1, '^(afir_chargepool_gmbh_dyn|afir_chargepool_gmbh_stat|afir_enerando_stat|afir_esploro_projects_dyn|afir_esploro_projects_stat|afir_hoba_green_energy_stat|afir_prox_it_dyn|afir_prox_it_stat|afir_rehl_energy_dyn|afir_rehl_energy_stat|afir_smartops_dyn|afir_smartops_stat|afir_solar_bewegt_stat|afir_tiger_energy_project_dyn|afir_tiger_energy_project_stat)$',
+        false, 'public', 'withhold', null, 'afir_held', null),
+    (2, '^(afir_ahbet_dyn|afir_ahbet_stat|afir_broziat_dyn|afir_broziat_stat|afir_enerando_chargepool_stat|afir_eulektro_dyn|afir_eulektro_stat|afir_evry_dyn|afir_evry_stat|afir_goetzinger_stat|afir_heinrich_koch_dyn|afir_heinrich_koch_stat|afir_innocept_stat|afir_inselwerke_dyn|afir_inselwerke_stat|afir_ladegmbh_dyn|afir_ladegmbh_stat|afir_ladesonne_dyn|afir_ladesonne_stat|afir_m8mit_dyn|afir_m8mit_stat|afir_midorion_dyn|afir_midorion_stat|afir_parklade_dyn|afir_parklade_stat|afir_patrickhuesing_stat|afir_planungsbuero_jansen_stat|afir_pump_dyn|afir_rmbet_dyn|afir_rmbet_stat|afir_sonnenstrom_dyn|afir_sonnenstrom_stat|afir_stadtwerke_leipzig_dyn|afir_stadtwerke_leipzig_stat|afir_virta_dyn|afir_virta_stat|afir_widu_muehlenbau_stat)$',
+        false, 'public', null, null, null, null),
+    (10, '(tankerkoenig_hist|truckpark_occ|(^|_)ris_|park_by_lkw_dyn|enerando_stat)', true, null, null, null, null, null),
+    (20, '(truckpark_sid|toll_collect_sid)', false, 'public', 'gated', 'sid-terms-1', null, null),
+    (30, 'tankerkoenig', false, 'own', 'no_redistribution', null, null, null),
+    (40, '(^|_)traffic_bw$', false, 'own', 'consumer_only', null, null, 'bw_rvwd'),
+    (50, '(traffic_hamburg|polizei_hamburg)', false, 'own', 'consumer_only', null, null, 'polizei_hamburg'),
+    (70, '(eliso|(^|_)elu_|chargepool|park_sh_truck|trucklounge|christophorus|bosch)', false, 'public', 'consumer_only', null, null, null)
+  ) as t(priority, pattern, excluded, audience, display_class, terms_gate, hold_reason, origin_restriction);
