@@ -11,6 +11,13 @@ own format (a version heading linking the comparison, entries linking their
 commits) under the Keep a Changelog section names; a released section is not
 edited by hand.
 
+## [0.21.0](https://github.com/mavrovde/viafrei-database/compare/v0.20.0...v0.21.0) (2026-12-20)
+
+
+### Added
+
+* **charging:** one charging set for both writers, heap-only point updates, unread views dropped (0389-0392) ([#196](https://github.com/mavrovde/viafrei-database/issues/196)) ([8ac56ce](https://github.com/mavrovde/viafrei-database/commit/8ac56ceba90fb462f7de961922c5680584b29b0d))
+
 ## [0.20.0](https://github.com/mavrovde/viafrei-database/compare/v0.19.0...v0.20.0) (2026-12-18)
 
 
