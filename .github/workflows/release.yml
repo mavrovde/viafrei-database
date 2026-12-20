@@ -198,7 +198,8 @@ jobs:
   # 1.75 times slower than its seconds, and the file regenerated from that
   # run's seconds then planned each shard's step within 0.94 to 1.06 times.
   # v0.21.0's measured seconds planned forty-one shards at up to 9.6 minutes
-  # with setup; sixty plan at most 7.1, 0393's five new mutants included.
+  # with setup; sixty plan at most 7.1, eleven pending mutants of the next
+  # two migrations included (7.2 if each of those costs 25 seconds).
   # Four round-robin shards ran 26 to 45 minutes in v0.4.0. Each shard migrates its
   # own databases, makes its own unmutated control runs first and uploads the
   # seconds it measured; the fan-in joins them into the artifact mutant-costs,
