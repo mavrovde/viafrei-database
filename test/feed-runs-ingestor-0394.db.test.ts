@@ -334,22 +334,24 @@ order by r.role, r.feed_key`;
   });
 
   it("0394: a shown AFIR feed is open, before the chargepool rule; a platform AFIR feed keeps what it had; an unruled AFIR key is withheld", async () => {
-    const r = await t.pool.query<Ruled>(RULED, [["afir_enbw_stat", "afir_virta_dyn", "afir_enerando_chargepool_stat", "afir_chargepool_stat", "afir_not_yet_ruled_dyn"]]);
+    const r = await t.pool.query<Ruled>(RULED, [["afir_enbw_stat", "afir_virta_dyn", "afir_enerando_chargepool_stat", "afir_chargepool_stat", "afir_not_yet_ruled_dyn", "afir_x_chargepool_dyn", "afir_x_eliso_enerando_stat"]]);
     expect(r.rows).toEqual([
-      { key: "afir_chargepool_stat", priority: 70, display_class: "consumer_only", hold_reason: null, excluded: false, shown: true },
-      { key: "afir_enbw_stat", priority: 75, display_class: null, hold_reason: null, excluded: false, shown: true },
+      { key: "afir_chargepool_stat", priority: 3, display_class: "consumer_only", hold_reason: null, excluded: false, shown: true },
+      { key: "afir_enbw_stat", priority: 4, display_class: null, hold_reason: null, excluded: false, shown: true },
       { key: "afir_enerando_chargepool_stat", priority: 2, display_class: null, hold_reason: null, excluded: false, shown: true },
-      { key: "afir_not_yet_ruled_dyn", priority: 80, display_class: "withhold", hold_reason: "afir_unruled", excluded: true, shown: false },
+      { key: "afir_not_yet_ruled_dyn", priority: 5, display_class: "withhold", hold_reason: "afir_unruled", excluded: true, shown: false },
       { key: "afir_virta_dyn", priority: 2, display_class: null, hold_reason: null, excluded: false, shown: true },
+      { key: "afir_x_chargepool_dyn", priority: 5, display_class: "withhold", hold_reason: "afir_unruled", excluded: true, shown: false },
+      { key: "afir_x_eliso_enerando_stat", priority: 5, display_class: "withhold", hold_reason: "afir_unruled", excluded: true, shown: false },
     ]);
   });
 
   it("0394: the ruling covers 15 held and 37 shown feeds, and the platform's six rules are as 0312 set them", async () => {
     const r = await t.pool.query<{ priority: number; n: number; pattern: string }>(
-      "select priority, case when priority < 3 then array_length(string_to_array(trim(both '^()$' from pattern), '|'), 1) else 0 end n, pattern from contract_source_rules order by priority",
+      "select priority, case when priority < 5 then array_length(string_to_array(trim(both '^()$' from pattern), '|'), 1) else 0 end n, pattern from contract_source_rules order by priority",
     );
-    expect(r.rows.map((x) => [x.priority, x.n])).toEqual([[1, 15], [2, 37], [10, 0], [20, 0], [30, 0], [40, 0], [50, 0], [70, 0], [75, 0], [80, 0]]);
-    expect(r.rows.slice(-2).map((x) => x.pattern.startsWith("^(afir_") || x.pattern === "^afir_")).toEqual([true, true]);
+    expect(r.rows.map((x) => [x.priority, x.n])).toEqual([[1, 15], [2, 37], [3, 6], [4, 55], [5, 0], [10, 0], [20, 0], [30, 0], [40, 0], [50, 0], [70, 0]]);
+    expect(r.rows[4]?.pattern).toBe("^afir_");
     // a key outside AFIR keeps its old rule
     const old = await t.pool.query<Ruled>(RULED, [["eliso_dyn", "enerando_stat"]]);
     expect(old.rows.map((x) => [x.key, x.priority])).toEqual([["eliso_dyn", 70], ["enerando_stat", 10]]);

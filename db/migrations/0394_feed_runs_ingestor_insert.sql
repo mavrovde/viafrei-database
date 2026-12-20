@@ -33,19 +33,20 @@
 --
 --
 -- The AFIR display ruling (data steward, 2026-12-20; the same table as viafrei-ingestor's src/core/afir/display.ts):
--- four rules in public.contract_source_rules, the first rule by priority whose pattern matches a key deciding (the
+-- five rules in public.contract_source_rules, the first rule by priority whose pattern matches a key deciding (the
 -- API's sourceRuled, the contract views):
 --   - priority 1: the 15 held feeds (class B, restricted use and no terms) by exact key: excluded, display_class
 --     withhold, hold_reason afir_held. Stored, never shown, and in no contract view (contract.publisher, source,
 --     source_note and source_freshness drop an excluded source; a withhold alone they do not);
 --   - priority 2: the 37 shown feeds (classes A, C, D) by exact key: public, open;
---   - priority 75: the platform's own AFIR feeds by exact key (feed_catalog, charging_feed_register and
---     charging_sites on 2026-12-20; none of them among the 52): public, open, as they are today. After the rules
---     from 10 to 70, so the ones those match ('chargepool', 'eliso', '_elu_') keep them;
---   - priority 80: '^afir_', excluded, withhold, hold_reason afir_unruled: fail-closed. An AFIR feed no ruling and no
+--   - priority 3 and 4: the platform's own AFIR feeds by exact key (feed_catalog, charging_feed_register and
+--     charging_sites on 2026-12-20; none of them among the 52), as they are today: at 3 the six that rule 70 matched
+--     ('chargepool', 'eliso', '_elu_'), with 70's attributes (public, consumer_only); at 4 the rest, public, open;
+--   - priority 5: '^afir_', excluded, withhold, hold_reason afir_unruled: fail-closed. An AFIR feed no ruling and no
 --     exemption names is shown nowhere until a migration rules on it; a new platform AFIR feed too.
--- Ahead of priority 10 and 70 on purpose: 'enerando_stat' (10, excluded) and 'chargepool' (70, consumer_only) also
--- match AFIR keys by substring; the ruling, not those older platform rules, decides an AFIR feed. A new ruling is a
+-- All five ahead of priority 10 on purpose: the older platform rules match by substring ('enerando_stat' at 10,
+-- 'chargepool', 'eliso', 'bosch' and the rest at 70), so with the catch-all after them an unruled
+-- afir_x_chargepool_dyn would be shown by 70. No rule from 10 on decides an AFIR key. A new ruling is a
 -- migration that edits these key lists. The other six rules are unchanged; the view keeps its columns and types.
 --
 -- The register (public.charging_feed_register, the table the API's api_charging_feed_register reads):
@@ -120,12 +121,13 @@ select t.priority, t.pattern, t.excluded, t.audience, t.display_class, t.terms_g
         true, 'public', 'withhold', null, 'afir_held', null),
     (2, '^(afir_ahbet_dyn|afir_ahbet_stat|afir_broziat_dyn|afir_broziat_stat|afir_enerando_chargepool_stat|afir_eulektro_dyn|afir_eulektro_stat|afir_evry_dyn|afir_evry_stat|afir_goetzinger_stat|afir_heinrich_koch_dyn|afir_heinrich_koch_stat|afir_innocept_stat|afir_inselwerke_dyn|afir_inselwerke_stat|afir_ladegmbh_dyn|afir_ladegmbh_stat|afir_ladesonne_dyn|afir_ladesonne_stat|afir_m8mit_dyn|afir_m8mit_stat|afir_midorion_dyn|afir_midorion_stat|afir_parklade_dyn|afir_parklade_stat|afir_patrickhuesing_stat|afir_planungsbuero_jansen_stat|afir_pump_dyn|afir_rmbet_dyn|afir_rmbet_stat|afir_sonnenstrom_dyn|afir_sonnenstrom_stat|afir_stadtwerke_leipzig_dyn|afir_stadtwerke_leipzig_stat|afir_virta_dyn|afir_virta_stat|afir_widu_muehlenbau_stat)$',
         false, 'public', null, null, null, null),
+    (3, '^(afir_chargepool_dyn|afir_chargepool_stat|afir_eliso_dyn|afir_eliso_stat|afir_elu_dyn|afir_elu_stat)$', false, 'public', 'consumer_only', null, null, null),
+    (4, '^(afir_audi_dyn|afir_audi_stat|afir_chargecloud_dyn|afir_chargecloud_stat|afir_eclearing_dyn|afir_eclearing_stat|afir_ecomovement|afir_ecomovement_dyn|afir_edri_dyn|afir_edri_stat|afir_enbw_dyn|afir_enbw_stat|afir_enerando_dyn|afir_enio_dyn|afir_enio_stat|afir_eround_dyn|afir_eround_stat|afir_evprice_dyn|afir_evprice_stat|afir_ewe_dyn|afir_ewe_stat|afir_gls_dyn|afir_gls_stat|afir_gpjoule_dyn|afir_gpjoule_stat|afir_gridco_dyn|afir_gridco_stat|afir_inergia_dyn|afir_inergia_stat|afir_ladebusiness_dyn|afir_ladebusiness_stat|afir_ladenetz_dyn|afir_ladenetz_stat|afir_lichtblick_dyn|afir_lichtblick_stat|afir_monta_dyn|afir_monta_stat|afir_pump_stat|afir_qwello_dyn|afir_qwello_stat|afir_road_dyn|afir_road_stat|afir_rudnick_stat|afir_smatrics_dyn|afir_smatrics_stat|afir_tcbackend_dyn|afir_tcbackend_stat|afir_tesla_dyn|afir_tesla_stat|afir_vaylens_dyn|afir_vaylens_stat|afir_vw_dyn|afir_vw_stat|afir_wirelane_dyn|afir_wirelane_stat)$', false, 'public', null, null, null, null),
+    (5, '^afir_', true, 'public', 'withhold', null, 'afir_unruled', null),
     (10, '(tankerkoenig_hist|truckpark_occ|(^|_)ris_|park_by_lkw_dyn|enerando_stat)', true, null, null, null, null, null),
     (20, '(truckpark_sid|toll_collect_sid)', false, 'public', 'gated', 'sid-terms-1', null, null),
     (30, 'tankerkoenig', false, 'own', 'no_redistribution', null, null, null),
     (40, '(^|_)traffic_bw$', false, 'own', 'consumer_only', null, null, 'bw_rvwd'),
     (50, '(traffic_hamburg|polizei_hamburg)', false, 'own', 'consumer_only', null, null, 'polizei_hamburg'),
-    (70, '(eliso|(^|_)elu_|chargepool|park_sh_truck|trucklounge|christophorus|bosch)', false, 'public', 'consumer_only', null, null, null),
-    (75, '^(afir_audi_dyn|afir_audi_stat|afir_chargecloud_dyn|afir_chargecloud_stat|afir_chargepool_dyn|afir_chargepool_stat|afir_eclearing_dyn|afir_eclearing_stat|afir_ecomovement|afir_ecomovement_dyn|afir_edri_dyn|afir_edri_stat|afir_eliso_dyn|afir_eliso_stat|afir_elu_dyn|afir_elu_stat|afir_enbw_dyn|afir_enbw_stat|afir_enerando_dyn|afir_enio_dyn|afir_enio_stat|afir_eround_dyn|afir_eround_stat|afir_evprice_dyn|afir_evprice_stat|afir_ewe_dyn|afir_ewe_stat|afir_gls_dyn|afir_gls_stat|afir_gpjoule_dyn|afir_gpjoule_stat|afir_gridco_dyn|afir_gridco_stat|afir_inergia_dyn|afir_inergia_stat|afir_ladebusiness_dyn|afir_ladebusiness_stat|afir_ladenetz_dyn|afir_ladenetz_stat|afir_lichtblick_dyn|afir_lichtblick_stat|afir_monta_dyn|afir_monta_stat|afir_pump_stat|afir_qwello_dyn|afir_qwello_stat|afir_road_dyn|afir_road_stat|afir_rudnick_stat|afir_smatrics_dyn|afir_smatrics_stat|afir_tcbackend_dyn|afir_tcbackend_stat|afir_tesla_dyn|afir_tesla_stat|afir_vaylens_dyn|afir_vaylens_stat|afir_vw_dyn|afir_vw_stat|afir_wirelane_dyn|afir_wirelane_stat)$', false, 'public', null, null, null, null),
-    (80, '^afir_', true, 'public', 'withhold', null, 'afir_unruled', null)
+    (70, '(eliso|(^|_)elu_|chargepool|park_sh_truck|trucklounge|christophorus|bosch)', false, 'public', 'consumer_only', null, null, null)
   ) as t(priority, pattern, excluded, audience, display_class, terms_gate, hold_reason, origin_restriction);
