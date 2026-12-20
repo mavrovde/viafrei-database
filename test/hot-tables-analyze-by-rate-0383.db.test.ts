@@ -50,11 +50,14 @@ describe.skipIf(url === undefined)("0383 hot tables analysed by rate", () => {
     ]);
   });
 
-  for (const table of ["public.db_facilities", "public.station_equipment_state"]) {
-    it(`${table}, updated in place several times a second, is analysed after 200 000 changes and vacuumed after 20 000 dead rows`, async () => {
-      expect(await options(table)).toEqual(inPlace(20000, 200000));
-    });
-  }
+  it("public.db_facilities, updated in place several times a second, is analysed after 200 000 changes and vacuumed after 20 000 dead rows", async () => {
+    expect(await options("public.db_facilities")).toEqual(inPlace(20000, 200000));
+  });
+
+  // 0393 analyses station_equipment_state as often as it is vacuumed: its reltuples drifted to four times its rows
+  it("public.station_equipment_state is vacuumed after 20 000 dead rows and, since 0393, analysed after 20 000 changes", async () => {
+    expect(await options("public.station_equipment_state")).toEqual(inPlace(20000, 20000));
+  });
 
   for (const table of ["public.los_state", "public.parking_facilities", "public.gbfs_stations", "public.street_bay_state"]) {
     it(`${table}, updated in place more slowly, takes 0333's 20 000 changes and 5 000 dead rows`, async () => {

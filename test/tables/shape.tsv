@@ -3878,6 +3878,7 @@ public.station_equipment_state	column	created_at	timestamp with time zone not nu
 public.station_equipment_state	column	updated_at	timestamp with time zone not null default now()
 public.station_equipment_state	constraint	station_equipment_state_pkey	p PRIMARY KEY (equipment_id)
 public.station_equipment_state	index	station_equipment_state_feed_seen	CREATE INDEX station_equipment_state_feed_seen ON public.station_equipment_state USING btree (source_feed, last_seen_at DESC)
+public.station_equipment_state	index	station_equipment_state_inactive	CREATE INDEX station_equipment_state_inactive ON public.station_equipment_state USING btree (equipment_id) WHERE (state = 'inactive'::text)
 public.station_equipment_state	index	station_equipment_state_pkey	CREATE UNIQUE INDEX station_equipment_state_pkey ON public.station_equipment_state USING btree (equipment_id)
 public.station_equipment_ticks	column	observed_at	timestamp with time zone not null
 public.station_equipment_ticks	column	equipment_id	text not null
@@ -4052,6 +4053,8 @@ public.tmc_locations	column	geom	public.geography(Point,4326) not null
 public.tmc_locations	column	loaded_at	timestamp with time zone not null default now()
 public.tmc_locations	constraint	tmc_locations_pkey	p PRIMARY KEY (cid, tabcd, lcd)
 public.tmc_locations	index	tmc_locations_contract_junction_location	CREATE INDEX tmc_locations_contract_junction_location ON public.tmc_locations USING gist ((((geom)::public.geometry(Point,4326))::public.geography)) WHERE ((cid = 58) AND (tabcd = 1) AND (tcd = 1) AND (road_number ~ '^A[1-9][0-9]{0,2}$'::text))
+public.tmc_locations	index	tmc_locations_junction_geom	CREATE INDEX tmc_locations_junction_geom ON public.tmc_locations USING gist (geom) WHERE ((cid = 58) AND (tabcd = 1) AND (tcd = 1) AND (stcd = ANY (ARRAY[1, 2])) AND (road_number ~ '^A[1-9][0-9]{0,2}$'::text) AND (geom IS NOT NULL))
+public.tmc_locations	index	tmc_locations_junction_road	CREATE INDEX tmc_locations_junction_road ON public.tmc_locations USING btree (road_number) WHERE ((cid = 58) AND (tabcd = 1) AND (tcd = 1) AND (stcd = ANY (ARRAY[1, 2])) AND (geom IS NOT NULL))
 public.tmc_locations	index	tmc_locations_motorway_gist	CREATE INDEX tmc_locations_motorway_gist ON public.tmc_locations USING gist (geom) WHERE ((tcd = 1) AND (road_number ~ '^A[1-9][0-9]{0,2}$'::text))
 public.tmc_locations	index	tmc_locations_motorway_points_gist	CREATE INDEX tmc_locations_motorway_points_gist ON public.tmc_locations USING gist (geom) WHERE ((cid = 58) AND (tabcd = 1) AND (road_number ~ '^A[1-9][0-9]{0,2}$'::text))
 public.tmc_locations	index	tmc_locations_pkey	CREATE UNIQUE INDEX tmc_locations_pkey ON public.tmc_locations USING btree (cid, tabcd, lcd)
@@ -4300,7 +4303,9 @@ public.weather_warnings	index	weather_warnings_area_gist	CREATE INDEX weather_wa
 public.weather_warnings	index	weather_warnings_deleted	CREATE INDEX weather_warnings_deleted ON public.weather_warnings USING btree (deleted_at) WHERE (deleted_at IS NOT NULL)
 public.weather_warnings	index	weather_warnings_live_area_geom	CREATE INDEX weather_warnings_live_area_geom ON public.weather_warnings USING gist (((area)::public.geometry)) WHERE ((closed_at IS NULL) AND (deleted_at IS NULL))
 public.weather_warnings	index	weather_warnings_live_cell	CREATE INDEX weather_warnings_live_cell ON public.weather_warnings USING btree (warncell_id, level DESC, valid_to) WHERE ((closed_at IS NULL) AND (deleted_at IS NULL))
+public.weather_warnings	index	weather_warnings_live_from	CREATE INDEX weather_warnings_live_from ON public.weather_warnings USING btree (valid_from) WHERE ((closed_at IS NULL) AND (deleted_at IS NULL))
 public.weather_warnings	index	weather_warnings_live_key	CREATE INDEX weather_warnings_live_key ON public.weather_warnings USING btree (source_feed, identifier, warncell_id) WHERE ((closed_at IS NULL) AND (deleted_at IS NULL))
+public.weather_warnings	index	weather_warnings_live_land	CREATE INDEX weather_warnings_live_land ON public.weather_warnings USING btree (substr(warncell_id, 2, 2)) WHERE ((closed_at IS NULL) AND (deleted_at IS NULL))
 public.weather_warnings	index	weather_warnings_pkey	CREATE UNIQUE INDEX weather_warnings_pkey ON public.weather_warnings USING btree (id)
 public.weather_warnings	index	weather_warnings_version_key	CREATE UNIQUE INDEX weather_warnings_version_key ON public.weather_warnings USING btree (source_feed, identifier, warncell_id, version)
 public.weather_warnings_en	column	id	bigint not null identity always

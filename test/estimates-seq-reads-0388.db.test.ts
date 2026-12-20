@@ -14,9 +14,8 @@
  *
  * Skipped without TEST_DATABASE_URL unless VF_REQUIRE_DB=1.
  */
-import type pg from "pg";
 import { describe, expect, it } from "vitest";
-import { migratedSuite, reapply } from "./no-transaction-index.js";
+import { indexRowsOf, migratedSuite, reapply, takesItsIndex } from "./no-transaction-index.js";
 
 const url = process.env["TEST_DATABASE_URL"];
 
@@ -62,21 +61,9 @@ const FRESH = `select f.product, f.price, f.observed_at, s.name station
 /** The top node's estimated rows of a plan. */
 const estimate = (plan: readonly { "QUERY PLAN": string }[]): number => Number(/rows=(\d+)/.exec(plan[0]!["QUERY PLAN"])![1]);
 
-/** The plan of `execute <name><args>` under plan_cache_mode `mode`, one string. */
-async function planOf(c: pg.PoolClient, mode: string, exec: string): Promise<string> {
-  await c.query(`set plan_cache_mode = ${mode}`);
-  return (await c.query<{ "QUERY PLAN": string }>(`explain (costs off) ${exec}`)).rows.map((x) => x["QUERY PLAN"]).join("\n");
-}
-
 describe.skipIf(url === undefined)("0388 estimates and sequential reads", () => {
   const { t, service } = migratedSuite(url ?? "postgresql://x@127.0.0.1/x", "est0388");
-  const indexRows = async (): Promise<unknown[]> =>
-    (
-      await t.pool.query<Record<string, unknown>>(
-        `select n, pg_get_indexdef(x.indexrelid) d, x.indisvalid v from unnest($1::text[]) n join pg_index x on x.indexrelid = to_regclass(n) order by 1`,
-        [INDEXES.map((w) => w.n)],
-      )
-    ).rows;
+  const indexRows = (): Promise<unknown[]> => indexRowsOf(t, INDEXES.map((w) => w.n));
   const statRows = async (): Promise<unknown[]> =>
     (
       await t.pool.query<Record<string, unknown>>(
@@ -157,6 +144,7 @@ describe.skipIf(url === undefined)("0388 estimates and sequential reads", () => 
       index: /Index (Only )?Scan using runs_running on runs/,
       seq: /Seq Scan on runs/,
       drop: "drop index ingestor.runs_running",
+      without: /Seq Scan on runs/,
       clean: "delete from ingestor.runs where source_id in ('flix-trip-updates', 'other'); delete from ingestor.sources where id in ('flix-trip-updates', 'other')",
     },
     {
@@ -175,38 +163,14 @@ describe.skipIf(url === undefined)("0388 estimates and sequential reads", () => 
       index: /Index (Only )?Scan using fuel_price_latest_observed on fuel_price_latest f/,
       seq: /Seq Scan on fuel_price_latest/,
       drop: "drop index public.fuel_price_latest_observed",
+      without: /Seq Scan on fuel_price_latest/,
       clean: "delete from fuel_stations where id like 'fs%'",
     },
   ];
 
   for (const r of reads) {
     it(`${r.what} takes its index under the custom and the generic plan, no sequential read, and the rows without it`, async () => {
-      await r.seed();
-      const c = await t.pool.connect();
-      try {
-        await c.query(r.prepare);
-        const rows = (await c.query(r.exec)).rows;
-        expect(rows.length).toBe(r.rows);
-        for (const mode of ["force_custom_plan", "force_generic_plan"]) {
-          const plan = await planOf(c, mode, r.exec);
-          expect(plan, `${mode}, the whole plan:\n${plan}`).toMatch(r.index);
-          expect(plan, `${mode}, the whole plan:\n${plan}`).not.toMatch(r.seq);
-          expect((await c.query(r.exec)).rows, mode).toEqual(rows);
-        }
-        await c.query("reset plan_cache_mode");
-        await c.query("begin");
-        await c.query(r.drop);
-        const without = (await c.query<{ "QUERY PLAN": string }>(`explain (costs off) ${r.exec}`)).rows.map((x) => x["QUERY PLAN"]).join("\n");
-        expect(without, `without the index:\n${without}`).toMatch(r.seq);
-        expect((await c.query(r.exec)).rows).toEqual(rows);
-        await c.query("rollback");
-      } finally {
-        await c.query("rollback").catch(() => undefined);
-        await c.query("reset plan_cache_mode");
-        await c.query("deallocate all");
-        c.release();
-      }
-      await t.pool.query(r.clean);
+      await takesItsIndex(t, r);
     }, 300_000);
   }
 
