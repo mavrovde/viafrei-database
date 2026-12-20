@@ -107,8 +107,11 @@ create index concurrently if not exists tmc_locations_junction_road
 create index concurrently if not exists tmc_locations_junction_geom
   on public.tmc_locations using gist (geom)
   where cid = 58 and tabcd = 1 and tcd = 1 and stcd in (1, 2) and road_number ~ '^A[1-9][0-9]{0,2}$' and geom is not null;
-alter table public.station_equipment_state set (autovacuum_analyze_threshold = 20000);
 reset lock_timeout;
+begin;
+set local lock_timeout = '30s';
+alter table public.station_equipment_state set (autovacuum_analyze_threshold = 20000);
+commit;
 analyze public.station_equipment_state;
 comment on index public.weather_warnings_live_from is 'The open warnings by start (0393): the earliest start to come and the warnings begun are read here, not on every open warning''s page.';
 comment on index public.weather_warnings_live_land is 'The open warnings by the Land of their cell (0393): a Land''s lamp reads its own warnings here.';

@@ -95,3 +95,63 @@ export async function noSnapshotMisses(t: DomainDb, xid: string): Promise<void> 
   }
   expect.fail(`a snapshot older than the rows' transaction ${xid} was still held after 60 s: ${JSON.stringify(await holders())}`);
 }
+
+/** Each named index's definition and validity, `{ n, d, v }` by name: what a migration's index list is held to. */
+export async function indexRowsOf(t: DomainDb, names: readonly string[]): Promise<unknown[]> {
+  return (
+    await t.pool.query<Record<string, unknown>>(
+      `select n, pg_get_indexdef(x.indexrelid) d, x.indisvalid v from unnest($1::text[]) n join pg_index x on x.indexrelid = to_regclass(n) order by 1`,
+      [names],
+    )
+  ).rows;
+}
+
+/** One read an index migration serves: its seed, its prepared statement and execution, its rows, the plan it must and must not show, how to drop the index, and the clean-up. */
+export type IndexedRead = {
+  readonly seed: () => Promise<void>;
+  readonly prepare: string;
+  readonly exec: string;
+  readonly rows: number;
+  readonly index: RegExp;
+  readonly seq: RegExp;
+  readonly drop: string;
+  readonly clean: string;
+  /** What the plan shows with the index dropped; without it, only that the index is gone from the plan. */
+  readonly without?: RegExp;
+};
+
+/**
+ * The read takes its index under the custom and the generic plan, with no sequential read, the same rows under both;
+ * and with the index dropped (rolled back) it plans without it and answers the same rows.
+ */
+export async function takesItsIndex(t: DomainDb, r: IndexedRead): Promise<void> {
+  await r.seed();
+  const c = await t.pool.connect();
+  const planOf = async (): Promise<string> => (await c.query<{ "QUERY PLAN": string }>(`explain (costs off) ${r.exec}`)).rows.map((x) => x["QUERY PLAN"]).join("\n");
+  try {
+    await c.query(r.prepare);
+    const rows = (await c.query(r.exec)).rows;
+    expect(rows).toHaveLength(r.rows);
+    for (const mode of ["force_custom_plan", "force_generic_plan"]) {
+      await c.query(`set plan_cache_mode = ${mode}`);
+      const plan = await planOf();
+      expect(plan, `${mode}, the whole plan:\n${plan}`).toMatch(r.index);
+      expect(plan, `${mode}, the whole plan:\n${plan}`).not.toMatch(r.seq);
+      expect((await c.query(r.exec)).rows, mode).toEqual(rows);
+    }
+    await c.query("reset plan_cache_mode");
+    await c.query("begin");
+    await c.query(r.drop);
+    const without = await planOf();
+    if (r.without === undefined) expect(without, `without the index:\n${without}`).not.toMatch(r.index);
+    else expect(without, `without the index:\n${without}`).toMatch(r.without);
+    expect((await c.query(r.exec)).rows).toEqual(rows);
+    await c.query("rollback");
+  } finally {
+    await c.query("rollback").catch(() => undefined);
+    await c.query("reset plan_cache_mode");
+    await c.query("deallocate all");
+    c.release();
+  }
+  await t.pool.query(r.clean);
+}
