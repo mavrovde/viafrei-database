@@ -10,7 +10,8 @@
  *  - every reader reads every row (a constant-true read policy), and api_reader's plans of both statements are the
  *    plans without row-level security;
  *  - the AFIR display ruling in contract_source_rules: a held feed is withheld and a shown one open, ahead of the older
- *    platform rules that also match AFIR keys; an AFIR feed neither list names keeps the rules it had;
+ *    platform rules that also match AFIR keys; a held feed is in no contract view; the platform's own AFIR feeds
+ *    keep what they had; any other AFIR key is excluded and withheld (fail-closed);
  *  - the register's attribution URL: the ingestor states it for its own feed only, never a platform feed's or another
  *    source's, never a writer or a rank; api_reader reads the register as before. The URL is a placeholder: the real
  *    one names the provider's offer.
@@ -326,18 +327,19 @@ order by r.role, r.feed_key`;
   it("0394: a held AFIR feed is withheld by its ruling, even where an older platform rule (enerando_stat excluded, chargepool consumer_only) also matches", async () => {
     const r = await t.pool.query<Ruled>(RULED, [["afir_smartops_dyn", "afir_enerando_stat", "afir_chargepool_gmbh_stat"]]);
     expect(r.rows).toEqual([
-      { key: "afir_chargepool_gmbh_stat", priority: 1, display_class: "withhold", hold_reason: "afir_held", excluded: false, shown: false },
-      { key: "afir_enerando_stat", priority: 1, display_class: "withhold", hold_reason: "afir_held", excluded: false, shown: false },
-      { key: "afir_smartops_dyn", priority: 1, display_class: "withhold", hold_reason: "afir_held", excluded: false, shown: false },
+      { key: "afir_chargepool_gmbh_stat", priority: 1, display_class: "withhold", hold_reason: "afir_held", excluded: true, shown: false },
+      { key: "afir_enerando_stat", priority: 1, display_class: "withhold", hold_reason: "afir_held", excluded: true, shown: false },
+      { key: "afir_smartops_dyn", priority: 1, display_class: "withhold", hold_reason: "afir_held", excluded: true, shown: false },
     ]);
   });
 
-  it("0394: a shown AFIR feed is open, before the chargepool rule; an AFIR feed neither list names keeps the rules it had", async () => {
-    const r = await t.pool.query<Ruled>(RULED, [["afir_enbw_stat", "afir_virta_dyn", "afir_enerando_chargepool_stat", "afir_chargepool_stat"]]);
+  it("0394: a shown AFIR feed is open, before the chargepool rule; a platform AFIR feed keeps what it had; an unruled AFIR key is withheld", async () => {
+    const r = await t.pool.query<Ruled>(RULED, [["afir_enbw_stat", "afir_virta_dyn", "afir_enerando_chargepool_stat", "afir_chargepool_stat", "afir_not_yet_ruled_dyn"]]);
     expect(r.rows).toEqual([
       { key: "afir_chargepool_stat", priority: 70, display_class: "consumer_only", hold_reason: null, excluded: false, shown: true },
-      { key: "afir_enbw_stat", priority: null, display_class: null, hold_reason: null, excluded: null, shown: true },
+      { key: "afir_enbw_stat", priority: 75, display_class: null, hold_reason: null, excluded: false, shown: true },
       { key: "afir_enerando_chargepool_stat", priority: 2, display_class: null, hold_reason: null, excluded: false, shown: true },
+      { key: "afir_not_yet_ruled_dyn", priority: 80, display_class: "withhold", hold_reason: "afir_unruled", excluded: true, shown: false },
       { key: "afir_virta_dyn", priority: 2, display_class: null, hold_reason: null, excluded: false, shown: true },
     ]);
   });
@@ -346,10 +348,36 @@ order by r.role, r.feed_key`;
     const r = await t.pool.query<{ priority: number; n: number; pattern: string }>(
       "select priority, case when priority < 3 then array_length(string_to_array(trim(both '^()$' from pattern), '|'), 1) else 0 end n, pattern from contract_source_rules order by priority",
     );
-    expect(r.rows.map((x) => [x.priority, x.n])).toEqual([[1, 15], [2, 37], [10, 0], [20, 0], [30, 0], [40, 0], [50, 0], [70, 0]]);
+    expect(r.rows.map((x) => [x.priority, x.n])).toEqual([[1, 15], [2, 37], [10, 0], [20, 0], [30, 0], [40, 0], [50, 0], [70, 0], [75, 0], [80, 0]]);
+    expect(r.rows.slice(-2).map((x) => x.pattern.startsWith("^(afir_") || x.pattern === "^afir_")).toEqual([true, true]);
     // a key outside AFIR keeps its old rule
     const old = await t.pool.query<Ruled>(RULED, [["eliso_dyn", "enerando_stat"]]);
     expect(old.rows.map((x) => [x.key, x.priority])).toEqual([["eliso_dyn", 70], ["enerando_stat", 10]]);
+  });
+
+  it("0394: a held AFIR feed is in none of contract.publisher, source, source_note and source_freshness; a shown one is in all four", async () => {
+    const got = await t.planted(async (c) => {
+      const reg = await c.query<{ source_id: string }>(
+        "select n.source_id from public.source_register_notes n join public.source_register g using (source_id) order by 1 limit 1",
+      );
+      const licence = reg.rows[0]?.source_id ?? "";
+      await c.query(
+        "insert into public.feed_catalog (feed_key, provider, display_name, licence_id, cadence_s) select k, 'Test', k, $1, 3600 from unnest($2::text[]) k",
+        [licence, ["afir_smartops_dyn", "afir_virta_dyn", "afir_not_yet_ruled_dyn"]],
+      );
+      await c.query(
+        "insert into public.feed_runs (feed_key, started_at, finished_at, status, items_seen) select k, now() - interval '2 minutes', now() - interval '1 minute', 'ok', 5 from unnest($1::text[]) k",
+        [["afir_smartops_dyn", "afir_virta_dyn", "afir_not_yet_ruled_dyn"]],
+      );
+      const seen = async (sql: string): Promise<string[]> => (await c.query<{ k: string }>(sql)).rows.map((x) => x.k);
+      return {
+        publisher: await seen("select distinct publisher_id k from contract.publisher where publisher_id ~ '^afir_' order by 1"),
+        source: await seen("select distinct source_ref k from contract.source where source_ref ~ '^afir_' order by 1"),
+        note: await seen("select distinct source_ref k from contract.source_note where source_ref ~ '^afir_' order by 1"),
+        freshness: await seen("select distinct source_ref k from contract.source_freshness where source_ref ~ '^afir_' order by 1"),
+      };
+    });
+    expect(got).toEqual({ publisher: ["afir_virta_dyn"], source: ["afir_virta_dyn"], note: ["afir_virta_dyn"], freshness: ["afir_virta_dyn"] });
   });
 
   it("0394: the attribution URL is null or an https URL", async () => {
