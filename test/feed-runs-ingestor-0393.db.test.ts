@@ -1,0 +1,252 @@
+/**
+ * 0393: viafrei-ingestor inserts the runs of its own charging feeds into public.feed_runs, and the API's readers of
+ * feed_runs stay as they were.
+ *
+ *  - the ingestor inserts a run of a feed the register gives it (writer = 'ingestor') under its viafrei.source_id,
+ *    and nothing else: no run of a platform feed, of another source's feed, without a source; no update, delete or
+ *    read;
+ *  - the API's liveness statement (api_charging_status_liveness, verbatim from viafrei-api) finds the ingestor's
+ *    cycle, and its last-body read (api_charging_last_bodies) dates it;
+ *  - every reader reads every row (a constant-true read policy), and api_reader's plans of both statements are the
+ *    plans without row-level security.
+ *
+ *   TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/empty npm run test:db
+ *
+ * Skipped without TEST_DATABASE_URL unless VF_REQUIRE_DB=1.
+ */
+import type pg from "pg";
+import { describe, expect, it } from "vitest";
+import { requireDatabase } from "./charging-status-fixture.js";
+import { migratedSuite } from "./no-transaction-index.js";
+
+const url = process.env["TEST_DATABASE_URL"];
+requireDatabase(url, "0393 feed_runs ingestor insert", "0393");
+
+const REG = "insert into public.charging_feed_register (feed_key, source_id, role, site_rank, stale_after_s, statement_max_age_s, writer) values ";
+/** A finished, conclusive snapshot cycle of `feed`, started 10 minutes before the transaction's now(). */
+const RUN = (feed: string): string =>
+  `insert into public.feed_runs (feed_key, started_at, finished_at, status, items_seen, exchange_protocol, etag)
+   values ('${feed}', now() - interval '10 minutes', now() - interval '9 minutes', 'ok', 100, 'snapshotPull', 'W/"1"')`;
+
+/** viafrei-api's api_charging_status_liveness, verbatim (internal/adapters/store/charging_places_sql.go). */
+const LIVENESS = `
+with extent as materialized (
+  select f.feed_key,
+         greatest(
+           (select case when kept.feed_key is not null then kept.max_items
+                        else (select max(x.items_seen)
+                                from feed_runs x
+                               where x.feed_key = f.feed_key
+                                 and x.status = any($2::text[])
+                                 and x.started_at > $3::timestamptz - make_interval(hours => 48)
+                                 and x.started_at >= $3::timestamptz - make_interval(days => $4::int)
+                                 and x.started_at <= $3::timestamptz) end
+              from (select 1) one
+              left join feed_run_extents kept
+                on kept.feed_key = f.feed_key
+               and kept.computed_at <= $3::timestamptz
+               and (kept.max_started_at > $3::timestamptz - make_interval(hours => 48)
+                    or kept.max_items is null)
+               and $4::int >= 2
+               and $2::text[] = array['ok', 'unchanged', 'degraded']::text[]
+               and kept.version = coalesce((select v.version from feed_versions v where v.ledger = 'feed' and v.key = f.feed_key), 0)),
+           (select m.items_seen
+              from feed_runs m
+             where m.feed_key = f.points_from
+               and m.status = 'ok'
+               and m.items_seen is not null
+               and m.started_at >= $3::timestamptz - make_interval(days => $4::int)
+               and m.started_at <= $3::timestamptz
+             order by m.started_at desc limit 1)) as points
+    from unnest($1::text[], $6::text[]) as f(feed_key, points_from)),
+ledger as materialized (
+  select e.feed_key,
+         landed.last_conclusive_at,
+         case when jump.started_at > coalesce(closed.closed_at, '-infinity'::timestamptz) then jump.started_at end as gap_at
+    from extent e
+    left join lateral (
+      select x.finished_at as last_conclusive_at
+        from feed_runs x
+       where x.feed_key = e.feed_key
+         and x.finished_at is not null
+         and x.status = any($2::text[])
+         and (x.status <> 'degraded' or x.items_seen is not null)
+         and tstzrange($3::timestamptz - make_interval(days => $4::int), $3::timestamptz, '[]') @> x.started_at
+       order by x.finished_at desc limit 1) landed on true
+    left join lateral (
+      select c.started_at as closed_at
+        from feed_runs c
+       where c.feed_key = e.feed_key
+         and coalesce(lower(btrim(c.exchange_protocol)) like 'snapshot%', false)
+         and c.status = any($2::text[])
+         and c.items_seen is not null
+         and e.points > 0
+         and c.items_seen >= e.points * 0.95
+         and c.started_at >= $3::timestamptz - make_interval(days => $4::int)
+         and c.started_at <= $3::timestamptz
+       order by c.started_at desc limit 1) closed on true
+    left join lateral (
+      select j.started_at
+        from feed_runs j
+       where j.feed_key = e.feed_key
+         and j.jumped
+         and j.started_at >= $3::timestamptz - make_interval(days => $4::int)
+         and j.started_at <= $3::timestamptz
+       order by j.started_at desc limit 1) jump on true),
+restating as materialized (
+  select array_agg(c.id) as ids
+    from extent e
+    join feed_runs c on c.feed_key = e.feed_key
+   where c.started_at > $3::timestamptz - make_interval(secs => $5::int)
+     and c.started_at >= $3::timestamptz - make_interval(days => $4::int)
+     and c.started_at <= $3::timestamptz
+     and c.status = any($2::text[])
+     and c.items_seen is not null
+     and e.points > 0
+     and c.items_seen >= e.points * 0.95),
+moved as materialized (
+  select t.source_feed,
+         max(t.stated_at) filter (where t.is_delta) as moved_at,
+         max(t.observed_at) filter (where t.is_delta) as received_at,
+         max(t.stated_at) filter (where not t.is_delta and t.source_run_id = any((select rs.ids from restating rs)::bigint[])) as restated_at,
+         max(t.observed_at) filter (where not t.is_delta and t.source_run_id = any((select rs.ids from restating rs)::bigint[])) as restated_received_at
+    from charging_status_runs t
+   where t.observed_at > $3::timestamptz - make_interval(secs => $5::int)
+     and t.observed_at <= $3::timestamptz
+   group by t.source_feed)
+select f.feed_key,
+       moved.moved_at,
+       moved.received_at,
+       moved.restated_at,
+       moved.restated_received_at,
+       ledger.gap_at,
+       ledger.last_conclusive_at,
+       cur.validator,
+       since.validator_since
+  from unnest($1::text[]) as f(feed_key)
+  left join moved on moved.source_feed = f.feed_key
+  left join ledger on ledger.feed_key = f.feed_key
+  left join lateral (
+    select coalesce(r.etag, r.last_modified) as validator
+      from feed_runs r
+     where r.feed_key = f.feed_key
+       and coalesce(r.etag, r.last_modified) is not null
+       and r.started_at >= $3::timestamptz - make_interval(days => $4::int)
+     order by r.started_at desc limit 1) cur on true
+  left join lateral (
+    select min(h.started_at) as validator_since
+      from feed_runs h
+     where h.feed_key = f.feed_key
+       and coalesce(h.etag, h.last_modified) is not null
+       and h.started_at >= $3::timestamptz - make_interval(days => $4::int)
+       and h.started_at > coalesce((
+             select max(m.started_at) from feed_runs m
+              where m.feed_key = f.feed_key
+                and coalesce(m.etag, m.last_modified) is not null
+                and m.started_at >= $3::timestamptz - make_interval(days => $4::int)
+                and coalesce(m.etag, m.last_modified) is distinct from cur.validator),
+           '-infinity'::timestamptz)) since on true`;
+/** viafrei-api's api_charging_last_bodies, verbatim (internal/adapters/store/charging_places.go). */
+const LAST_BODIES = `
+select k.key, (select max(r.started_at) from feed_runs r where r.feed_key = k.key and r.status = 'ok')
+from unnest((select $1::text[])) k(key)
+order by k.key`;
+
+describe.skipIf(url === undefined)("0393 feed_runs ingestor insert", () => {
+  const { t } = migratedSuite(url ?? "postgresql://x@127.0.0.1/x", "frun0393");
+
+  /** Runs fn as viafrei_ingestor with viafrei.source_id = source, in a transaction rolled back; the register rows planted first. */
+  const asIngestor = async <R>(source: string | null, fn: (c: pg.PoolClient) => Promise<R>): Promise<R> =>
+    t.planted(async (c) => {
+      await c.query(REG + "('ing1', 'ing1', 'site', 90, null, null, 'ingestor'), ('app1', 'app1', 'site', 91, null, null, 'app')");
+      await c.query("set local role viafrei_ingestor");
+      if (source !== null) await c.query("select set_config('viafrei.source_id', $1, true)", [source]);
+      return fn(c);
+    });
+  const refused = async (source: string | null, sql: string): Promise<void> => {
+    await expect(asIngestor(source, (c) => c.query(sql)), sql).rejects.toMatchObject({ code: "42501" });
+  };
+
+  it("0393: the liveness statement finds the ingestor's cycle, and the last-body read dates it", async () => {
+    const got = await asIngestor("ing1", async (c) => {
+      await c.query(RUN("ing1"));
+      await c.query("reset role");
+      await c.query("set local role api_reader");
+      const live = await c.query<{ feed_key: string; conclusive: boolean; validator: string | null }>(
+        `select l.feed_key, l.last_conclusive_at = now() - interval '9 minutes' as conclusive, l.validator from (${LIVENESS}) l`,
+        [["ing1"], ["ok", "unchanged", "degraded"], new Date().toISOString(), 2, 3600, ["ing1"]],
+      );
+      const bodies = await c.query<{ key: string; recent: boolean }>(`select b.key, b.max = now() - interval '10 minutes' as recent from (${LAST_BODIES}) b`, [["ing1"]]);
+      await c.query("reset role");
+      const state = await c.query<{ n: number }>("select count(*)::int n from feed_versions where ledger = 'feed' and key = 'ing1'");
+      return { live: live.rows, bodies: bodies.rows, versions: state.rows[0]?.n };
+    });
+    expect(got.live).toEqual([{ feed_key: "ing1", conclusive: true, validator: 'W/"1"' }]);
+    expect(got.bodies).toEqual([{ key: "ing1", recent: true }]);
+    expect(got.versions).toBe(1);
+  });
+
+  it("0393: the ingestor inserts no run of a platform feed, of another source's feed, or without its source set", async () => {
+    await refused("app1", RUN("app1"));
+    await refused("other", RUN("ing1"));
+    await refused(null, RUN("ing1"));
+    await refused("ing1", RUN("app1"));
+  });
+
+  it("0393: the ingestor neither reads, updates nor deletes a run", async () => {
+    await refused("ing1", "select 1 from feed_runs limit 1");
+    await refused("ing1", "update feed_runs set status = 'error' where feed_key = 'ing1'");
+    await refused("ing1", "delete from feed_runs where feed_key = 'ing1'");
+  });
+
+  it("0393: every reader still reads every row: the read policy filters nothing", async () => {
+    const counts = await t.planted(async (c) => {
+      await c.query(RUN("app1"));
+      await c.query(RUN("ing1"));
+      const n = async (): Promise<number> => (await c.query<{ n: number }>("select count(feed_key)::int n from feed_runs")).rows[0]?.n ?? -1;
+      const owner = await n();
+      await c.query("set local role api_reader");
+      const reader = await n();
+      await c.query("reset role");
+      return { owner, reader };
+    });
+    expect(counts).toEqual({ owner: 2, reader: 2 });
+  });
+
+  it("0393: api_reader's plans of the liveness and last-body statements are the plans without row-level security", async () => {
+    const plans = await t.planted(async (c) => {
+      const explain = async (): Promise<string[]> => {
+        await c.query("set local role api_reader");
+        const out: string[] = [];
+        for (const [sql, params] of [
+          [LIVENESS, "'{ing1}', '{ok,unchanged,degraded}', '2026-12-20T12:00:00Z', 2, 3600, '{ing1}'"],
+          [LAST_BODIES, "'{ing1}'"],
+        ] as const) {
+          await c.query("prepare s as " + sql);
+          out.push((await c.query<{ "QUERY PLAN": string }>(`explain (costs off) execute s(${params})`)).rows.map((x) => x["QUERY PLAN"]).join("\n"));
+          await c.query("deallocate s");
+        }
+        await c.query("reset role");
+        return out;
+      };
+      const withRls = await explain();
+      await c.query("alter table public.feed_runs disable row level security");
+      return { withRls, without: await explain() };
+    });
+    expect(plans.withRls).toEqual(plans.without);
+    expect(plans.withRls.join("\n")).not.toMatch(/Filter: true/);
+  });
+
+  it("0393: row-level security is on and not forced on feed_runs, with the read and the ingestor insert policy, and the ingestor holds INSERT alone", async () => {
+    const r = await t.pool.query<{ rls: boolean; forced: boolean }>("select relrowsecurity rls, relforcerowsecurity forced from pg_class where oid = 'public.feed_runs'::regclass");
+    expect(r.rows).toEqual([{ rls: true, forced: false }]);
+    const p = await t.pool.query<{ p: string }>(
+      "select policyname || ':' || cmd || ':' || array_to_string(roles, ',') p from pg_policies where schemaname = 'public' and tablename = 'feed_runs' order by 1",
+    );
+    expect(p.rows.map((x) => x.p)).toEqual(["feed_runs_ingestor_insert:INSERT:viafrei_ingestor", "feed_runs_read:SELECT:public"]);
+    const g = await t.pool.query<{ g: string }>(
+      "select string_agg(privilege_type, ',' order by privilege_type) g from information_schema.role_table_grants where table_schema = 'public' and table_name = 'feed_runs' and grantee = 'viafrei_ingestor'",
+    );
+    expect(g.rows).toEqual([{ g: "INSERT" }]);
+  });
+});

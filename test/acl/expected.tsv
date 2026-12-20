@@ -413,6 +413,7 @@ viafrei_ingestor	relation	public.charging_feed_register	SELECT
 viafrei_ingestor	relation	public.charging_point_status	INSERT,SELECT
 viafrei_ingestor	relation	public.charging_points	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.charging_sites	INSERT,SELECT,UPDATE
+viafrei_ingestor	relation	public.feed_runs	INSERT
 viafrei_ingestor	schema	control	USAGE
 viafrei_ingestor	schema	domains	USAGE
 viafrei_ingestor	schema	ingestor	USAGE
