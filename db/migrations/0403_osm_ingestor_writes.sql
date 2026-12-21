@@ -1,0 +1,22 @@
+-- viafrei-ingestor keeps the OpenStreetMap geocoding tables current (going home 2b, viafrei-ingestor #120): its
+-- osm-replication unit applies Geofabrik's daily diffs per Land to public.osm_addresses and public.osm_pois and
+-- advances public.osm_replication_state, and its speed-camera reload writes public.osm_speed_cameras. Until now
+-- only the platform's role wrote them (osm-load, osm-refresh).
+--
+-- What.
+--   - SELECT, INSERT and UPDATE on osm_addresses, osm_pois, osm_replication_state and osm_speed_cameras to
+--     viafrei_ingestor. A diff upserts an object and closes a deleted one, and the weekly camera reload upserts
+--     a Land's cameras and closes those its extract no longer has, both by `update … set closed_at`: a row is
+--     never removed, it is closed, so no DELETE on any of the four. The identity columns (id) need no sequence
+--     grant: an identity is numbered by its table, not by a privilege.
+--   - Nothing else: no column, no table of another domain, no grant to any other role.
+--
+-- ODbL: these tables are inside the share-alike boundary (0046 DECISION 2 keeps osm_replication_state outside it).
+-- A grant moves no data across it: the writer changes, the tables and their readers do not.
+--
+-- rollback:
+--   revoke select, insert, update on public.osm_addresses, public.osm_pois, public.osm_replication_state from viafrei_ingestor;
+--   revoke select, insert, update on public.osm_speed_cameras from viafrei_ingestor;
+--   delete from schema_migrations where version = 403;
+grant select, insert, update on public.osm_addresses, public.osm_pois, public.osm_replication_state to viafrei_ingestor;
+grant select, insert, update on public.osm_speed_cameras to viafrei_ingestor;

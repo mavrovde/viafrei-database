@@ -1,0 +1,91 @@
+/**
+ * 0403: viafrei-ingestor writes the OpenStreetMap geocoding tables (viafrei-ingestor #120).
+ *
+ *  - as viafrei_ingestor: insert, update and select a row of osm_addresses, osm_pois and osm_replication_state, the
+ *    identity numbering the row with no sequence grant; delete is refused on those three;
+ *  - as viafrei_ingestor: insert, update and select a row of osm_speed_cameras, delete refused (the reload closes);
+ *  - a table the migration does not name (osm_streets) stays closed to the ingestor.
+ *
+ *   TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/empty npm run test:db
+ *
+ * Skipped without TEST_DATABASE_URL unless VF_REQUIRE_DB=1.
+ */
+import { describe, expect, it } from "vitest";
+import { requireDatabase } from "./charging-status-fixture.js";
+import { migratedSuite } from "./no-transaction-index.js";
+
+const url = process.env["TEST_DATABASE_URL"];
+requireDatabase(url, "0403 osm ingestor writes", "0403");
+
+const PT = "'SRID=4326;POINT(7.1 50.7)'::geography";
+const INSERTS: Readonly<Record<string, string>> = {
+  "public.osm_addresses": `insert into public.osm_addresses (osm_type, osm_id, street, house_number, postcode, street_norm, house_number_norm, geom, extract_date, land)
+    values ('node', 9000000001, 'Teststraße', '1', '53111', 'teststrasse', '1', ${PT}, '2026-10-27', 'nordrhein-westfalen') returning id`,
+  "public.osm_pois": `insert into public.osm_pois (osm_type, osm_id, name, name_norm, category, category_value, geom, extract_date, land)
+    values ('node', 9000000002, 'Test', 'test', 'amenity', 'cafe', ${PT}, '2026-10-27', 'nordrhein-westfalen') returning id`,
+  "public.osm_speed_cameras": `insert into public.osm_speed_cameras (osm_id, geom, extract_date, last_seen_at, land)
+    values (9000000003, ${PT}, '2026-10-27', now(), 'nordrhein-westfalen') returning id`,
+};
+const UPDATES: Readonly<Record<string, string>> = {
+  "public.osm_addresses": "update public.osm_addresses set closed_at = now() where osm_id = 9000000001",
+  "public.osm_pois": "update public.osm_pois set closed_at = now() where osm_id = 9000000002",
+  "public.osm_speed_cameras": "update public.osm_speed_cameras set closed_at = now() where osm_id = 9000000003",
+  "public.osm_replication_state": "update public.osm_replication_state set sequence = 4945, source = 'diff' where land = 'test-land'",
+};
+
+type Q = (sql: string) => Promise<{ rowCount: number | null; rows: unknown[] }>;
+
+describe.skipIf(url === undefined)("0403 osm ingestor writes", () => {
+  const { t } = migratedSuite(url ?? "postgresql://x@127.0.0.1/x", "osm0403");
+
+  /** Runs `body` as viafrei_ingestor in a transaction that is always rolled back. */
+  const asIngestor = async <T,>(body: (q: Q) => Promise<T>): Promise<T> => {
+    const c = await t.pool.connect();
+    try {
+      await c.query("begin");
+      await c.query("set local role viafrei_ingestor");
+      return await body((sql) => c.query(sql));
+    } finally {
+      await c.query("rollback");
+      c.release();
+    }
+  };
+  /** "allowed", or the SQLSTATE that refused the statement as viafrei_ingestor. */
+  const asIngestorCode = async (sql: string): Promise<unknown> =>
+    asIngestor(async (q) => q(sql)).then(
+      () => "allowed",
+      (e: unknown) => (e as { code?: string }).code,
+    );
+
+  it("0403: the ingestor inserts, updates and reads osm_addresses, osm_pois and osm_replication_state, and deletes none of them", async () => {
+    for (const table of ["public.osm_addresses", "public.osm_pois"]) {
+      await asIngestor(async (q) => {
+        expect((await q(INSERTS[table]!)).rows, table).toHaveLength(1);
+        expect((await q(UPDATES[table]!)).rowCount, table).toBe(1);
+        expect((await q(`select osm_id from ${table} where closed_at is not null`)).rows, table).toHaveLength(1);
+      });
+      expect(await asIngestorCode(`delete from ${table}`), table).toBe("42501");
+    }
+    await asIngestor(async (q) => {
+      await q(
+        "insert into public.osm_replication_state (land, sequence, sequence_timestamp, source, extract_date) values ('test-land', 4944, '2026-10-27T20:21:00Z', 'baseline', '2026-10-27')",
+      );
+      expect((await q(UPDATES["public.osm_replication_state"]!)).rowCount).toBe(1);
+      expect((await q("select sequence::text as sequence from public.osm_replication_state where land = 'test-land'")).rows).toEqual([{ sequence: "4945" }]);
+    });
+    expect(await asIngestorCode("delete from public.osm_replication_state")).toBe("42501");
+  });
+
+  it("0403: the ingestor inserts, updates and reads osm_speed_cameras, and deletes none", async () => {
+    await asIngestor(async (q) => {
+      expect((await q(INSERTS["public.osm_speed_cameras"]!)).rows).toHaveLength(1);
+      expect((await q(UPDATES["public.osm_speed_cameras"]!)).rowCount).toBe(1);
+      expect((await q("select osm_id from public.osm_speed_cameras where closed_at is not null")).rows).toHaveLength(1);
+    });
+    expect(await asIngestorCode("delete from public.osm_speed_cameras")).toBe("42501");
+  });
+
+  it("0403: a table the migration does not name stays closed to the ingestor", async () => {
+    expect(await asIngestorCode("select 1 from public.osm_streets limit 1")).toBe("42501");
+  });
+});
