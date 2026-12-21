@@ -251,6 +251,96 @@ domains.hydrogen_stations	index	hydrogen_stations_match	CREATE INDEX hydrogen_st
 domains.hydrogen_stations	index	hydrogen_stations_owner_key	CREATE UNIQUE INDEX hydrogen_stations_owner_key ON domains.hydrogen_stations USING btree (source_id, feed, external_id)
 domains.hydrogen_stations	index	hydrogen_stations_owner_open	CREATE INDEX hydrogen_stations_owner_open ON domains.hydrogen_stations USING btree (source_id, feed) WHERE (closed_at IS NULL)
 domains.hydrogen_stations	index	hydrogen_stations_pkey	CREATE UNIQUE INDEX hydrogen_stations_pkey ON domains.hydrogen_stations USING btree (id)
+domains.lorry_restrictions	column	id	bigint not null identity always
+domains.lorry_restrictions	column	source_id	text not null
+domains.lorry_restrictions	column	feed	text not null default 'default'::text
+domains.lorry_restrictions	column	external_id	text not null
+domains.lorry_restrictions	column	match_key	text
+domains.lorry_restrictions	column	observed_at	timestamp with time zone not null default clock_timestamp()
+domains.lorry_restrictions	column	first_seen_at	timestamp with time zone not null default clock_timestamp()
+domains.lorry_restrictions	column	updated_at	timestamp with time zone not null default clock_timestamp()
+domains.lorry_restrictions	column	closed_at	timestamp with time zone
+domains.lorry_restrictions	column	geom	public.geometry(Geometry,4326)
+domains.lorry_restrictions	column	extras	jsonb not null default '{}'::jsonb
+domains.lorry_restrictions	column	layer	text not null
+domains.lorry_restrictions	column	publisher_id	text
+domains.lorry_restrictions	column	group_id	text
+domains.lorry_restrictions	column	road	text
+domains.lorry_restrictions	column	road_raw	text
+domains.lorry_restrictions	column	land	text
+domains.lorry_restrictions	column	street	text
+domains.lorry_restrictions	column	municipality	text
+domains.lorry_restrictions	column	district	text
+domains.lorry_restrictions	column	kind	text
+domains.lorry_restrictions	column	sign	text
+domains.lorry_restrictions	column	value	numeric(8,2)
+domains.lorry_restrictions	column	unit	text
+domains.lorry_restrictions	column	published_text	text
+domains.lorry_restrictions	column	exceptions	jsonb not null default '[]'::jsonb
+domains.lorry_restrictions	column	times	text
+domains.lorry_restrictions	column	days	text
+domains.lorry_restrictions	column	one_way	boolean
+domains.lorry_restrictions	column	category	text
+domains.lorry_restrictions	column	direction	text
+domains.lorry_restrictions	column	length_m	numeric(10,1)
+domains.lorry_restrictions	column	network_state	text
+domains.lorry_restrictions	column	ordinance	text
+domains.lorry_restrictions	column	version_date	date
+domains.lorry_restrictions	column	source_publisher	text
+domains.lorry_restrictions	column	provider_updated_at	timestamp with time zone
+domains.lorry_restrictions	constraint	lorry_restrictions_owner_key	u UNIQUE (source_id, feed, external_id)
+domains.lorry_restrictions	constraint	lorry_restrictions_pkey	p PRIMARY KEY (id)
+domains.lorry_restrictions	index	lorry_restrictions_geography_open	CREATE INDEX lorry_restrictions_geography_open ON domains.lorry_restrictions USING gist (((geom)::public.geography)) WHERE (closed_at IS NULL)
+domains.lorry_restrictions	index	lorry_restrictions_geom	CREATE INDEX lorry_restrictions_geom ON domains.lorry_restrictions USING gist (geom)
+domains.lorry_restrictions	index	lorry_restrictions_match	CREATE INDEX lorry_restrictions_match ON domains.lorry_restrictions USING btree (match_key) WHERE (closed_at IS NULL)
+domains.lorry_restrictions	index	lorry_restrictions_owner_key	CREATE UNIQUE INDEX lorry_restrictions_owner_key ON domains.lorry_restrictions USING btree (source_id, feed, external_id)
+domains.lorry_restrictions	index	lorry_restrictions_owner_open	CREATE INDEX lorry_restrictions_owner_open ON domains.lorry_restrictions USING btree (source_id, feed) WHERE (closed_at IS NULL)
+domains.lorry_restrictions	index	lorry_restrictions_pkey	CREATE UNIQUE INDEX lorry_restrictions_pkey ON domains.lorry_restrictions USING btree (id)
+domains.lorry_restrictions_odbl	column	id	bigint not null identity always
+domains.lorry_restrictions_odbl	column	source_id	text not null
+domains.lorry_restrictions_odbl	column	feed	text not null default 'default'::text
+domains.lorry_restrictions_odbl	column	external_id	text not null
+domains.lorry_restrictions_odbl	column	match_key	text
+domains.lorry_restrictions_odbl	column	observed_at	timestamp with time zone not null default clock_timestamp()
+domains.lorry_restrictions_odbl	column	first_seen_at	timestamp with time zone not null default clock_timestamp()
+domains.lorry_restrictions_odbl	column	updated_at	timestamp with time zone not null default clock_timestamp()
+domains.lorry_restrictions_odbl	column	closed_at	timestamp with time zone
+domains.lorry_restrictions_odbl	column	geom	public.geometry(Geometry,4326)
+domains.lorry_restrictions_odbl	column	extras	jsonb not null default '{}'::jsonb
+domains.lorry_restrictions_odbl	column	layer	text not null
+domains.lorry_restrictions_odbl	column	publisher_id	text
+domains.lorry_restrictions_odbl	column	group_id	text
+domains.lorry_restrictions_odbl	column	road	text
+domains.lorry_restrictions_odbl	column	road_raw	text
+domains.lorry_restrictions_odbl	column	land	text
+domains.lorry_restrictions_odbl	column	street	text
+domains.lorry_restrictions_odbl	column	municipality	text
+domains.lorry_restrictions_odbl	column	district	text
+domains.lorry_restrictions_odbl	column	kind	text
+domains.lorry_restrictions_odbl	column	sign	text
+domains.lorry_restrictions_odbl	column	value	numeric(8,2)
+domains.lorry_restrictions_odbl	column	unit	text
+domains.lorry_restrictions_odbl	column	published_text	text
+domains.lorry_restrictions_odbl	column	exceptions	jsonb not null default '[]'::jsonb
+domains.lorry_restrictions_odbl	column	times	text
+domains.lorry_restrictions_odbl	column	days	text
+domains.lorry_restrictions_odbl	column	one_way	boolean
+domains.lorry_restrictions_odbl	column	category	text
+domains.lorry_restrictions_odbl	column	direction	text
+domains.lorry_restrictions_odbl	column	length_m	numeric(10,1)
+domains.lorry_restrictions_odbl	column	network_state	text
+domains.lorry_restrictions_odbl	column	ordinance	text
+domains.lorry_restrictions_odbl	column	version_date	date
+domains.lorry_restrictions_odbl	column	source_publisher	text
+domains.lorry_restrictions_odbl	column	provider_updated_at	timestamp with time zone
+domains.lorry_restrictions_odbl	constraint	lorry_restrictions_odbl_owner_key	u UNIQUE (source_id, feed, external_id)
+domains.lorry_restrictions_odbl	constraint	lorry_restrictions_odbl_pkey	p PRIMARY KEY (id)
+domains.lorry_restrictions_odbl	index	lorry_restrictions_odbl_geography_open	CREATE INDEX lorry_restrictions_odbl_geography_open ON domains.lorry_restrictions_odbl USING gist (((geom)::public.geography)) WHERE (closed_at IS NULL)
+domains.lorry_restrictions_odbl	index	lorry_restrictions_odbl_geom	CREATE INDEX lorry_restrictions_odbl_geom ON domains.lorry_restrictions_odbl USING gist (geom)
+domains.lorry_restrictions_odbl	index	lorry_restrictions_odbl_match	CREATE INDEX lorry_restrictions_odbl_match ON domains.lorry_restrictions_odbl USING btree (match_key) WHERE (closed_at IS NULL)
+domains.lorry_restrictions_odbl	index	lorry_restrictions_odbl_owner_key	CREATE UNIQUE INDEX lorry_restrictions_odbl_owner_key ON domains.lorry_restrictions_odbl USING btree (source_id, feed, external_id)
+domains.lorry_restrictions_odbl	index	lorry_restrictions_odbl_owner_open	CREATE INDEX lorry_restrictions_odbl_owner_open ON domains.lorry_restrictions_odbl USING btree (source_id, feed) WHERE (closed_at IS NULL)
+domains.lorry_restrictions_odbl	index	lorry_restrictions_odbl_pkey	CREATE UNIQUE INDEX lorry_restrictions_odbl_pkey ON domains.lorry_restrictions_odbl USING btree (id)
 domains.parking_facilities	column	id	bigint not null identity always
 domains.parking_facilities	column	source_id	text not null
 domains.parking_facilities	column	feed	text not null default 'default'::text

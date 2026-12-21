@@ -77,6 +77,16 @@ domains.hydrogen_stations	hydrogen_stations_external_id_check	CHECK ((external_i
 domains.hydrogen_stations	hydrogen_stations_geom_point	CHECK (((geom IS NULL) OR (public.geometrytype(geom) = 'POINT'::text)))	{"geom":"SRID=4326;LINESTRING(0 0,1 1)"}
 domains.hydrogen_stations	hydrogen_stations_refill_nonempty	CHECK (((jsonb_typeof(refill) = 'array'::text) AND (jsonb_array_length(refill) > 0)))	{"refill":"\"x\""}
 domains.hydrogen_stations	hydrogen_stations_source_id_check	CHECK ((source_id ~ '^[a-z][a-z0-9_-]{2,62}$'::text))	{"source_id":""}
+domains.lorry_restrictions	lorry_restrictions_exceptions_array	CHECK ((jsonb_typeof(exceptions) = 'array'::text))	{"exceptions":"\"x\""}
+domains.lorry_restrictions	lorry_restrictions_external_id_check	CHECK ((external_id <> ''::text))	{"external_id":""}
+domains.lorry_restrictions	lorry_restrictions_geom_present	CHECK ((geom IS NOT NULL))	{"geom":null}
+domains.lorry_restrictions	lorry_restrictions_layer	CHECK ((layer = ANY (ARRAY['restriction'::text, 'priority_route'::text])))	{"layer":""}
+domains.lorry_restrictions	lorry_restrictions_source_id_check	CHECK ((source_id ~ '^[a-z][a-z0-9_-]{2,62}$'::text))	{"source_id":""}
+domains.lorry_restrictions_odbl	lorry_restrictions_odbl_exceptions_array	CHECK ((jsonb_typeof(exceptions) = 'array'::text))	{"exceptions":"\"x\""}
+domains.lorry_restrictions_odbl	lorry_restrictions_odbl_external_id_check	CHECK ((external_id <> ''::text))	{"external_id":""}
+domains.lorry_restrictions_odbl	lorry_restrictions_odbl_geom_present	CHECK ((geom IS NOT NULL))	{"geom":null}
+domains.lorry_restrictions_odbl	lorry_restrictions_odbl_layer	CHECK ((layer = ANY (ARRAY['restriction'::text, 'priority_route'::text])))	{"layer":""}
+domains.lorry_restrictions_odbl	lorry_restrictions_odbl_source_id_check	CHECK ((source_id ~ '^[a-z][a-z0-9_-]{2,62}$'::text))	{"source_id":""}
 domains.parking_facilities	parking_facilities_address_object	CHECK (((address IS NULL) OR (jsonb_typeof(address) = 'object'::text)))	{"address":"\"x\""}
 domains.parking_facilities	parking_facilities_capacity	CHECK (((COALESCE(capacity_total, 0) >= 0) AND (COALESCE(capacity_truck, 0) >= 0) AND (COALESCE(capacity_disabled, 0) >= 0)))	{"capacity_total":"-1"}
 domains.parking_facilities	parking_facilities_external_id_check	CHECK ((external_id <> ''::text))	{"external_id":""}

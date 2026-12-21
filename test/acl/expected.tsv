@@ -400,6 +400,8 @@ viafrei_ingestor	function	public.osm_street_tiles_refresh(p_view text)	EXECUTE
 viafrei_ingestor	function	public.refresh_charging_derived(p_feed text)	EXECUTE
 viafrei_ingestor	function	public.refresh_charging_twin_pairs(p_feed text)	EXECUTE
 viafrei_ingestor	relation	domains.hydrogen_stations	INSERT,SELECT,UPDATE
+viafrei_ingestor	relation	domains.lorry_restrictions	INSERT,SELECT,UPDATE
+viafrei_ingestor	relation	domains.lorry_restrictions_odbl	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	domains.parking_facilities	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	domains.parking_facilities_bysa	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	domains.parking_facilities_odbl	INSERT,SELECT,UPDATE

@@ -3,6 +3,12 @@
 domains.hydrogen_stations	hydrogen_stations_own_insert	INSERT	viafrei_ingestor	PERMISSIVE	-	((source_id = current_setting('viafrei.source_id'::text, true)) AND (EXISTS ( SELECT 1 FROM ingestor.sources s WHERE ((s.id = hydrogen_stations.source_id) AND (s.domain = 'hydrogen_stations'::text)))))
 domains.hydrogen_stations	hydrogen_stations_own_update	UPDATE	viafrei_ingestor	PERMISSIVE	(source_id = current_setting('viafrei.source_id'::text, true))	(source_id = current_setting('viafrei.source_id'::text, true))
 domains.hydrogen_stations	hydrogen_stations_read	SELECT	public	PERMISSIVE	true	-
+domains.lorry_restrictions	lorry_restrictions_own_insert	INSERT	viafrei_ingestor	PERMISSIVE	-	((source_id = current_setting('viafrei.source_id'::text, true)) AND (EXISTS ( SELECT 1 FROM ingestor.sources s WHERE ((s.id = lorry_restrictions.source_id) AND (s.domain = 'lorry_restrictions'::text)))))
+domains.lorry_restrictions	lorry_restrictions_own_update	UPDATE	viafrei_ingestor	PERMISSIVE	(source_id = current_setting('viafrei.source_id'::text, true))	(source_id = current_setting('viafrei.source_id'::text, true))
+domains.lorry_restrictions	lorry_restrictions_read	SELECT	public	PERMISSIVE	true	-
+domains.lorry_restrictions_odbl	lorry_restrictions_odbl_own_insert	INSERT	viafrei_ingestor	PERMISSIVE	-	((source_id = current_setting('viafrei.source_id'::text, true)) AND (EXISTS ( SELECT 1 FROM ingestor.sources s WHERE ((s.id = lorry_restrictions_odbl.source_id) AND (s.domain = 'lorry_restrictions_odbl'::text)))))
+domains.lorry_restrictions_odbl	lorry_restrictions_odbl_own_update	UPDATE	viafrei_ingestor	PERMISSIVE	(source_id = current_setting('viafrei.source_id'::text, true))	(source_id = current_setting('viafrei.source_id'::text, true))
+domains.lorry_restrictions_odbl	lorry_restrictions_odbl_read	SELECT	public	PERMISSIVE	true	-
 domains.parking_facilities	parking_facilities_own_insert	INSERT	viafrei_ingestor	PERMISSIVE	-	((source_id = current_setting('viafrei.source_id'::text, true)) AND (EXISTS ( SELECT 1 FROM ingestor.sources s WHERE ((s.id = parking_facilities.source_id) AND (s.domain = 'parking_facilities'::text)))))
 domains.parking_facilities	parking_facilities_own_update	UPDATE	viafrei_ingestor	PERMISSIVE	(source_id = current_setting('viafrei.source_id'::text, true))	(source_id = current_setting('viafrei.source_id'::text, true))
 domains.parking_facilities	parking_facilities_read	SELECT	public	PERMISSIVE	true	-
