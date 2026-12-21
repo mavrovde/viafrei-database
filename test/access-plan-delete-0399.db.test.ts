@@ -15,6 +15,7 @@
  *
  * Skipped without TEST_DATABASE_URL unless VF_REQUIRE_DB=1.
  */
+import { readFileSync } from "node:fs";
 import type pg from "pg";
 import { describe, expect, it } from "vitest";
 import { requireDatabase } from "./charging-status-fixture.js";
@@ -234,6 +235,51 @@ describe("0399: api_access deletes a plan no key names, and records it", () => {
         left: { k: 1, u: 1, t: 1, a: 1, o: 1 },
       });
     }
+  });
+
+  it("both plans must start with probe-: a key issued on a3-probe and moved to probe-a3, or the other way round, is refused", async () => {
+    for (const [issued, now] of [
+      ["a3-probe", "probe-a3"],
+      ["probe-a3", "a3-probe"],
+    ] as const) {
+      const plant = [
+        PLAN(issued),
+        PLAN(now),
+        KEY(issued),
+        `update access.api_key set plan_name = '${now}' where key_id = '${ID}'`,
+      ];
+      expect(
+        await refusal(asAccess(plant, (c) => c.query(DELETE))),
+        `${issued} -> ${now}`,
+      ).toMatchObject({ code: "P0001" });
+    }
+  });
+
+  it("0399 records every key the store already holds with its plan at that moment", async () => {
+    const file = readFileSync(
+      new URL("../db/migrations/0399_access_plan_delete.sql", import.meta.url),
+      "utf8",
+    );
+    const got = await t.planted(async (c) => {
+      for (const s of [
+        "drop function access.delete_probe_key(text)",
+        "drop trigger api_key_plan_changed on access.api_key",
+        "drop trigger api_key_origin on access.api_key",
+        "drop function access.api_key_plan_changed()",
+        "drop function access.api_key_origin()",
+        "drop table access.key_origins",
+        PLAN("standard"),
+        KEY("standard"),
+      ])
+        await c.query(s);
+      await c.query(file);
+      return (
+        await c.query<Record<string, string>>(
+          "select key_id, issued_plan_name from access.key_origins",
+        )
+      ).rows;
+    });
+    expect(got).toEqual([{ key_id: ID, issued_plan_name: "standard" }]);
   });
 
   it("a probe key moved off its probe plan, or with no recorded issue, is refused", async () => {
