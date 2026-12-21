@@ -24,6 +24,8 @@
 --    site or MCP key moved onto a probe plan, with or without an audit record
 --    of the move, is refused, so no other key or terms record can be removed
 --    this way. It reads no audit record (those age out through prune_audit).
+--    It raises (P0001) for a key that is not revoked (revoked_at, the column
+--    the API's key store reads), as the key tool also refuses one.
 --    It also raises, before deleting anything, when any other foreign key
 --    references access.api_key, so a reference added later is never left
 --    to block or dangle unseen. Security definer with a pinned search_path,
@@ -98,6 +100,7 @@ create function access.delete_probe_key(probe_key text) returns bigint
 declare
     on_plan text;
     issued_on text;
+    revoked timestamptz;
     other text;
     removed bigint := 0;
     n bigint;
@@ -110,7 +113,7 @@ begin
     if other is not null then
         raise exception 'access.api_key is referenced by % as well, which delete_probe_key does not clear: refused', other;
     end if;
-    select k.plan_name, o.issued_plan_name into on_plan, issued_on
+    select k.plan_name, o.issued_plan_name, k.revoked_at into on_plan, issued_on, revoked
       from access.api_key k left join access.key_origins o on o.key_id = k.key_id
      where k.key_id = probe_key for update of k;
     if not found then
@@ -118,6 +121,9 @@ begin
     end if;
     if issued_on is null or issued_on not like 'probe-%' or on_plan not like 'probe-%' then
         raise exception 'key % (issued on %, now on %) is not a probe key: refused', probe_key, issued_on, on_plan;
+    end if;
+    if revoked is null then
+        raise exception 'key % is not revoked: revoke it first; refused', probe_key;
     end if;
     delete from access.usage u where u.key_id = probe_key;
     get diagnostics n = row_count;

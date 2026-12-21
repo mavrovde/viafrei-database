@@ -237,6 +237,28 @@ describe("0399: api_access deletes a plan no key names, and records it", () => {
     }
   });
 
+  it("a probe key that is not revoked is refused, its rows kept", async () => {
+    const got = await asAccess(
+      [
+        PLAN("probe-a3"),
+        KEY("probe-a3"),
+        ...USED,
+        `update access.api_key set revoked_at = null, revoke_reason = null where key_id = '${ID}'`,
+      ],
+      async (c) => {
+        await c.query("savepoint s");
+        const e = await refusal(c.query(DELETE));
+        await c.query("rollback to savepoint s");
+        await c.query("reset role");
+        return { code: e?.code, left: (await c.query<Left>(LEFT)).rows[0] };
+      },
+    );
+    expect(got).toEqual({
+      code: "P0001",
+      left: { k: 1, u: 1, t: 1, a: 1, o: 1 },
+    });
+  });
+
   it("both plans must start with probe-: a key issued on a3-probe and moved to probe-a3, or the other way round, is refused", async () => {
     for (const [issued, now] of [
       ["a3-probe", "probe-a3"],
