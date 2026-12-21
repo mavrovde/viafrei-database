@@ -189,6 +189,7 @@ api_reader	relation	public.road_events	SELECT
 api_reader	relation	public.road_weather_forecast	SELECT
 api_reader	relation	public.road_weather_stations	SELECT
 api_reader	relation	public.routes	SELECT
+api_reader	relation	public.source_family_rules	SELECT
 api_reader	relation	public.source_register	SELECT
 api_reader	relation	public.source_register_notes	SELECT
 api_reader	relation	public.source_rules	SELECT

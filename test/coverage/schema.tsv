@@ -4120,3 +4120,13 @@ function	access.api_key_origin()	test/access-plan-delete-0399.db.test.ts > a key
 trigger	access.api_key.api_key_origin	test/access-plan-delete-0399.db.test.ts > a key's issued plan is written at its insert from the key, and api_access can neither change, write nor remove it
 function	access.api_key_plan_changed()	test/access-plan-delete-0399.db.test.ts > a key issued on a customer plan and moved onto a probe plan is refused, with and without the tool's audit record
 trigger	access.api_key.api_key_plan_changed	test/access-plan-delete-0399.db.test.ts > a key issued on a customer plan and moved onto a probe plan is refused, with and without the tool's audit record
+table	public.source_family_rules	test/source-family-rules-0402.db.test.ts > holds every family production named and every family of the registers, each with the pattern lookup's rule
+function	public.source_family_rules_resolve(everything boolean)	test/source-family-rules-0402.db.test.ts > holds every family production named and every family of the registers, each with the pattern lookup's rule
+function	public.source_family_rules_resolve(everything boolean)	test/source-family-rules-0402.db.test.ts > api_reader may read the table, and may neither write it nor run the resolve
+function	public.source_family_rules_sync()	test/source-family-rules-0402.db.test.ts > re-resolves every family when a rule is changed, added or removed
+trigger	public.source_rules.source_family_rules_sync	test/source-family-rules-0402.db.test.ts > re-resolves every family when a rule is changed, added or removed
+trigger	public.feed_catalog.source_family_rules_sync	test/source-family-rules-0402.db.test.ts > follows a family added to, renamed in or removed from each register
+trigger	public.source_register.source_family_rules_sync	test/source-family-rules-0402.db.test.ts > follows a family added to, renamed in or removed from each register
+trigger	ingestor.sources.source_family_rules_sync	test/source-family-rules-0402.db.test.ts > follows a family added to, renamed in or removed from each register
+grant	api_reader@public.source_family_rules	test/source-family-rules-0402.db.test.ts > api_reader may read the table, and may neither write it nor run the resolve
+grant	api_reader@public.source_family_rules	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held

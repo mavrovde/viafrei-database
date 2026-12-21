@@ -3774,6 +3774,16 @@ public.source_register_notes	column	body	text not null
 public.source_register_notes	constraint	source_register_notes_pkey	p PRIMARY KEY (source_id, note_kind, lang)
 public.source_register_notes	constraint	source_register_notes_source_id_fkey	f FOREIGN KEY (source_id) REFERENCES public.source_register(source_id)
 public.source_register_notes	index	source_register_notes_pkey	CREATE UNIQUE INDEX source_register_notes_pkey ON public.source_register_notes USING btree (source_id, note_kind, lang)
+public.source_family_rules	column	family	text not null
+public.source_family_rules	column	priority	integer
+public.source_family_rules	column	excluded	boolean
+public.source_family_rules	column	audience	text
+public.source_family_rules	column	display_class	text
+public.source_family_rules	column	terms_gate	text
+public.source_family_rules	column	hold_reason	text
+public.source_family_rules	column	origin_restriction	text
+public.source_family_rules	constraint	source_family_rules_pkey	p PRIMARY KEY (family)
+public.source_family_rules	index	source_family_rules_pkey	CREATE UNIQUE INDEX source_family_rules_pkey ON public.source_family_rules USING btree (family)
 public.source_rules	column	priority	integer not null
 public.source_rules	column	pattern	text not null
 public.source_rules	column	excluded	boolean not null
