@@ -11,7 +11,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
-import { dirname, join, sep } from "node:path";
+import { delimiter, dirname, join, sep } from "node:path";
 
 export type AfirLicence = { id: string; status: string; licence_id: string; label: string; attribution: string; display: "show" | "held" };
 
@@ -49,12 +49,16 @@ export function parseConfig(text: string): AfirLicence {
 function walk(dir: string): string[] {
   return readdirSync(dir).flatMap((n) => {
     const p = join(dir, n);
-    return statSync(p).isDirectory() ? walk(p) : /^afir_.*\.yaml$/.test(n) ? [p] : [];
+    if (statSync(p).isDirectory()) return walk(p);
+    return /^afir_.*\.yaml$/.test(n) ? [p] : [];
   });
 }
 
 /** Where git may be: a fixed absolute binary, never a lookup on PATH. */
 export const GIT_BINARIES: readonly string[] = ["/usr/bin/git", "/usr/local/bin/git", "/opt/homebrew/bin/git"];
+
+/** The only PATH git runs with, as scripts/mutate.ts does: system directories, never the caller's. */
+export const SYSTEM_PATH = ["/usr/bin", "/bin", "/usr/sbin", "/sbin"].join(delimiter);
 
 /**
  * The checkout's real path, refused unless it lies strictly inside `base` (both resolved, so `..` and symbolic links
@@ -69,11 +73,19 @@ export function checkoutRoot(arg: string, base: string): string {
   return root;
 }
 
-/** The checkout's short commit: git by its absolute path, the root an absolute path, `--` ending the revisions. */
+/**
+ * The checkout's short commit: git by its absolute path, run in the checkout (`cwd`, no path argument) with the fixed
+ * system PATH, `--` ending the revisions.
+ */
 export function commitOf(root: string, binaries: readonly string[] = GIT_BINARIES): string {
   const git = binaries.find((b) => existsSync(b));
   if (git === undefined) throw new Error(`no git among ${binaries.join(", ")}`);
-  return execFileSync(git, ["-C", root, "rev-parse", "--short", "--verify", "HEAD^{commit}", "--"], { encoding: "utf8", shell: false }).trim();
+  return execFileSync(git, ["rev-parse", "--short", "--verify", "HEAD^{commit}", "--"], {
+    cwd: root,
+    encoding: "utf8",
+    shell: false,
+    env: { PATH: SYSTEM_PATH },
+  }).trim();
 }
 
 if (process.argv[1]?.endsWith("afir-ingestor-licences.ts") === true) {

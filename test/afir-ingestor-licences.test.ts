@@ -3,9 +3,9 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { checkoutRoot, commitOf, GIT_BINARIES } from "../scripts/afir-ingestor-licences.js";
+import { checkoutRoot, commitOf, GIT_BINARIES, SYSTEM_PATH } from "../scripts/afir-ingestor-licences.js";
 
 function world(): { base: string; good: string; outside: string } {
   const top = realpathSync(mkdtempSync(join(tmpdir(), "afir-lic-")));
@@ -43,6 +43,10 @@ describe("commitOf: git by a fixed absolute path", () => {
   it("lists only absolute binaries, and refuses when none exists", () => {
     expect(GIT_BINARIES.every((b) => b.startsWith("/"))).toBe(true);
     expect(() => commitOf("/", ["/nonexistent/git"])).toThrow(/no git among/);
+  });
+
+  it("runs git with the system PATH only, never the caller's", () => {
+    expect(SYSTEM_PATH.split(delimiter)).toEqual(["/usr/bin", "/bin", "/usr/sbin", "/sbin"]);
   });
 
   it("reads the checkout's short commit", () => {
