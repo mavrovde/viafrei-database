@@ -6,13 +6,15 @@
 -- delfi_siri_et_calls_latest_recorded: a B-tree on (aimed_dep) of the RECORDED
 -- calls only, for the SIRI ET loader's recorded prune (viafrei-ingestor #82, the
 -- main app's SIRI_ET_RECORDED_PRUNE_SQL). A recorded row is read by the bridge
--- alone, which looks back three hours; every departures read drops a call whose
--- newest row is recorded. The loader removes a recorded row once its departure,
--- planned and live, is three hours past, in a band of aimed departures:
+-- alone, which looks back INGEST_SIRI_BRIDGE_WINDOW_BEFORE_S (the keep, default
+-- three hours); every departures read drops a call whose newest row is
+-- recorded. The loader removes a recorded row once its departure, planned and
+-- live, is the keep past, in a band of aimed departures
+-- INGEST_SIRI_RECORDED_PRUNE_BAND_S wide (default 30 minutes):
 --   ... from delfi_siri_et_calls_latest
 --    where recorded
---      and aimed_dep < $1 - 3 h and aimed_dep >= $1 - 3 h 30 min
---      and coalesce(expected_dep, aimed_dep) < $1 - 3 h
+--      and aimed_dep < $1 - keep and aimed_dep >= $1 - (keep + band)
+--      and greatest(aimed_dep, expected_dep) < $1 - keep
 --    limit 5000 for update skip locked
 -- On delfi_siri_et_calls_latest_departed (aimed_dep, every row) the scan reads
 -- each non-recorded row of the band to reach the recorded ones. Production, read
