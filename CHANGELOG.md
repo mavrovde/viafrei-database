@@ -16,7 +16,7 @@ edited by hand.
 
 ### Added
 
-* **db:** 0397 domains.transit_punctuality, the punctuality of every area kept for the API's area read (viafrei-api [#507](https://github.com/mavrovde/viafrei-database/issues/507)) ([#216](https://github.com/mavrovde/viafrei-database/issues/216)) ([3f5e2b2](https://github.com/mavrovde/viafrei-database/commit/3f5e2b2061554ee97f47958657d1d766451fd0fc))
+* **db:** 0397 domains.transit_punctuality, the punctuality of every area kept for the API's area read (viafrei-api issue 507) ([#216](https://github.com/mavrovde/viafrei-database/issues/216)) ([3f5e2b2](https://github.com/mavrovde/viafrei-database/commit/3f5e2b2061554ee97f47958657d1d766451fd0fc))
 
 ## [0.24.0](https://github.com/mavrovde/viafrei-database/compare/v0.23.0...v0.24.0) (2026-12-21)
 
