@@ -64,7 +64,11 @@ const FEEDS: readonly (readonly [string, string, string])[] = [
   ["other-baustellen", "cc0-1.0", "CC0 1.0"],
 ];
 
-/** Each family the gate reads: its domain, register row and use classes, as viafrei-api's sourceCTE computes them. */
+/**
+ * Each family the gate reads: its domain, register row and use classes, as viafrei-api's sourceCTE computes them.
+ * The families 0404 links to a register row of their own key are left out: 0312's and 0342's views know no link
+ * table, so they would list those register rows as sources of their own, which the views of 0398 on do not.
+ */
 const GATE = `select s.source_ref, d.domain, s.register_id,
        case when coalesce(k.display_class, 'open') = 'open' then coalesce(g.use_classes, '{}')
             else array(select u.u from unnest(coalesce(g.use_classes, '{}')) u(u) where u.u = 'consumer') end as use_classes
@@ -73,6 +77,7 @@ const GATE = `select s.source_ref, d.domain, s.register_id,
   left join lateral (select d.domain from public.contract_source_domains d where s.source_ref ~ d.pattern order by d.priority limit 1) d on true
   left join lateral (select k.excluded, k.display_class from public.contract_source_rules k where s.source_ref ~ k.pattern order by k.priority limit 1) k on true
  where not coalesce(k.excluded, false) and coalesce(s.licence_code, '') !~* '^pending'
+   and not exists (select from public.feed_source_links l where l.feed_key = s.source_ref and l.source_id = s.source_ref)
  order by 1`;
 
 interface Family {
