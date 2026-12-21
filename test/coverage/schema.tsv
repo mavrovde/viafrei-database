@@ -4113,3 +4113,5 @@ grant	api_reader@public.source_rules	test/contract-lists-tables-0398.db.test.ts 
 grant	api_reader@public.feed_source_links	test/contract-lists-tables-0398.db.test.ts > both are tables, no new view; api_reader selects them and the views, and writes neither table
 grant	api_access@access.plan	test/access-plan-delete-0399.db.test.ts > a plan no key names is deleted, and its plan_delete record written
 check	access.audit.audit_action_check	test/access-plan-delete-0399.db.test.ts > an action the audit does not list is refused; api_access may neither change nor delete a record
+function	access.delete_probe_key(probe_key text, actor text)	test/access-plan-delete-0399.db.test.ts > a probe key goes with its usage and terms rows, its plan after it, and both deletes are recorded
+function	access.delete_probe_key(probe_key text, actor text)	test/access-plan-delete-0399.db.test.ts > a key of any other plan is refused, its key, usage and terms rows kept

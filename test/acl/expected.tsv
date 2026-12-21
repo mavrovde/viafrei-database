@@ -1,6 +1,7 @@
 # The expected privileges of the service roles and PUBLIC (test/acl.ts): grantee, kind, object, privileges.
 # A migration that grants or revokes changes its rows here in the same commit.
 PUBLIC	schema	public	USAGE
+api_access	function	access.delete_probe_key(probe_key text, actor text)	EXECUTE
 api_access	function	access.prune_audit(before timestamp with time zone)	EXECUTE
 api_access	function	access.prune_usage(keep_days integer)	EXECUTE
 api_access	function	live.prune_refresh_requests(before timestamp with time zone)	EXECUTE

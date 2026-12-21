@@ -199,6 +199,7 @@ describe("access (0308)", () => {
         where x.grantee <> x.owner group by g.rolname, x.kind, x.obj order by 1`,
     );
     expect(r.rows.map((x) => x.l)).toEqual([
+      "api_access function delete_probe_key EXECUTE",
       "api_access function prune_audit EXECUTE",
       "api_access function prune_usage EXECUTE",
       "api_access relation api_key INSERT,SELECT,UPDATE",
