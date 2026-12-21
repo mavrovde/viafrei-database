@@ -72,7 +72,7 @@ export async function expectGrantsReadable(
   for (const table of tables) expect(await t.columnsOf(`${table.name}_merged`), table.name).toEqual([]);
   const g = await t.grants([...tables.map((x) => x.name), "speed_cameras"]);
   // A later migration's grant, named by the caller, is the only grant beyond the convention's.
-  for (const table of states) expect(g.get(table.name), table.name).toEqual([...(g.get("speed_cameras") ?? []), ...(later[table.name] ?? [])].sort());
+  for (const table of states) expect(g.get(table.name), table.name).toEqual([...(g.get("speed_cameras") ?? []), ...(later[table.name] ?? [])].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)));
   expect(g.get(tick)).toEqual(["viafrei_ingestor:INSERT,SELECT"]);
   const r = await t.readable(tables.map((x) => `domains.${x.name}`));
   expect(r.checked).toBe(5 * tables.length);
