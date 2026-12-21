@@ -88,6 +88,7 @@ api_reader	relation	contract.weather_warning	SELECT
 api_reader	relation	control.data_status	SELECT
 api_reader	relation	control.family_holdings	SELECT
 api_reader	relation	domains.train_board_departures	SELECT
+api_reader	relation	domains.transit_punctuality	SELECT
 api_reader	relation	domains.weather_warnings	SELECT
 api_reader	relation	domains.weather_warnings_en	SELECT
 api_reader	relation	public.ags_regions	SELECT
@@ -417,6 +418,7 @@ viafrei_ingestor	relation	domains.street_bay_state	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	domains.street_bays	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	domains.transit_agencies_odbl	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	domains.transit_agencies_odbl_merged	SELECT
+viafrei_ingestor	relation	domains.transit_punctuality	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	domains.transit_routes_odbl	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	domains.transit_routes_odbl_merged	SELECT
 viafrei_ingestor	relation	domains.transit_service_dates_odbl	INSERT,SELECT,UPDATE
@@ -442,6 +444,9 @@ viafrei_ingestor	relation	public.charging_feed_register	SELECT
 viafrei_ingestor	relation	public.charging_point_status	INSERT,SELECT
 viafrei_ingestor	relation	public.charging_points	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.charging_sites	INSERT,SELECT,UPDATE
+viafrei_ingestor	relation	public.gazetteer_places	SELECT
+viafrei_ingestor	relation	public.gtfs_untimed_trips	SELECT
+viafrei_ingestor	relation	public.transit_delays	SELECT
 viafrei_ingestor	schema	control	USAGE
 viafrei_ingestor	schema	domains	USAGE
 viafrei_ingestor	schema	ingestor	USAGE
