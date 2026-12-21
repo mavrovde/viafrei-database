@@ -382,7 +382,7 @@ describe("pins", () => {
     const RP_PINS: Record<string, string> = {
       "actions/checkout": PINS["actions/checkout"] ?? "",
       "actions/setup-node": PINS["actions/setup-node"] ?? "",
-      "googleapis/release-please-action": "45996ed1f6d02564a971a2fa1b5860e934307cf7", // v5.0.0
+      "googleapis/release-please-action": "668c1de704f17c706ec89857d41bc761a4835d9a", // v5.0.2
     };
     const used = [...releasePlease.matchAll(/uses: ([\w.-]+\/[\w.-]+)@([0-9a-f]{40})/g)].map((m) => [m[1] ?? "", m[2] ?? ""] as const);
     expect(new Set(used.map(([a]) => a))).toEqual(new Set(Object.keys(RP_PINS)));
