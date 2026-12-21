@@ -49,6 +49,15 @@ domains.road_works	road_works_read	SELECT	public	PERMISSIVE	true	-
 domains.route_recommendations	route_recommendations_own_insert	INSERT	viafrei_ingestor	PERMISSIVE	-	((source_id = current_setting('viafrei.source_id'::text, true)) AND (EXISTS ( SELECT 1 FROM ingestor.sources s WHERE ((s.id = route_recommendations.source_id) AND (s.domain = 'route_recommendations'::text)))))
 domains.route_recommendations	route_recommendations_own_update	UPDATE	viafrei_ingestor	PERMISSIVE	(source_id = current_setting('viafrei.source_id'::text, true))	(source_id = current_setting('viafrei.source_id'::text, true))
 domains.route_recommendations	route_recommendations_read	SELECT	public	PERMISSIVE	true	-
+domains.sharing_stations	sharing_stations_own_insert	INSERT	viafrei_ingestor	PERMISSIVE	-	((source_id = current_setting('viafrei.source_id'::text, true)) AND (EXISTS ( SELECT 1 FROM ingestor.sources s WHERE ((s.id = sharing_stations.source_id) AND (s.domain = 'sharing_stations'::text)))))
+domains.sharing_stations	sharing_stations_own_update	UPDATE	viafrei_ingestor	PERMISSIVE	(source_id = current_setting('viafrei.source_id'::text, true))	(source_id = current_setting('viafrei.source_id'::text, true))
+domains.sharing_stations	sharing_stations_read	SELECT	public	PERMISSIVE	true	-
+domains.sharing_systems	sharing_systems_own_insert	INSERT	viafrei_ingestor	PERMISSIVE	-	((source_id = current_setting('viafrei.source_id'::text, true)) AND (EXISTS ( SELECT 1 FROM ingestor.sources s WHERE ((s.id = sharing_systems.source_id) AND (s.domain = 'sharing_systems'::text)))))
+domains.sharing_systems	sharing_systems_own_update	UPDATE	viafrei_ingestor	PERMISSIVE	(source_id = current_setting('viafrei.source_id'::text, true))	(source_id = current_setting('viafrei.source_id'::text, true))
+domains.sharing_systems	sharing_systems_read	SELECT	public	PERMISSIVE	true	-
+domains.sharing_vehicles	sharing_vehicles_own_insert	INSERT	viafrei_ingestor	PERMISSIVE	-	((source_id = current_setting('viafrei.source_id'::text, true)) AND (EXISTS ( SELECT 1 FROM ingestor.sources s WHERE ((s.id = sharing_vehicles.source_id) AND (s.domain = 'sharing_vehicles'::text)))))
+domains.sharing_vehicles	sharing_vehicles_own_update	UPDATE	viafrei_ingestor	PERMISSIVE	(source_id = current_setting('viafrei.source_id'::text, true))	(source_id = current_setting('viafrei.source_id'::text, true))
+domains.sharing_vehicles	sharing_vehicles_read	SELECT	public	PERMISSIVE	true	-
 domains.speed_cameras	speed_cameras_own_insert	INSERT	viafrei_ingestor	PERMISSIVE	-	((source_id = current_setting('viafrei.source_id'::text, true)) AND (EXISTS ( SELECT 1 FROM ingestor.sources s WHERE ((s.id = speed_cameras.source_id) AND (s.domain = 'speed_cameras'::text)))))
 domains.speed_cameras	speed_cameras_own_update	UPDATE	viafrei_ingestor	PERMISSIVE	(source_id = current_setting('viafrei.source_id'::text, true))	(source_id = current_setting('viafrei.source_id'::text, true))
 domains.speed_cameras	speed_cameras_read	SELECT	public	PERMISSIVE	true	-

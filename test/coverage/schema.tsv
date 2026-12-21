@@ -4168,6 +4168,44 @@ check	domains.lorry_restrictions_odbl.lorry_restrictions_odbl_layer	test/domain-
 check	domains.lorry_restrictions_odbl.lorry_restrictions_odbl_layer	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
 check	domains.lorry_restrictions_odbl.lorry_restrictions_odbl_source_id_check	test/domain-lorry-restrictions-0407.db.test.ts > has the constraints and indexes of the convention, and each table its own
 check	domains.lorry_restrictions_odbl.lorry_restrictions_odbl_source_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.sharing_stations.sharing_stations_capacity	test/domain-sharing-0409.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.sharing_stations.sharing_stations_capacity	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.sharing_stations.sharing_stations_external_id	test/domain-sharing-0409.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.sharing_stations.sharing_stations_external_id	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.sharing_stations.sharing_stations_external_id_check	test/domain-sharing-0409.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.sharing_stations.sharing_stations_external_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.sharing_stations.sharing_stations_geom_point	test/domain-sharing-0409.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.sharing_stations.sharing_stations_geom_point	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.sharing_stations.sharing_stations_source_id_check	test/domain-sharing-0409.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.sharing_stations.sharing_stations_source_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.sharing_systems.sharing_systems_admitted_licence	test/domain-sharing-0409.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.sharing_systems.sharing_systems_admitted_licence	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.sharing_systems.sharing_systems_basis_iff_admitted	test/domain-sharing-0409.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.sharing_systems.sharing_systems_basis_iff_admitted	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.sharing_systems.sharing_systems_external_id_check	test/domain-sharing-0409.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.sharing_systems.sharing_systems_external_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.sharing_systems.sharing_systems_geom_point	test/domain-sharing-0409.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.sharing_systems.sharing_systems_geom_point	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.sharing_systems.sharing_systems_licence_basis_known	test/domain-sharing-0409.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.sharing_systems.sharing_systems_licence_basis_known	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.sharing_systems.sharing_systems_refusal_reasoned	test/domain-sharing-0409.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.sharing_systems.sharing_systems_refusal_reasoned	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.sharing_systems.sharing_systems_source_id_check	test/domain-sharing-0409.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.sharing_systems.sharing_systems_source_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.sharing_systems.sharing_systems_ttl	test/domain-sharing-0409.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.sharing_systems.sharing_systems_ttl	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.sharing_vehicles.sharing_vehicles_external_id	test/domain-sharing-0409.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.sharing_vehicles.sharing_vehicles_external_id	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.sharing_vehicles.sharing_vehicles_external_id_check	test/domain-sharing-0409.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.sharing_vehicles.sharing_vehicles_external_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.sharing_vehicles.sharing_vehicles_geom_point	test/domain-sharing-0409.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.sharing_vehicles.sharing_vehicles_geom_point	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.sharing_vehicles.sharing_vehicles_range	test/domain-sharing-0409.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.sharing_vehicles.sharing_vehicles_range	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.sharing_vehicles.sharing_vehicles_seq	test/domain-sharing-0409.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.sharing_vehicles.sharing_vehicles_seq	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.sharing_vehicles.sharing_vehicles_source_id_check	test/domain-sharing-0409.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.sharing_vehicles.sharing_vehicles_source_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
 check	domains.station_equipment.station_equipment_eva_digits	test/domain-station-access-0406.db.test.ts > has the constraints and indexes of the convention, and each table its own
 check	domains.station_equipment.station_equipment_eva_digits	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
 check	domains.station_equipment.station_equipment_external_id_check	test/domain-station-access-0406.db.test.ts > has the constraints and indexes of the convention, and each table its own
@@ -4309,6 +4347,9 @@ check	domains.transit_service_alerts_bysa.transit_service_alerts_bysa_source_id_
 grant	viafrei_ingestor@domains.bus_load	test/domain-traffic-flow-0408.db.test.ts > has no merged view; grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything
 grant	viafrei_ingestor@domains.lorry_restrictions	test/domain-lorry-restrictions-0407.db.test.ts > has no merged view; grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything
 grant	viafrei_ingestor@domains.lorry_restrictions_odbl	test/domain-lorry-restrictions-0407.db.test.ts > has no merged view; grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything
+grant	viafrei_ingestor@domains.sharing_stations	test/domain-sharing-0409.db.test.ts > has no merged view; grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything
+grant	viafrei_ingestor@domains.sharing_systems	test/domain-sharing-0409.db.test.ts > has no merged view; grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything
+grant	viafrei_ingestor@domains.sharing_vehicles	test/domain-sharing-0409.db.test.ts > has no merged view; grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything
 grant	viafrei_ingestor@domains.station_equipment	test/domain-station-access-0406.db.test.ts > has no merged view; grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything
 grant	viafrei_ingestor@domains.station_equipment_state	test/domain-station-access-0406.db.test.ts > has no merged view; grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything
 grant	viafrei_ingestor@domains.stop_accessibility	test/domain-station-access-0406.db.test.ts > has no merged view; grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything
@@ -4330,6 +4371,15 @@ policy	domains.lorry_restrictions.lorry_restrictions_read	test/domain-lorry-rest
 policy	domains.lorry_restrictions_odbl.lorry_restrictions_odbl_own_insert	test/domain-lorry-restrictions-0407.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
 policy	domains.lorry_restrictions_odbl.lorry_restrictions_odbl_own_update	test/domain-lorry-restrictions-0407.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
 policy	domains.lorry_restrictions_odbl.lorry_restrictions_odbl_read	test/domain-lorry-restrictions-0407.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
+policy	domains.sharing_stations.sharing_stations_own_insert	test/domain-sharing-0409.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
+policy	domains.sharing_stations.sharing_stations_own_update	test/domain-sharing-0409.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
+policy	domains.sharing_stations.sharing_stations_read	test/domain-sharing-0409.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
+policy	domains.sharing_systems.sharing_systems_own_insert	test/domain-sharing-0409.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
+policy	domains.sharing_systems.sharing_systems_own_update	test/domain-sharing-0409.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
+policy	domains.sharing_systems.sharing_systems_read	test/domain-sharing-0409.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
+policy	domains.sharing_vehicles.sharing_vehicles_own_insert	test/domain-sharing-0409.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
+policy	domains.sharing_vehicles.sharing_vehicles_own_update	test/domain-sharing-0409.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
+policy	domains.sharing_vehicles.sharing_vehicles_read	test/domain-sharing-0409.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
 policy	domains.station_equipment.station_equipment_own_insert	test/domain-station-access-0406.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
 policy	domains.station_equipment.station_equipment_own_update	test/domain-station-access-0406.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
 policy	domains.station_equipment.station_equipment_read	test/domain-station-access-0406.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
@@ -4361,6 +4411,9 @@ policy	domains.transit_service_alerts_bysa.transit_service_alerts_bysa_read	test
 table	domains.bus_load	test/domain-traffic-flow-0408.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares
 table	domains.lorry_restrictions	test/domain-lorry-restrictions-0407.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares
 table	domains.lorry_restrictions_odbl	test/domain-lorry-restrictions-0407.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares
+table	domains.sharing_stations	test/domain-sharing-0409.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares
+table	domains.sharing_systems	test/domain-sharing-0409.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares
+table	domains.sharing_vehicles	test/domain-sharing-0409.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares
 table	domains.station_equipment	test/domain-station-access-0406.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares
 table	domains.station_equipment_state	test/domain-station-access-0406.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares
 table	domains.stop_accessibility	test/domain-station-access-0406.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares

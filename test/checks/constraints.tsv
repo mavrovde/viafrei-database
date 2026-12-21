@@ -183,6 +183,25 @@ domains.road_works	road_works_source_id_check	CHECK ((source_id ~ '^[a-z][a-z0-9
 domains.road_works	road_works_title_nonempty	CHECK ((title <> ''::text))	{"title":""}
 domains.route_recommendations	route_recommendations_external_id_check	CHECK ((external_id <> ''::text))	{"external_id":""}
 domains.route_recommendations	route_recommendations_source_id_check	CHECK ((source_id ~ '^[a-z][a-z0-9_-]{2,62}$'::text))	{"source_id":""}
+domains.sharing_stations	sharing_stations_capacity	CHECK (((capacity IS NULL) OR (capacity >= 0)))	{"capacity":"-1"}
+domains.sharing_stations	sharing_stations_external_id	CHECK ((external_id = ((system_id || ':'::text) || station_id)))	{"external_id":"a:b","system_id":"a","station_id":"c"}
+domains.sharing_stations	sharing_stations_external_id_check	CHECK ((external_id <> ''::text))	{"external_id":""}
+domains.sharing_stations	sharing_stations_geom_point	CHECK (((geom IS NOT NULL) AND (public.geometrytype(geom) = 'POINT'::text)))	{"geom":"SRID=4326;LINESTRING(0 0,1 1)"}
+domains.sharing_stations	sharing_stations_source_id_check	CHECK ((source_id ~ '^[a-z][a-z0-9_-]{2,62}$'::text))	{"source_id":""}
+domains.sharing_systems	sharing_systems_admitted_licence	CHECK (((NOT admitted) OR COALESCE((license_id = 'CC0-1.0'::text), false) OR ((license_id IS NULL) AND (licence_basis = 'gbfs_3_default'::text) AND COALESCE((gbfs_version ~ '^3\\.[0-9]{1,2}$'::text), false))))	{"admitted":"true"}
+domains.sharing_systems	sharing_systems_basis_iff_admitted	CHECK ((admitted = (licence_basis IS NOT NULL)))	{"admitted":"true"}
+domains.sharing_systems	sharing_systems_external_id_check	CHECK ((external_id <> ''::text))	{"external_id":""}
+domains.sharing_systems	sharing_systems_geom_point	CHECK (((geom IS NULL) OR (public.geometrytype(geom) = 'POINT'::text)))	{"geom":"SRID=4326;LINESTRING(0 0,1 1)"}
+domains.sharing_systems	sharing_systems_licence_basis_known	CHECK (((licence_basis IS NULL) OR (licence_basis = ANY (ARRAY['stated'::text, 'gbfs_3_default'::text]))))	{"licence_basis":""}
+domains.sharing_systems	sharing_systems_refusal_reasoned	CHECK ((admitted OR (refused_reason IS NOT NULL)))	{"admitted":"false"}
+domains.sharing_systems	sharing_systems_source_id_check	CHECK ((source_id ~ '^[a-z][a-z0-9_-]{2,62}$'::text))	{"source_id":""}
+domains.sharing_systems	sharing_systems_ttl	CHECK (((ttl_s IS NULL) OR (ttl_s >= 0)))	{"ttl_s":"-1"}
+domains.sharing_vehicles	sharing_vehicles_external_id	CHECK ((external_id = ((system_id || ':'::text) || (seq)::text)))	{"external_id":"a:1","system_id":"a","seq":"2"}
+domains.sharing_vehicles	sharing_vehicles_external_id_check	CHECK ((external_id <> ''::text))	{"external_id":""}
+domains.sharing_vehicles	sharing_vehicles_geom_point	CHECK (((geom IS NOT NULL) AND (public.geometrytype(geom) = 'POINT'::text)))	{"geom":"SRID=4326;LINESTRING(0 0,1 1)"}
+domains.sharing_vehicles	sharing_vehicles_range	CHECK (((range_m IS NULL) OR (range_m >= 0)))	{"range_m":"-1"}
+domains.sharing_vehicles	sharing_vehicles_seq	CHECK ((seq >= 0))	{"seq":"-1"}
+domains.sharing_vehicles	sharing_vehicles_source_id_check	CHECK ((source_id ~ '^[a-z][a-z0-9_-]{2,62}$'::text))	{"source_id":""}
 domains.speed_cameras	speed_cameras_external_id_check	CHECK ((external_id <> ''::text))	{"external_id":""}
 domains.speed_cameras	speed_cameras_kind_nonempty	CHECK ((kind <> ''::text))	{"kind":""}
 domains.speed_cameras	speed_cameras_source_id_check	CHECK ((source_id ~ '^[a-z][a-z0-9_-]{2,62}$'::text))	{"source_id":""}

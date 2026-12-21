@@ -813,6 +813,91 @@ domains.route_recommendations	index	route_recommendations_match	CREATE INDEX rou
 domains.route_recommendations	index	route_recommendations_owner_key	CREATE UNIQUE INDEX route_recommendations_owner_key ON domains.route_recommendations USING btree (source_id, feed, external_id)
 domains.route_recommendations	index	route_recommendations_owner_open	CREATE INDEX route_recommendations_owner_open ON domains.route_recommendations USING btree (source_id, feed) WHERE (closed_at IS NULL)
 domains.route_recommendations	index	route_recommendations_pkey	CREATE UNIQUE INDEX route_recommendations_pkey ON domains.route_recommendations USING btree (id)
+domains.sharing_stations	column	id	bigint not null identity always
+domains.sharing_stations	column	source_id	text not null
+domains.sharing_stations	column	feed	text not null default 'default'::text
+domains.sharing_stations	column	external_id	text not null
+domains.sharing_stations	column	match_key	text
+domains.sharing_stations	column	observed_at	timestamp with time zone not null default clock_timestamp()
+domains.sharing_stations	column	first_seen_at	timestamp with time zone not null default clock_timestamp()
+domains.sharing_stations	column	updated_at	timestamp with time zone not null default clock_timestamp()
+domains.sharing_stations	column	closed_at	timestamp with time zone
+domains.sharing_stations	column	geom	public.geometry(Geometry,4326)
+domains.sharing_stations	column	extras	jsonb not null default '{}'::jsonb
+domains.sharing_stations	column	system_id	text not null
+domains.sharing_stations	column	station_id	text not null
+domains.sharing_stations	column	name	text
+domains.sharing_stations	column	capacity	integer
+domains.sharing_stations	column	is_virtual	boolean
+domains.sharing_stations	column	source_publisher	text
+domains.sharing_stations	column	provider_updated_at	timestamp with time zone
+domains.sharing_stations	column	last_seen_at	timestamp with time zone
+domains.sharing_stations	constraint	sharing_stations_owner_key	u UNIQUE (source_id, feed, external_id)
+domains.sharing_stations	constraint	sharing_stations_pkey	p PRIMARY KEY (id)
+domains.sharing_stations	index	sharing_stations_geom	CREATE INDEX sharing_stations_geom ON domains.sharing_stations USING gist (geom)
+domains.sharing_stations	index	sharing_stations_match	CREATE INDEX sharing_stations_match ON domains.sharing_stations USING btree (match_key) WHERE (closed_at IS NULL)
+domains.sharing_stations	index	sharing_stations_owner_key	CREATE UNIQUE INDEX sharing_stations_owner_key ON domains.sharing_stations USING btree (source_id, feed, external_id)
+domains.sharing_stations	index	sharing_stations_owner_open	CREATE INDEX sharing_stations_owner_open ON domains.sharing_stations USING btree (source_id, feed) WHERE (closed_at IS NULL)
+domains.sharing_stations	index	sharing_stations_pkey	CREATE UNIQUE INDEX sharing_stations_pkey ON domains.sharing_stations USING btree (id)
+domains.sharing_stations	index	sharing_stations_system_open	CREATE INDEX sharing_stations_system_open ON domains.sharing_stations USING btree (system_id) WHERE (closed_at IS NULL)
+domains.sharing_systems	column	id	bigint not null identity always
+domains.sharing_systems	column	source_id	text not null
+domains.sharing_systems	column	feed	text not null default 'default'::text
+domains.sharing_systems	column	external_id	text not null
+domains.sharing_systems	column	match_key	text
+domains.sharing_systems	column	observed_at	timestamp with time zone not null default clock_timestamp()
+domains.sharing_systems	column	first_seen_at	timestamp with time zone not null default clock_timestamp()
+domains.sharing_systems	column	updated_at	timestamp with time zone not null default clock_timestamp()
+domains.sharing_systems	column	closed_at	timestamp with time zone
+domains.sharing_systems	column	geom	public.geometry(Geometry,4326)
+domains.sharing_systems	column	extras	jsonb not null default '{}'::jsonb
+domains.sharing_systems	column	name	text
+domains.sharing_systems	column	operator	text
+domains.sharing_systems	column	gbfs_version	text
+domains.sharing_systems	column	license_id	text
+domains.sharing_systems	column	admitted	boolean not null
+domains.sharing_systems	column	refused_reason	text
+domains.sharing_systems	column	licence_basis	text
+domains.sharing_systems	column	licence_read_at	timestamp with time zone not null
+domains.sharing_systems	column	ttl_s	integer
+domains.sharing_systems	column	status_seen_at	timestamp with time zone
+domains.sharing_systems	column	vehicles_seen_at	timestamp with time zone
+domains.sharing_systems	column	source_publisher	text
+domains.sharing_systems	column	provider_updated_at	timestamp with time zone
+domains.sharing_systems	column	last_seen_at	timestamp with time zone
+domains.sharing_systems	constraint	sharing_systems_owner_key	u UNIQUE (source_id, feed, external_id)
+domains.sharing_systems	constraint	sharing_systems_pkey	p PRIMARY KEY (id)
+domains.sharing_systems	index	sharing_systems_geom	CREATE INDEX sharing_systems_geom ON domains.sharing_systems USING gist (geom)
+domains.sharing_systems	index	sharing_systems_match	CREATE INDEX sharing_systems_match ON domains.sharing_systems USING btree (match_key) WHERE (closed_at IS NULL)
+domains.sharing_systems	index	sharing_systems_owner_key	CREATE UNIQUE INDEX sharing_systems_owner_key ON domains.sharing_systems USING btree (source_id, feed, external_id)
+domains.sharing_systems	index	sharing_systems_owner_open	CREATE INDEX sharing_systems_owner_open ON domains.sharing_systems USING btree (source_id, feed) WHERE (closed_at IS NULL)
+domains.sharing_systems	index	sharing_systems_pkey	CREATE UNIQUE INDEX sharing_systems_pkey ON domains.sharing_systems USING btree (id)
+domains.sharing_vehicles	column	id	bigint not null identity always
+domains.sharing_vehicles	column	source_id	text not null
+domains.sharing_vehicles	column	feed	text not null default 'default'::text
+domains.sharing_vehicles	column	external_id	text not null
+domains.sharing_vehicles	column	match_key	text
+domains.sharing_vehicles	column	observed_at	timestamp with time zone not null default clock_timestamp()
+domains.sharing_vehicles	column	first_seen_at	timestamp with time zone not null default clock_timestamp()
+domains.sharing_vehicles	column	updated_at	timestamp with time zone not null default clock_timestamp()
+domains.sharing_vehicles	column	closed_at	timestamp with time zone
+domains.sharing_vehicles	column	geom	public.geometry(Geometry,4326)
+domains.sharing_vehicles	column	extras	jsonb not null default '{}'::jsonb
+domains.sharing_vehicles	column	system_id	text not null
+domains.sharing_vehicles	column	seq	integer not null
+domains.sharing_vehicles	column	form_factor	text
+domains.sharing_vehicles	column	propulsion	text
+domains.sharing_vehicles	column	range_m	integer
+domains.sharing_vehicles	column	source_publisher	text
+domains.sharing_vehicles	column	provider_updated_at	timestamp with time zone
+domains.sharing_vehicles	constraint	sharing_vehicles_owner_key	u UNIQUE (source_id, feed, external_id)
+domains.sharing_vehicles	constraint	sharing_vehicles_pkey	p PRIMARY KEY (id)
+domains.sharing_vehicles	index	sharing_vehicles_geom	CREATE INDEX sharing_vehicles_geom ON domains.sharing_vehicles USING gist (geom)
+domains.sharing_vehicles	index	sharing_vehicles_match	CREATE INDEX sharing_vehicles_match ON domains.sharing_vehicles USING btree (match_key) WHERE (closed_at IS NULL)
+domains.sharing_vehicles	index	sharing_vehicles_owner_key	CREATE UNIQUE INDEX sharing_vehicles_owner_key ON domains.sharing_vehicles USING btree (source_id, feed, external_id)
+domains.sharing_vehicles	index	sharing_vehicles_owner_open	CREATE INDEX sharing_vehicles_owner_open ON domains.sharing_vehicles USING btree (source_id, feed) WHERE (closed_at IS NULL)
+domains.sharing_vehicles	index	sharing_vehicles_pkey	CREATE UNIQUE INDEX sharing_vehicles_pkey ON domains.sharing_vehicles USING btree (id)
+domains.sharing_vehicles	index	sharing_vehicles_system_open	CREATE INDEX sharing_vehicles_system_open ON domains.sharing_vehicles USING btree (system_id) WHERE (closed_at IS NULL)
 domains.speed_cameras	column	id	bigint not null identity always
 domains.speed_cameras	column	source_id	text not null
 domains.speed_cameras	column	feed	text not null default 'default'::text

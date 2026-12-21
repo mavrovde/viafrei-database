@@ -419,6 +419,9 @@ viafrei_ingestor	relation	domains.road_works	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	domains.road_works_merged	SELECT
 viafrei_ingestor	relation	domains.route_recommendations	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	domains.route_recommendations_merged	SELECT
+viafrei_ingestor	relation	domains.sharing_stations	INSERT,SELECT,UPDATE
+viafrei_ingestor	relation	domains.sharing_systems	INSERT,SELECT,UPDATE
+viafrei_ingestor	relation	domains.sharing_vehicles	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	domains.speed_cameras	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	domains.speed_cameras_merged	SELECT
 viafrei_ingestor	relation	domains.station_equipment	INSERT,SELECT,UPDATE
