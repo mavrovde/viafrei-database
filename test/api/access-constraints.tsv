@@ -1,5 +1,5 @@
 # The constraints and indexes of the access store as the API's own DDL built them (db/access 0001-0004), read off
-# that database's catalogue: kind, relation, name, definition. 0308 must build exactly these (test/api-schemas.db.test.ts).
+# that database's catalogue: kind, relation, name, definition. 0308 must build exactly these, with 0399's 'plan_delete' audit action (the API's db/access DDL takes it in the same release) (test/api-schemas.db.test.ts).
 constraint	access.api_key	api_key_check	CHECK (((previous_mac IS NULL) = (previous_until IS NULL)))
 constraint	access.api_key	api_key_check1	CHECK (((revoked_at IS NULL) = (revoke_reason IS NULL)))
 constraint	access.api_key	api_key_audience_check	CHECK ((audience = ANY (ARRAY['public'::text, 'own'::text])))
@@ -9,7 +9,7 @@ constraint	access.api_key	api_key_mac_check	CHECK ((length(mac) = 32))
 constraint	access.api_key	api_key_pkey	PRIMARY KEY (key_id)
 constraint	access.api_key	api_key_plan_name_fkey	FOREIGN KEY (plan_name) REFERENCES access.plan(plan_name)
 constraint	access.api_key	api_key_previous_mac_check	CHECK ((length(previous_mac) = 32))
-constraint	access.audit	audit_action_check	CHECK ((action = ANY (ARRAY['plan_put'::text, 'plan_move'::text, 'issue'::text, 'rotate'::text, 'revoke'::text, 'accept_terms'::text, 'audit_pruned'::text, 'usage_pruned'::text, 'console_enrolment'::text, 'console_passkey_added'::text, 'console_passkey_removed'::text, 'console_sign_in'::text])))
+constraint	access.audit	audit_action_check	CHECK ((action = ANY (ARRAY['plan_put'::text, 'plan_move'::text, 'plan_delete'::text, 'issue'::text, 'rotate'::text, 'revoke'::text, 'accept_terms'::text, 'audit_pruned'::text, 'usage_pruned'::text, 'console_enrolment'::text, 'console_passkey_added'::text, 'console_passkey_removed'::text, 'console_sign_in'::text])))
 constraint	access.audit	audit_pkey	PRIMARY KEY (audit_id)
 constraint	access.console_enrolment	console_enrolment_code_mac_check	CHECK ((length(code_mac) = 32))
 constraint	access.console_enrolment	console_enrolment_owner_name_check	CHECK ((owner_name ~ '^[a-z][a-z0-9._-]{0,31}$'::text))

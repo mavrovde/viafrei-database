@@ -4111,3 +4111,5 @@ table	public.source_rules	test/contract-lists-tables-0398.db.test.ts > source_ru
 table	public.feed_source_links	test/contract-lists-tables-0398.db.test.ts > feed_source_links holds exactly 0342's thirteen links
 grant	api_reader@public.source_rules	test/contract-lists-tables-0398.db.test.ts > both are tables, no new view; api_reader selects them and the views, and writes neither table
 grant	api_reader@public.feed_source_links	test/contract-lists-tables-0398.db.test.ts > both are tables, no new view; api_reader selects them and the views, and writes neither table
+grant	api_access@access.plan	test/access-plan-delete-0399.db.test.ts > a plan no key names is deleted, and its plan_delete record written
+check	access.audit.audit_action_check	test/access-plan-delete-0399.db.test.ts > an action the audit does not list is refused; api_access may neither change nor delete a record

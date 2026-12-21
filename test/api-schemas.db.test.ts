@@ -205,7 +205,7 @@ describe("access (0308)", () => {
       "api_access relation audit INSERT,SELECT",
       "api_access relation console_enrolment DELETE,INSERT,SELECT,UPDATE",
       "api_access relation console_passkey DELETE,INSERT,SELECT,UPDATE",
-      "api_access relation plan INSERT,SELECT,UPDATE",
+      "api_access relation plan DELETE,INSERT,SELECT,UPDATE",
       "api_access relation schema_version SELECT",
       "api_access relation terms_acceptance INSERT,SELECT",
       "api_access relation usage INSERT,SELECT,UPDATE",

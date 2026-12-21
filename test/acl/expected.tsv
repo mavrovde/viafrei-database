@@ -8,7 +8,7 @@ api_access	relation	access.api_key	INSERT,SELECT,UPDATE
 api_access	relation	access.audit	INSERT,SELECT
 api_access	relation	access.console_enrolment	DELETE,INSERT,SELECT,UPDATE
 api_access	relation	access.console_passkey	DELETE,INSERT,SELECT,UPDATE
-api_access	relation	access.plan	INSERT,SELECT,UPDATE
+api_access	relation	access.plan	DELETE,INSERT,SELECT,UPDATE
 api_access	relation	access.schema_version	SELECT
 api_access	relation	access.terms_acceptance	INSERT,SELECT
 api_access	relation	access.usage	INSERT,SELECT,UPDATE

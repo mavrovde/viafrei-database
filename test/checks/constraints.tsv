@@ -7,7 +7,7 @@ access.api_key	api_key_environment_check	CHECK ((environment = ANY (ARRAY['live'
 access.api_key	api_key_key_id_check	CHECK ((key_id ~ '^[0-9A-Za-z]{10}$'::text))	{"key_id":""}
 access.api_key	api_key_mac_check	CHECK ((length(mac) = 32))	{"mac":""}
 access.api_key	api_key_previous_mac_check	CHECK ((length(previous_mac) = 32))	{"previous_mac":""}
-access.audit	audit_action_check	CHECK ((action = ANY (ARRAY['plan_put'::text, 'plan_move'::text, 'issue'::text, 'rotate'::text, 'revoke'::text, 'accept_terms'::text, 'audit_pruned'::text, 'usage_pruned'::text, 'console_enrolment'::text, 'console_passkey_added'::text, 'console_passkey_removed'::text, 'console_sign_in'::text])))	{"action":""}
+access.audit	audit_action_check	CHECK ((action = ANY (ARRAY['plan_put'::text, 'plan_move'::text, 'plan_delete'::text, 'issue'::text, 'rotate'::text, 'revoke'::text, 'accept_terms'::text, 'audit_pruned'::text, 'usage_pruned'::text, 'console_enrolment'::text, 'console_passkey_added'::text, 'console_passkey_removed'::text, 'console_sign_in'::text])))	{"action":""}
 access.console_enrolment	console_enrolment_code_mac_check	CHECK ((length(code_mac) = 32))	{"code_mac":""}
 access.console_enrolment	console_enrolment_owner_name_check	CHECK ((owner_name ~ '^[a-z][a-z0-9._-]{0,31}$'::text))	{"owner_name":""}
 access.console_passkey	console_passkey_credential_id_check	CHECK (((length(credential_id) >= 16) AND (length(credential_id) <= 1023)))	{"credential_id":"15"}
