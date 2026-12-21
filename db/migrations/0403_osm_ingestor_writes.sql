@@ -4,14 +4,19 @@
 -- only the platform's role wrote them (osm-load, osm-refresh).
 --
 -- What.
---   - SELECT, INSERT and UPDATE on osm_addresses, osm_pois and osm_replication_state to viafrei_ingestor. A diff
---     upserts an object and closes a deleted one (closed_at), so no DELETE: a row is never removed, it is closed.
---     The identity columns (id) need no sequence grant: an identity is numbered by its table, not by a privilege.
---   - SELECT, INSERT, UPDATE and DELETE on osm_speed_cameras to viafrei_ingestor: the reload replaces a small
---     set (about 5,200 rows) in one transaction.
+--   - SELECT, INSERT and UPDATE on osm_addresses, osm_pois, osm_replication_state and osm_speed_cameras to
+--     viafrei_ingestor. A diff upserts an object and closes a deleted one, and the weekly camera reload upserts
+--     a Land's cameras and closes those its extract no longer has, both by `update … set closed_at`: a row is
+--     never removed, it is closed, so no DELETE on any of the four. The identity columns (id) need no sequence
+--     grant: an identity is numbered by its table, not by a privilege.
 --   - Nothing else: no column, no table of another domain, no grant to any other role.
 --
 -- ODbL: these tables are inside the share-alike boundary (0046 DECISION 2 keeps osm_replication_state outside it).
 -- A grant moves no data across it: the writer changes, the tables and their readers do not.
+--
+-- rollback:
+--   revoke select, insert, update on public.osm_addresses, public.osm_pois, public.osm_replication_state from viafrei_ingestor;
+--   revoke select, insert, update on public.osm_speed_cameras from viafrei_ingestor;
+--   delete from schema_migrations where version = 403;
 grant select, insert, update on public.osm_addresses, public.osm_pois, public.osm_replication_state to viafrei_ingestor;
-grant select, insert, update, delete on public.osm_speed_cameras to viafrei_ingestor;
+grant select, insert, update on public.osm_speed_cameras to viafrei_ingestor;

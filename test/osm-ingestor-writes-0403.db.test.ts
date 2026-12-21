@@ -3,7 +3,7 @@
  *
  *  - as viafrei_ingestor: insert, update and select a row of osm_addresses, osm_pois and osm_replication_state, the
  *    identity numbering the row with no sequence grant; delete is refused on those three;
- *  - as viafrei_ingestor: insert, update, select and delete a row of osm_speed_cameras;
+ *  - as viafrei_ingestor: insert, update and select a row of osm_speed_cameras, delete refused (the reload closes);
  *  - a table the migration does not name (osm_streets) stays closed to the ingestor.
  *
  *   TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/empty npm run test:db
@@ -76,13 +76,13 @@ describe.skipIf(url === undefined)("0403 osm ingestor writes", () => {
     expect(await asIngestorCode("delete from public.osm_replication_state")).toBe("42501");
   });
 
-  it("0403: the ingestor inserts, updates, reads and deletes osm_speed_cameras", async () => {
+  it("0403: the ingestor inserts, updates and reads osm_speed_cameras, and deletes none", async () => {
     await asIngestor(async (q) => {
       expect((await q(INSERTS["public.osm_speed_cameras"]!)).rows).toHaveLength(1);
       expect((await q(UPDATES["public.osm_speed_cameras"]!)).rowCount).toBe(1);
       expect((await q("select osm_id from public.osm_speed_cameras where closed_at is not null")).rows).toHaveLength(1);
-      expect((await q("delete from public.osm_speed_cameras where osm_id = 9000000003")).rowCount).toBe(1);
     });
+    expect(await asIngestorCode("delete from public.osm_speed_cameras")).toBe("42501");
   });
 
   it("0403: a table the migration does not name stays closed to the ingestor", async () => {
