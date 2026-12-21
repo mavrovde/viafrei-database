@@ -11,6 +11,27 @@ own format (a version heading linking the comparison, entries linking their
 commits) under the Keep a Changelog section names; a released section is not
 edited by hand.
 
+## [0.24.0](https://github.com/mavrovde/viafrei-database/compare/v0.23.0...v0.24.0) (2026-12-21)
+
+
+### Added
+
+* 0395 registers the 52 AFIR charging feeds for the ingestor writer ([#206](https://github.com/mavrovde/viafrei-database/issues/206)) ([6f25be2](https://github.com/mavrovde/viafrei-database/commit/6f25be2260dca94cf82f3a1c3eb91c5618d6d20b))
+* 0396 lets the API read the ingestor's weather warnings ([#215](https://github.com/mavrovde/viafrei-database/issues/215)) ([3a46e37](https://github.com/mavrovde/viafrei-database/commit/3a46e37c78dff9cee5b80eff4dc385e20e6413f8))
+
+
+### Dependencies
+
+* Bump node from 26.14.0-alpine3.24 to 26.15.0-alpine3.24 ([#207](https://github.com/mavrovde/viafrei-database/issues/207)) ([e5ea244](https://github.com/mavrovde/viafrei-database/commit/e5ea24402f29ebe498dca212b5332c29b47203c5))
+* Bump the dev-tooling group with 4 updates ([#212](https://github.com/mavrovde/viafrei-database/issues/212)) ([c92a0f4](https://github.com/mavrovde/viafrei-database/commit/c92a0f4a8a52c7d1380c6713d607ed07f17e00e3))
+
+
+### Build and CI
+
+* bump github/codeql-action init, analyze and upload-sarif to 4.39.6 together ([#213](https://github.com/mavrovde/viafrei-database/issues/213)) ([9bb9d0c](https://github.com/mavrovde/viafrei-database/commit/9bb9d0cde8c256c15b9586d41a7049beb52ac445))
+* Bump github/codeql-action/upload-sarif from 4.39.5 to 4.39.6 ([#209](https://github.com/mavrovde/viafrei-database/issues/209)) ([8179b33](https://github.com/mavrovde/viafrei-database/commit/8179b33af55a4f52d0ceddebc99419d3831f2284))
+* Bump googleapis/release-please-action from 5.0.0 to 5.0.2 ([#208](https://github.com/mavrovde/viafrei-database/issues/208)) ([819dcfa](https://github.com/mavrovde/viafrei-database/commit/819dcfa70bd67a04e5eeb520c1b3f66a5cabea3d))
+
 ## [0.23.0](https://github.com/mavrovde/viafrei-database/compare/v0.22.0...v0.23.0) (2026-12-20)
 
 
