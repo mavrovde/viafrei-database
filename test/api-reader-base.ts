@@ -67,5 +67,8 @@ export const API_READER_0396: readonly string[] = ["domains.weather_warnings", "
 /** 0397: the punctuality of every area, which the ingestor's derive unit keeps for the API's area read (viafrei-api #507). */
 export const API_READER_0397: readonly string[] = ["domains.transit_punctuality"];
 
-/** Every relation outside contract that api_reader reads: 0336's, 0345's, 0347's, 0350's, 0354's, 0363's, 0367's, 0370's, 0371's, 0373's, 0396's and 0397's. */
-export const API_READER_RELATIONS: readonly string[] = [...API_READER_BASE, ...API_READER_0345, ...API_READER_0347, ...API_READER_0350, ...API_READER_0354, ...API_READER_0363, ...API_READER_0367, ...API_READER_0370, ...API_READER_0371, ...API_READER_0373, ...API_READER_0396, ...API_READER_0397].sort((a, b) => a.localeCompare(b));
+/** 0398: the source rules and the feed-to-register links, the fixed lists contract_source_rules and contract_sources now read (viafrei-api #509). */
+export const API_READER_0398: readonly string[] = ["public.feed_source_links", "public.source_rules"];
+
+/** Every relation outside contract that api_reader reads: 0336's, 0345's, 0347's, 0350's, 0354's, 0363's, 0367's, 0370's, 0371's, 0373's, 0396's, 0397's and 0398's. */
+export const API_READER_RELATIONS: readonly string[] = [...API_READER_BASE, ...API_READER_0345, ...API_READER_0347, ...API_READER_0350, ...API_READER_0354, ...API_READER_0363, ...API_READER_0367, ...API_READER_0370, ...API_READER_0371, ...API_READER_0373, ...API_READER_0396, ...API_READER_0397, ...API_READER_0398].sort((a, b) => a.localeCompare(b));
