@@ -54,6 +54,9 @@ domains.train_board_departures	train_board_departures_read	SELECT	public	PERMISS
 domains.transit_agencies_odbl	transit_agencies_odbl_own_insert	INSERT	viafrei_ingestor	PERMISSIVE	-	((source_id = current_setting('viafrei.source_id'::text, true)) AND (EXISTS ( SELECT 1 FROM ingestor.sources s WHERE ((s.id = transit_agencies_odbl.source_id) AND (s.domain = 'transit_agencies_odbl'::text)))))
 domains.transit_agencies_odbl	transit_agencies_odbl_own_update	UPDATE	viafrei_ingestor	PERMISSIVE	(source_id = current_setting('viafrei.source_id'::text, true))	(source_id = current_setting('viafrei.source_id'::text, true))
 domains.transit_agencies_odbl	transit_agencies_odbl_read	SELECT	public	PERMISSIVE	true	-
+domains.transit_punctuality	transit_punctuality_own_insert	INSERT	viafrei_ingestor	PERMISSIVE	-	((source_id = current_setting('viafrei.source_id'::text, true)) AND (EXISTS ( SELECT 1 FROM ingestor.sources s WHERE ((s.id = transit_punctuality.source_id) AND (s.domain = 'transit_punctuality'::text)))))
+domains.transit_punctuality	transit_punctuality_own_update	UPDATE	viafrei_ingestor	PERMISSIVE	(source_id = current_setting('viafrei.source_id'::text, true))	(source_id = current_setting('viafrei.source_id'::text, true))
+domains.transit_punctuality	transit_punctuality_read	SELECT	public	PERMISSIVE	true	-
 domains.transit_routes_odbl	transit_routes_odbl_own_insert	INSERT	viafrei_ingestor	PERMISSIVE	-	((source_id = current_setting('viafrei.source_id'::text, true)) AND (EXISTS ( SELECT 1 FROM ingestor.sources s WHERE ((s.id = transit_routes_odbl.source_id) AND (s.domain = 'transit_routes_odbl'::text)))))
 domains.transit_routes_odbl	transit_routes_odbl_own_update	UPDATE	viafrei_ingestor	PERMISSIVE	(source_id = current_setting('viafrei.source_id'::text, true))	(source_id = current_setting('viafrei.source_id'::text, true))
 domains.transit_routes_odbl	transit_routes_odbl_read	SELECT	public	PERMISSIVE	true	-

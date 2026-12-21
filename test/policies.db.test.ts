@@ -88,14 +88,14 @@ describe("the policy table", () => {
     const want = expectedPolicies().map(policyLine);
     expect(held.filter((k) => !want.includes(k))).toEqual([]);
     expect(want.filter((k) => !held.includes(k))).toEqual([]);
-    expect(want.length).toBe(100); // 0390 +8 on the public charging tables, 0392 -5 with the domain charging tables, 0394 +3 on feed_runs and +2 on charging_feed_register
+    expect(want.length).toBe(103); // 0390 +8 on the public charging tables, 0392 -5 with the domain charging tables, 0394 +3 on feed_runs and +2 on charging_feed_register, 0397 +3 on transit_punctuality
   });
 
   it("every role that can read or write a row-level secured table is its owner, a superuser, BYPASSRLS, or named by a policy for that command", async () => {
     const tables = await db.pool.query<{ n: string }>(
       "select count(*) n from pg_class c join pg_namespace s on s.oid = c.relnamespace where s.nspname in ('public', 'domains') and c.relrowsecurity and c.relkind in ('r', 'p')",
     );
-    expect(Number(tables.rows[0]?.n)).toBe(36); // 0390 +3 public charging tables, 0392 -2 domain ones, 0394 feed_runs and charging_feed_register
+    expect(Number(tables.rows[0]?.n)).toBe(37); // 0390 +3 public charging tables, 0392 -2 domain ones, 0394 feed_runs and charging_feed_register, 0397 transit_punctuality
     const stray = await db.pool.query<{ stray: string }>(RLS_UNCOVERED_SQL);
     expect(stray.rows.map((r) => r.stray)).toEqual([]);
   });
@@ -106,7 +106,7 @@ describe("the policy table", () => {
       const names = rows.filter((r) => r.relation === t.relation).map((r) => `${r.cmd}:${r.roles}`).sort();
       expect(names, t.relation).toEqual(t.update ? ["INSERT:viafrei_ingestor", "SELECT:public", "UPDATE:viafrei_ingestor"] : ["INSERT:viafrei_ingestor", "SELECT:public"]);
     }
-    expect(tables().length).toBe(28); // 0392 dropped domains.charging_points and charging_point_status
+    expect(tables().length).toBe(29); // 0392 dropped domains.charging_points and charging_point_status; 0397 added domains.transit_punctuality
   });
 });
 

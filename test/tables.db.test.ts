@@ -142,7 +142,7 @@ describe("every table, catalogue and table both ways", () => {
   it("every row of the shape table is held, and the table names every table of ours", () => {
     const have = new Set(held.map(shapeLine));
     expect(expectedShape().map(shapeLine).filter((k) => !have.has(k))).toEqual([]);
-    expect(new Set(expectedShape().map((r) => r.relation)).size).toBe(244); // 0392 dropped the two domain charging tables
+    expect(new Set(expectedShape().map((r) => r.relation)).size).toBe(245); // 0392 dropped the two domain charging tables; 0397 added domains.transit_punctuality
   });
 });
 
@@ -163,7 +163,7 @@ describe("every table refuses a null, a duplicate key and a dangling reference b
   it("every table of schema domains refuses each null, duplicate key and dangling reference by name", { timeout: 300_000 }, async () => {
     const r = await unrefused("domains");
     expect(r.wrong).toEqual([]);
-    expect(r.counts).toEqual({ tables: 29, notnull: 112, p: 29, u: 28, f: 0 });
+    expect(r.counts).toEqual({ tables: 30, notnull: 124, p: 30, u: 29, f: 0 });
   });
 
   it("every table of schema ingestor refuses each null, duplicate key and dangling reference by name", async () => {
