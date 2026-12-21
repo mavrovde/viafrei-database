@@ -450,6 +450,10 @@ viafrei_ingestor	relation	public.charging_points	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.charging_sites	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.gazetteer_places	SELECT
 viafrei_ingestor	relation	public.gtfs_untimed_trips	SELECT
+viafrei_ingestor	relation	public.osm_addresses	INSERT,SELECT,UPDATE
+viafrei_ingestor	relation	public.osm_pois	INSERT,SELECT,UPDATE
+viafrei_ingestor	relation	public.osm_replication_state	INSERT,SELECT,UPDATE
+viafrei_ingestor	relation	public.osm_speed_cameras	DELETE,INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.transit_delays	SELECT
 viafrei_ingestor	schema	control	USAGE
 viafrei_ingestor	schema	domains	USAGE

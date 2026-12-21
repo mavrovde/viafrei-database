@@ -4097,6 +4097,10 @@ grant	viafrei_ingestor@domains.transit_punctuality	test/transit-punctuality-0397
 grant	viafrei_ingestor@public.gazetteer_places	test/transit-punctuality-0397.db.test.ts > lets viafrei_ingestor read the three tables the definition reads
 grant	viafrei_ingestor@public.gtfs_untimed_trips	test/transit-punctuality-0397.db.test.ts > lets viafrei_ingestor read the three tables the definition reads
 grant	viafrei_ingestor@public.transit_delays	test/transit-punctuality-0397.db.test.ts > lets viafrei_ingestor read the three tables the definition reads
+grant	viafrei_ingestor@public.osm_addresses	test/osm-ingestor-writes-0403.db.test.ts > 0403: the ingestor inserts, updates and reads osm_addresses, osm_pois and osm_replication_state, and deletes none of them
+grant	viafrei_ingestor@public.osm_pois	test/osm-ingestor-writes-0403.db.test.ts > 0403: the ingestor inserts, updates and reads osm_addresses, osm_pois and osm_replication_state, and deletes none of them
+grant	viafrei_ingestor@public.osm_replication_state	test/osm-ingestor-writes-0403.db.test.ts > 0403: the ingestor inserts, updates and reads osm_addresses, osm_pois and osm_replication_state, and deletes none of them
+grant	viafrei_ingestor@public.osm_speed_cameras	test/osm-ingestor-writes-0403.db.test.ts > 0403: the ingestor inserts, updates, reads and deletes osm_speed_cameras
 policy	domains.transit_punctuality.transit_punctuality_own_insert	test/transit-punctuality-0397.db.test.ts > enables and forces row-level security with the convention's policies
 policy	domains.transit_punctuality.transit_punctuality_own_insert	test/transit-punctuality-0397.db.test.ts > takes a run of its own source, closes nothing by itself, and refuses another domain's source and none
 policy	domains.transit_punctuality.transit_punctuality_own_update	test/transit-punctuality-0397.db.test.ts > enables and forces row-level security with the convention's policies
