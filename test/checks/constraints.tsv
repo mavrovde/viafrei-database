@@ -196,6 +196,12 @@ domains.transit_agencies_odbl	transit_agencies_odbl_agency_timezone_nonempty	CHE
 domains.transit_agencies_odbl	transit_agencies_odbl_external_id_check	CHECK ((external_id <> ''::text))	{"external_id":""}
 domains.transit_agencies_odbl	transit_agencies_odbl_feed_version_nonempty	CHECK ((feed_version <> ''::text))	{"feed_version":""}
 domains.transit_agencies_odbl	transit_agencies_odbl_source_id_check	CHECK ((source_id ~ '^[a-z][a-z0-9_-]{2,62}$'::text))	{"source_id":""}
+domains.transit_estimated_calls_bysa	transit_estimated_calls_bysa_content_hash_nonempty	CHECK ((content_hash <> ''::text))	{"content_hash":""}
+domains.transit_estimated_calls_bysa	transit_estimated_calls_bysa_delay	CHECK (((delay_s IS NULL) OR (abs(delay_s) <= 21600)))	{"delay_s":"21601"}
+domains.transit_estimated_calls_bysa	transit_estimated_calls_bysa_external_id_check	CHECK ((external_id <> ''::text))	{"external_id":""}
+domains.transit_estimated_calls_bysa	transit_estimated_calls_bysa_geom_point	CHECK (((geom IS NULL) OR (public.geometrytype(geom) = 'POINT'::text)))	{"geom":"SRID=4326;LINESTRING(0 0,1 1)"}
+domains.transit_estimated_calls_bysa	transit_estimated_calls_bysa_source_id_check	CHECK ((source_id ~ '^[a-z][a-z0-9_-]{2,62}$'::text))	{"source_id":""}
+domains.transit_estimated_calls_bysa	transit_estimated_calls_bysa_visit	CHECK ((visit >= 1))	{"visit":"0"}
 domains.transit_punctuality	transit_punctuality_counts	CHECK (((trips_observed >= 0) AND (trips_late >= 0) AND (trips_late <= trips_observed) AND (trips_skipped_stop >= 0) AND (trips_untimed >= 0) AND (stops_seen >= 0)))	{"trips_observed":"1","trips_late":"2"}
 domains.transit_punctuality	transit_punctuality_external_id	CHECK ((external_id = ((time_window || ':'::text) || area_code)))	{"external_id":"current:06","time_window":"current","area_code":"05"}
 domains.transit_punctuality	transit_punctuality_external_id_check	CHECK ((external_id <> ''::text))	{"external_id":""}
@@ -209,6 +215,12 @@ domains.transit_punctuality	transit_punctuality_window	CHECK ((time_window = ANY
 domains.transit_routes_odbl	transit_routes_odbl_external_id_check	CHECK ((external_id <> ''::text))	{"external_id":""}
 domains.transit_routes_odbl	transit_routes_odbl_feed_version_nonempty	CHECK ((feed_version <> ''::text))	{"feed_version":""}
 domains.transit_routes_odbl	transit_routes_odbl_source_id_check	CHECK ((source_id ~ '^[a-z][a-z0-9_-]{2,62}$'::text))	{"source_id":""}
+domains.transit_service_alerts_bysa	transit_service_alerts_bysa_arrays	CHECK (((jsonb_typeof(active_periods) = 'array'::text) AND (jsonb_typeof(route_ids) = 'array'::text) AND (jsonb_typeof(line_names) = 'array'::text) AND (jsonb_typeof(stop_ids) = 'array'::text) AND (jsonb_typeof(kreise) = 'array'::text) AND (jsonb_typeof(lands) = 'array'::text)))	{"active_periods":"\"x\""}
+domains.transit_service_alerts_bysa	transit_service_alerts_bysa_content_hash_nonempty	CHECK ((content_hash <> ''::text))	{"content_hash":""}
+domains.transit_service_alerts_bysa	transit_service_alerts_bysa_external_id_check	CHECK ((external_id <> ''::text))	{"external_id":""}
+domains.transit_service_alerts_bysa	transit_service_alerts_bysa_geom_point	CHECK (((geom IS NULL) OR (public.geometrytype(geom) = 'POINT'::text)))	{"geom":"SRID=4326;LINESTRING(0 0,1 1)"}
+domains.transit_service_alerts_bysa	transit_service_alerts_bysa_placed_by	CHECK ((placed_by = ANY (ARRAY['stop'::text, 'route'::text, 'network'::text, 'none'::text])))	{"placed_by":""}
+domains.transit_service_alerts_bysa	transit_service_alerts_bysa_source_id_check	CHECK ((source_id ~ '^[a-z][a-z0-9_-]{2,62}$'::text))	{"source_id":""}
 domains.transit_service_dates_odbl	transit_service_dates_odbl_external_id_check	CHECK ((external_id <> ''::text))	{"external_id":""}
 domains.transit_service_dates_odbl	transit_service_dates_odbl_feed_version_nonempty	CHECK ((feed_version <> ''::text))	{"feed_version":""}
 domains.transit_service_dates_odbl	transit_service_dates_odbl_service_id_nonempty	CHECK ((service_id <> ''::text))	{"service_id":""}

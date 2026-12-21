@@ -810,6 +810,48 @@ domains.transit_agencies_odbl	index	transit_agencies_odbl_match	CREATE INDEX tra
 domains.transit_agencies_odbl	index	transit_agencies_odbl_owner_key	CREATE UNIQUE INDEX transit_agencies_odbl_owner_key ON domains.transit_agencies_odbl USING btree (source_id, feed, external_id)
 domains.transit_agencies_odbl	index	transit_agencies_odbl_owner_open	CREATE INDEX transit_agencies_odbl_owner_open ON domains.transit_agencies_odbl USING btree (source_id, feed) WHERE (closed_at IS NULL)
 domains.transit_agencies_odbl	index	transit_agencies_odbl_pkey	CREATE UNIQUE INDEX transit_agencies_odbl_pkey ON domains.transit_agencies_odbl USING btree (id)
+domains.transit_estimated_calls_bysa	column	id	bigint not null identity always
+domains.transit_estimated_calls_bysa	column	source_id	text not null
+domains.transit_estimated_calls_bysa	column	feed	text not null default 'default'::text
+domains.transit_estimated_calls_bysa	column	external_id	text not null
+domains.transit_estimated_calls_bysa	column	match_key	text
+domains.transit_estimated_calls_bysa	column	observed_at	timestamp with time zone not null default clock_timestamp()
+domains.transit_estimated_calls_bysa	column	first_seen_at	timestamp with time zone not null default clock_timestamp()
+domains.transit_estimated_calls_bysa	column	updated_at	timestamp with time zone not null default clock_timestamp()
+domains.transit_estimated_calls_bysa	column	closed_at	timestamp with time zone
+domains.transit_estimated_calls_bysa	column	geom	public.geometry(Geometry,4326)
+domains.transit_estimated_calls_bysa	column	extras	jsonb not null default '{}'::jsonb
+domains.transit_estimated_calls_bysa	column	feed_ts	timestamp with time zone
+domains.transit_estimated_calls_bysa	column	service_day	date not null
+domains.transit_estimated_calls_bysa	column	journey_ref	text not null
+domains.transit_estimated_calls_bysa	column	stop_ref	text not null
+domains.transit_estimated_calls_bysa	column	visit	integer not null
+domains.transit_estimated_calls_bysa	column	line	text
+domains.transit_estimated_calls_bysa	column	category	text
+domains.transit_estimated_calls_bysa	column	operator_ref	text
+domains.transit_estimated_calls_bysa	column	destination	text
+domains.transit_estimated_calls_bysa	column	aimed_arr	timestamp with time zone
+domains.transit_estimated_calls_bysa	column	expected_arr	timestamp with time zone
+domains.transit_estimated_calls_bysa	column	aimed_dep	timestamp with time zone
+domains.transit_estimated_calls_bysa	column	expected_dep	timestamp with time zone
+domains.transit_estimated_calls_bysa	column	delay_s	integer
+domains.transit_estimated_calls_bysa	column	platform	text
+domains.transit_estimated_calls_bysa	column	recorded	boolean not null default false
+domains.transit_estimated_calls_bysa	column	cancelled	boolean not null default false
+domains.transit_estimated_calls_bysa	column	journey_cancelled	boolean not null default false
+domains.transit_estimated_calls_bysa	column	extra	boolean not null default false
+domains.transit_estimated_calls_bysa	column	vehicle_mode	text
+domains.transit_estimated_calls_bysa	column	content_hash	text not null
+domains.transit_estimated_calls_bysa	column	source_run_id	bigint
+domains.transit_estimated_calls_bysa	constraint	transit_estimated_calls_bysa_owner_key	u UNIQUE (source_id, feed, external_id, observed_at)
+domains.transit_estimated_calls_bysa	constraint	transit_estimated_calls_bysa_pkey	p PRIMARY KEY (id, observed_at)
+domains.transit_estimated_calls_bysa	index	transit_estimated_calls_bysa_brin	CREATE INDEX transit_estimated_calls_bysa_brin ON ONLY domains.transit_estimated_calls_bysa USING brin (observed_at)
+domains.transit_estimated_calls_bysa	index	transit_estimated_calls_bysa_geom	CREATE INDEX transit_estimated_calls_bysa_geom ON ONLY domains.transit_estimated_calls_bysa USING gist (geom)
+domains.transit_estimated_calls_bysa	index	transit_estimated_calls_bysa_match	CREATE INDEX transit_estimated_calls_bysa_match ON ONLY domains.transit_estimated_calls_bysa USING btree (match_key) WHERE (closed_at IS NULL)
+domains.transit_estimated_calls_bysa	index	transit_estimated_calls_bysa_owner_key	CREATE UNIQUE INDEX transit_estimated_calls_bysa_owner_key ON ONLY domains.transit_estimated_calls_bysa USING btree (source_id, feed, external_id, observed_at)
+domains.transit_estimated_calls_bysa	index	transit_estimated_calls_bysa_owner_open	CREATE INDEX transit_estimated_calls_bysa_owner_open ON ONLY domains.transit_estimated_calls_bysa USING btree (source_id, feed) WHERE (closed_at IS NULL)
+domains.transit_estimated_calls_bysa	index	transit_estimated_calls_bysa_pkey	CREATE UNIQUE INDEX transit_estimated_calls_bysa_pkey ON ONLY domains.transit_estimated_calls_bysa USING btree (id, observed_at)
+domains.transit_estimated_calls_bysa	index	transit_estimated_calls_bysa_stop_aimed	CREATE INDEX transit_estimated_calls_bysa_stop_aimed ON ONLY domains.transit_estimated_calls_bysa USING btree (stop_ref, aimed_dep)
 domains.transit_punctuality	column	id	bigint not null identity always
 domains.transit_punctuality	column	source_id	text not null
 domains.transit_punctuality	column	feed	text not null default 'default'::text
@@ -867,6 +909,46 @@ domains.transit_routes_odbl	index	transit_routes_odbl_owner_key	CREATE UNIQUE IN
 domains.transit_routes_odbl	index	transit_routes_odbl_owner_open	CREATE INDEX transit_routes_odbl_owner_open ON domains.transit_routes_odbl USING btree (source_id, feed) WHERE (closed_at IS NULL)
 domains.transit_routes_odbl	index	transit_routes_odbl_pkey	CREATE UNIQUE INDEX transit_routes_odbl_pkey ON domains.transit_routes_odbl USING btree (id)
 domains.transit_routes_odbl	index	transit_routes_odbl_route	CREATE INDEX transit_routes_odbl_route ON domains.transit_routes_odbl USING btree (external_id, feed_version) WHERE (closed_at IS NULL)
+domains.transit_service_alerts_bysa	column	id	bigint not null identity always
+domains.transit_service_alerts_bysa	column	source_id	text not null
+domains.transit_service_alerts_bysa	column	feed	text not null default 'default'::text
+domains.transit_service_alerts_bysa	column	external_id	text not null
+domains.transit_service_alerts_bysa	column	match_key	text
+domains.transit_service_alerts_bysa	column	observed_at	timestamp with time zone not null default clock_timestamp()
+domains.transit_service_alerts_bysa	column	first_seen_at	timestamp with time zone not null default clock_timestamp()
+domains.transit_service_alerts_bysa	column	updated_at	timestamp with time zone not null default clock_timestamp()
+domains.transit_service_alerts_bysa	column	closed_at	timestamp with time zone
+domains.transit_service_alerts_bysa	column	geom	public.geometry(Geometry,4326)
+domains.transit_service_alerts_bysa	column	extras	jsonb not null default '{}'::jsonb
+domains.transit_service_alerts_bysa	column	header	text not null
+domains.transit_service_alerts_bysa	column	description	text
+domains.transit_service_alerts_bysa	column	cause	text
+domains.transit_service_alerts_bysa	column	effect	text
+domains.transit_service_alerts_bysa	column	url	text
+domains.transit_service_alerts_bysa	column	active_from	timestamp with time zone
+domains.transit_service_alerts_bysa	column	active_to	timestamp with time zone
+domains.transit_service_alerts_bysa	column	active_periods	jsonb not null default '[]'::jsonb
+domains.transit_service_alerts_bysa	column	route_ids	jsonb not null default '[]'::jsonb
+domains.transit_service_alerts_bysa	column	line_names	jsonb not null default '[]'::jsonb
+domains.transit_service_alerts_bysa	column	stop_ids	jsonb not null default '[]'::jsonb
+domains.transit_service_alerts_bysa	column	kreise	jsonb not null default '[]'::jsonb
+domains.transit_service_alerts_bysa	column	lands	jsonb not null default '[]'::jsonb
+domains.transit_service_alerts_bysa	column	placed_by	text not null default 'none'::text
+domains.transit_service_alerts_bysa	column	dedupe_key	text not null
+domains.transit_service_alerts_bysa	column	message_ref	text
+domains.transit_service_alerts_bysa	column	content_hash	text not null
+domains.transit_service_alerts_bysa	column	confidentiality	text
+domains.transit_service_alerts_bysa	column	source_publisher	text
+domains.transit_service_alerts_bysa	column	provider_updated_at	timestamp with time zone
+domains.transit_service_alerts_bysa	column	last_seen_at	timestamp with time zone
+domains.transit_service_alerts_bysa	constraint	transit_service_alerts_bysa_owner_key	u UNIQUE (source_id, feed, external_id)
+domains.transit_service_alerts_bysa	constraint	transit_service_alerts_bysa_pkey	p PRIMARY KEY (id)
+domains.transit_service_alerts_bysa	index	transit_service_alerts_bysa_geom	CREATE INDEX transit_service_alerts_bysa_geom ON domains.transit_service_alerts_bysa USING gist (geom)
+domains.transit_service_alerts_bysa	index	transit_service_alerts_bysa_lands_open	CREATE INDEX transit_service_alerts_bysa_lands_open ON domains.transit_service_alerts_bysa USING gin (lands) WHERE (closed_at IS NULL)
+domains.transit_service_alerts_bysa	index	transit_service_alerts_bysa_match	CREATE INDEX transit_service_alerts_bysa_match ON domains.transit_service_alerts_bysa USING btree (match_key) WHERE (closed_at IS NULL)
+domains.transit_service_alerts_bysa	index	transit_service_alerts_bysa_owner_key	CREATE UNIQUE INDEX transit_service_alerts_bysa_owner_key ON domains.transit_service_alerts_bysa USING btree (source_id, feed, external_id)
+domains.transit_service_alerts_bysa	index	transit_service_alerts_bysa_owner_open	CREATE INDEX transit_service_alerts_bysa_owner_open ON domains.transit_service_alerts_bysa USING btree (source_id, feed) WHERE (closed_at IS NULL)
+domains.transit_service_alerts_bysa	index	transit_service_alerts_bysa_pkey	CREATE UNIQUE INDEX transit_service_alerts_bysa_pkey ON domains.transit_service_alerts_bysa USING btree (id)
 domains.transit_service_dates_odbl	column	id	bigint not null identity always
 domains.transit_service_dates_odbl	column	source_id	text not null
 domains.transit_service_dates_odbl	column	feed	text not null default 'default'::text
@@ -3746,6 +3828,16 @@ public.site_visits_search_engines	column	visits	integer not null
 public.site_visits_search_engines	constraint	site_visits_search_engines_day_fkey	f FOREIGN KEY (day) REFERENCES public.site_visits_daily(day) ON DELETE CASCADE
 public.site_visits_search_engines	constraint	site_visits_search_engines_pkey	p PRIMARY KEY (day, engine)
 public.site_visits_search_engines	index	site_visits_search_engines_pkey	CREATE UNIQUE INDEX site_visits_search_engines_pkey ON public.site_visits_search_engines USING btree (day, engine)
+public.source_family_rules	column	family	text not null
+public.source_family_rules	column	priority	integer
+public.source_family_rules	column	excluded	boolean
+public.source_family_rules	column	audience	text
+public.source_family_rules	column	display_class	text
+public.source_family_rules	column	terms_gate	text
+public.source_family_rules	column	hold_reason	text
+public.source_family_rules	column	origin_restriction	text
+public.source_family_rules	constraint	source_family_rules_pkey	p PRIMARY KEY (family)
+public.source_family_rules	index	source_family_rules_pkey	CREATE UNIQUE INDEX source_family_rules_pkey ON public.source_family_rules USING btree (family)
 public.source_hosts	column	host	text not null
 public.source_hosts	column	started_at	timestamp with time zone not null
 public.source_hosts	column	heartbeat_at	timestamp with time zone not null
@@ -3774,16 +3866,6 @@ public.source_register_notes	column	body	text not null
 public.source_register_notes	constraint	source_register_notes_pkey	p PRIMARY KEY (source_id, note_kind, lang)
 public.source_register_notes	constraint	source_register_notes_source_id_fkey	f FOREIGN KEY (source_id) REFERENCES public.source_register(source_id)
 public.source_register_notes	index	source_register_notes_pkey	CREATE UNIQUE INDEX source_register_notes_pkey ON public.source_register_notes USING btree (source_id, note_kind, lang)
-public.source_family_rules	column	family	text not null
-public.source_family_rules	column	priority	integer
-public.source_family_rules	column	excluded	boolean
-public.source_family_rules	column	audience	text
-public.source_family_rules	column	display_class	text
-public.source_family_rules	column	terms_gate	text
-public.source_family_rules	column	hold_reason	text
-public.source_family_rules	column	origin_restriction	text
-public.source_family_rules	constraint	source_family_rules_pkey	p PRIMARY KEY (family)
-public.source_family_rules	index	source_family_rules_pkey	CREATE UNIQUE INDEX source_family_rules_pkey ON public.source_family_rules USING btree (family)
 public.source_rules	column	priority	integer not null
 public.source_rules	column	pattern	text not null
 public.source_rules	column	excluded	boolean not null

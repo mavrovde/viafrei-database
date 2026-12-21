@@ -422,9 +422,11 @@ viafrei_ingestor	relation	domains.street_bay_state	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	domains.street_bays	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	domains.transit_agencies_odbl	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	domains.transit_agencies_odbl_merged	SELECT
+viafrei_ingestor	relation	domains.transit_estimated_calls_bysa	INSERT,SELECT
 viafrei_ingestor	relation	domains.transit_punctuality	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	domains.transit_routes_odbl	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	domains.transit_routes_odbl_merged	SELECT
+viafrei_ingestor	relation	domains.transit_service_alerts_bysa	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	domains.transit_service_dates_odbl	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	domains.transit_service_dates_odbl_merged	SELECT
 viafrei_ingestor	relation	domains.transit_stop_times_odbl	INSERT,SELECT,UPDATE

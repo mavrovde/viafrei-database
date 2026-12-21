@@ -4134,3 +4134,37 @@ trigger	public.source_register.source_family_rules_sync	test/source-family-rules
 trigger	ingestor.sources.source_family_rules_sync	test/source-family-rules-0402.db.test.ts > follows a family added to, renamed in or removed from each register
 grant	api_reader@public.source_family_rules	test/source-family-rules-0402.db.test.ts > api_reader may read the table, and may neither write it nor run the resolve
 grant	api_reader@public.source_family_rules	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
+check	domains.transit_estimated_calls_bysa.transit_estimated_calls_bysa_content_hash_nonempty	test/domain-transit-siri-bysa-0405.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.transit_estimated_calls_bysa.transit_estimated_calls_bysa_content_hash_nonempty	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.transit_estimated_calls_bysa.transit_estimated_calls_bysa_delay	test/domain-transit-siri-bysa-0405.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.transit_estimated_calls_bysa.transit_estimated_calls_bysa_delay	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.transit_estimated_calls_bysa.transit_estimated_calls_bysa_external_id_check	test/domain-transit-siri-bysa-0405.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.transit_estimated_calls_bysa.transit_estimated_calls_bysa_external_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.transit_estimated_calls_bysa.transit_estimated_calls_bysa_geom_point	test/domain-transit-siri-bysa-0405.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.transit_estimated_calls_bysa.transit_estimated_calls_bysa_geom_point	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.transit_estimated_calls_bysa.transit_estimated_calls_bysa_source_id_check	test/domain-transit-siri-bysa-0405.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.transit_estimated_calls_bysa.transit_estimated_calls_bysa_source_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.transit_estimated_calls_bysa.transit_estimated_calls_bysa_visit	test/domain-transit-siri-bysa-0405.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.transit_estimated_calls_bysa.transit_estimated_calls_bysa_visit	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.transit_service_alerts_bysa.transit_service_alerts_bysa_arrays	test/domain-transit-siri-bysa-0405.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.transit_service_alerts_bysa.transit_service_alerts_bysa_arrays	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.transit_service_alerts_bysa.transit_service_alerts_bysa_content_hash_nonempty	test/domain-transit-siri-bysa-0405.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.transit_service_alerts_bysa.transit_service_alerts_bysa_content_hash_nonempty	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.transit_service_alerts_bysa.transit_service_alerts_bysa_external_id_check	test/domain-transit-siri-bysa-0405.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.transit_service_alerts_bysa.transit_service_alerts_bysa_external_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.transit_service_alerts_bysa.transit_service_alerts_bysa_geom_point	test/domain-transit-siri-bysa-0405.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.transit_service_alerts_bysa.transit_service_alerts_bysa_geom_point	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.transit_service_alerts_bysa.transit_service_alerts_bysa_placed_by	test/domain-transit-siri-bysa-0405.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.transit_service_alerts_bysa.transit_service_alerts_bysa_placed_by	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.transit_service_alerts_bysa.transit_service_alerts_bysa_source_id_check	test/domain-transit-siri-bysa-0405.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.transit_service_alerts_bysa.transit_service_alerts_bysa_source_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+grant	viafrei_ingestor@domains.transit_estimated_calls_bysa	test/domain-transit-siri-bysa-0405.db.test.ts > has no merged view; grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything
+grant	viafrei_ingestor@domains.transit_service_alerts_bysa	test/domain-transit-siri-bysa-0405.db.test.ts > has no merged view; grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything
+partitioned	domains.transit_estimated_calls_bysa	test/domain-transit-siri-bysa-0405.db.test.ts > partitions each tick table by day with no default partition and gives it its retention row; no state table is partitioned
+policy	domains.transit_estimated_calls_bysa.transit_estimated_calls_bysa_own_insert	test/domain-transit-siri-bysa-0405.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
+policy	domains.transit_estimated_calls_bysa.transit_estimated_calls_bysa_read	test/domain-transit-siri-bysa-0405.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
+policy	domains.transit_service_alerts_bysa.transit_service_alerts_bysa_own_insert	test/domain-transit-siri-bysa-0405.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
+policy	domains.transit_service_alerts_bysa.transit_service_alerts_bysa_own_update	test/domain-transit-siri-bysa-0405.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
+policy	domains.transit_service_alerts_bysa.transit_service_alerts_bysa_read	test/domain-transit-siri-bysa-0405.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
+table	domains.transit_estimated_calls_bysa	test/domain-transit-siri-bysa-0405.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares
+table	domains.transit_service_alerts_bysa	test/domain-transit-siri-bysa-0405.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares
