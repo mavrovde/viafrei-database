@@ -62,11 +62,17 @@ export function expectTickShape(rest: readonly string[], model: readonly string[
  * No table has a merged view (0392 dropped them: no statement read one); the grants of each state table are
  * speed_cameras', the tick table's the ingestor's INSERT and SELECT; no reader reads any of them.
  */
-export async function expectGrantsReadable(t: DomainDb, tables: readonly DomainTable[], tick: string): Promise<void> {
+export async function expectGrantsReadable(
+  t: DomainDb,
+  tables: readonly DomainTable[],
+  tick: string,
+  later: Readonly<Record<string, readonly string[]>> = {},
+): Promise<void> {
   const states = tables.filter((x) => x.kind === "state");
   for (const table of tables) expect(await t.columnsOf(`${table.name}_merged`), table.name).toEqual([]);
   const g = await t.grants([...tables.map((x) => x.name), "speed_cameras"]);
-  for (const table of states) expect(g.get(table.name), table.name).toEqual(g.get("speed_cameras"));
+  // A later migration's grant, named by the caller, is the only grant beyond the convention's.
+  for (const table of states) expect(g.get(table.name), table.name).toEqual([...(g.get("speed_cameras") ?? []), ...(later[table.name] ?? [])].sort());
   expect(g.get(tick)).toEqual(["viafrei_ingestor:INSERT,SELECT"]);
   const r = await t.readable(tables.map((x) => `domains.${x.name}`));
   expect(r.checked).toBe(5 * tables.length);

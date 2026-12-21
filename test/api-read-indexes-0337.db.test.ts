@@ -114,9 +114,11 @@ const WARNINGS = `insert into weather_warnings (source_feed, source_id, identifi
   select 'dwd_warnings', 'dwd', 'id' || g, 'c' || (g % 5000), 1, 1 + g % 4, repeat('a', 64), now() - interval '1 day', now() + interval '1 day', repeat('b', 64), '{}',
          'Gemeinde ' || (g % 5000), 'Frost', case when g % 3 = 0 then now() end, case when g % 3 = 0 then 'superseded' end from generate_series(1, 60000) g`;
 
+// 0396 builds domains.weather_warnings_area_desc under the same name: these are 0337's, in public.
 const indexes = async (q: (sql: string) => Promise<{ rows: { name: string; def: string; valid: boolean }[] }>) =>
   (await q(`select c.relname name, replace(pg_get_indexdef(c.oid), 'public.gin_trgm_ops', 'gin_trgm_ops') def, x.indisvalid valid from pg_class c join pg_index x on x.indexrelid = c.oid
-     where c.relname in ('osm_addresses_open_land_extract', 'weather_warnings_area_desc', 'osm_pois_brand_lower_trgm') order by 1`)).rows;
+     where c.relnamespace = 'public'::regnamespace
+       and c.relname in ('osm_addresses_open_land_extract', 'weather_warnings_area_desc', 'osm_pois_brand_lower_trgm') order by 1`)).rows;
 
 const expected = Object.entries(DEFS).map(([name, def]) => ({ name, def, valid: true }));
 
