@@ -1810,6 +1810,7 @@ public.delfi_siri_et_calls_latest	index	delfi_siri_et_calls_latest_contract_ref_
 public.delfi_siri_et_calls_latest	index	delfi_siri_et_calls_latest_departed	CREATE INDEX delfi_siri_et_calls_latest_departed ON public.delfi_siri_et_calls_latest USING btree (aimed_dep)
 public.delfi_siri_et_calls_latest	index	delfi_siri_et_calls_latest_line	CREATE INDEX delfi_siri_et_calls_latest_line ON public.delfi_siri_et_calls_latest USING btree (line)
 public.delfi_siri_et_calls_latest	index	delfi_siri_et_calls_latest_pkey	CREATE UNIQUE INDEX delfi_siri_et_calls_latest_pkey ON public.delfi_siri_et_calls_latest USING btree (stop_ref, service_day, journey_ref, visit, source_feed)
+public.delfi_siri_et_calls_latest	index	delfi_siri_et_calls_latest_recorded	CREATE INDEX delfi_siri_et_calls_latest_recorded ON public.delfi_siri_et_calls_latest USING btree (aimed_dep) WHERE recorded
 public.delfi_siri_et_stop_pairs	column	eva	text not null
 public.delfi_siri_et_stop_pairs	column	dhid	text not null
 public.delfi_siri_et_stop_pairs	column	station_dhid	text not null
