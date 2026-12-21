@@ -32,6 +32,8 @@ if (url === undefined && process.env["VF_REQUIRE_DB"] === "1") {
 const FILE = "0350_charging_feed_register.sql";
 
 describe.skipIf(url === undefined)("0350 charging feed register", () => {
+  // 0350's own rows: the platform's (writer 'app' since 0390). Later migrations register the ingestor's feeds
+  // (0395, writer 'ingestor'), which this seed count does not cover.
   const { t, service } = migratedSuite(url ?? "postgresql://x@127.0.0.1/x", "chgreg0350");
 
   const rows = async (): Promise<string[]> =>
@@ -39,7 +41,7 @@ describe.skipIf(url === undefined)("0350 charging feed register", () => {
       await t.pool.query<{ r: string }>(
         `select concat_ws('|', feed_key, source_id, role, site_rank, twin_radius_m, stale_after_s, statement_max_age_s,
                 frozen_after_s, points_from, to_char(answers_until at time zone 'Europe/Berlin', 'YYYY-MM-DD HH24:MI')) as r
-           from public.charging_feed_register order by feed_key`,
+           from public.charging_feed_register where writer = 'app' order by feed_key`,
       )
     ).rows.map((x) => x.r);
 
@@ -68,7 +70,7 @@ describe.skipIf(url === undefined)("0350 charging feed register", () => {
         `select count(*)::text as n, count(s.points_from)::text as pairs, count(s.frozen_after_s)::text as frozen,
                 count(*) filter (where p.role = 'site')::text as sites
            from public.charging_feed_register s left join public.charging_feed_register p on p.feed_key = s.points_from
-          where s.role = 'status'`,
+          where s.role = 'status' and s.writer = 'app'`,
       )
     ).rows[0];
     expect(status).toEqual({ n: "31", pairs: "20", frozen: "28", sites: "20" });
