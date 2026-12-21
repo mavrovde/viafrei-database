@@ -998,8 +998,12 @@ domains.weather_warnings	column	provider_updated_at	timestamp with time zone
 domains.weather_warnings	column	last_seen_at	timestamp with time zone
 domains.weather_warnings	constraint	weather_warnings_owner_key	u UNIQUE (source_id, feed, external_id)
 domains.weather_warnings	constraint	weather_warnings_pkey	p PRIMARY KEY (id)
+domains.weather_warnings	index	weather_warnings_area_desc	CREATE INDEX weather_warnings_area_desc ON domains.weather_warnings USING btree (area_desc)
 domains.weather_warnings	index	weather_warnings_geom	CREATE INDEX weather_warnings_geom ON domains.weather_warnings USING gist (geom)
 domains.weather_warnings	index	weather_warnings_live_cell	CREATE INDEX weather_warnings_live_cell ON domains.weather_warnings USING btree (warncell_id, level DESC, valid_to) WHERE (closed_at IS NULL)
+domains.weather_warnings	index	weather_warnings_live_from	CREATE INDEX weather_warnings_live_from ON domains.weather_warnings USING btree (valid_from) WHERE (closed_at IS NULL)
+domains.weather_warnings	index	weather_warnings_live_geom	CREATE INDEX weather_warnings_live_geom ON domains.weather_warnings USING gist (geom) WHERE (closed_at IS NULL)
+domains.weather_warnings	index	weather_warnings_live_land	CREATE INDEX weather_warnings_live_land ON domains.weather_warnings USING btree (substr(warncell_id, 2, 2)) WHERE (closed_at IS NULL)
 domains.weather_warnings	index	weather_warnings_match	CREATE INDEX weather_warnings_match ON domains.weather_warnings USING btree (match_key) WHERE (closed_at IS NULL)
 domains.weather_warnings	index	weather_warnings_owner_key	CREATE UNIQUE INDEX weather_warnings_owner_key ON domains.weather_warnings USING btree (source_id, feed, external_id)
 domains.weather_warnings	index	weather_warnings_owner_open	CREATE INDEX weather_warnings_owner_open ON domains.weather_warnings USING btree (source_id, feed) WHERE (closed_at IS NULL)

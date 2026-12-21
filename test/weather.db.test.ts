@@ -110,6 +110,18 @@ type Table = { name: string; cols: Cols; kind: "state" | "tick"; required: reado
 const HASH = (t: string, c: string, n: string): string => `c ${t}_${n} CHECK ((${c} ~ '^[0-9a-f]{64}$'::text))`;
 const CLOSED = (t: string): string =>
   `c ${t}_closed_reason CHECK (((closed_reason IS NULL) OR ((closed_at IS NOT NULL) AND (closed_reason = ANY (ARRAY['withdrawn'::text, 'superseded'::text])))))`;
+// 0396 (test/weather-domains-api-read-0396) gives the API's role a read of
+// the two warning tables and four indexes of domains.weather_warnings for its
+// reads: this file holds 0300's objects, so those are named here as 0396's
+// and left to its test.
+const LATER_INDEXES: Readonly<Record<string, readonly string[]>> = {
+  weather_warnings: ["T_area_desc", "T_live_geom", "T_live_from", "T_live_land"],
+};
+const LATER_GRANTS: Readonly<Record<string, readonly string[]>> = {
+  weather_warnings: ["api_reader:SELECT"],
+  weather_warnings_en: ["api_reader:SELECT"],
+};
+
 const TABLES: readonly Table[] = [
   {
     name: "weather_warnings",
@@ -288,7 +300,9 @@ describe.skipIf(url === undefined)("the weather domains", () => {
   it("has the constraints and indexes of the convention, and each table its own", async () => {
     const model = await t.convention();
     for (const table of TABLES) {
-      const shape = (await t.shape(table.name)).map((d) => d.replaceAll(table.name, "T"));
+      const shape = (await t.shape(table.name))
+        .map((d) => d.replaceAll(table.name, "T"))
+        .filter((d) => !(LATER_INDEXES[table.name] ?? []).some((name) => d.startsWith(`CREATE INDEX ${name} `)));
       const own = shape.filter((d) => table.own.includes(d));
       expect(own.sort(), table.name).toEqual([...table.own].sort());
       const rest = shape.filter((d) => !table.own.includes(d));
@@ -300,13 +314,13 @@ describe.skipIf(url === undefined)("the weather domains", () => {
     }
   });
 
-  it("has the policies and grants of the convention, no merged view (0392), and no reader anything", async () => {
+  it("has the policies and grants of the convention but 0396's read by api_reader, no merged view (0392), and no reader anything", async () => {
     const cameras = await t.policies("speed_cameras");
     for (const table of TABLES) {
       expect(await t.rls(table.name), table.name).toEqual({ e: true, f: true });
       expect(await t.policies(table.name), table.name).toEqual(table.kind === "state" ? cameras : cameras.filter((p) => p.cmd !== "UPDATE"));
     }
-    await expectGrantsReadable(t, TABLES, "road_weather_forecast");
+    await expectGrantsReadable(t, TABLES, "road_weather_forecast", LATER_GRANTS);
   });
 
   it("partitions the forecast by day with no default partition, and records its one-day window with no archive", async () => {

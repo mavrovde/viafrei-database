@@ -313,16 +313,16 @@ grant	viafrei_ingestor@domains.parking_occupancy_sid	test/parking.db.test.ts > g
 grant	viafrei_ingestor@domains.road_context_feature_versions	test/road-context-webcams.db.test.ts > has the policies and grants of the convention, no merged view (0392), and no reader anything
 grant	viafrei_ingestor@domains.road_context_features	test/road-context-webcams.db.test.ts > has the policies and grants of the convention, no merged view (0392), and no reader anything
 grant	viafrei_ingestor@domains.road_events	test/road-events.db.test.ts > grants what speed_cameras grants, and no reader anything
-grant	viafrei_ingestor@domains.road_weather_forecast	test/weather.db.test.ts > has the policies and grants of the convention, no merged view (0392), and no reader anything
-grant	viafrei_ingestor@domains.road_weather_stations	test/weather.db.test.ts > has the policies and grants of the convention, no merged view (0392), and no reader anything
+grant	viafrei_ingestor@domains.road_weather_forecast	test/weather.db.test.ts > has the policies and grants of the convention but 0396's read by api_reader, no merged view (0392), and no reader anything
+grant	viafrei_ingestor@domains.road_weather_stations	test/weather.db.test.ts > has the policies and grants of the convention but 0396's read by api_reader, no merged view (0392), and no reader anything
 grant	viafrei_ingestor@domains.road_works	test/road-works-columns.db.test.ts > keeps the merged view's grant through the recreate: the owner and viafrei_ingestor's select, nothing else
 grant	viafrei_ingestor@domains.road_works	test/road-works-columns.db.test.ts > rebuilds the merged view over the new shape, the same statement as speed_cameras', with its grant and no reader
 grant	viafrei_ingestor@domains.road_works_merged	test/road-works-columns.db.test.ts > keeps the merged view's grant through the recreate: the owner and viafrei_ingestor's select, nothing else
 grant	viafrei_ingestor@domains.road_works_merged	test/road-works-columns.db.test.ts > rebuilds the merged view over the new shape, the same statement as speed_cameras', with its grant and no reader
 grant	viafrei_ingestor@domains.street_bay_state	test/parking.db.test.ts > grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything — the gated pair included
 grant	viafrei_ingestor@domains.street_bays	test/parking.db.test.ts > grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything — the gated pair included
-grant	viafrei_ingestor@domains.weather_warnings	test/weather.db.test.ts > has the policies and grants of the convention, no merged view (0392), and no reader anything
-grant	viafrei_ingestor@domains.weather_warnings_en	test/weather.db.test.ts > has the policies and grants of the convention, no merged view (0392), and no reader anything
+grant	viafrei_ingestor@domains.weather_warnings	test/weather.db.test.ts > has the policies and grants of the convention but 0396's read by api_reader, no merged view (0392), and no reader anything
+grant	viafrei_ingestor@domains.weather_warnings_en	test/weather.db.test.ts > has the policies and grants of the convention but 0396's read by api_reader, no merged view (0392), and no reader anything
 grant	viafrei_ingestor@domains.webcams	test/road-context-webcams.db.test.ts > has the policies and grants of the convention, no merged view (0392), and no reader anything
 partitioned	domains.parking_occupancy	test/parking.db.test.ts > partitions the two daily ticks by day with no default partition and a retention row, and leaves the ODbL ticks whole
 partitioned	domains.parking_occupancy_sid	test/parking.db.test.ts > partitions the two daily ticks by day with no default partition and a retention row, and leaves the ODbL ticks whole
@@ -385,11 +385,11 @@ policy	domains.road_events.road_events_own_update	test/road-events.db.test.ts > 
 policy	domains.road_events.road_events_own_update	test/road-events.db.test.ts > refuses a write for another source, a source of another domain, and without a source
 policy	domains.road_events.road_events_read	test/road-events.db.test.ts > enables and forces row-level security with the policies of speed_cameras, and has no merged view (0392)
 policy	domains.road_events.road_events_read	test/road-events.db.test.ts > refuses a write for another source, a source of another domain, and without a source
-policy	domains.road_weather_forecast.road_weather_forecast_own_insert	test/weather.db.test.ts > has the policies and grants of the convention, no merged view (0392), and no reader anything
-policy	domains.road_weather_forecast.road_weather_forecast_read	test/weather.db.test.ts > has the policies and grants of the convention, no merged view (0392), and no reader anything
-policy	domains.road_weather_stations.road_weather_stations_own_insert	test/weather.db.test.ts > has the policies and grants of the convention, no merged view (0392), and no reader anything
-policy	domains.road_weather_stations.road_weather_stations_own_update	test/weather.db.test.ts > has the policies and grants of the convention, no merged view (0392), and no reader anything
-policy	domains.road_weather_stations.road_weather_stations_read	test/weather.db.test.ts > has the policies and grants of the convention, no merged view (0392), and no reader anything
+policy	domains.road_weather_forecast.road_weather_forecast_own_insert	test/weather.db.test.ts > has the policies and grants of the convention but 0396's read by api_reader, no merged view (0392), and no reader anything
+policy	domains.road_weather_forecast.road_weather_forecast_read	test/weather.db.test.ts > has the policies and grants of the convention but 0396's read by api_reader, no merged view (0392), and no reader anything
+policy	domains.road_weather_stations.road_weather_stations_own_insert	test/weather.db.test.ts > has the policies and grants of the convention but 0396's read by api_reader, no merged view (0392), and no reader anything
+policy	domains.road_weather_stations.road_weather_stations_own_update	test/weather.db.test.ts > has the policies and grants of the convention but 0396's read by api_reader, no merged view (0392), and no reader anything
+policy	domains.road_weather_stations.road_weather_stations_read	test/weather.db.test.ts > has the policies and grants of the convention but 0396's read by api_reader, no merged view (0392), and no reader anything
 policy	domains.road_works.road_works_own_insert	test/road-works-columns.db.test.ts > has its own checks and the anchor index, the rest as speed_cameras
 policy	domains.road_works.road_works_own_update	test/road-works-columns.db.test.ts > has its own checks and the anchor index, the rest as speed_cameras
 policy	domains.road_works.road_works_read	test/road-works-columns.db.test.ts > has its own checks and the anchor index, the rest as speed_cameras
@@ -405,12 +405,12 @@ policy	domains.street_bays.street_bays_own_update	test/parking.db.test.ts > enab
 policy	domains.street_bays.street_bays_own_update	test/parking.db.test.ts > keeps the licence pairs apart: a source registered for one parking domain cannot write another
 policy	domains.street_bays.street_bays_read	test/parking.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
 policy	domains.street_bays.street_bays_read	test/parking.db.test.ts > keeps the licence pairs apart: a source registered for one parking domain cannot write another
-policy	domains.weather_warnings.weather_warnings_own_insert	test/weather.db.test.ts > has the policies and grants of the convention, no merged view (0392), and no reader anything
-policy	domains.weather_warnings.weather_warnings_own_update	test/weather.db.test.ts > has the policies and grants of the convention, no merged view (0392), and no reader anything
-policy	domains.weather_warnings.weather_warnings_read	test/weather.db.test.ts > has the policies and grants of the convention, no merged view (0392), and no reader anything
-policy	domains.weather_warnings_en.weather_warnings_en_own_insert	test/weather.db.test.ts > has the policies and grants of the convention, no merged view (0392), and no reader anything
-policy	domains.weather_warnings_en.weather_warnings_en_own_update	test/weather.db.test.ts > has the policies and grants of the convention, no merged view (0392), and no reader anything
-policy	domains.weather_warnings_en.weather_warnings_en_read	test/weather.db.test.ts > has the policies and grants of the convention, no merged view (0392), and no reader anything
+policy	domains.weather_warnings.weather_warnings_own_insert	test/weather.db.test.ts > has the policies and grants of the convention but 0396's read by api_reader, no merged view (0392), and no reader anything
+policy	domains.weather_warnings.weather_warnings_own_update	test/weather.db.test.ts > has the policies and grants of the convention but 0396's read by api_reader, no merged view (0392), and no reader anything
+policy	domains.weather_warnings.weather_warnings_read	test/weather.db.test.ts > has the policies and grants of the convention but 0396's read by api_reader, no merged view (0392), and no reader anything
+policy	domains.weather_warnings_en.weather_warnings_en_own_insert	test/weather.db.test.ts > has the policies and grants of the convention but 0396's read by api_reader, no merged view (0392), and no reader anything
+policy	domains.weather_warnings_en.weather_warnings_en_own_update	test/weather.db.test.ts > has the policies and grants of the convention but 0396's read by api_reader, no merged view (0392), and no reader anything
+policy	domains.weather_warnings_en.weather_warnings_en_read	test/weather.db.test.ts > has the policies and grants of the convention but 0396's read by api_reader, no merged view (0392), and no reader anything
 policy	domains.webcams.webcams_own_insert	test/road-context-webcams.db.test.ts > has the policies and grants of the convention, no merged view (0392), and no reader anything
 policy	domains.webcams.webcams_own_update	test/road-context-webcams.db.test.ts > has the policies and grants of the convention, no merged view (0392), and no reader anything
 policy	domains.webcams.webcams_read	test/road-context-webcams.db.test.ts > has the policies and grants of the convention, no merged view (0392), and no reader anything
@@ -3608,6 +3608,10 @@ grant	api_reader@control.data_status	test/api-read-indexes-0337.db.test.ts > let
 grant	api_reader@control.data_status	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
 grant	api_reader@domains.train_board_departures	test/api-reader-base-tables-0336.db.test.ts > api_reader reads every one of them, as itself
 grant	api_reader@domains.train_board_departures	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
+grant	api_reader@domains.weather_warnings	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
+grant	api_reader@domains.weather_warnings	test/weather-domains-api-read-0396.db.test.ts > api_reader selects both tables as itself and writes neither; no other reader gains them
+grant	api_reader@domains.weather_warnings_en	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
+grant	api_reader@domains.weather_warnings_en	test/weather-domains-api-read-0396.db.test.ts > api_reader selects both tables as itself and writes neither; no other reader gains them
 grant	api_reader@public.ags_regions	test/api-reader-base-tables-0336.db.test.ts > api_reader reads every one of them, as itself
 grant	api_reader@public.ags_regions	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
 grant	api_reader@public.autobahn_events	test/api-reader-base-tables-0336.db.test.ts > api_reader reads every one of them, as itself

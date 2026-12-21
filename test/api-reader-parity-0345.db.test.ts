@@ -17,7 +17,7 @@
  */
 import type pg from "pg";
 import { describe, expect, it } from "vitest";
-import { API_READER_0345 } from "./api-reader-base.js";
+import { API_READER_0345, API_READER_0396 } from "./api-reader-base.js";
 import { refusal } from "./domain-db.js";
 import { migratedSuite } from "./no-transaction-index.js";
 
@@ -34,8 +34,12 @@ if (url === undefined && process.env["VF_REQUIRE_DB"] === "1") {
 const FILE = "0345_api_reader_parity_grants.sql";
 const FN = "public.weather_warning_english(bigint)";
 const PRIVS = ["SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER"];
-/** What api_reader must still not read after 0345: the domains twins, the tables under its views, the function's German side. */
-const FORBIDDEN: readonly string[] = [
+/**
+ * What api_reader must still not read after 0345: the domains twins, the tables under its views, the function's German side.
+ * The one exception is 0396's: it grants api_reader domains.weather_warnings_en (API_READER_0396, proved by
+ * test/weather-domains-api-read-0396), so that twin is named here and left out by name.
+ */
+const FORBIDDEN_AT_0345: readonly string[] = [
   "domains.road_weather_forecast",
   "domains.road_weather_stations",
   "domains.weather_warnings_en",
@@ -43,6 +47,7 @@ const FORBIDDEN: readonly string[] = [
   "public.weather_warnings_en",
   "public.weather_warnings_live",
 ];
+const FORBIDDEN: readonly string[] = FORBIDDEN_AT_0345.filter((n) => !API_READER_0396.includes(n));
 const EXPECTED = [...API_READER_0345.map((n) => `${n} SELECT`), `${FN} EXECUTE`].sort((a, b) => a.localeCompare(b));
 
 describe.skipIf(url === undefined)("0345 api_reader parity grants", () => {
