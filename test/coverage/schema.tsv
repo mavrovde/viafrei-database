@@ -4134,6 +4134,20 @@ trigger	public.source_register.source_family_rules_sync	test/source-family-rules
 trigger	ingestor.sources.source_family_rules_sync	test/source-family-rules-0402.db.test.ts > follows a family added to, renamed in or removed from each register
 grant	api_reader@public.source_family_rules	test/source-family-rules-0402.db.test.ts > api_reader may read the table, and may neither write it nor run the resolve
 grant	api_reader@public.source_family_rules	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
+check	domains.bus_load.bus_load_class	test/domain-traffic-flow-0408.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.bus_load.bus_load_class	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.bus_load.bus_load_day	test/domain-traffic-flow-0408.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.bus_load.bus_load_day	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.bus_load.bus_load_external_id_check	test/domain-traffic-flow-0408.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.bus_load.bus_load_external_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.bus_load.bus_load_geom_point	test/domain-traffic-flow-0408.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.bus_load.bus_load_geom_point	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.bus_load.bus_load_rows	test/domain-traffic-flow-0408.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.bus_load.bus_load_rows	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.bus_load.bus_load_source_id_check	test/domain-traffic-flow-0408.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.bus_load.bus_load_source_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.bus_load.bus_load_time	test/domain-traffic-flow-0408.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.bus_load.bus_load_time	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
 check	domains.lorry_restrictions.lorry_restrictions_exceptions_array	test/domain-lorry-restrictions-0407.db.test.ts > has the constraints and indexes of the convention, and each table its own
 check	domains.lorry_restrictions.lorry_restrictions_exceptions_array	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
 check	domains.lorry_restrictions.lorry_restrictions_external_id_check	test/domain-lorry-restrictions-0407.db.test.ts > has the constraints and indexes of the convention, and each table its own
@@ -4206,6 +4220,68 @@ check	domains.stop_accessibility_odbl.stop_accessibility_odbl_source_id_check	te
 check	domains.stop_accessibility_odbl.stop_accessibility_odbl_source_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
 check	domains.stop_accessibility_odbl.stop_accessibility_odbl_source_stop_ids_array	test/domain-station-access-0406.db.test.ts > has the constraints and indexes of the convention, and each table its own
 check	domains.stop_accessibility_odbl.stop_accessibility_odbl_source_stop_ids_array	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.traffic_count_profiles.traffic_count_profiles_counts	test/domain-traffic-flow-0408.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.traffic_count_profiles.traffic_count_profiles_counts	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.traffic_count_profiles.traffic_count_profiles_day_kind	test/domain-traffic-flow-0408.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.traffic_count_profiles.traffic_count_profiles_day_kind	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.traffic_count_profiles.traffic_count_profiles_days	test/domain-traffic-flow-0408.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.traffic_count_profiles.traffic_count_profiles_days	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.traffic_count_profiles.traffic_count_profiles_external_id_check	test/domain-traffic-flow-0408.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.traffic_count_profiles.traffic_count_profiles_external_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.traffic_count_profiles.traffic_count_profiles_geom_point	test/domain-traffic-flow-0408.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.traffic_count_profiles.traffic_count_profiles_geom_point	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.traffic_count_profiles.traffic_count_profiles_hour	test/domain-traffic-flow-0408.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.traffic_count_profiles.traffic_count_profiles_hour	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.traffic_count_profiles.traffic_count_profiles_month	test/domain-traffic-flow-0408.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.traffic_count_profiles.traffic_count_profiles_month	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.traffic_count_profiles.traffic_count_profiles_source_id_check	test/domain-traffic-flow-0408.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.traffic_count_profiles.traffic_count_profiles_source_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.traffic_count_ticks.traffic_count_ticks_count	test/domain-traffic-flow-0408.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.traffic_count_ticks.traffic_count_ticks_count	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.traffic_count_ticks.traffic_count_ticks_external_id_check	test/domain-traffic-flow-0408.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.traffic_count_ticks.traffic_count_ticks_external_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.traffic_count_ticks.traffic_count_ticks_geom_point	test/domain-traffic-flow-0408.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.traffic_count_ticks.traffic_count_ticks_geom_point	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.traffic_count_ticks.traffic_count_ticks_interval	test/domain-traffic-flow-0408.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.traffic_count_ticks.traffic_count_ticks_interval	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.traffic_count_ticks.traffic_count_ticks_key	test/domain-traffic-flow-0408.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.traffic_count_ticks.traffic_count_ticks_key	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.traffic_count_ticks.traffic_count_ticks_measure	test/domain-traffic-flow-0408.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.traffic_count_ticks.traffic_count_ticks_measure	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.traffic_count_ticks.traffic_count_ticks_source_id_check	test/domain-traffic-flow-0408.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.traffic_count_ticks.traffic_count_ticks_source_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.traffic_sites.traffic_sites_carriageway_known	test/domain-traffic-flow-0408.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.traffic_sites.traffic_sites_carriageway_known	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.traffic_sites.traffic_sites_count_stream	test/domain-traffic-flow-0408.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.traffic_sites.traffic_sites_count_stream	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.traffic_sites.traffic_sites_external_id_check	test/domain-traffic-flow-0408.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.traffic_sites.traffic_sites_external_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.traffic_sites.traffic_sites_geom_point	test/domain-traffic-flow-0408.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.traffic_sites.traffic_sites_geom_point	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.traffic_sites.traffic_sites_kind	test/domain-traffic-flow-0408.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.traffic_sites.traffic_sites_kind	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.traffic_sites.traffic_sites_lane_fields	test/domain-traffic-flow-0408.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.traffic_sites.traffic_sites_lane_fields	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.traffic_sites.traffic_sites_lane_range	test/domain-traffic-flow-0408.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.traffic_sites.traffic_sites_lane_range	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.traffic_sites.traffic_sites_road_shape	test/domain-traffic-flow-0408.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.traffic_sites.traffic_sites_road_shape	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.traffic_sites.traffic_sites_rule_known	test/domain-traffic-flow-0408.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.traffic_sites.traffic_sites_rule_known	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.traffic_sites.traffic_sites_scope	test/domain-traffic-flow-0408.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.traffic_sites.traffic_sites_scope	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.traffic_sites.traffic_sites_source_id_check	test/domain-traffic-flow-0408.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.traffic_sites.traffic_sites_source_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.traffic_state.traffic_state_external_id_check	test/domain-traffic-flow-0408.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.traffic_state.traffic_state_external_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.traffic_state.traffic_state_geom_point	test/domain-traffic-flow-0408.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.traffic_state.traffic_state_geom_point	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.traffic_state.traffic_state_kind	test/domain-traffic-flow-0408.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.traffic_state.traffic_state_kind	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.traffic_state.traffic_state_lane_parent	test/domain-traffic-flow-0408.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.traffic_state.traffic_state_lane_parent	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.traffic_state.traffic_state_source_id_check	test/domain-traffic-flow-0408.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.traffic_state.traffic_state_source_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
 check	domains.transit_estimated_calls_bysa.transit_estimated_calls_bysa_content_hash_nonempty	test/domain-transit-siri-bysa-0405.db.test.ts > has the constraints and indexes of the convention, and each table its own
 check	domains.transit_estimated_calls_bysa.transit_estimated_calls_bysa_content_hash_nonempty	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
 check	domains.transit_estimated_calls_bysa.transit_estimated_calls_bysa_delay	test/domain-transit-siri-bysa-0405.db.test.ts > has the constraints and indexes of the convention, and each table its own
@@ -4230,15 +4306,24 @@ check	domains.transit_service_alerts_bysa.transit_service_alerts_bysa_placed_by	
 check	domains.transit_service_alerts_bysa.transit_service_alerts_bysa_placed_by	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
 check	domains.transit_service_alerts_bysa.transit_service_alerts_bysa_source_id_check	test/domain-transit-siri-bysa-0405.db.test.ts > has the constraints and indexes of the convention, and each table its own
 check	domains.transit_service_alerts_bysa.transit_service_alerts_bysa_source_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+grant	viafrei_ingestor@domains.bus_load	test/domain-traffic-flow-0408.db.test.ts > has no merged view; grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything
 grant	viafrei_ingestor@domains.lorry_restrictions	test/domain-lorry-restrictions-0407.db.test.ts > has no merged view; grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything
 grant	viafrei_ingestor@domains.lorry_restrictions_odbl	test/domain-lorry-restrictions-0407.db.test.ts > has no merged view; grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything
 grant	viafrei_ingestor@domains.station_equipment	test/domain-station-access-0406.db.test.ts > has no merged view; grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything
 grant	viafrei_ingestor@domains.station_equipment_state	test/domain-station-access-0406.db.test.ts > has no merged view; grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything
 grant	viafrei_ingestor@domains.stop_accessibility	test/domain-station-access-0406.db.test.ts > has no merged view; grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything
 grant	viafrei_ingestor@domains.stop_accessibility_odbl	test/domain-station-access-0406.db.test.ts > has no merged view; grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything
+grant	viafrei_ingestor@domains.traffic_count_profiles	test/domain-traffic-flow-0408.db.test.ts > has no merged view; grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything
+grant	viafrei_ingestor@domains.traffic_count_ticks	test/domain-traffic-flow-0408.db.test.ts > has no merged view; grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything
+grant	viafrei_ingestor@domains.traffic_sites	test/domain-traffic-flow-0408.db.test.ts > has no merged view; grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything
+grant	viafrei_ingestor@domains.traffic_state	test/domain-traffic-flow-0408.db.test.ts > has no merged view; grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything
 grant	viafrei_ingestor@domains.transit_estimated_calls_bysa	test/domain-transit-siri-bysa-0405.db.test.ts > has no merged view; grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything
 grant	viafrei_ingestor@domains.transit_service_alerts_bysa	test/domain-transit-siri-bysa-0405.db.test.ts > has no merged view; grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything
+partitioned	domains.traffic_count_ticks	test/domain-traffic-flow-0408.db.test.ts > partitions each tick table by day with no default partition and gives it its retention row; no state table is partitioned
 partitioned	domains.transit_estimated_calls_bysa	test/domain-transit-siri-bysa-0405.db.test.ts > partitions each tick table by day with no default partition and gives it its retention row; no state table is partitioned
+policy	domains.bus_load.bus_load_own_insert	test/domain-traffic-flow-0408.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
+policy	domains.bus_load.bus_load_own_update	test/domain-traffic-flow-0408.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
+policy	domains.bus_load.bus_load_read	test/domain-traffic-flow-0408.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
 policy	domains.lorry_restrictions.lorry_restrictions_own_insert	test/domain-lorry-restrictions-0407.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
 policy	domains.lorry_restrictions.lorry_restrictions_own_update	test/domain-lorry-restrictions-0407.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
 policy	domains.lorry_restrictions.lorry_restrictions_read	test/domain-lorry-restrictions-0407.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
@@ -4257,16 +4342,32 @@ policy	domains.stop_accessibility.stop_accessibility_read	test/domain-station-ac
 policy	domains.stop_accessibility_odbl.stop_accessibility_odbl_own_insert	test/domain-station-access-0406.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
 policy	domains.stop_accessibility_odbl.stop_accessibility_odbl_own_update	test/domain-station-access-0406.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
 policy	domains.stop_accessibility_odbl.stop_accessibility_odbl_read	test/domain-station-access-0406.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
+policy	domains.traffic_count_profiles.traffic_count_profiles_own_insert	test/domain-traffic-flow-0408.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
+policy	domains.traffic_count_profiles.traffic_count_profiles_own_update	test/domain-traffic-flow-0408.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
+policy	domains.traffic_count_profiles.traffic_count_profiles_read	test/domain-traffic-flow-0408.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
+policy	domains.traffic_count_ticks.traffic_count_ticks_own_insert	test/domain-traffic-flow-0408.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
+policy	domains.traffic_count_ticks.traffic_count_ticks_read	test/domain-traffic-flow-0408.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
+policy	domains.traffic_sites.traffic_sites_own_insert	test/domain-traffic-flow-0408.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
+policy	domains.traffic_sites.traffic_sites_own_update	test/domain-traffic-flow-0408.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
+policy	domains.traffic_sites.traffic_sites_read	test/domain-traffic-flow-0408.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
+policy	domains.traffic_state.traffic_state_own_insert	test/domain-traffic-flow-0408.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
+policy	domains.traffic_state.traffic_state_own_update	test/domain-traffic-flow-0408.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
+policy	domains.traffic_state.traffic_state_read	test/domain-traffic-flow-0408.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
 policy	domains.transit_estimated_calls_bysa.transit_estimated_calls_bysa_own_insert	test/domain-transit-siri-bysa-0405.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
 policy	domains.transit_estimated_calls_bysa.transit_estimated_calls_bysa_read	test/domain-transit-siri-bysa-0405.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
 policy	domains.transit_service_alerts_bysa.transit_service_alerts_bysa_own_insert	test/domain-transit-siri-bysa-0405.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
 policy	domains.transit_service_alerts_bysa.transit_service_alerts_bysa_own_update	test/domain-transit-siri-bysa-0405.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
 policy	domains.transit_service_alerts_bysa.transit_service_alerts_bysa_read	test/domain-transit-siri-bysa-0405.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
+table	domains.bus_load	test/domain-traffic-flow-0408.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares
 table	domains.lorry_restrictions	test/domain-lorry-restrictions-0407.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares
 table	domains.lorry_restrictions_odbl	test/domain-lorry-restrictions-0407.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares
 table	domains.station_equipment	test/domain-station-access-0406.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares
 table	domains.station_equipment_state	test/domain-station-access-0406.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares
 table	domains.stop_accessibility	test/domain-station-access-0406.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares
 table	domains.stop_accessibility_odbl	test/domain-station-access-0406.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares
+table	domains.traffic_count_profiles	test/domain-traffic-flow-0408.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares
+table	domains.traffic_count_ticks	test/domain-traffic-flow-0408.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares
+table	domains.traffic_sites	test/domain-traffic-flow-0408.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares
+table	domains.traffic_state	test/domain-traffic-flow-0408.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares
 table	domains.transit_estimated_calls_bysa	test/domain-transit-siri-bysa-0405.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares
 table	domains.transit_service_alerts_bysa	test/domain-transit-siri-bysa-0405.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares

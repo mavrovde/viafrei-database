@@ -72,6 +72,13 @@ control.shares	shares_floor_cap	CHECK ((floor <= cap))	{"floor":"5","cap":"4"}
 control.shares	shares_floor_check	CHECK ((floor >= 0))	{"floor":"-1"}
 control.usage	usage_admitted_check	CHECK ((admitted > 0))	{"admitted":"-1"}
 control.usage	usage_not_sent	CHECK (((not_sent >= 0) AND (not_sent <= admitted)))	{"admitted":"-1"}
+domains.bus_load	bus_load_class	CHECK (((load_class >= 1) AND (load_class <= 4)))	{"load_class":"0"}
+domains.bus_load	bus_load_day	CHECK ((day_type = ANY (ARRAY['MFS'::text, 'MFF'::text, 'Sa'::text, 'So'::text])))	{"day_type":""}
+domains.bus_load	bus_load_external_id_check	CHECK ((external_id <> ''::text))	{"external_id":""}
+domains.bus_load	bus_load_geom_point	CHECK (((geom IS NULL) OR (public.geometrytype(geom) = 'POINT'::text)))	{"geom":"SRID=4326;LINESTRING(0 0,1 1)"}
+domains.bus_load	bus_load_rows	CHECK ((file_rows >= 1))	{"file_rows":"0"}
+domains.bus_load	bus_load_source_id_check	CHECK ((source_id ~ '^[a-z][a-z0-9_-]{2,62}$'::text))	{"source_id":""}
+domains.bus_load	bus_load_time	CHECK ((dep_time ~ '^[0-2][0-9]:[0-5][0-9]$'::text))	{"dep_time":""}
 domains.hydrogen_stations	hydrogen_stations_address_object	CHECK (((address IS NULL) OR (jsonb_typeof(address) = 'object'::text)))	{"address":"\"x\""}
 domains.hydrogen_stations	hydrogen_stations_external_id_check	CHECK ((external_id <> ''::text))	{"external_id":""}
 domains.hydrogen_stations	hydrogen_stations_geom_point	CHECK (((geom IS NULL) OR (public.geometrytype(geom) = 'POINT'::text)))	{"geom":"SRID=4326;LINESTRING(0 0,1 1)"}
@@ -215,6 +222,37 @@ domains.street_bays	street_bays_kind	CHECK ((kind = ANY (ARRAY['disabled'::text,
 domains.street_bays	street_bays_postcode	CHECK (((postcode IS NULL) OR (postcode ~ '^[0-9]{5}$'::text)))	{"postcode":""}
 domains.street_bays	street_bays_source_id_check	CHECK ((source_id ~ '^[a-z][a-z0-9_-]{2,62}$'::text))	{"source_id":""}
 domains.street_bays	street_bays_spaces	CHECK (((spaces IS NULL) OR ((spaces >= 1) AND (spaces <= 99))))	{"spaces":"0"}
+domains.traffic_count_profiles	traffic_count_profiles_counts	CHECK (((vehicles >= 0) AND ((heavy IS NULL) OR (heavy >= 0)) AND ((speed_kmh IS NULL) OR (speed_kmh >= (0)::numeric))))	{"vehicles":"-1"}
+domains.traffic_count_profiles	traffic_count_profiles_day_kind	CHECK ((day_kind = ANY (ARRAY['workday'::text, 'saturday'::text, 'sunday_holiday'::text])))	{"day_kind":""}
+domains.traffic_count_profiles	traffic_count_profiles_days	CHECK ((days >= 3))	{"days":"2"}
+domains.traffic_count_profiles	traffic_count_profiles_external_id_check	CHECK ((external_id <> ''::text))	{"external_id":""}
+domains.traffic_count_profiles	traffic_count_profiles_geom_point	CHECK (((geom IS NULL) OR (public.geometrytype(geom) = 'POINT'::text)))	{"geom":"SRID=4326;LINESTRING(0 0,1 1)"}
+domains.traffic_count_profiles	traffic_count_profiles_hour	CHECK (((hour >= 0) AND (hour <= 23)))	{"hour":"-1"}
+domains.traffic_count_profiles	traffic_count_profiles_month	CHECK ((EXTRACT(day FROM month) = (1)::numeric))	{"month":"2026-01-02 00:00:00+00"}
+domains.traffic_count_profiles	traffic_count_profiles_source_id_check	CHECK ((source_id ~ '^[a-z][a-z0-9_-]{2,62}$'::text))	{"source_id":""}
+domains.traffic_count_ticks	traffic_count_ticks_count	CHECK ((vehicles >= 0))	{"vehicles":"-1"}
+domains.traffic_count_ticks	traffic_count_ticks_external_id_check	CHECK ((external_id <> ''::text))	{"external_id":""}
+domains.traffic_count_ticks	traffic_count_ticks_geom_point	CHECK (((geom IS NULL) OR (public.geometrytype(geom) = 'POINT'::text)))	{"geom":"SRID=4326;LINESTRING(0 0,1 1)"}
+domains.traffic_count_ticks	traffic_count_ticks_interval	CHECK ((interval_end > interval_start))	{"interval_start":"2026-12-21T10:00:00Z","interval_end":"2026-12-21T09:00:00Z"}
+domains.traffic_count_ticks	traffic_count_ticks_key	CHECK (((external_id = ((site_id || ':'::text) || measure)) AND (observed_at = interval_start)))	{"interval_start":"2026-01-01 00:30:17.5+00"}
+domains.traffic_count_ticks	traffic_count_ticks_measure	CHECK ((measure = ANY (ARRAY['vehicles'::text, 'heavy'::text])))	{"measure":""}
+domains.traffic_count_ticks	traffic_count_ticks_source_id_check	CHECK ((source_id ~ '^[a-z][a-z0-9_-]{2,62}$'::text))	{"source_id":""}
+domains.traffic_sites	traffic_sites_carriageway_known	CHECK (((carriageway IS NULL) OR (carriageway = ANY (ARRAY['hfb'::text, 'entry'::text, 'exit'::text, 'other'::text]))))	{"carriageway":""}
+domains.traffic_sites	traffic_sites_count_stream	CHECK (((kind <> 'count'::text) OR (vehicles_stream IS NOT NULL) OR (heavy_stream IS NOT NULL)))	{"kind":"count","vehicles_stream":null,"heavy_stream":null}
+domains.traffic_sites	traffic_sites_external_id_check	CHECK ((external_id <> ''::text))	{"external_id":""}
+domains.traffic_sites	traffic_sites_geom_point	CHECK (((geom IS NULL) OR (public.geometrytype(geom) = 'POINT'::text)))	{"geom":"SRID=4326;LINESTRING(0 0,1 1)"}
+domains.traffic_sites	traffic_sites_kind	CHECK ((kind = ANY (ARRAY['los'::text, 'los_lane'::text, 'count'::text])))	{"kind":""}
+domains.traffic_sites	traffic_sites_lane_fields	CHECK (((kind = 'los_lane'::text) = ((lane IS NOT NULL) AND (parent_site_id IS NOT NULL))))	{"kind":"los_lane","lane":null}
+domains.traffic_sites	traffic_sites_lane_range	CHECK (((lane IS NULL) OR ((lane >= 1) AND (lane <= 99))))	{"lane":"0"}
+domains.traffic_sites	traffic_sites_road_shape	CHECK (((road IS NULL) OR (road ~ '^A[1-9][0-9]{0,2}$'::text)))	{"road":""}
+domains.traffic_sites	traffic_sites_rule_known	CHECK (((road_rule IS NULL) OR (road_rule = ANY (ARRAY['single'::text, 'id'::text, 'nearest'::text, 'none'::text, 'unplaced'::text]))))	{"road_rule":""}
+domains.traffic_sites	traffic_sites_scope	CHECK (((scope IS NULL) OR (scope = ANY (ARRAY['both'::text, 'one'::text]))))	{"scope":""}
+domains.traffic_sites	traffic_sites_source_id_check	CHECK ((source_id ~ '^[a-z][a-z0-9_-]{2,62}$'::text))	{"source_id":""}
+domains.traffic_state	traffic_state_external_id_check	CHECK ((external_id <> ''::text))	{"external_id":""}
+domains.traffic_state	traffic_state_geom_point	CHECK (((geom IS NULL) OR (public.geometrytype(geom) = 'POINT'::text)))	{"geom":"SRID=4326;LINESTRING(0 0,1 1)"}
+domains.traffic_state	traffic_state_kind	CHECK ((kind = ANY (ARRAY['los'::text, 'los_lane'::text])))	{"kind":""}
+domains.traffic_state	traffic_state_lane_parent	CHECK (((kind = 'los_lane'::text) = (parent_site_id IS NOT NULL)))	{"kind":"los_lane","parent_site_id":null}
+domains.traffic_state	traffic_state_source_id_check	CHECK ((source_id ~ '^[a-z][a-z0-9_-]{2,62}$'::text))	{"source_id":""}
 domains.train_board_departures	train_board_departures_attribution	CHECK ((attribution = 'Fahrplandaten: Deutsche Bahn AG, DB API Marketplace, CC BY 4.0, bearbeitet'::text))	{"attribution":"x"}
 domains.train_board_departures	train_board_departures_category_check	CHECK (((category IS NULL) OR ((btrim(category) <> ''::text) AND (length(category) <= 16))))	{"category":" "}
 domains.train_board_departures	train_board_departures_changed_platform_check	CHECK (((changed_platform IS NULL) OR ((btrim(changed_platform) <> ''::text) AND (length(changed_platform) <= 16))))	{"changed_platform":" "}

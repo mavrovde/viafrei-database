@@ -399,6 +399,7 @@ viafrei_ingestor	function	public.gtfs_derived_refresh(p_view text)	EXECUTE
 viafrei_ingestor	function	public.osm_street_tiles_refresh(p_view text)	EXECUTE
 viafrei_ingestor	function	public.refresh_charging_derived(p_feed text)	EXECUTE
 viafrei_ingestor	function	public.refresh_charging_twin_pairs(p_feed text)	EXECUTE
+viafrei_ingestor	relation	domains.bus_load	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	domains.hydrogen_stations	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	domains.lorry_restrictions	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	domains.lorry_restrictions_odbl	INSERT,SELECT,UPDATE
@@ -426,6 +427,10 @@ viafrei_ingestor	relation	domains.stop_accessibility	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	domains.stop_accessibility_odbl	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	domains.street_bay_state	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	domains.street_bays	INSERT,SELECT,UPDATE
+viafrei_ingestor	relation	domains.traffic_count_profiles	INSERT,SELECT,UPDATE
+viafrei_ingestor	relation	domains.traffic_count_ticks	INSERT,SELECT
+viafrei_ingestor	relation	domains.traffic_sites	INSERT,SELECT,UPDATE
+viafrei_ingestor	relation	domains.traffic_state	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	domains.transit_agencies_odbl	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	domains.transit_agencies_odbl_merged	SELECT
 viafrei_ingestor	relation	domains.transit_estimated_calls_bysa	INSERT,SELECT
