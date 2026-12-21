@@ -75,7 +75,7 @@ describe("0398: the contract lists are tables, the views' rows unchanged", () =>
   });
 
   it("feed_source_links holds exactly 0342's thirteen links", async () => {
-    const links = (await t.pool.query<{ k: string; s: string }>("select feed_key k, source_id s from public.feed_source_links order by 1")).rows;
+    const links = (await t.pool.query<{ k: string; s: string }>("select feed_key k, source_id s from public.feed_source_links where feed_key !~ '^afir_' order by 1")).rows;
     expect(links.map((x) => x.k).sort()).toEqual([...LINKED].sort());
     expect(Object.fromEntries(links.map((x) => [x.k, x.s]))).toMatchObject({
       "flix-stops": "flix_transit", "flix-trip-updates": "flix_transit", "bochum-baustellen": "bochum_baustellen",
@@ -86,10 +86,12 @@ describe("0398: the contract lists are tables, the views' rows unchanged", () =>
   it("contract_sources answers row for row what 0342's view answered, over every linked feed and the SID", async () => {
     await t.planted(async (c) => {
       await seed(c);
-      const after = await rowsOf(c, "select * from public.contract_sources");
+      // 0404's own-key links of the ingestor's AFIR families came later; 0342's view never knew them
+      const ROWS = "select * from public.contract_sources where source_ref !~ '^afir_'";
+      const after = await rowsOf(c, ROWS);
       await c.query("savepoint old");
       await c.query(viewOf("0342_register_h2_flix_roads.sql", "contract_sources"));
-      const before = await rowsOf(c, "select * from public.contract_sources");
+      const before = await rowsOf(c, ROWS);
       await c.query("rollback to savepoint old");
       expect(after).toEqual(before);
       // Every linked feed resolves to its register row, and the SID asks for acceptance.
@@ -108,7 +110,7 @@ describe("0398: the contract lists are tables, the views' rows unchanged", () =>
         return fn(c);
       });
     expect((await asReader((c) => c.query("select count(*)::int n from public.source_rules"))).rows).toEqual([{ n: 11 }]);
-    expect((await asReader((c) => c.query("select count(*)::int n from public.feed_source_links"))).rows).toEqual([{ n: 13 }]);
+    expect((await asReader((c) => c.query("select count(*)::int n from public.feed_source_links where feed_key !~ '^afir_'"))).rows).toEqual([{ n: 13 }]);
     expect((await asReader((c) => c.query("select count(*)::int n from public.contract_source_rules"))).rows).toEqual([{ n: 11 }]);
     expect(await asReader((c) => c.query("select 1 from public.contract_sources limit 1"))).toBeTruthy();
     expect(await refusal(asReader((c) => c.query("update public.source_rules set excluded = false")))).toMatchObject({ code: "42501" });

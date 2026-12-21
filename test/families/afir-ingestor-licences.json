@@ -1,0 +1,422 @@
+{
+  "generated_by": "scripts/afir-ingestor-licences.ts",
+  "ingestor_commit": "a08af40",
+  "sources": [
+    {
+      "id": "afir_ahbet_dyn",
+      "status": "enabled",
+      "licence_id": "afir-art-20-no-licence",
+      "label": "Keine Lizenz gesetzt (AFIR-Datenbereitstellung, Art. 20 VO (EU) 2023/1804)",
+      "attribution": "Ladepunkte und Verfügbarkeit: Eulektro GmbH (Betreiber: AH Beteiligungsgesellschaft mbH) via Mobilithek (AFIR-Datenbereitstellung, Art. 20 VO (EU) 2023/1804)",
+      "display": "show"
+    },
+    {
+      "id": "afir_ahbet_stat",
+      "status": "enabled",
+      "licence_id": "afir-art-20-no-licence",
+      "label": "Keine Lizenz gesetzt (AFIR-Datenbereitstellung, Art. 20 VO (EU) 2023/1804)",
+      "attribution": "Ladepunkte und Verfügbarkeit: Eulektro GmbH (Betreiber: AH Beteiligungsgesellschaft mbH) via Mobilithek (AFIR-Datenbereitstellung, Art. 20 VO (EU) 2023/1804)",
+      "display": "show"
+    },
+    {
+      "id": "afir_broziat_dyn",
+      "status": "disabled",
+      "licence_id": "cc0-1.0",
+      "label": "CC0 1.0",
+      "attribution": "Ladepunkte und Verfügbarkeit: Privatperson via Mobilithek, CC0 1.0",
+      "display": "show"
+    },
+    {
+      "id": "afir_broziat_stat",
+      "status": "disabled",
+      "licence_id": "cc0-1.0",
+      "label": "CC0 1.0",
+      "attribution": "Ladepunkte und Verfügbarkeit: Privatperson via Mobilithek, CC0 1.0",
+      "display": "show"
+    },
+    {
+      "id": "afir_chargepool_gmbh_dyn",
+      "status": "enabled",
+      "licence_id": "restricted-use-free-of-charge",
+      "label": "Eingeschränkte Nutzung, kostenfrei (keine Bedingungen veröffentlicht)",
+      "attribution": "Ladepunkte und Verfügbarkeit: Eulektro GmbH (Betreiber: ChargePool GmbH) via Mobilithek (gespeichert, nicht angezeigt: Nutzungsbedingungen angefragt)",
+      "display": "held"
+    },
+    {
+      "id": "afir_chargepool_gmbh_stat",
+      "status": "enabled",
+      "licence_id": "restricted-use-free-of-charge",
+      "label": "Eingeschränkte Nutzung, kostenfrei (keine Bedingungen veröffentlicht)",
+      "attribution": "Ladepunkte und Verfügbarkeit: Eulektro GmbH (Betreiber: ChargePool GmbH) via Mobilithek (gespeichert, nicht angezeigt: Nutzungsbedingungen angefragt)",
+      "display": "held"
+    },
+    {
+      "id": "afir_enerando_chargepool_stat",
+      "status": "enabled",
+      "licence_id": "afir-art-20-no-licence",
+      "label": "Keine Lizenz gesetzt (AFIR-Datenbereitstellung, Art. 20 VO (EU) 2023/1804)",
+      "attribution": "Ladepunkte und Verfügbarkeit: ENERANDO Technologies GmbH (Chargepool) via Mobilithek (AFIR-Datenbereitstellung, Art. 20 VO (EU) 2023/1804)",
+      "display": "show"
+    },
+    {
+      "id": "afir_enerando_stat",
+      "status": "enabled",
+      "licence_id": "restricted-use-free-of-charge",
+      "label": "Eingeschränkte Nutzung, kostenfrei (keine Bedingungen veröffentlicht)",
+      "attribution": "Ladepunkte und Verfügbarkeit: ENERANDO Technologies GmbH via Mobilithek (gespeichert, nicht angezeigt: Nutzungsbedingungen angefragt)",
+      "display": "held"
+    },
+    {
+      "id": "afir_esploro_projects_dyn",
+      "status": "enabled",
+      "licence_id": "restricted-use-free-of-charge",
+      "label": "Eingeschränkte Nutzung, kostenfrei (keine Bedingungen veröffentlicht)",
+      "attribution": "Ladepunkte und Verfügbarkeit: Eulektro GmbH (Betreiber: esploro projects GmbH) via Mobilithek (gespeichert, nicht angezeigt: Nutzungsbedingungen angefragt)",
+      "display": "held"
+    },
+    {
+      "id": "afir_esploro_projects_stat",
+      "status": "enabled",
+      "licence_id": "restricted-use-free-of-charge",
+      "label": "Eingeschränkte Nutzung, kostenfrei (keine Bedingungen veröffentlicht)",
+      "attribution": "Ladepunkte und Verfügbarkeit: Eulektro GmbH (Betreiber: esploro projects GmbH) via Mobilithek (gespeichert, nicht angezeigt: Nutzungsbedingungen angefragt)",
+      "display": "held"
+    },
+    {
+      "id": "afir_eulektro_dyn",
+      "status": "enabled",
+      "licence_id": "afir-art-20-no-licence",
+      "label": "Keine Lizenz gesetzt (AFIR-Datenbereitstellung, Art. 20 VO (EU) 2023/1804)",
+      "attribution": "Ladepunkte und Verfügbarkeit: Eulektro GmbH via Mobilithek (AFIR-Datenbereitstellung, Art. 20 VO (EU) 2023/1804)",
+      "display": "show"
+    },
+    {
+      "id": "afir_eulektro_stat",
+      "status": "enabled",
+      "licence_id": "afir-art-20-no-licence",
+      "label": "Keine Lizenz gesetzt (AFIR-Datenbereitstellung, Art. 20 VO (EU) 2023/1804)",
+      "attribution": "Ladepunkte und Verfügbarkeit: Eulektro GmbH via Mobilithek (AFIR-Datenbereitstellung, Art. 20 VO (EU) 2023/1804)",
+      "display": "show"
+    },
+    {
+      "id": "afir_evry_dyn",
+      "status": "enabled",
+      "licence_id": "open-data-free-use",
+      "label": "Open Data (freie Nutzung), keine benannte Lizenz",
+      "attribution": "Ladepunkte und Verfügbarkeit: Evry Operations GmbH via Mobilithek, Open Data (freie Nutzung)",
+      "display": "show"
+    },
+    {
+      "id": "afir_evry_stat",
+      "status": "enabled",
+      "licence_id": "open-data-free-use",
+      "label": "Open Data (freie Nutzung), keine benannte Lizenz",
+      "attribution": "Ladepunkte und Verfügbarkeit: Evry Operations GmbH via Mobilithek, Open Data (freie Nutzung)",
+      "display": "show"
+    },
+    {
+      "id": "afir_goetzinger_stat",
+      "status": "disabled",
+      "licence_id": "cc0-1.0",
+      "label": "CC0 1.0",
+      "attribution": "Ladepunkte und Verfügbarkeit: Privatperson via Mobilithek, CC0 1.0",
+      "display": "show"
+    },
+    {
+      "id": "afir_heinrich_koch_dyn",
+      "status": "enabled",
+      "licence_id": "cc0-1.0",
+      "label": "CC0 1.0",
+      "attribution": "Ladepunkte und Verfügbarkeit: Heinrich Koch Internationale Spedition GmbH & Co. KG via Mobilithek, CC0 1.0",
+      "display": "show"
+    },
+    {
+      "id": "afir_heinrich_koch_stat",
+      "status": "enabled",
+      "licence_id": "cc0-1.0",
+      "label": "CC0 1.0",
+      "attribution": "Ladepunkte und Verfügbarkeit: Heinrich Koch Internationale Spedition GmbH & Co. KG via Mobilithek, CC0 1.0",
+      "display": "show"
+    },
+    {
+      "id": "afir_hoba_green_energy_stat",
+      "status": "enabled",
+      "licence_id": "restricted-use-free-of-charge",
+      "label": "Eingeschränkte Nutzung, kostenfrei (keine Bedingungen veröffentlicht)",
+      "attribution": "Ladepunkte und Verfügbarkeit: Eulektro GmbH (Betreiber: hoba green energy gmbh) via Mobilithek (gespeichert, nicht angezeigt: Nutzungsbedingungen angefragt)",
+      "display": "held"
+    },
+    {
+      "id": "afir_innocept_stat",
+      "status": "enabled",
+      "licence_id": "open-data-free-use",
+      "label": "Open Data (freie Nutzung), keine benannte Lizenz",
+      "attribution": "Ladepunkte und Verfügbarkeit: innocept mobility GmbH via Mobilithek, Open Data (freie Nutzung)",
+      "display": "show"
+    },
+    {
+      "id": "afir_inselwerke_dyn",
+      "status": "enabled",
+      "licence_id": "afir-art-20-no-licence",
+      "label": "Keine Lizenz gesetzt (AFIR-Datenbereitstellung, Art. 20 VO (EU) 2023/1804)",
+      "attribution": "Ladepunkte und Verfügbarkeit: Eulektro GmbH (Betreiber: Inselwerke eG) via Mobilithek (AFIR-Datenbereitstellung, Art. 20 VO (EU) 2023/1804)",
+      "display": "show"
+    },
+    {
+      "id": "afir_inselwerke_stat",
+      "status": "enabled",
+      "licence_id": "afir-art-20-no-licence",
+      "label": "Keine Lizenz gesetzt (AFIR-Datenbereitstellung, Art. 20 VO (EU) 2023/1804)",
+      "attribution": "Ladepunkte und Verfügbarkeit: Eulektro GmbH (Betreiber: Inselwerke eG) via Mobilithek (AFIR-Datenbereitstellung, Art. 20 VO (EU) 2023/1804)",
+      "display": "show"
+    },
+    {
+      "id": "afir_ladegmbh_dyn",
+      "status": "enabled",
+      "licence_id": "open-data-free-use",
+      "label": "Open Data (freie Nutzung), keine benannte Lizenz",
+      "attribution": "Ladepunkte und Verfügbarkeit: LADE GmbH via Mobilithek, Open Data (freie Nutzung)",
+      "display": "show"
+    },
+    {
+      "id": "afir_ladegmbh_stat",
+      "status": "enabled",
+      "licence_id": "open-data-free-use",
+      "label": "Open Data (freie Nutzung), keine benannte Lizenz",
+      "attribution": "Ladepunkte und Verfügbarkeit: LADE GmbH via Mobilithek, Open Data (freie Nutzung)",
+      "display": "show"
+    },
+    {
+      "id": "afir_ladesonne_dyn",
+      "status": "enabled",
+      "licence_id": "afir-art-20-no-licence",
+      "label": "Keine Lizenz gesetzt (AFIR-Datenbereitstellung, Art. 20 VO (EU) 2023/1804)",
+      "attribution": "Ladepunkte und Verfügbarkeit: Eulektro GmbH (Betreiber: Ladesonne GmbH & Co. KG) via Mobilithek (AFIR-Datenbereitstellung, Art. 20 VO (EU) 2023/1804)",
+      "display": "show"
+    },
+    {
+      "id": "afir_ladesonne_stat",
+      "status": "enabled",
+      "licence_id": "afir-art-20-no-licence",
+      "label": "Keine Lizenz gesetzt (AFIR-Datenbereitstellung, Art. 20 VO (EU) 2023/1804)",
+      "attribution": "Ladepunkte und Verfügbarkeit: Eulektro GmbH (Betreiber: Ladesonne GmbH & Co. KG) via Mobilithek (AFIR-Datenbereitstellung, Art. 20 VO (EU) 2023/1804)",
+      "display": "show"
+    },
+    {
+      "id": "afir_m8mit_dyn",
+      "status": "enabled",
+      "licence_id": "open-data-free-use",
+      "label": "Open Data (freie Nutzung), keine benannte Lizenz",
+      "attribution": "Ladepunkte und Verfügbarkeit: msu solutions GmbH via Mobilithek, Open Data (freie Nutzung)",
+      "display": "show"
+    },
+    {
+      "id": "afir_m8mit_stat",
+      "status": "enabled",
+      "licence_id": "open-data-free-use",
+      "label": "Open Data (freie Nutzung), keine benannte Lizenz",
+      "attribution": "Ladepunkte und Verfügbarkeit: msu solutions GmbH via Mobilithek, Open Data (freie Nutzung)",
+      "display": "show"
+    },
+    {
+      "id": "afir_midorion_dyn",
+      "status": "enabled",
+      "licence_id": "afir-art-20-no-licence",
+      "label": "Keine Lizenz gesetzt (AFIR-Datenbereitstellung, Art. 20 VO (EU) 2023/1804)",
+      "attribution": "Ladepunkte und Verfügbarkeit: Eulektro GmbH (Betreiber: Midorion) via Mobilithek (AFIR-Datenbereitstellung, Art. 20 VO (EU) 2023/1804)",
+      "display": "show"
+    },
+    {
+      "id": "afir_midorion_stat",
+      "status": "enabled",
+      "licence_id": "afir-art-20-no-licence",
+      "label": "Keine Lizenz gesetzt (AFIR-Datenbereitstellung, Art. 20 VO (EU) 2023/1804)",
+      "attribution": "Ladepunkte und Verfügbarkeit: Eulektro GmbH (Betreiber: Midorion) via Mobilithek (AFIR-Datenbereitstellung, Art. 20 VO (EU) 2023/1804)",
+      "display": "show"
+    },
+    {
+      "id": "afir_parklade_dyn",
+      "status": "disabled",
+      "licence_id": "open-data-free-use",
+      "label": "Open Data (freie Nutzung), keine benannte Lizenz",
+      "attribution": "Ladepunkte und Verfügbarkeit: ParkLade via Mobilithek, Open Data (freie Nutzung)",
+      "display": "show"
+    },
+    {
+      "id": "afir_parklade_stat",
+      "status": "disabled",
+      "licence_id": "open-data-free-use",
+      "label": "Open Data (freie Nutzung), keine benannte Lizenz",
+      "attribution": "Ladepunkte und Verfügbarkeit: ParkLade via Mobilithek, Open Data (freie Nutzung)",
+      "display": "show"
+    },
+    {
+      "id": "afir_patrickhuesing_stat",
+      "status": "enabled",
+      "licence_id": "cc0-1.0",
+      "label": "CC0 1.0",
+      "attribution": "Ladepunkte und Verfügbarkeit: Privatperson via Mobilithek, CC0 1.0",
+      "display": "show"
+    },
+    {
+      "id": "afir_planungsbuero_jansen_stat",
+      "status": "disabled",
+      "licence_id": "open-data-free-use",
+      "label": "Open Data (freie Nutzung), keine benannte Lizenz",
+      "attribution": "Ladepunkte und Verfügbarkeit: Planungsbüro Jansen GmbH via Mobilithek, Open Data (freie Nutzung)",
+      "display": "show"
+    },
+    {
+      "id": "afir_prox_it_dyn",
+      "status": "enabled",
+      "licence_id": "restricted-use-free-of-charge",
+      "label": "Eingeschränkte Nutzung, kostenfrei (keine Bedingungen veröffentlicht)",
+      "attribution": "Ladepunkte und Verfügbarkeit: Eulektro GmbH (Betreiber: Prox It UG) via Mobilithek (gespeichert, nicht angezeigt: Nutzungsbedingungen angefragt)",
+      "display": "held"
+    },
+    {
+      "id": "afir_prox_it_stat",
+      "status": "enabled",
+      "licence_id": "restricted-use-free-of-charge",
+      "label": "Eingeschränkte Nutzung, kostenfrei (keine Bedingungen veröffentlicht)",
+      "attribution": "Ladepunkte und Verfügbarkeit: Eulektro GmbH (Betreiber: Prox It UG) via Mobilithek (gespeichert, nicht angezeigt: Nutzungsbedingungen angefragt)",
+      "display": "held"
+    },
+    {
+      "id": "afir_pump_dyn",
+      "status": "enabled",
+      "licence_id": "open-data-free-use",
+      "label": "Open Data (freie Nutzung), keine benannte Lizenz",
+      "attribution": "Ladepunkte und Verfügbarkeit: 800 Volt Technologies GmbH via Mobilithek, Open Data (freie Nutzung)",
+      "display": "show"
+    },
+    {
+      "id": "afir_rehl_energy_dyn",
+      "status": "enabled",
+      "licence_id": "restricted-use-free-of-charge",
+      "label": "Eingeschränkte Nutzung, kostenfrei (keine Bedingungen veröffentlicht)",
+      "attribution": "Ladepunkte und Verfügbarkeit: Eulektro GmbH (Betreiber: Rehl Energy GmbH) via Mobilithek (gespeichert, nicht angezeigt: Nutzungsbedingungen angefragt)",
+      "display": "held"
+    },
+    {
+      "id": "afir_rehl_energy_stat",
+      "status": "enabled",
+      "licence_id": "restricted-use-free-of-charge",
+      "label": "Eingeschränkte Nutzung, kostenfrei (keine Bedingungen veröffentlicht)",
+      "attribution": "Ladepunkte und Verfügbarkeit: Eulektro GmbH (Betreiber: Rehl Energy GmbH) via Mobilithek (gespeichert, nicht angezeigt: Nutzungsbedingungen angefragt)",
+      "display": "held"
+    },
+    {
+      "id": "afir_rmbet_dyn",
+      "status": "enabled",
+      "licence_id": "afir-art-20-no-licence",
+      "label": "Keine Lizenz gesetzt (AFIR-Datenbereitstellung, Art. 20 VO (EU) 2023/1804)",
+      "attribution": "Ladepunkte und Verfügbarkeit: Eulektro GmbH (Betreiber: R & M Beteiligungsgesellschaft mbH) via Mobilithek (AFIR-Datenbereitstellung, Art. 20 VO (EU) 2023/1804)",
+      "display": "show"
+    },
+    {
+      "id": "afir_rmbet_stat",
+      "status": "enabled",
+      "licence_id": "afir-art-20-no-licence",
+      "label": "Keine Lizenz gesetzt (AFIR-Datenbereitstellung, Art. 20 VO (EU) 2023/1804)",
+      "attribution": "Ladepunkte und Verfügbarkeit: Eulektro GmbH (Betreiber: R & M Beteiligungsgesellschaft mbH) via Mobilithek (AFIR-Datenbereitstellung, Art. 20 VO (EU) 2023/1804)",
+      "display": "show"
+    },
+    {
+      "id": "afir_smartops_dyn",
+      "status": "enabled",
+      "licence_id": "restricted-use-free-of-charge",
+      "label": "Eingeschränkte Nutzung, kostenfrei (keine Bedingungen veröffentlicht)",
+      "attribution": "Ladepunkte und Verfügbarkeit: Eulektro GmbH (Betreiber: smartOPS GmbH) via Mobilithek (gespeichert, nicht angezeigt: Nutzungsbedingungen angefragt)",
+      "display": "held"
+    },
+    {
+      "id": "afir_smartops_stat",
+      "status": "enabled",
+      "licence_id": "restricted-use-free-of-charge",
+      "label": "Eingeschränkte Nutzung, kostenfrei (keine Bedingungen veröffentlicht)",
+      "attribution": "Ladepunkte und Verfügbarkeit: Eulektro GmbH (Betreiber: smartOPS GmbH) via Mobilithek (gespeichert, nicht angezeigt: Nutzungsbedingungen angefragt)",
+      "display": "held"
+    },
+    {
+      "id": "afir_solar_bewegt_stat",
+      "status": "enabled",
+      "licence_id": "restricted-use-free-of-charge",
+      "label": "Eingeschränkte Nutzung, kostenfrei (keine Bedingungen veröffentlicht)",
+      "attribution": "Ladepunkte und Verfügbarkeit: Eulektro GmbH (Betreiber: solar-bewegt UG) via Mobilithek (gespeichert, nicht angezeigt: Nutzungsbedingungen angefragt)",
+      "display": "held"
+    },
+    {
+      "id": "afir_sonnenstrom_dyn",
+      "status": "enabled",
+      "licence_id": "afir-art-20-no-licence",
+      "label": "Keine Lizenz gesetzt (AFIR-Datenbereitstellung, Art. 20 VO (EU) 2023/1804)",
+      "attribution": "Ladepunkte und Verfügbarkeit: Eulektro GmbH (Betreiber: Sonnenstrom-Saarpfalz-OHG) via Mobilithek (AFIR-Datenbereitstellung, Art. 20 VO (EU) 2023/1804)",
+      "display": "show"
+    },
+    {
+      "id": "afir_sonnenstrom_stat",
+      "status": "enabled",
+      "licence_id": "afir-art-20-no-licence",
+      "label": "Keine Lizenz gesetzt (AFIR-Datenbereitstellung, Art. 20 VO (EU) 2023/1804)",
+      "attribution": "Ladepunkte und Verfügbarkeit: Eulektro GmbH (Betreiber: Sonnenstrom-Saarpfalz-OHG) via Mobilithek (AFIR-Datenbereitstellung, Art. 20 VO (EU) 2023/1804)",
+      "display": "show"
+    },
+    {
+      "id": "afir_stadtwerke_leipzig_dyn",
+      "status": "enabled",
+      "licence_id": "cc0-1.0",
+      "label": "CC0 1.0",
+      "attribution": "Ladepunkte und Verfügbarkeit: Stadtwerke Leipzig GmbH via Mobilithek, CC0 1.0",
+      "display": "show"
+    },
+    {
+      "id": "afir_stadtwerke_leipzig_stat",
+      "status": "enabled",
+      "licence_id": "open-data-free-use",
+      "label": "Open Data (freie Nutzung), keine benannte Lizenz",
+      "attribution": "Ladepunkte und Verfügbarkeit: Stadtwerke Leipzig GmbH via Mobilithek, Open Data (freie Nutzung)",
+      "display": "show"
+    },
+    {
+      "id": "afir_tiger_energy_project_dyn",
+      "status": "enabled",
+      "licence_id": "restricted-use-free-of-charge",
+      "label": "Eingeschränkte Nutzung, kostenfrei (keine Bedingungen veröffentlicht)",
+      "attribution": "Ladepunkte und Verfügbarkeit: Eulektro GmbH (Betreiber: Tiger energy project gmbh) via Mobilithek (gespeichert, nicht angezeigt: Nutzungsbedingungen angefragt)",
+      "display": "held"
+    },
+    {
+      "id": "afir_tiger_energy_project_stat",
+      "status": "enabled",
+      "licence_id": "restricted-use-free-of-charge",
+      "label": "Eingeschränkte Nutzung, kostenfrei (keine Bedingungen veröffentlicht)",
+      "attribution": "Ladepunkte und Verfügbarkeit: Eulektro GmbH (Betreiber: Tiger energy project gmbh) via Mobilithek (gespeichert, nicht angezeigt: Nutzungsbedingungen angefragt)",
+      "display": "held"
+    },
+    {
+      "id": "afir_virta_dyn",
+      "status": "enabled",
+      "licence_id": "open-data-free-use",
+      "label": "Open Data (freie Nutzung), keine benannte Lizenz",
+      "attribution": "Ladepunkte und Verfügbarkeit: Virta International GmbH via Mobilithek, Open Data (freie Nutzung)",
+      "display": "show"
+    },
+    {
+      "id": "afir_virta_stat",
+      "status": "enabled",
+      "licence_id": "open-data-free-use",
+      "label": "Open Data (freie Nutzung), keine benannte Lizenz",
+      "attribution": "Ladepunkte und Verfügbarkeit: Virta International GmbH via Mobilithek, Open Data (freie Nutzung)",
+      "display": "show"
+    },
+    {
+      "id": "afir_widu_muehlenbau_stat",
+      "status": "enabled",
+      "licence_id": "open-data-free-use",
+      "label": "Open Data (freie Nutzung), keine benannte Lizenz",
+      "attribution": "Ladepunkte und Verfügbarkeit: WIDU Mühlenbau via Mobilithek, Open Data (freie Nutzung)",
+      "display": "show"
+    }
+  ]
+}
