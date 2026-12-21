@@ -126,6 +126,7 @@ api_reader	relation	public.energy_page_keys	SELECT
 api_reader	relation	public.energy_page_slugs	SELECT
 api_reader	relation	public.feed_checks	SELECT
 api_reader	relation	public.feed_run_extents	SELECT
+api_reader	relation	public.feed_source_links	SELECT
 api_reader	relation	public.feed_versions	SELECT
 api_reader	relation	public.feeds	SELECT
 api_reader	relation	public.fuel_price_latest	SELECT
@@ -189,6 +190,7 @@ api_reader	relation	public.road_weather_stations	SELECT
 api_reader	relation	public.routes	SELECT
 api_reader	relation	public.source_register	SELECT
 api_reader	relation	public.source_register_notes	SELECT
+api_reader	relation	public.source_rules	SELECT
 api_reader	relation	public.source_terms	SELECT
 api_reader	relation	public.source_terms_texts	SELECT
 api_reader	relation	public.speed_enforcement	SELECT

@@ -1,0 +1,117 @@
+/**
+ * 0398: the fixed lists behind contract_source_rules and contract_sources become tables (viafrei-api #509), and both
+ * views keep identical rows:
+ *
+ *  - public.source_rules holds exactly the rules 0394's view listed, and contract_source_rules reads exactly them;
+ *  - public.feed_source_links holds exactly the links 0342's view listed, and contract_sources answers row for row
+ *    what 0342's view answered, over a catalogue that names every linked feed, a feed of a register id, a
+ *    register-only source and the SID;
+ *  - both are tables, api_reader may select them and write neither, and the views stay readable to api_reader.
+ *
+ *   TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/empty npm run test:db
+ *
+ * Skipped without TEST_DATABASE_URL unless VF_REQUIRE_DB=1.
+ */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import type pg from "pg";
+import { describe, expect, it } from "vitest";
+import { requireDatabase } from "./charging-status-fixture.js";
+import { refusal } from "./domain-db.js";
+import { REPO } from "./helpers.js";
+import { migratedSuite } from "./no-transaction-index.js";
+
+const url = process.env["TEST_DATABASE_URL"];
+requireDatabase(url, "0398 contract lists as tables", "0398");
+
+/** The `create or replace view public.<view>` statement of a migration file, verbatim. */
+function viewOf(file: string, view: string): string {
+  const text = readFileSync(join(REPO, "db", "migrations", file), "utf8");
+  const m = new RegExp(`create or replace view public\\.${view} as\\n[\\s\\S]*?;\\n`).exec(text);
+  if (m === null) throw new Error(`${file} has no create or replace view public.${view}`);
+  return m[0];
+}
+
+/** The rows of a select, each as its JSON text, sorted: a multiset any order compares equal. */
+async function rowsOf(c: pg.Pool | pg.PoolClient, sql: string): Promise<string[]> {
+  return (await c.query<{ r: string }>(`select to_jsonb(x)::text as r from (${sql}) x`)).rows.map((x) => x.r).sort();
+}
+
+/** The thirteen feed keys 0342 linked to a register row other than their own key. */
+const LINKED = [
+  "flix-agencies", "flix-stops", "flix-routes", "flix-trips", "flix-stop-times", "flix-service-dates", "flix-trip-updates",
+  "bochum-baustellen", "rostock-baustellen", "bonn-messorte", "norderstedt-baustellen", "hannover-routenempfehlungen",
+  "stuttgart-strategisches-routing",
+];
+
+describe("0398: the contract lists are tables, the views' rows unchanged", () => {
+  const { t } = migratedSuite(url ?? "postgresql://x@127.0.0.1/x", "lists0398");
+
+  /** A catalogue naming every linked feed, a feed keyed by a register id, one by licence id, and the SID. */
+  async function seed(c: pg.PoolClient): Promise<void> {
+    const feeds: [string, string][] = [
+      ...LINKED.map((k): [string, string] => [k, "test_licence"]),
+      ["truckpark_sid_dyn", "toll_collect_sid"],
+      ["some_feed_x", "geonames"],
+      ["osm", "osm"],
+    ];
+    for (const [key, licence] of feeds) {
+      await c.query(
+        `insert into public.feed_catalog (feed_key, provider, display_name, licence_id, licence_label, attribution, cadence_s)
+         values ($1, 'test', $1, $2, 'Test licence', 'Test: ' || $1, 300) on conflict do nothing`,
+        [key, licence],
+      );
+    }
+  }
+
+  it("source_rules holds exactly 0394's eleven rules, and contract_source_rules reads exactly them", async () => {
+    const old = viewOf("0394_feed_runs_ingestor_insert.sql", "contract_source_rules").replace(/^create or replace view public\.contract_source_rules as\n/, "").replace(/;\n$/, "");
+    const before = await rowsOf(t.pool, old);
+    expect(before).toHaveLength(11);
+    expect(await rowsOf(t.pool, "select * from public.source_rules")).toEqual(before);
+    expect(await rowsOf(t.pool, "select * from public.contract_source_rules")).toEqual(before);
+    // The SID's gate, the rule a parking read takes it by, is a row of the table.
+    expect((await t.pool.query("select terms_gate from public.source_rules where 'truckpark_sid_dyn' ~ pattern order by priority limit 1")).rows).toEqual([{ terms_gate: "sid-terms-1" }]);
+  });
+
+  it("feed_source_links holds exactly 0342's thirteen links", async () => {
+    const links = (await t.pool.query<{ k: string; s: string }>("select feed_key k, source_id s from public.feed_source_links order by 1")).rows;
+    expect(links.map((x) => x.k).sort()).toEqual([...LINKED].sort());
+    expect(Object.fromEntries(links.map((x) => [x.k, x.s]))).toMatchObject({
+      "flix-stops": "flix_transit", "flix-trip-updates": "flix_transit", "bochum-baustellen": "bochum_baustellen",
+      "stuttgart-strategisches-routing": "stuttgart_strategisches_routing",
+    });
+  });
+
+  it("contract_sources answers row for row what 0342's view answered, over every linked feed and the SID", async () => {
+    await t.planted(async (c) => {
+      await seed(c);
+      const after = await rowsOf(c, "select * from public.contract_sources");
+      await c.query("savepoint old");
+      await c.query(viewOf("0342_register_h2_flix_roads.sql", "contract_sources"));
+      const before = await rowsOf(c, "select * from public.contract_sources");
+      await c.query("rollback to savepoint old");
+      expect(after).toEqual(before);
+      // Every linked feed resolves to its register row, and the SID asks for acceptance.
+      const linked = (await c.query<{ n: number }>("select count(*)::int n from public.contract_sources where source_ref = any($1) and register_id is not null", [LINKED])).rows[0];
+      expect(linked?.n).toBe(LINKED.length);
+      expect((await c.query("select acceptance_required from public.contract_sources where source_ref = 'truckpark_sid_dyn'")).rows).toEqual([{ acceptance_required: true }]);
+    });
+  });
+
+  it("both are tables, no new view; api_reader selects them and the views, and writes neither table", async () => {
+    const kinds = (await t.pool.query("select relname, relkind from pg_class where relnamespace = 'public'::regnamespace and relname in ('source_rules', 'feed_source_links') order by 1")).rows;
+    expect(kinds).toEqual([{ relname: "feed_source_links", relkind: "r" }, { relname: "source_rules", relkind: "r" }]);
+    const asReader = async <R>(fn: (c: pg.PoolClient) => Promise<R>): Promise<R> =>
+      t.planted(async (c) => {
+        await c.query("set local role api_reader");
+        return fn(c);
+      });
+    expect((await asReader((c) => c.query("select count(*)::int n from public.source_rules"))).rows).toEqual([{ n: 11 }]);
+    expect((await asReader((c) => c.query("select count(*)::int n from public.feed_source_links"))).rows).toEqual([{ n: 13 }]);
+    expect((await asReader((c) => c.query("select count(*)::int n from public.contract_source_rules"))).rows).toEqual([{ n: 11 }]);
+    expect(await asReader((c) => c.query("select 1 from public.contract_sources limit 1"))).toBeTruthy();
+    expect(await refusal(asReader((c) => c.query("update public.source_rules set excluded = false")))).toMatchObject({ code: "42501" });
+    expect(await refusal(asReader((c) => c.query("insert into public.feed_source_links values ('x', 'y')")))).toMatchObject({ code: "42501" });
+  });
+});
