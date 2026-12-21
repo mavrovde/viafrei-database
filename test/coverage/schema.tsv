@@ -4112,7 +4112,7 @@ policy	public.charging_feed_register.charging_feed_register_read	test/feed-runs-
 table	domains.transit_punctuality	test/transit-punctuality-0397.db.test.ts > has the system columns of speed_cameras, then its own, each in a type a writer declares
 table	domains.transit_punctuality	test/transit-punctuality-0397.db.test.ts > takes a run of its own source, closes nothing by itself, and refuses another domain's source and none
 table	public.source_rules	test/contract-lists-tables-0398.db.test.ts > source_rules holds exactly 0394's eleven rules, and contract_source_rules reads exactly them
-table	public.feed_source_links	test/contract-lists-tables-0398.db.test.ts > feed_source_links holds exactly 0342's thirteen links
+table	public.feed_source_links	test/contract-lists-tables-0398.db.test.ts > feed_source_links holds exactly 0342's thirteen links, beside 0404's 37 own-key links
 grant	api_reader@public.source_rules	test/contract-lists-tables-0398.db.test.ts > both are tables, no new view; api_reader selects them and the views, and writes neither table
 grant	api_reader@public.feed_source_links	test/contract-lists-tables-0398.db.test.ts > both are tables, no new view; api_reader selects them and the views, and writes neither table
 grant	api_access@access.plan	test/access-plan-delete-0399.db.test.ts > a plan no key names is deleted, and its plan_delete record written

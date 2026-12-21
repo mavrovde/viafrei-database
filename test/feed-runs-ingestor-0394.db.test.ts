@@ -371,6 +371,15 @@ order by r.role, r.feed_key`;
         "insert into public.feed_runs (feed_key, started_at, finished_at, status, items_seen) select k, now() - interval '2 minutes', now() - interval '1 minute', 'ok', 5 from unnest($1::text[]) k",
         [["afir_smartops_dyn", "afir_virta_dyn", "afir_not_yet_ruled_dyn"]],
       );
+      // A note under the register row each feed resolves to: a family 0404 links to its own row reads that row's notes
+      // (none on production, 2026-12-21), not its catalogue licence id's.
+      await c.query(
+        `insert into public.source_register_notes (source_id, note_kind, lang, body)
+         select distinct s.register_id, 'condition', 'de', 'Hinweis' from public.contract_sources s
+          where s.source_ref = any($1::text[]) and s.register_id is not null
+         on conflict do nothing`,
+        [["afir_smartops_dyn", "afir_virta_dyn", "afir_not_yet_ruled_dyn"]],
+      );
       const seen = async (sql: string): Promise<string[]> => (await c.query<{ k: string }>(sql)).rows.map((x) => x.k);
       return {
         publisher: await seen("select distinct publisher_id k from contract.publisher where publisher_id ~ '^afir_' order by 1"),

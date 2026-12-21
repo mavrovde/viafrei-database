@@ -5,10 +5,13 @@
  * test runs without the other repository. Offer pages stay out: a config names them as secrets only.
  *
  *   node --import tsx scripts/afir-ingestor-licences.ts <viafrei-ingestor checkout>
+ *
+ * The checkout must resolve (symbolic links followed) inside AFIR_INGESTOR_BASE, by default the directory that holds
+ * this repository, and hold sources/charging; git is run as a fixed absolute binary, without a shell.
  */
 import { execFileSync } from "node:child_process";
-import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import { dirname, join, sep } from "node:path";
 
 export type AfirLicence = { id: string; status: string; licence_id: string; label: string; attribution: string; display: "show" | "held" };
 
@@ -50,10 +53,34 @@ function walk(dir: string): string[] {
   });
 }
 
+/** Where git may be: a fixed absolute binary, never a lookup on PATH. */
+export const GIT_BINARIES: readonly string[] = ["/usr/bin/git", "/usr/local/bin/git", "/opt/homebrew/bin/git"];
+
+/**
+ * The checkout's real path, refused unless it lies strictly inside `base` (both resolved, so `..` and symbolic links
+ * cannot leave it) and holds sources/charging.
+ */
+export function checkoutRoot(arg: string, base: string): string {
+  const b = realpathSync(base);
+  if (!existsSync(arg)) throw new Error(`no such checkout: ${arg}`);
+  const root = realpathSync(arg);
+  if (!root.startsWith(b + sep)) throw new Error(`the checkout ${root} is not inside ${b} (AFIR_INGESTOR_BASE)`);
+  if (!statSync(root).isDirectory() || !existsSync(join(root, "sources", "charging"))) throw new Error(`${root} holds no sources/charging`);
+  return root;
+}
+
+/** The checkout's short commit: git by its absolute path, the root an absolute path, `--` ending the revisions. */
+export function commitOf(root: string, binaries: readonly string[] = GIT_BINARIES): string {
+  const git = binaries.find((b) => existsSync(b));
+  if (git === undefined) throw new Error(`no git among ${binaries.join(", ")}`);
+  return execFileSync(git, ["-C", root, "rev-parse", "--short", "--verify", "HEAD^{commit}", "--"], { encoding: "utf8", shell: false }).trim();
+}
+
 if (process.argv[1]?.endsWith("afir-ingestor-licences.ts") === true) {
-  const root = process.argv[2];
-  if (root === undefined) throw new Error("usage: afir-ingestor-licences.ts <viafrei-ingestor checkout>");
-  const commit = execFileSync("git", ["-C", root, "rev-parse", "--short", "HEAD"], { encoding: "utf8" }).trim();
+  const arg = process.argv[2];
+  if (arg === undefined) throw new Error("usage: afir-ingestor-licences.ts <viafrei-ingestor checkout>");
+  const root = checkoutRoot(arg, process.env["AFIR_INGESTOR_BASE"] ?? dirname(join(import.meta.dirname, "..")));
+  const commit = commitOf(root);
   const rows = walk(join(root, "sources", "charging"))
     .map((f) => parseConfig(readFileSync(f, "utf8")))
     .sort((a, b) => a.id.localeCompare(b.id));
