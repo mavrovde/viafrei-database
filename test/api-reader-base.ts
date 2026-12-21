@@ -61,5 +61,8 @@ export const API_READER_0371: readonly string[] = ["osm_street_tiles", "osm_stre
 /** 0373: the translation cache the API reads for the provider messages in the site's languages. */
 export const API_READER_0373: readonly string[] = ["public.translation_cache"];
 
-/** Every relation outside contract that api_reader reads: 0336's, 0345's, 0347's, 0350's, 0354's, 0363's, 0367's, 0370's, 0371's and 0373's. */
-export const API_READER_RELATIONS: readonly string[] = [...API_READER_BASE, ...API_READER_0345, ...API_READER_0347, ...API_READER_0350, ...API_READER_0354, ...API_READER_0363, ...API_READER_0367, ...API_READER_0370, ...API_READER_0371, ...API_READER_0373].sort((a, b) => a.localeCompare(b));
+/** 0396: the DWD warnings the ingestor writes (viafrei-ingestor#190), German and English, which the API reads in place of the public tables. */
+export const API_READER_0396: readonly string[] = ["domains.weather_warnings", "domains.weather_warnings_en"];
+
+/** Every relation outside contract that api_reader reads: 0336's, 0345's, 0347's, 0350's, 0354's, 0363's, 0367's, 0370's, 0371's, 0373's and 0396's. */
+export const API_READER_RELATIONS: readonly string[] = [...API_READER_BASE, ...API_READER_0345, ...API_READER_0347, ...API_READER_0350, ...API_READER_0354, ...API_READER_0363, ...API_READER_0367, ...API_READER_0370, ...API_READER_0371, ...API_READER_0373, ...API_READER_0396].sort((a, b) => a.localeCompare(b));
