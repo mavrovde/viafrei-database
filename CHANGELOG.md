@@ -11,6 +11,20 @@ own format (a version heading linking the comparison, entries linking their
 commits) under the Keep a Changelog section names; a released section is not
 edited by hand.
 
+## [0.26.0](https://github.com/mavrovde/viafrei-database/compare/v0.25.0...v0.26.0) (2026-12-21)
+
+
+### Added
+
+* contract lists as tables (0398) and the probe-key delete gated on the issued plan (0399) ([#218](https://github.com/mavrovde/viafrei-database/issues/218)) ([5a305d5](https://github.com/mavrovde/viafrei-database/commit/5a305d524fc7242849b00a706cb261e32d52b99b))
+* **db:** 0401 partial index of the recorded SIRI calls by aimed departure ([#221](https://github.com/mavrovde/viafrei-database/issues/221)) ([fc3117b](https://github.com/mavrovde/viafrei-database/commit/fc3117b6499d105db6c03a8c3ed406d6d21b2e23))
+* **db:** 0402 source_family_rules, each known family's resolved source rule, so readers join a family's rule by name instead of matching every pattern (viafrei-api [#63](https://github.com/mavrovde/viafrei-database/issues/63)) ([#222](https://github.com/mavrovde/viafrei-database/issues/222)) ([6fe1455](https://github.com/mavrovde/viafrei-database/commit/6fe14559683ee81637ebce86aafa04a5dfac7fa6))
+
+
+### Fixed
+
+* **db:** 0400 links the three licence labels production's sources carried with no URL, and a test holds every published label to one ([#219](https://github.com/mavrovde/viafrei-database/issues/219)) ([a313d08](https://github.com/mavrovde/viafrei-database/commit/a313d08c6e73dc9eb0d28e1b53eb00c98589438a))
+
 ## [0.25.0](https://github.com/mavrovde/viafrei-database/compare/v0.24.0...v0.25.0) (2026-12-21)
 
 
