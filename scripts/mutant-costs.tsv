@@ -413,6 +413,8 @@
 13.6	db: 0392 keeps a merged view nothing reads
 19.3	db: 0392 keeps a retired reader's view
 17.5	db: 0392 keeps the dropped tick table's retention row
+77.2	db: 0402 PUBLIC may run the resolve
+75.1	db: 0402 PUBLIC may run the sync
 14.1	db: a clash numbers with an underscore
 25.7	db: a dry run applies the role settings
 25.1	db: a migration drops a foreign key
