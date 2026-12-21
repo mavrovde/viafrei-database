@@ -418,6 +418,10 @@ viafrei_ingestor	relation	domains.route_recommendations	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	domains.route_recommendations_merged	SELECT
 viafrei_ingestor	relation	domains.speed_cameras	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	domains.speed_cameras_merged	SELECT
+viafrei_ingestor	relation	domains.station_equipment	INSERT,SELECT,UPDATE
+viafrei_ingestor	relation	domains.station_equipment_state	INSERT,SELECT,UPDATE
+viafrei_ingestor	relation	domains.stop_accessibility	INSERT,SELECT,UPDATE
+viafrei_ingestor	relation	domains.stop_accessibility_odbl	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	domains.street_bay_state	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	domains.street_bays	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	domains.transit_agencies_odbl	INSERT,SELECT,UPDATE

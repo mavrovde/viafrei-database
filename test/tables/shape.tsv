@@ -718,6 +718,182 @@ domains.speed_cameras	index	speed_cameras_match	CREATE INDEX speed_cameras_match
 domains.speed_cameras	index	speed_cameras_owner_key	CREATE UNIQUE INDEX speed_cameras_owner_key ON domains.speed_cameras USING btree (source_id, feed, external_id)
 domains.speed_cameras	index	speed_cameras_owner_open	CREATE INDEX speed_cameras_owner_open ON domains.speed_cameras USING btree (source_id, feed) WHERE (closed_at IS NULL)
 domains.speed_cameras	index	speed_cameras_pkey	CREATE UNIQUE INDEX speed_cameras_pkey ON domains.speed_cameras USING btree (id)
+domains.station_equipment	column	id	bigint not null identity always
+domains.station_equipment	column	source_id	text not null
+domains.station_equipment	column	feed	text not null default 'default'::text
+domains.station_equipment	column	external_id	text not null
+domains.station_equipment	column	match_key	text
+domains.station_equipment	column	observed_at	timestamp with time zone not null default clock_timestamp()
+domains.station_equipment	column	first_seen_at	timestamp with time zone not null default clock_timestamp()
+domains.station_equipment	column	updated_at	timestamp with time zone not null default clock_timestamp()
+domains.station_equipment	column	closed_at	timestamp with time zone
+domains.station_equipment	column	geom	public.geometry(Geometry,4326)
+domains.station_equipment	column	extras	jsonb not null default '{}'::jsonb
+domains.station_equipment	column	kind	text not null
+domains.station_equipment	column	equipment_no	text
+domains.station_equipment	column	stop_place_id	text
+domains.station_equipment	column	eva_no	text
+domains.station_equipment	column	station_name	text
+domains.station_equipment	column	description	text
+domains.station_equipment	column	info_url	text
+domains.station_equipment	column	wheelchair_passable	boolean
+domains.station_equipment	column	source_publisher	text
+domains.station_equipment	column	provider_updated_at	timestamp with time zone
+domains.station_equipment	column	last_seen_at	timestamp with time zone
+domains.station_equipment	constraint	station_equipment_owner_key	u UNIQUE (source_id, feed, external_id)
+domains.station_equipment	constraint	station_equipment_pkey	p PRIMARY KEY (id)
+domains.station_equipment	index	station_equipment_dhid_open	CREATE INDEX station_equipment_dhid_open ON domains.station_equipment USING btree ("substring"(stop_place_id, '^(?:dhid:)?([a-z]{2}:[0-9]{5}:[0-9]+)'::text)) WHERE (closed_at IS NULL)
+domains.station_equipment	index	station_equipment_eva_open	CREATE INDEX station_equipment_eva_open ON domains.station_equipment USING btree (eva_no) WHERE (closed_at IS NULL)
+domains.station_equipment	index	station_equipment_geom	CREATE INDEX station_equipment_geom ON domains.station_equipment USING gist (geom)
+domains.station_equipment	index	station_equipment_match	CREATE INDEX station_equipment_match ON domains.station_equipment USING btree (match_key) WHERE (closed_at IS NULL)
+domains.station_equipment	index	station_equipment_owner_key	CREATE UNIQUE INDEX station_equipment_owner_key ON domains.station_equipment USING btree (source_id, feed, external_id)
+domains.station_equipment	index	station_equipment_owner_open	CREATE INDEX station_equipment_owner_open ON domains.station_equipment USING btree (source_id, feed) WHERE (closed_at IS NULL)
+domains.station_equipment	index	station_equipment_pkey	CREATE UNIQUE INDEX station_equipment_pkey ON domains.station_equipment USING btree (id)
+domains.station_equipment	index	station_equipment_stop_place_open	CREATE INDEX station_equipment_stop_place_open ON domains.station_equipment USING btree (stop_place_id) WHERE ((closed_at IS NULL) AND (stop_place_id IS NOT NULL))
+domains.station_equipment_state	column	id	bigint not null identity always
+domains.station_equipment_state	column	source_id	text not null
+domains.station_equipment_state	column	feed	text not null default 'default'::text
+domains.station_equipment_state	column	external_id	text not null
+domains.station_equipment_state	column	match_key	text
+domains.station_equipment_state	column	observed_at	timestamp with time zone not null default clock_timestamp()
+domains.station_equipment_state	column	first_seen_at	timestamp with time zone not null default clock_timestamp()
+domains.station_equipment_state	column	updated_at	timestamp with time zone not null default clock_timestamp()
+domains.station_equipment_state	column	closed_at	timestamp with time zone
+domains.station_equipment_state	column	geom	public.geometry(Geometry,4326)
+domains.station_equipment_state	column	extras	jsonb not null default '{}'::jsonb
+domains.station_equipment_state	column	status	text not null
+domains.station_equipment_state	column	state	text not null
+domains.station_equipment_state	column	status_description	text
+domains.station_equipment_state	column	status_since	timestamp with time zone not null
+domains.station_equipment_state	column	feed_ts	timestamp with time zone
+domains.station_equipment_state	column	known_equipment	boolean not null
+domains.station_equipment_state	column	source_publisher	text
+domains.station_equipment_state	column	provider_updated_at	timestamp with time zone
+domains.station_equipment_state	column	last_seen_at	timestamp with time zone
+domains.station_equipment_state	constraint	station_equipment_state_owner_key	u UNIQUE (source_id, feed, external_id)
+domains.station_equipment_state	constraint	station_equipment_state_pkey	p PRIMARY KEY (id)
+domains.station_equipment_state	index	station_equipment_state_feed_seen	CREATE INDEX station_equipment_state_feed_seen ON domains.station_equipment_state USING btree (source_id, feed, last_seen_at DESC)
+domains.station_equipment_state	index	station_equipment_state_geom	CREATE INDEX station_equipment_state_geom ON domains.station_equipment_state USING gist (geom)
+domains.station_equipment_state	index	station_equipment_state_inactive_open	CREATE INDEX station_equipment_state_inactive_open ON domains.station_equipment_state USING btree (external_id) WHERE ((state = 'inactive'::text) AND (closed_at IS NULL))
+domains.station_equipment_state	index	station_equipment_state_match	CREATE INDEX station_equipment_state_match ON domains.station_equipment_state USING btree (match_key) WHERE (closed_at IS NULL)
+domains.station_equipment_state	index	station_equipment_state_owner_key	CREATE UNIQUE INDEX station_equipment_state_owner_key ON domains.station_equipment_state USING btree (source_id, feed, external_id)
+domains.station_equipment_state	index	station_equipment_state_owner_open	CREATE INDEX station_equipment_state_owner_open ON domains.station_equipment_state USING btree (source_id, feed) WHERE (closed_at IS NULL)
+domains.station_equipment_state	index	station_equipment_state_pkey	CREATE UNIQUE INDEX station_equipment_state_pkey ON domains.station_equipment_state USING btree (id)
+domains.stop_accessibility	column	id	bigint not null identity always
+domains.stop_accessibility	column	source_id	text not null
+domains.stop_accessibility	column	feed	text not null default 'default'::text
+domains.stop_accessibility	column	external_id	text not null
+domains.stop_accessibility	column	match_key	text
+domains.stop_accessibility	column	observed_at	timestamp with time zone not null default clock_timestamp()
+domains.stop_accessibility	column	first_seen_at	timestamp with time zone not null default clock_timestamp()
+domains.stop_accessibility	column	updated_at	timestamp with time zone not null default clock_timestamp()
+domains.stop_accessibility	column	closed_at	timestamp with time zone
+domains.stop_accessibility	column	geom	public.geometry(Geometry,4326)
+domains.stop_accessibility	column	extras	jsonb not null default '{}'::jsonb
+domains.stop_accessibility	column	element_kind	text not null
+domains.stop_accessibility	column	stop_place_id	text
+domains.stop_accessibility	column	dhid	text
+domains.stop_accessibility	column	stop_ref	text
+domains.stop_accessibility	column	eva_no	text
+domains.stop_accessibility	column	eva_nos	jsonb not null default '[]'::jsonb
+domains.stop_accessibility	column	station_name	text
+domains.stop_accessibility	column	municipality	text
+domains.stop_accessibility	column	quay_type	text
+domains.stop_accessibility	column	quay_name	text
+domains.stop_accessibility	column	plate_code	text
+domains.stop_accessibility	column	parent_quay_id	text
+domains.stop_accessibility	column	platform_height_raw	text
+domains.stop_accessibility	column	platform_height_cm	integer
+domains.stop_accessibility	column	has_assessment	boolean
+domains.stop_accessibility	column	mobility_impaired_access	text
+domains.stop_accessibility	column	step_free_access	text
+domains.stop_accessibility	column	wheelchair_access	text
+domains.stop_accessibility	column	lift_free_access	text
+domains.stop_accessibility	column	escalator_free_access	text
+domains.stop_accessibility	column	stair_free_access	text
+domains.stop_accessibility	column	ramp_free_access	text
+domains.stop_accessibility	column	tactile_guidance	text
+domains.stop_accessibility	column	audible_signals	text
+domains.stop_accessibility	column	visual_signs	text
+domains.stop_accessibility	column	guide_dog_access	text
+domains.stop_accessibility	column	level_access_into_vehicle	text
+domains.stop_accessibility	column	validated	boolean
+domains.stop_accessibility	column	collected_by	text
+domains.stop_accessibility	column	platforms	integer
+domains.stop_accessibility	column	platforms_height_known	integer
+domains.stop_accessibility	column	platform_height_min_cm	numeric(5,1)
+domains.stop_accessibility	column	platform_height_max_cm	numeric(5,1)
+domains.stop_accessibility	column	platforms_guidance	integer
+domains.stop_accessibility	column	platforms_level_boarding	integer
+domains.stop_accessibility	column	platforms_ramp_boarding	integer
+domains.stop_accessibility	column	platforms_limited_boarding	integer
+domains.stop_accessibility	column	platforms_no_step_free	integer
+domains.stop_accessibility	column	lifts	integer
+domains.stop_accessibility	column	lift_door_min_cm	integer
+domains.stop_accessibility	column	lift_cabin_min_width_cm	integer
+domains.stop_accessibility	column	lift_cabin_min_length_cm	integer
+domains.stop_accessibility	column	ramps	integer
+domains.stop_accessibility	column	ramp_max_slope_pct	numeric(5,2)
+domains.stop_accessibility	column	stairs	integer
+domains.stop_accessibility	column	escalators	integer
+domains.stop_accessibility	column	entrances	integer
+domains.stop_accessibility	column	entrances_lift	integer
+domains.stop_accessibility	column	step_free	text
+domains.stop_accessibility	column	publisher_note	text
+domains.stop_accessibility	column	source_publisher	text
+domains.stop_accessibility	column	provider_updated_at	timestamp with time zone
+domains.stop_accessibility	column	last_seen_at	timestamp with time zone
+domains.stop_accessibility	constraint	stop_accessibility_owner_key	u UNIQUE (source_id, feed, external_id)
+domains.stop_accessibility	constraint	stop_accessibility_pkey	p PRIMARY KEY (id)
+domains.stop_accessibility	index	stop_accessibility_dhid_open	CREATE INDEX stop_accessibility_dhid_open ON domains.stop_accessibility USING btree (dhid) WHERE (closed_at IS NULL)
+domains.stop_accessibility	index	stop_accessibility_geom	CREATE INDEX stop_accessibility_geom ON domains.stop_accessibility USING gist (geom)
+domains.stop_accessibility	index	stop_accessibility_match	CREATE INDEX stop_accessibility_match ON domains.stop_accessibility USING btree (match_key) WHERE (closed_at IS NULL)
+domains.stop_accessibility	index	stop_accessibility_owner_key	CREATE UNIQUE INDEX stop_accessibility_owner_key ON domains.stop_accessibility USING btree (source_id, feed, external_id)
+domains.stop_accessibility	index	stop_accessibility_owner_open	CREATE INDEX stop_accessibility_owner_open ON domains.stop_accessibility USING btree (source_id, feed) WHERE (closed_at IS NULL)
+domains.stop_accessibility	index	stop_accessibility_pkey	CREATE UNIQUE INDEX stop_accessibility_pkey ON domains.stop_accessibility USING btree (id)
+domains.stop_accessibility	index	stop_accessibility_stop_place_open	CREATE INDEX stop_accessibility_stop_place_open ON domains.stop_accessibility USING btree (stop_place_id) WHERE ((closed_at IS NULL) AND (stop_place_id IS NOT NULL))
+domains.stop_accessibility_odbl	column	id	bigint not null identity always
+domains.stop_accessibility_odbl	column	source_id	text not null
+domains.stop_accessibility_odbl	column	feed	text not null default 'default'::text
+domains.stop_accessibility_odbl	column	external_id	text not null
+domains.stop_accessibility_odbl	column	match_key	text
+domains.stop_accessibility_odbl	column	observed_at	timestamp with time zone not null default clock_timestamp()
+domains.stop_accessibility_odbl	column	first_seen_at	timestamp with time zone not null default clock_timestamp()
+domains.stop_accessibility_odbl	column	updated_at	timestamp with time zone not null default clock_timestamp()
+domains.stop_accessibility_odbl	column	closed_at	timestamp with time zone
+domains.stop_accessibility_odbl	column	geom	public.geometry(Geometry,4326)
+domains.stop_accessibility_odbl	column	extras	jsonb not null default '{}'::jsonb
+domains.stop_accessibility_odbl	column	dhid	text not null
+domains.stop_accessibility_odbl	column	source_stop_ids	jsonb not null default '[]'::jsonb
+domains.stop_accessibility_odbl	column	name	text not null
+domains.stop_accessibility_odbl	column	quays	integer not null default 0
+domains.stop_accessibility_odbl	column	quays_rail	integer not null default 0
+domains.stop_accessibility_odbl	column	quays_height_known	integer not null default 0
+domains.stop_accessibility_odbl	column	quay_height_min_cm	numeric(6,1)
+domains.stop_accessibility_odbl	column	quay_height_max_cm	numeric(6,1)
+domains.stop_accessibility_odbl	column	quays_high_kerb	integer not null default 0
+domains.stop_accessibility_odbl	column	quays_tactile	integer not null default 0
+domains.stop_accessibility_odbl	column	quays_portable_ramp	integer not null default 0
+domains.stop_accessibility_odbl	column	quays_platform_lift	integer not null default 0
+domains.stop_accessibility_odbl	column	lifts	integer not null default 0
+domains.stop_accessibility_odbl	column	lift_cabin_min_width_cm	integer
+domains.stop_accessibility_odbl	column	lift_cabin_min_length_cm	integer
+domains.stop_accessibility_odbl	column	ramps	integer not null default 0
+domains.stop_accessibility_odbl	column	ramp_max_slope_pct	numeric(5,1)
+domains.stop_accessibility_odbl	column	stairs	integer not null default 0
+domains.stop_accessibility_odbl	column	escalators	integer not null default 0
+domains.stop_accessibility_odbl	column	published_at	timestamp with time zone
+domains.stop_accessibility_odbl	column	source_publisher	text
+domains.stop_accessibility_odbl	column	provider_updated_at	timestamp with time zone
+domains.stop_accessibility_odbl	column	last_seen_at	timestamp with time zone
+domains.stop_accessibility_odbl	constraint	stop_accessibility_odbl_owner_key	u UNIQUE (source_id, feed, external_id)
+domains.stop_accessibility_odbl	constraint	stop_accessibility_odbl_pkey	p PRIMARY KEY (id)
+domains.stop_accessibility_odbl	index	stop_accessibility_odbl_dhid_open	CREATE INDEX stop_accessibility_odbl_dhid_open ON domains.stop_accessibility_odbl USING btree (dhid) WHERE (closed_at IS NULL)
+domains.stop_accessibility_odbl	index	stop_accessibility_odbl_geom	CREATE INDEX stop_accessibility_odbl_geom ON domains.stop_accessibility_odbl USING gist (geom)
+domains.stop_accessibility_odbl	index	stop_accessibility_odbl_match	CREATE INDEX stop_accessibility_odbl_match ON domains.stop_accessibility_odbl USING btree (match_key) WHERE (closed_at IS NULL)
+domains.stop_accessibility_odbl	index	stop_accessibility_odbl_owner_key	CREATE UNIQUE INDEX stop_accessibility_odbl_owner_key ON domains.stop_accessibility_odbl USING btree (source_id, feed, external_id)
+domains.stop_accessibility_odbl	index	stop_accessibility_odbl_owner_open	CREATE INDEX stop_accessibility_odbl_owner_open ON domains.stop_accessibility_odbl USING btree (source_id, feed) WHERE (closed_at IS NULL)
+domains.stop_accessibility_odbl	index	stop_accessibility_odbl_pkey	CREATE UNIQUE INDEX stop_accessibility_odbl_pkey ON domains.stop_accessibility_odbl USING btree (id)
 domains.street_bay_state	column	id	bigint not null identity always
 domains.street_bay_state	column	source_id	text not null
 domains.street_bay_state	column	feed	text not null default 'default'::text

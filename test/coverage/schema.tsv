@@ -4134,6 +4134,58 @@ trigger	public.source_register.source_family_rules_sync	test/source-family-rules
 trigger	ingestor.sources.source_family_rules_sync	test/source-family-rules-0402.db.test.ts > follows a family added to, renamed in or removed from each register
 grant	api_reader@public.source_family_rules	test/source-family-rules-0402.db.test.ts > api_reader may read the table, and may neither write it nor run the resolve
 grant	api_reader@public.source_family_rules	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
+check	domains.station_equipment.station_equipment_eva_digits	test/domain-station-access-0406.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.station_equipment.station_equipment_eva_digits	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.station_equipment.station_equipment_external_id_check	test/domain-station-access-0406.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.station_equipment.station_equipment_external_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.station_equipment.station_equipment_geom_point	test/domain-station-access-0406.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.station_equipment.station_equipment_geom_point	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.station_equipment.station_equipment_kind_known	test/domain-station-access-0406.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.station_equipment.station_equipment_kind_known	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.station_equipment.station_equipment_source_id_check	test/domain-station-access-0406.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.station_equipment.station_equipment_source_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.station_equipment_state.station_equipment_state_external_id_check	test/domain-station-access-0406.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.station_equipment_state.station_equipment_state_external_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.station_equipment_state.station_equipment_state_geom_point	test/domain-station-access-0406.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.station_equipment_state.station_equipment_state_geom_point	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.station_equipment_state.station_equipment_state_known	test/domain-station-access-0406.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.station_equipment_state.station_equipment_state_known	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.station_equipment_state.station_equipment_state_source_id_check	test/domain-station-access-0406.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.station_equipment_state.station_equipment_state_source_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.stop_accessibility.stop_accessibility_boarding	test/domain-station-access-0406.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.stop_accessibility.stop_accessibility_boarding	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.stop_accessibility.stop_accessibility_counts	test/domain-station-access-0406.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.stop_accessibility.stop_accessibility_counts	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.stop_accessibility.stop_accessibility_entrances	test/domain-station-access-0406.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.stop_accessibility.stop_accessibility_entrances	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.stop_accessibility.stop_accessibility_eva_digits	test/domain-station-access-0406.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.stop_accessibility.stop_accessibility_eva_digits	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.stop_accessibility.stop_accessibility_eva_nos_array	test/domain-station-access-0406.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.stop_accessibility.stop_accessibility_eva_nos_array	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.stop_accessibility.stop_accessibility_external_id_check	test/domain-station-access-0406.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.stop_accessibility.stop_accessibility_external_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.stop_accessibility.stop_accessibility_geom_point	test/domain-station-access-0406.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.stop_accessibility.stop_accessibility_geom_point	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.stop_accessibility.stop_accessibility_height_credible	test/domain-station-access-0406.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.stop_accessibility.stop_accessibility_height_credible	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.stop_accessibility.stop_accessibility_kind_known	test/domain-station-access-0406.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.stop_accessibility.stop_accessibility_kind_known	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.stop_accessibility.stop_accessibility_quay_fields	test/domain-station-access-0406.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.stop_accessibility.stop_accessibility_quay_fields	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.stop_accessibility.stop_accessibility_source_id_check	test/domain-station-access-0406.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.stop_accessibility.stop_accessibility_source_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.stop_accessibility.stop_accessibility_step_free	test/domain-station-access-0406.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.stop_accessibility.stop_accessibility_step_free	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.stop_accessibility_odbl.stop_accessibility_odbl_counts	test/domain-station-access-0406.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.stop_accessibility_odbl.stop_accessibility_odbl_counts	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.stop_accessibility_odbl.stop_accessibility_odbl_external_id_check	test/domain-station-access-0406.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.stop_accessibility_odbl.stop_accessibility_odbl_external_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.stop_accessibility_odbl.stop_accessibility_odbl_geom_point	test/domain-station-access-0406.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.stop_accessibility_odbl.stop_accessibility_odbl_geom_point	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.stop_accessibility_odbl.stop_accessibility_odbl_source_id_check	test/domain-station-access-0406.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.stop_accessibility_odbl.stop_accessibility_odbl_source_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+check	domains.stop_accessibility_odbl.stop_accessibility_odbl_source_stop_ids_array	test/domain-station-access-0406.db.test.ts > has the constraints and indexes of the convention, and each table its own
+check	domains.stop_accessibility_odbl.stop_accessibility_odbl_source_stop_ids_array	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
 check	domains.transit_estimated_calls_bysa.transit_estimated_calls_bysa_content_hash_nonempty	test/domain-transit-siri-bysa-0405.db.test.ts > has the constraints and indexes of the convention, and each table its own
 check	domains.transit_estimated_calls_bysa.transit_estimated_calls_bysa_content_hash_nonempty	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
 check	domains.transit_estimated_calls_bysa.transit_estimated_calls_bysa_delay	test/domain-transit-siri-bysa-0405.db.test.ts > has the constraints and indexes of the convention, and each table its own
@@ -4158,13 +4210,33 @@ check	domains.transit_service_alerts_bysa.transit_service_alerts_bysa_placed_by	
 check	domains.transit_service_alerts_bysa.transit_service_alerts_bysa_placed_by	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
 check	domains.transit_service_alerts_bysa.transit_service_alerts_bysa_source_id_check	test/domain-transit-siri-bysa-0405.db.test.ts > has the constraints and indexes of the convention, and each table its own
 check	domains.transit_service_alerts_bysa.transit_service_alerts_bysa_source_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
+grant	viafrei_ingestor@domains.station_equipment	test/domain-station-access-0406.db.test.ts > has no merged view; grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything
+grant	viafrei_ingestor@domains.station_equipment_state	test/domain-station-access-0406.db.test.ts > has no merged view; grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything
+grant	viafrei_ingestor@domains.stop_accessibility	test/domain-station-access-0406.db.test.ts > has no merged view; grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything
+grant	viafrei_ingestor@domains.stop_accessibility_odbl	test/domain-station-access-0406.db.test.ts > has no merged view; grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything
 grant	viafrei_ingestor@domains.transit_estimated_calls_bysa	test/domain-transit-siri-bysa-0405.db.test.ts > has no merged view; grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything
 grant	viafrei_ingestor@domains.transit_service_alerts_bysa	test/domain-transit-siri-bysa-0405.db.test.ts > has no merged view; grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything
 partitioned	domains.transit_estimated_calls_bysa	test/domain-transit-siri-bysa-0405.db.test.ts > partitions each tick table by day with no default partition and gives it its retention row; no state table is partitioned
+policy	domains.station_equipment.station_equipment_own_insert	test/domain-station-access-0406.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
+policy	domains.station_equipment.station_equipment_own_update	test/domain-station-access-0406.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
+policy	domains.station_equipment.station_equipment_read	test/domain-station-access-0406.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
+policy	domains.station_equipment_state.station_equipment_state_own_insert	test/domain-station-access-0406.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
+policy	domains.station_equipment_state.station_equipment_state_own_update	test/domain-station-access-0406.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
+policy	domains.station_equipment_state.station_equipment_state_read	test/domain-station-access-0406.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
+policy	domains.stop_accessibility.stop_accessibility_own_insert	test/domain-station-access-0406.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
+policy	domains.stop_accessibility.stop_accessibility_own_update	test/domain-station-access-0406.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
+policy	domains.stop_accessibility.stop_accessibility_read	test/domain-station-access-0406.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
+policy	domains.stop_accessibility_odbl.stop_accessibility_odbl_own_insert	test/domain-station-access-0406.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
+policy	domains.stop_accessibility_odbl.stop_accessibility_odbl_own_update	test/domain-station-access-0406.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
+policy	domains.stop_accessibility_odbl.stop_accessibility_odbl_read	test/domain-station-access-0406.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
 policy	domains.transit_estimated_calls_bysa.transit_estimated_calls_bysa_own_insert	test/domain-transit-siri-bysa-0405.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
 policy	domains.transit_estimated_calls_bysa.transit_estimated_calls_bysa_read	test/domain-transit-siri-bysa-0405.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
 policy	domains.transit_service_alerts_bysa.transit_service_alerts_bysa_own_insert	test/domain-transit-siri-bysa-0405.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
 policy	domains.transit_service_alerts_bysa.transit_service_alerts_bysa_own_update	test/domain-transit-siri-bysa-0405.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
 policy	domains.transit_service_alerts_bysa.transit_service_alerts_bysa_read	test/domain-transit-siri-bysa-0405.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
+table	domains.station_equipment	test/domain-station-access-0406.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares
+table	domains.station_equipment_state	test/domain-station-access-0406.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares
+table	domains.stop_accessibility	test/domain-station-access-0406.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares
+table	domains.stop_accessibility_odbl	test/domain-station-access-0406.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares
 table	domains.transit_estimated_calls_bysa	test/domain-transit-siri-bysa-0405.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares
 table	domains.transit_service_alerts_bysa	test/domain-transit-siri-bysa-0405.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares

@@ -169,6 +169,32 @@ domains.route_recommendations	route_recommendations_source_id_check	CHECK ((sour
 domains.speed_cameras	speed_cameras_external_id_check	CHECK ((external_id <> ''::text))	{"external_id":""}
 domains.speed_cameras	speed_cameras_kind_nonempty	CHECK ((kind <> ''::text))	{"kind":""}
 domains.speed_cameras	speed_cameras_source_id_check	CHECK ((source_id ~ '^[a-z][a-z0-9_-]{2,62}$'::text))	{"source_id":""}
+domains.station_equipment	station_equipment_eva_digits	CHECK (((eva_no IS NULL) OR (eva_no ~ '^[0-9]{6,8}$'::text)))	{"eva_no":""}
+domains.station_equipment	station_equipment_external_id_check	CHECK ((external_id <> ''::text))	{"external_id":""}
+domains.station_equipment	station_equipment_geom_point	CHECK (((geom IS NULL) OR (public.geometrytype(geom) = 'POINT'::text)))	{"geom":"SRID=4326;LINESTRING(0 0,1 1)"}
+domains.station_equipment	station_equipment_kind_known	CHECK ((kind = ANY (ARRAY['elevator'::text, 'escalator'::text, 'travelator'::text])))	{"kind":""}
+domains.station_equipment	station_equipment_source_id_check	CHECK ((source_id ~ '^[a-z][a-z0-9_-]{2,62}$'::text))	{"source_id":""}
+domains.station_equipment_state	station_equipment_state_external_id_check	CHECK ((external_id <> ''::text))	{"external_id":""}
+domains.station_equipment_state	station_equipment_state_geom_point	CHECK (((geom IS NULL) OR (public.geometrytype(geom) = 'POINT'::text)))	{"geom":"SRID=4326;LINESTRING(0 0,1 1)"}
+domains.station_equipment_state	station_equipment_state_known	CHECK ((state = ANY (ARRAY['active'::text, 'inactive'::text, 'unknown'::text])))	{"state":""}
+domains.station_equipment_state	station_equipment_state_source_id_check	CHECK ((source_id ~ '^[a-z][a-z0-9_-]{2,62}$'::text))	{"source_id":""}
+domains.stop_accessibility	stop_accessibility_boarding	CHECK (((COALESCE(platforms_level_boarding, 0) >= 0) AND (COALESCE(platforms_ramp_boarding, 0) >= 0) AND (COALESCE(platforms_limited_boarding, 0) >= 0) AND (COALESCE(platforms_no_step_free, 0) >= 0) AND ((((COALESCE(platforms_level_boarding, 0) + COALESCE(platforms_ramp_boarding, 0)) + COALESCE(platforms_limited_boarding, 0)) + COALESCE(platforms_no_step_free, 0)) <= COALESCE(platforms, 0))))	{"platforms":"-1"}
+domains.stop_accessibility	stop_accessibility_counts	CHECK (((COALESCE(platforms, 0) >= 0) AND ((COALESCE(platforms_height_known, 0) >= 0) AND (COALESCE(platforms_height_known, 0) <= COALESCE(platforms, 0))) AND ((COALESCE(platforms_guidance, 0) >= 0) AND (COALESCE(platforms_guidance, 0) <= COALESCE(platforms, 0))) AND (COALESCE(lifts, 0) >= 0) AND (COALESCE(ramps, 0) >= 0) AND (COALESCE(stairs, 0) >= 0) AND (COALESCE(escalators, 0) >= 0)))	{"platforms":"-1"}
+domains.stop_accessibility	stop_accessibility_entrances	CHECK (((COALESCE(entrances, 0) >= 0) AND ((COALESCE(entrances_lift, 0) >= 0) AND (COALESCE(entrances_lift, 0) <= COALESCE(entrances, 0)))))	{"entrances":"-1"}
+domains.stop_accessibility	stop_accessibility_eva_digits	CHECK (((eva_no IS NULL) OR (eva_no ~ '^[0-9]{6,8}$'::text)))	{"eva_no":""}
+domains.stop_accessibility	stop_accessibility_eva_nos_array	CHECK ((jsonb_typeof(eva_nos) = 'array'::text))	{"eva_nos":"\"x\""}
+domains.stop_accessibility	stop_accessibility_external_id_check	CHECK ((external_id <> ''::text))	{"external_id":""}
+domains.stop_accessibility	stop_accessibility_geom_point	CHECK (((geom IS NULL) OR (public.geometrytype(geom) = 'POINT'::text)))	{"geom":"SRID=4326;LINESTRING(0 0,1 1)"}
+domains.stop_accessibility	stop_accessibility_height_credible	CHECK (((platform_height_cm IS NULL) OR ((platform_height_cm >= 1) AND (platform_height_cm <= 200))))	{"platform_height_cm":"0"}
+domains.stop_accessibility	stop_accessibility_kind_known	CHECK ((element_kind = ANY (ARRAY['stop_place'::text, 'quay'::text, 'stop'::text])))	{"element_kind":""}
+domains.stop_accessibility	stop_accessibility_quay_fields	CHECK (((element_kind = 'quay'::text) OR ((quay_type IS NULL) AND (plate_code IS NULL) AND (parent_quay_id IS NULL) AND (platform_height_raw IS NULL))))	{"element_kind":"stop","quay_type":"x"}
+domains.stop_accessibility	stop_accessibility_source_id_check	CHECK ((source_id ~ '^[a-z][a-z0-9_-]{2,62}$'::text))	{"source_id":""}
+domains.stop_accessibility	stop_accessibility_step_free	CHECK (((step_free IS NULL) OR (step_free = ANY (ARRAY['yes'::text, 'partial'::text]))))	{"step_free":""}
+domains.stop_accessibility_odbl	stop_accessibility_odbl_counts	CHECK (((quays >= 0) AND ((quays_rail >= 0) AND (quays_rail <= quays)) AND ((quays_height_known >= 0) AND (quays_height_known <= quays)) AND ((quays_high_kerb >= 0) AND (quays_high_kerb <= quays)) AND ((quays_tactile >= 0) AND (quays_tactile <= quays)) AND ((quays_portable_ramp >= 0) AND (quays_portable_ramp <= quays)) AND ((quays_platform_lift >= 0) AND (quays_platform_lift <= quays)) AND (lifts >= 0) AND (ramps >= 0) AND (stairs >= 0) AND (escalators >= 0)))	{"quays":"-1"}
+domains.stop_accessibility_odbl	stop_accessibility_odbl_external_id_check	CHECK ((external_id <> ''::text))	{"external_id":""}
+domains.stop_accessibility_odbl	stop_accessibility_odbl_geom_point	CHECK (((geom IS NULL) OR (public.geometrytype(geom) = 'POINT'::text)))	{"geom":"SRID=4326;LINESTRING(0 0,1 1)"}
+domains.stop_accessibility_odbl	stop_accessibility_odbl_source_id_check	CHECK ((source_id ~ '^[a-z][a-z0-9_-]{2,62}$'::text))	{"source_id":""}
+domains.stop_accessibility_odbl	stop_accessibility_odbl_source_stop_ids_array	CHECK ((jsonb_typeof(source_stop_ids) = 'array'::text))	{"source_stop_ids":"\"x\""}
 domains.street_bay_state	street_bay_state_external_id_check	CHECK ((external_id <> ''::text))	{"external_id":""}
 domains.street_bay_state	street_bay_state_geom_point	CHECK (((geom IS NULL) OR (public.geometrytype(geom) = 'POINT'::text)))	{"geom":"SRID=4326;LINESTRING(0 0,1 1)"}
 domains.street_bay_state	street_bay_state_known	CHECK ((state = ANY (ARRAY['free'::text, 'occupied'::text])))	{"state":""}
