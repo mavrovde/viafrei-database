@@ -67,7 +67,7 @@ describe("the shape: the API's own DDL, column for column", () => {
         order by n.nspname || '.' || c.relname, a.attnum`,
     );
     const want = expectedColumns();
-    expect(want).toHaveLength(584);
+    expect(want).toHaveLength(586);
     const envelope = readFileSync(join(REPO, "test", "api", "envelope.tsv"), "utf8")
       .split("\n")
       .filter((l) => l.trim() !== "" && !l.startsWith("#"));
@@ -94,20 +94,20 @@ describe("the shape: the API's own DDL, column for column", () => {
       `select 'index' || E'\\t' || pg_get_indexdef(i.indexrelid) as l from pg_index i join pg_class c on c.oid = i.indrelid
         where c.relnamespace = 'access'::regnamespace order by 1`,
     );
-    expect(want).toHaveLength(55);
+    expect(want).toHaveLength(58);
     expect([...con.rows, ...idx.rows].map((x) => x.l).sort()).toEqual([...want].sort());
     // A view has none: the contract carries no constraint of the stub's tables.
     expect((await db.pool.query("select 1 from pg_constraint where connamespace = 'contract'::regnamespace")).rows).toEqual([]);
   });
 
-  it("contract holds views only, 50 of them; access holds its 8 tables, and neither holds anything else", async () => {
+  it("contract holds views only, 50 of them; access holds its 9 tables (0399 adds key_origins), and neither holds anything else", async () => {
     const r = await db.pool.query<{ k: string; n: string }>(
       `select c.relkind::text as k, n.nspname || '.' || c.relname as n from pg_class c join pg_namespace n on n.oid = c.relnamespace
         where n.nspname in ('contract', 'access') and c.relkind in ('r', 'p', 'v', 'm', 'f') order by 2`,
     );
     expect(CONTRACT_VIEWS).toHaveLength(50);
     expect(r.rows.filter((x) => x.n.startsWith("contract.")).map((x) => `${x.k} ${x.n}`)).toEqual([...CONTRACT_VIEWS].sort().map((v) => `v ${v}`));
-    expect(ACCESS_TABLES).toHaveLength(8);
+    expect(ACCESS_TABLES).toHaveLength(9);
     expect(r.rows.filter((x) => x.n.startsWith("access.")).map((x) => `${x.k} ${x.n}`)).toEqual([...ACCESS_TABLES].sort().map((t) => `r ${t}`));
   });
 });
