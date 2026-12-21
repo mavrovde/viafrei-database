@@ -67,7 +67,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 26.14.0
+          node-version: 26.15.0
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Snyk CLI 1.1308.1, checksum verified
         run: |
@@ -84,7 +84,7 @@ jobs:
         # A called run scans another commit than the caller's github.sha; its findings are
         # uploaded only when they belong to the commit code scanning files them under.
         if: always() && hashFiles('sarif/snyk.sarif') != '' && (inputs.ref == '' || inputs.ref == github.sha)
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           sarif_file: sarif/snyk.sarif
           category: snyk-open-source
