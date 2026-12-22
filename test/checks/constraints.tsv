@@ -72,11 +72,28 @@ control.shares	shares_floor_cap	CHECK ((floor <= cap))	{"floor":"5","cap":"4"}
 control.shares	shares_floor_check	CHECK ((floor >= 0))	{"floor":"-1"}
 control.usage	usage_admitted_check	CHECK ((admitted > 0))	{"admitted":"-1"}
 control.usage	usage_not_sent	CHECK (((not_sent >= 0) AND (not_sent <= admitted)))	{"admitted":"-1"}
+domains.bus_load	bus_load_class	CHECK (((load_class >= 1) AND (load_class <= 4)))	{"load_class":"0"}
+domains.bus_load	bus_load_day	CHECK ((day_type = ANY (ARRAY['MFS'::text, 'MFF'::text, 'Sa'::text, 'So'::text])))	{"day_type":""}
+domains.bus_load	bus_load_external_id_check	CHECK ((external_id <> ''::text))	{"external_id":""}
+domains.bus_load	bus_load_geom_point	CHECK (((geom IS NULL) OR (public.geometrytype(geom) = 'POINT'::text)))	{"geom":"SRID=4326;LINESTRING(0 0,1 1)"}
+domains.bus_load	bus_load_rows	CHECK ((file_rows >= 1))	{"file_rows":"0"}
+domains.bus_load	bus_load_source_id_check	CHECK ((source_id ~ '^[a-z][a-z0-9_-]{2,62}$'::text))	{"source_id":""}
+domains.bus_load	bus_load_time	CHECK ((dep_time ~ '^[0-2][0-9]:[0-5][0-9]$'::text))	{"dep_time":""}
 domains.hydrogen_stations	hydrogen_stations_address_object	CHECK (((address IS NULL) OR (jsonb_typeof(address) = 'object'::text)))	{"address":"\"x\""}
 domains.hydrogen_stations	hydrogen_stations_external_id_check	CHECK ((external_id <> ''::text))	{"external_id":""}
 domains.hydrogen_stations	hydrogen_stations_geom_point	CHECK (((geom IS NULL) OR (public.geometrytype(geom) = 'POINT'::text)))	{"geom":"SRID=4326;LINESTRING(0 0,1 1)"}
 domains.hydrogen_stations	hydrogen_stations_refill_nonempty	CHECK (((jsonb_typeof(refill) = 'array'::text) AND (jsonb_array_length(refill) > 0)))	{"refill":"\"x\""}
 domains.hydrogen_stations	hydrogen_stations_source_id_check	CHECK ((source_id ~ '^[a-z][a-z0-9_-]{2,62}$'::text))	{"source_id":""}
+domains.lorry_restrictions	lorry_restrictions_exceptions_array	CHECK ((jsonb_typeof(exceptions) = 'array'::text))	{"exceptions":"\"x\""}
+domains.lorry_restrictions	lorry_restrictions_external_id_check	CHECK ((external_id <> ''::text))	{"external_id":""}
+domains.lorry_restrictions	lorry_restrictions_geom_present	CHECK ((geom IS NOT NULL))	{"geom":null}
+domains.lorry_restrictions	lorry_restrictions_layer	CHECK ((layer = ANY (ARRAY['restriction'::text, 'priority_route'::text])))	{"layer":""}
+domains.lorry_restrictions	lorry_restrictions_source_id_check	CHECK ((source_id ~ '^[a-z][a-z0-9_-]{2,62}$'::text))	{"source_id":""}
+domains.lorry_restrictions_odbl	lorry_restrictions_odbl_exceptions_array	CHECK ((jsonb_typeof(exceptions) = 'array'::text))	{"exceptions":"\"x\""}
+domains.lorry_restrictions_odbl	lorry_restrictions_odbl_external_id_check	CHECK ((external_id <> ''::text))	{"external_id":""}
+domains.lorry_restrictions_odbl	lorry_restrictions_odbl_geom_present	CHECK ((geom IS NOT NULL))	{"geom":null}
+domains.lorry_restrictions_odbl	lorry_restrictions_odbl_layer	CHECK ((layer = ANY (ARRAY['restriction'::text, 'priority_route'::text])))	{"layer":""}
+domains.lorry_restrictions_odbl	lorry_restrictions_odbl_source_id_check	CHECK ((source_id ~ '^[a-z][a-z0-9_-]{2,62}$'::text))	{"source_id":""}
 domains.parking_facilities	parking_facilities_address_object	CHECK (((address IS NULL) OR (jsonb_typeof(address) = 'object'::text)))	{"address":"\"x\""}
 domains.parking_facilities	parking_facilities_capacity	CHECK (((COALESCE(capacity_total, 0) >= 0) AND (COALESCE(capacity_truck, 0) >= 0) AND (COALESCE(capacity_disabled, 0) >= 0)))	{"capacity_total":"-1"}
 domains.parking_facilities	parking_facilities_external_id_check	CHECK ((external_id <> ''::text))	{"external_id":""}
@@ -166,9 +183,54 @@ domains.road_works	road_works_source_id_check	CHECK ((source_id ~ '^[a-z][a-z0-9
 domains.road_works	road_works_title_nonempty	CHECK ((title <> ''::text))	{"title":""}
 domains.route_recommendations	route_recommendations_external_id_check	CHECK ((external_id <> ''::text))	{"external_id":""}
 domains.route_recommendations	route_recommendations_source_id_check	CHECK ((source_id ~ '^[a-z][a-z0-9_-]{2,62}$'::text))	{"source_id":""}
+domains.sharing_stations	sharing_stations_capacity	CHECK (((capacity IS NULL) OR (capacity >= 0)))	{"capacity":"-1"}
+domains.sharing_stations	sharing_stations_external_id	CHECK ((external_id = ((system_id || ':'::text) || station_id)))	{"external_id":"a:b","system_id":"a","station_id":"c"}
+domains.sharing_stations	sharing_stations_external_id_check	CHECK ((external_id <> ''::text))	{"external_id":""}
+domains.sharing_stations	sharing_stations_geom_point	CHECK (((geom IS NOT NULL) AND (public.geometrytype(geom) = 'POINT'::text)))	{"geom":"SRID=4326;LINESTRING(0 0,1 1)"}
+domains.sharing_stations	sharing_stations_source_id_check	CHECK ((source_id ~ '^[a-z][a-z0-9_-]{2,62}$'::text))	{"source_id":""}
+domains.sharing_systems	sharing_systems_admitted_licence	CHECK (((NOT admitted) OR COALESCE((license_id = 'CC0-1.0'::text), false) OR ((license_id IS NULL) AND (licence_basis = 'gbfs_3_default'::text) AND COALESCE((gbfs_version ~ '^3\\.[0-9]{1,2}$'::text), false))))	{"admitted":"true"}
+domains.sharing_systems	sharing_systems_basis_iff_admitted	CHECK ((admitted = (licence_basis IS NOT NULL)))	{"admitted":"true"}
+domains.sharing_systems	sharing_systems_external_id_check	CHECK ((external_id <> ''::text))	{"external_id":""}
+domains.sharing_systems	sharing_systems_geom_point	CHECK (((geom IS NULL) OR (public.geometrytype(geom) = 'POINT'::text)))	{"geom":"SRID=4326;LINESTRING(0 0,1 1)"}
+domains.sharing_systems	sharing_systems_licence_basis_known	CHECK (((licence_basis IS NULL) OR (licence_basis = ANY (ARRAY['stated'::text, 'gbfs_3_default'::text]))))	{"licence_basis":""}
+domains.sharing_systems	sharing_systems_refusal_reasoned	CHECK ((admitted OR (refused_reason IS NOT NULL)))	{"admitted":"false"}
+domains.sharing_systems	sharing_systems_source_id_check	CHECK ((source_id ~ '^[a-z][a-z0-9_-]{2,62}$'::text))	{"source_id":""}
+domains.sharing_systems	sharing_systems_ttl	CHECK (((ttl_s IS NULL) OR (ttl_s >= 0)))	{"ttl_s":"-1"}
+domains.sharing_vehicles	sharing_vehicles_external_id	CHECK ((external_id = ((system_id || ':'::text) || (seq)::text)))	{"external_id":"a:1","system_id":"a","seq":"2"}
+domains.sharing_vehicles	sharing_vehicles_external_id_check	CHECK ((external_id <> ''::text))	{"external_id":""}
+domains.sharing_vehicles	sharing_vehicles_geom_point	CHECK (((geom IS NOT NULL) AND (public.geometrytype(geom) = 'POINT'::text)))	{"geom":"SRID=4326;LINESTRING(0 0,1 1)"}
+domains.sharing_vehicles	sharing_vehicles_range	CHECK (((range_m IS NULL) OR (range_m >= 0)))	{"range_m":"-1"}
+domains.sharing_vehicles	sharing_vehicles_seq	CHECK ((seq >= 0))	{"seq":"-1"}
+domains.sharing_vehicles	sharing_vehicles_source_id_check	CHECK ((source_id ~ '^[a-z][a-z0-9_-]{2,62}$'::text))	{"source_id":""}
 domains.speed_cameras	speed_cameras_external_id_check	CHECK ((external_id <> ''::text))	{"external_id":""}
 domains.speed_cameras	speed_cameras_kind_nonempty	CHECK ((kind <> ''::text))	{"kind":""}
 domains.speed_cameras	speed_cameras_source_id_check	CHECK ((source_id ~ '^[a-z][a-z0-9_-]{2,62}$'::text))	{"source_id":""}
+domains.station_equipment	station_equipment_eva_digits	CHECK (((eva_no IS NULL) OR (eva_no ~ '^[0-9]{6,8}$'::text)))	{"eva_no":""}
+domains.station_equipment	station_equipment_external_id_check	CHECK ((external_id <> ''::text))	{"external_id":""}
+domains.station_equipment	station_equipment_geom_point	CHECK (((geom IS NULL) OR (public.geometrytype(geom) = 'POINT'::text)))	{"geom":"SRID=4326;LINESTRING(0 0,1 1)"}
+domains.station_equipment	station_equipment_kind_known	CHECK ((kind = ANY (ARRAY['elevator'::text, 'escalator'::text, 'travelator'::text])))	{"kind":""}
+domains.station_equipment	station_equipment_source_id_check	CHECK ((source_id ~ '^[a-z][a-z0-9_-]{2,62}$'::text))	{"source_id":""}
+domains.station_equipment_state	station_equipment_state_external_id_check	CHECK ((external_id <> ''::text))	{"external_id":""}
+domains.station_equipment_state	station_equipment_state_geom_point	CHECK (((geom IS NULL) OR (public.geometrytype(geom) = 'POINT'::text)))	{"geom":"SRID=4326;LINESTRING(0 0,1 1)"}
+domains.station_equipment_state	station_equipment_state_known	CHECK ((state = ANY (ARRAY['active'::text, 'inactive'::text, 'unknown'::text])))	{"state":""}
+domains.station_equipment_state	station_equipment_state_source_id_check	CHECK ((source_id ~ '^[a-z][a-z0-9_-]{2,62}$'::text))	{"source_id":""}
+domains.stop_accessibility	stop_accessibility_boarding	CHECK (((COALESCE(platforms_level_boarding, 0) >= 0) AND (COALESCE(platforms_ramp_boarding, 0) >= 0) AND (COALESCE(platforms_limited_boarding, 0) >= 0) AND (COALESCE(platforms_no_step_free, 0) >= 0) AND ((((COALESCE(platforms_level_boarding, 0) + COALESCE(platforms_ramp_boarding, 0)) + COALESCE(platforms_limited_boarding, 0)) + COALESCE(platforms_no_step_free, 0)) <= COALESCE(platforms, 0))))	{"platforms":"-1"}
+domains.stop_accessibility	stop_accessibility_counts	CHECK (((COALESCE(platforms, 0) >= 0) AND ((COALESCE(platforms_height_known, 0) >= 0) AND (COALESCE(platforms_height_known, 0) <= COALESCE(platforms, 0))) AND ((COALESCE(platforms_guidance, 0) >= 0) AND (COALESCE(platforms_guidance, 0) <= COALESCE(platforms, 0))) AND (COALESCE(lifts, 0) >= 0) AND (COALESCE(ramps, 0) >= 0) AND (COALESCE(stairs, 0) >= 0) AND (COALESCE(escalators, 0) >= 0)))	{"platforms":"-1"}
+domains.stop_accessibility	stop_accessibility_entrances	CHECK (((COALESCE(entrances, 0) >= 0) AND ((COALESCE(entrances_lift, 0) >= 0) AND (COALESCE(entrances_lift, 0) <= COALESCE(entrances, 0)))))	{"entrances":"-1"}
+domains.stop_accessibility	stop_accessibility_eva_digits	CHECK (((eva_no IS NULL) OR (eva_no ~ '^[0-9]{6,8}$'::text)))	{"eva_no":""}
+domains.stop_accessibility	stop_accessibility_eva_nos_array	CHECK ((jsonb_typeof(eva_nos) = 'array'::text))	{"eva_nos":"\"x\""}
+domains.stop_accessibility	stop_accessibility_external_id_check	CHECK ((external_id <> ''::text))	{"external_id":""}
+domains.stop_accessibility	stop_accessibility_geom_point	CHECK (((geom IS NULL) OR (public.geometrytype(geom) = 'POINT'::text)))	{"geom":"SRID=4326;LINESTRING(0 0,1 1)"}
+domains.stop_accessibility	stop_accessibility_height_credible	CHECK (((platform_height_cm IS NULL) OR ((platform_height_cm >= 1) AND (platform_height_cm <= 200))))	{"platform_height_cm":"0"}
+domains.stop_accessibility	stop_accessibility_kind_known	CHECK ((element_kind = ANY (ARRAY['stop_place'::text, 'quay'::text, 'stop'::text])))	{"element_kind":""}
+domains.stop_accessibility	stop_accessibility_quay_fields	CHECK (((element_kind = 'quay'::text) OR ((quay_type IS NULL) AND (plate_code IS NULL) AND (parent_quay_id IS NULL) AND (platform_height_raw IS NULL))))	{"element_kind":"stop","quay_type":"x"}
+domains.stop_accessibility	stop_accessibility_source_id_check	CHECK ((source_id ~ '^[a-z][a-z0-9_-]{2,62}$'::text))	{"source_id":""}
+domains.stop_accessibility	stop_accessibility_step_free	CHECK (((step_free IS NULL) OR (step_free = ANY (ARRAY['yes'::text, 'partial'::text]))))	{"step_free":""}
+domains.stop_accessibility_odbl	stop_accessibility_odbl_counts	CHECK (((quays >= 0) AND ((quays_rail >= 0) AND (quays_rail <= quays)) AND ((quays_height_known >= 0) AND (quays_height_known <= quays)) AND ((quays_high_kerb >= 0) AND (quays_high_kerb <= quays)) AND ((quays_tactile >= 0) AND (quays_tactile <= quays)) AND ((quays_portable_ramp >= 0) AND (quays_portable_ramp <= quays)) AND ((quays_platform_lift >= 0) AND (quays_platform_lift <= quays)) AND (lifts >= 0) AND (ramps >= 0) AND (stairs >= 0) AND (escalators >= 0)))	{"quays":"-1"}
+domains.stop_accessibility_odbl	stop_accessibility_odbl_external_id_check	CHECK ((external_id <> ''::text))	{"external_id":""}
+domains.stop_accessibility_odbl	stop_accessibility_odbl_geom_point	CHECK (((geom IS NULL) OR (public.geometrytype(geom) = 'POINT'::text)))	{"geom":"SRID=4326;LINESTRING(0 0,1 1)"}
+domains.stop_accessibility_odbl	stop_accessibility_odbl_source_id_check	CHECK ((source_id ~ '^[a-z][a-z0-9_-]{2,62}$'::text))	{"source_id":""}
+domains.stop_accessibility_odbl	stop_accessibility_odbl_source_stop_ids_array	CHECK ((jsonb_typeof(source_stop_ids) = 'array'::text))	{"source_stop_ids":"\"x\""}
 domains.street_bay_state	street_bay_state_external_id_check	CHECK ((external_id <> ''::text))	{"external_id":""}
 domains.street_bay_state	street_bay_state_geom_point	CHECK (((geom IS NULL) OR (public.geometrytype(geom) = 'POINT'::text)))	{"geom":"SRID=4326;LINESTRING(0 0,1 1)"}
 domains.street_bay_state	street_bay_state_known	CHECK ((state = ANY (ARRAY['free'::text, 'occupied'::text])))	{"state":""}
@@ -179,6 +241,37 @@ domains.street_bays	street_bays_kind	CHECK ((kind = ANY (ARRAY['disabled'::text,
 domains.street_bays	street_bays_postcode	CHECK (((postcode IS NULL) OR (postcode ~ '^[0-9]{5}$'::text)))	{"postcode":""}
 domains.street_bays	street_bays_source_id_check	CHECK ((source_id ~ '^[a-z][a-z0-9_-]{2,62}$'::text))	{"source_id":""}
 domains.street_bays	street_bays_spaces	CHECK (((spaces IS NULL) OR ((spaces >= 1) AND (spaces <= 99))))	{"spaces":"0"}
+domains.traffic_count_profiles	traffic_count_profiles_counts	CHECK (((vehicles >= 0) AND ((heavy IS NULL) OR (heavy >= 0)) AND ((speed_kmh IS NULL) OR (speed_kmh >= (0)::numeric))))	{"vehicles":"-1"}
+domains.traffic_count_profiles	traffic_count_profiles_day_kind	CHECK ((day_kind = ANY (ARRAY['workday'::text, 'saturday'::text, 'sunday_holiday'::text])))	{"day_kind":""}
+domains.traffic_count_profiles	traffic_count_profiles_days	CHECK ((days >= 3))	{"days":"2"}
+domains.traffic_count_profiles	traffic_count_profiles_external_id_check	CHECK ((external_id <> ''::text))	{"external_id":""}
+domains.traffic_count_profiles	traffic_count_profiles_geom_point	CHECK (((geom IS NULL) OR (public.geometrytype(geom) = 'POINT'::text)))	{"geom":"SRID=4326;LINESTRING(0 0,1 1)"}
+domains.traffic_count_profiles	traffic_count_profiles_hour	CHECK (((hour >= 0) AND (hour <= 23)))	{"hour":"-1"}
+domains.traffic_count_profiles	traffic_count_profiles_month	CHECK ((EXTRACT(day FROM month) = (1)::numeric))	{"month":"2026-01-02 00:00:00+00"}
+domains.traffic_count_profiles	traffic_count_profiles_source_id_check	CHECK ((source_id ~ '^[a-z][a-z0-9_-]{2,62}$'::text))	{"source_id":""}
+domains.traffic_count_ticks	traffic_count_ticks_count	CHECK ((vehicles >= 0))	{"vehicles":"-1"}
+domains.traffic_count_ticks	traffic_count_ticks_external_id_check	CHECK ((external_id <> ''::text))	{"external_id":""}
+domains.traffic_count_ticks	traffic_count_ticks_geom_point	CHECK (((geom IS NULL) OR (public.geometrytype(geom) = 'POINT'::text)))	{"geom":"SRID=4326;LINESTRING(0 0,1 1)"}
+domains.traffic_count_ticks	traffic_count_ticks_interval	CHECK ((interval_end > interval_start))	{"interval_start":"2026-12-21T10:00:00Z","interval_end":"2026-12-21T09:00:00Z"}
+domains.traffic_count_ticks	traffic_count_ticks_key	CHECK ((external_id = ((((site_id || ':'::text) || measure) || ':'::text) || ((floor(EXTRACT(epoch FROM interval_start)))::bigint)::text)))	{"external_id":"x","site_id":"s","measure":"vehicles","interval_start":"2026-01-01 00:30:17.5+00"}
+domains.traffic_count_ticks	traffic_count_ticks_measure	CHECK ((measure = ANY (ARRAY['vehicles'::text, 'heavy'::text])))	{"measure":""}
+domains.traffic_count_ticks	traffic_count_ticks_source_id_check	CHECK ((source_id ~ '^[a-z][a-z0-9_-]{2,62}$'::text))	{"source_id":""}
+domains.traffic_sites	traffic_sites_carriageway_known	CHECK (((carriageway IS NULL) OR (carriageway = ANY (ARRAY['hfb'::text, 'entry'::text, 'exit'::text, 'other'::text]))))	{"carriageway":""}
+domains.traffic_sites	traffic_sites_count_stream	CHECK (((kind <> 'count'::text) OR (vehicles_stream IS NOT NULL) OR (heavy_stream IS NOT NULL)))	{"kind":"count","vehicles_stream":null,"heavy_stream":null}
+domains.traffic_sites	traffic_sites_external_id_check	CHECK ((external_id <> ''::text))	{"external_id":""}
+domains.traffic_sites	traffic_sites_geom_point	CHECK (((geom IS NULL) OR (public.geometrytype(geom) = 'POINT'::text)))	{"geom":"SRID=4326;LINESTRING(0 0,1 1)"}
+domains.traffic_sites	traffic_sites_kind	CHECK ((kind = ANY (ARRAY['los'::text, 'los_lane'::text, 'count'::text])))	{"kind":""}
+domains.traffic_sites	traffic_sites_lane_fields	CHECK (((kind = 'los_lane'::text) = ((lane IS NOT NULL) AND (parent_site_id IS NOT NULL))))	{"kind":"los_lane","lane":null}
+domains.traffic_sites	traffic_sites_lane_range	CHECK (((lane IS NULL) OR ((lane >= 1) AND (lane <= 99))))	{"lane":"0"}
+domains.traffic_sites	traffic_sites_road_shape	CHECK (((road IS NULL) OR (road ~ '^A[1-9][0-9]{0,2}$'::text)))	{"road":""}
+domains.traffic_sites	traffic_sites_rule_known	CHECK (((road_rule IS NULL) OR (road_rule = ANY (ARRAY['single'::text, 'id'::text, 'nearest'::text, 'none'::text, 'unplaced'::text]))))	{"road_rule":""}
+domains.traffic_sites	traffic_sites_scope	CHECK (((scope IS NULL) OR (scope = ANY (ARRAY['both'::text, 'one'::text]))))	{"scope":""}
+domains.traffic_sites	traffic_sites_source_id_check	CHECK ((source_id ~ '^[a-z][a-z0-9_-]{2,62}$'::text))	{"source_id":""}
+domains.traffic_state	traffic_state_external_id_check	CHECK ((external_id <> ''::text))	{"external_id":""}
+domains.traffic_state	traffic_state_geom_point	CHECK (((geom IS NULL) OR (public.geometrytype(geom) = 'POINT'::text)))	{"geom":"SRID=4326;LINESTRING(0 0,1 1)"}
+domains.traffic_state	traffic_state_kind	CHECK ((kind = ANY (ARRAY['los'::text, 'los_lane'::text])))	{"kind":""}
+domains.traffic_state	traffic_state_lane_parent	CHECK (((kind = 'los_lane'::text) = (parent_site_id IS NOT NULL)))	{"kind":"los_lane","parent_site_id":null}
+domains.traffic_state	traffic_state_source_id_check	CHECK ((source_id ~ '^[a-z][a-z0-9_-]{2,62}$'::text))	{"source_id":""}
 domains.train_board_departures	train_board_departures_attribution	CHECK ((attribution = 'Fahrplandaten: Deutsche Bahn AG, DB API Marketplace, CC BY 4.0, bearbeitet'::text))	{"attribution":"x"}
 domains.train_board_departures	train_board_departures_category_check	CHECK (((category IS NULL) OR ((btrim(category) <> ''::text) AND (length(category) <= 16))))	{"category":" "}
 domains.train_board_departures	train_board_departures_changed_platform_check	CHECK (((changed_platform IS NULL) OR ((btrim(changed_platform) <> ''::text) AND (length(changed_platform) <= 16))))	{"changed_platform":" "}
@@ -196,6 +289,12 @@ domains.transit_agencies_odbl	transit_agencies_odbl_agency_timezone_nonempty	CHE
 domains.transit_agencies_odbl	transit_agencies_odbl_external_id_check	CHECK ((external_id <> ''::text))	{"external_id":""}
 domains.transit_agencies_odbl	transit_agencies_odbl_feed_version_nonempty	CHECK ((feed_version <> ''::text))	{"feed_version":""}
 domains.transit_agencies_odbl	transit_agencies_odbl_source_id_check	CHECK ((source_id ~ '^[a-z][a-z0-9_-]{2,62}$'::text))	{"source_id":""}
+domains.transit_estimated_calls_bysa	transit_estimated_calls_bysa_content_hash_nonempty	CHECK ((content_hash <> ''::text))	{"content_hash":""}
+domains.transit_estimated_calls_bysa	transit_estimated_calls_bysa_delay	CHECK (((delay_s IS NULL) OR (abs(delay_s) <= 21600)))	{"delay_s":"21601"}
+domains.transit_estimated_calls_bysa	transit_estimated_calls_bysa_external_id_check	CHECK ((external_id <> ''::text))	{"external_id":""}
+domains.transit_estimated_calls_bysa	transit_estimated_calls_bysa_geom_point	CHECK (((geom IS NULL) OR (public.geometrytype(geom) = 'POINT'::text)))	{"geom":"SRID=4326;LINESTRING(0 0,1 1)"}
+domains.transit_estimated_calls_bysa	transit_estimated_calls_bysa_source_id_check	CHECK ((source_id ~ '^[a-z][a-z0-9_-]{2,62}$'::text))	{"source_id":""}
+domains.transit_estimated_calls_bysa	transit_estimated_calls_bysa_visit	CHECK ((visit >= 1))	{"visit":"0"}
 domains.transit_punctuality	transit_punctuality_counts	CHECK (((trips_observed >= 0) AND (trips_late >= 0) AND (trips_late <= trips_observed) AND (trips_skipped_stop >= 0) AND (trips_untimed >= 0) AND (stops_seen >= 0)))	{"trips_observed":"1","trips_late":"2"}
 domains.transit_punctuality	transit_punctuality_external_id	CHECK ((external_id = ((time_window || ':'::text) || area_code)))	{"external_id":"current:06","time_window":"current","area_code":"05"}
 domains.transit_punctuality	transit_punctuality_external_id_check	CHECK ((external_id <> ''::text))	{"external_id":""}
@@ -209,6 +308,12 @@ domains.transit_punctuality	transit_punctuality_window	CHECK ((time_window = ANY
 domains.transit_routes_odbl	transit_routes_odbl_external_id_check	CHECK ((external_id <> ''::text))	{"external_id":""}
 domains.transit_routes_odbl	transit_routes_odbl_feed_version_nonempty	CHECK ((feed_version <> ''::text))	{"feed_version":""}
 domains.transit_routes_odbl	transit_routes_odbl_source_id_check	CHECK ((source_id ~ '^[a-z][a-z0-9_-]{2,62}$'::text))	{"source_id":""}
+domains.transit_service_alerts_bysa	transit_service_alerts_bysa_arrays	CHECK (((jsonb_typeof(active_periods) = 'array'::text) AND (jsonb_typeof(route_ids) = 'array'::text) AND (jsonb_typeof(line_names) = 'array'::text) AND (jsonb_typeof(stop_ids) = 'array'::text) AND (jsonb_typeof(kreise) = 'array'::text) AND (jsonb_typeof(lands) = 'array'::text)))	{"active_periods":"\"x\""}
+domains.transit_service_alerts_bysa	transit_service_alerts_bysa_content_hash_nonempty	CHECK ((content_hash <> ''::text))	{"content_hash":""}
+domains.transit_service_alerts_bysa	transit_service_alerts_bysa_external_id_check	CHECK ((external_id <> ''::text))	{"external_id":""}
+domains.transit_service_alerts_bysa	transit_service_alerts_bysa_geom_point	CHECK (((geom IS NULL) OR (public.geometrytype(geom) = 'POINT'::text)))	{"geom":"SRID=4326;LINESTRING(0 0,1 1)"}
+domains.transit_service_alerts_bysa	transit_service_alerts_bysa_placed_by	CHECK ((placed_by = ANY (ARRAY['stop'::text, 'route'::text, 'network'::text, 'none'::text])))	{"placed_by":""}
+domains.transit_service_alerts_bysa	transit_service_alerts_bysa_source_id_check	CHECK ((source_id ~ '^[a-z][a-z0-9_-]{2,62}$'::text))	{"source_id":""}
 domains.transit_service_dates_odbl	transit_service_dates_odbl_external_id_check	CHECK ((external_id <> ''::text))	{"external_id":""}
 domains.transit_service_dates_odbl	transit_service_dates_odbl_feed_version_nonempty	CHECK ((feed_version <> ''::text))	{"feed_version":""}
 domains.transit_service_dates_odbl	transit_service_dates_odbl_service_id_nonempty	CHECK ((service_id <> ''::text))	{"service_id":""}

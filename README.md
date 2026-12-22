@@ -141,9 +141,9 @@ column names joined by `_` (an expression by its function's name, `left`), and t
 is cut to 63 bytes by shortening the longer part. On a clash the label takes the first
 free number in the schema (`_idx1`).
 
-The names are a function of the day everywhere but three parent indexes of schema
-`domains` — `parking_occupancy_sid_owner_key`, `road_weather_forecast_owner_key` and
-`road_weather_forecast_station` — where the cut reaches the day, so every day's clone
+The names are a function of the day everywhere but four parent indexes of schema
+`domains` — `parking_occupancy_sid_owner_key`, `road_weather_forecast_owner_key`,
+`road_weather_forecast_station` and `transit_estimated_calls_bysa_owner_key` (0405) — where the cut reaches the day, so every day's clone
 shares one base and is numbered in the order the days were made
 (`parking_occupancy_sid_2026121_source_id_feed_external_id_o_key1`).
 Name a partition's index by its parent (`pg_inherits`), never by the clone's name.

@@ -142,7 +142,7 @@ describe("every table, catalogue and table both ways", () => {
   it("every row of the shape table is held, and the table names every table of ours", () => {
     const have = new Set(held.map(shapeLine));
     expect(expectedShape().map(shapeLine).filter((k) => !have.has(k))).toEqual([]);
-    expect(new Set(expectedShape().map((r) => r.relation)).size).toBe(249); // 0392 dropped the two domain charging tables; 0397 added domains.transit_punctuality; 0398 public.source_rules and feed_source_links; 0399 access.key_origins; 0402 public.source_family_rules
+    expect(new Set(expectedShape().map((r) => r.relation)).size).toBe(265); // 0405 +2, 0406 +4, 0407 +2, 0408 +5, 0409 +3 domain tables; 0392 dropped the two domain charging tables; 0397 added domains.transit_punctuality; 0398 public.source_rules and feed_source_links; 0399 access.key_origins; 0402 public.source_family_rules
   });
 });
 
@@ -163,7 +163,7 @@ describe("every table refuses a null, a duplicate key and a dangling reference b
   it("every table of schema domains refuses each null, duplicate key and dangling reference by name", { timeout: 300_000 }, async () => {
     const r = await unrefused("domains");
     expect(r.wrong).toEqual([]);
-    expect(r.counts).toEqual({ tables: 30, notnull: 124, p: 30, u: 29, f: 0 });
+    expect(r.counts).toEqual({ tables: 46, notnull: 203, p: 46, u: 45, f: 0 }); // 0405 +2, 0406 +4, 0407 +2, 0408 +5, 0409 +3 domain tables
   });
 
   it("every table of schema ingestor refuses each null, duplicate key and dangling reference by name", async () => {

@@ -224,6 +224,36 @@ control.usage_hourly	column	floor_at	integer
 control.usage_hourly	column	computed_at	timestamp with time zone not null
 control.usage_hourly	constraint	usage_hourly_pkey	p PRIMARY KEY (hour, budget_key, caller)
 control.usage_hourly	index	usage_hourly_pkey	CREATE UNIQUE INDEX usage_hourly_pkey ON control.usage_hourly USING btree (hour, budget_key, caller)
+domains.bus_load	column	id	bigint not null identity always
+domains.bus_load	column	source_id	text not null
+domains.bus_load	column	feed	text not null default 'default'::text
+domains.bus_load	column	external_id	text not null
+domains.bus_load	column	match_key	text
+domains.bus_load	column	observed_at	timestamp with time zone not null default clock_timestamp()
+domains.bus_load	column	first_seen_at	timestamp with time zone not null default clock_timestamp()
+domains.bus_load	column	updated_at	timestamp with time zone not null default clock_timestamp()
+domains.bus_load	column	closed_at	timestamp with time zone
+domains.bus_load	column	geom	public.geometry(Geometry,4326)
+domains.bus_load	column	extras	jsonb not null default '{}'::jsonb
+domains.bus_load	column	day_type	text not null
+domains.bus_load	column	dhid	text not null
+domains.bus_load	column	line	text not null
+domains.bus_load	column	direction	integer not null
+domains.bus_load	column	dep_time	text not null
+domains.bus_load	column	load_class	integer not null
+domains.bus_load	column	file_rows	integer not null
+domains.bus_load	column	release_year	integer
+domains.bus_load	column	source_publisher	text
+domains.bus_load	column	provider_updated_at	timestamp with time zone
+domains.bus_load	column	last_seen_at	timestamp with time zone
+domains.bus_load	constraint	bus_load_owner_key	u UNIQUE (source_id, feed, external_id)
+domains.bus_load	constraint	bus_load_pkey	p PRIMARY KEY (id)
+domains.bus_load	index	bus_load_geom	CREATE INDEX bus_load_geom ON domains.bus_load USING gist (geom)
+domains.bus_load	index	bus_load_match	CREATE INDEX bus_load_match ON domains.bus_load USING btree (match_key) WHERE (closed_at IS NULL)
+domains.bus_load	index	bus_load_owner_key	CREATE UNIQUE INDEX bus_load_owner_key ON domains.bus_load USING btree (source_id, feed, external_id)
+domains.bus_load	index	bus_load_owner_open	CREATE INDEX bus_load_owner_open ON domains.bus_load USING btree (source_id, feed) WHERE (closed_at IS NULL)
+domains.bus_load	index	bus_load_pkey	CREATE UNIQUE INDEX bus_load_pkey ON domains.bus_load USING btree (id)
+domains.bus_load	index	bus_load_stop_open	CREATE INDEX bus_load_stop_open ON domains.bus_load USING btree (dhid, day_type, line) WHERE (closed_at IS NULL)
 domains.hydrogen_stations	column	id	bigint not null identity always
 domains.hydrogen_stations	column	source_id	text not null
 domains.hydrogen_stations	column	feed	text not null default 'default'::text
@@ -251,6 +281,96 @@ domains.hydrogen_stations	index	hydrogen_stations_match	CREATE INDEX hydrogen_st
 domains.hydrogen_stations	index	hydrogen_stations_owner_key	CREATE UNIQUE INDEX hydrogen_stations_owner_key ON domains.hydrogen_stations USING btree (source_id, feed, external_id)
 domains.hydrogen_stations	index	hydrogen_stations_owner_open	CREATE INDEX hydrogen_stations_owner_open ON domains.hydrogen_stations USING btree (source_id, feed) WHERE (closed_at IS NULL)
 domains.hydrogen_stations	index	hydrogen_stations_pkey	CREATE UNIQUE INDEX hydrogen_stations_pkey ON domains.hydrogen_stations USING btree (id)
+domains.lorry_restrictions	column	id	bigint not null identity always
+domains.lorry_restrictions	column	source_id	text not null
+domains.lorry_restrictions	column	feed	text not null default 'default'::text
+domains.lorry_restrictions	column	external_id	text not null
+domains.lorry_restrictions	column	match_key	text
+domains.lorry_restrictions	column	observed_at	timestamp with time zone not null default clock_timestamp()
+domains.lorry_restrictions	column	first_seen_at	timestamp with time zone not null default clock_timestamp()
+domains.lorry_restrictions	column	updated_at	timestamp with time zone not null default clock_timestamp()
+domains.lorry_restrictions	column	closed_at	timestamp with time zone
+domains.lorry_restrictions	column	geom	public.geometry(Geometry,4326)
+domains.lorry_restrictions	column	extras	jsonb not null default '{}'::jsonb
+domains.lorry_restrictions	column	layer	text not null
+domains.lorry_restrictions	column	publisher_id	text
+domains.lorry_restrictions	column	group_id	text
+domains.lorry_restrictions	column	road	text
+domains.lorry_restrictions	column	road_raw	text
+domains.lorry_restrictions	column	land	text
+domains.lorry_restrictions	column	street	text
+domains.lorry_restrictions	column	municipality	text
+domains.lorry_restrictions	column	district	text
+domains.lorry_restrictions	column	kind	text
+domains.lorry_restrictions	column	sign	text
+domains.lorry_restrictions	column	value	numeric(8,2)
+domains.lorry_restrictions	column	unit	text
+domains.lorry_restrictions	column	published_text	text
+domains.lorry_restrictions	column	exceptions	jsonb not null default '[]'::jsonb
+domains.lorry_restrictions	column	times	text
+domains.lorry_restrictions	column	days	text
+domains.lorry_restrictions	column	one_way	boolean
+domains.lorry_restrictions	column	category	text
+domains.lorry_restrictions	column	direction	text
+domains.lorry_restrictions	column	length_m	numeric(10,1)
+domains.lorry_restrictions	column	network_state	text
+domains.lorry_restrictions	column	ordinance	text
+domains.lorry_restrictions	column	version_date	date
+domains.lorry_restrictions	column	source_publisher	text
+domains.lorry_restrictions	column	provider_updated_at	timestamp with time zone
+domains.lorry_restrictions	constraint	lorry_restrictions_owner_key	u UNIQUE (source_id, feed, external_id)
+domains.lorry_restrictions	constraint	lorry_restrictions_pkey	p PRIMARY KEY (id)
+domains.lorry_restrictions	index	lorry_restrictions_geography_open	CREATE INDEX lorry_restrictions_geography_open ON domains.lorry_restrictions USING gist (((geom)::public.geography)) WHERE (closed_at IS NULL)
+domains.lorry_restrictions	index	lorry_restrictions_geom	CREATE INDEX lorry_restrictions_geom ON domains.lorry_restrictions USING gist (geom)
+domains.lorry_restrictions	index	lorry_restrictions_match	CREATE INDEX lorry_restrictions_match ON domains.lorry_restrictions USING btree (match_key) WHERE (closed_at IS NULL)
+domains.lorry_restrictions	index	lorry_restrictions_owner_key	CREATE UNIQUE INDEX lorry_restrictions_owner_key ON domains.lorry_restrictions USING btree (source_id, feed, external_id)
+domains.lorry_restrictions	index	lorry_restrictions_owner_open	CREATE INDEX lorry_restrictions_owner_open ON domains.lorry_restrictions USING btree (source_id, feed) WHERE (closed_at IS NULL)
+domains.lorry_restrictions	index	lorry_restrictions_pkey	CREATE UNIQUE INDEX lorry_restrictions_pkey ON domains.lorry_restrictions USING btree (id)
+domains.lorry_restrictions_odbl	column	id	bigint not null identity always
+domains.lorry_restrictions_odbl	column	source_id	text not null
+domains.lorry_restrictions_odbl	column	feed	text not null default 'default'::text
+domains.lorry_restrictions_odbl	column	external_id	text not null
+domains.lorry_restrictions_odbl	column	match_key	text
+domains.lorry_restrictions_odbl	column	observed_at	timestamp with time zone not null default clock_timestamp()
+domains.lorry_restrictions_odbl	column	first_seen_at	timestamp with time zone not null default clock_timestamp()
+domains.lorry_restrictions_odbl	column	updated_at	timestamp with time zone not null default clock_timestamp()
+domains.lorry_restrictions_odbl	column	closed_at	timestamp with time zone
+domains.lorry_restrictions_odbl	column	geom	public.geometry(Geometry,4326)
+domains.lorry_restrictions_odbl	column	extras	jsonb not null default '{}'::jsonb
+domains.lorry_restrictions_odbl	column	layer	text not null
+domains.lorry_restrictions_odbl	column	publisher_id	text
+domains.lorry_restrictions_odbl	column	group_id	text
+domains.lorry_restrictions_odbl	column	road	text
+domains.lorry_restrictions_odbl	column	road_raw	text
+domains.lorry_restrictions_odbl	column	land	text
+domains.lorry_restrictions_odbl	column	street	text
+domains.lorry_restrictions_odbl	column	municipality	text
+domains.lorry_restrictions_odbl	column	district	text
+domains.lorry_restrictions_odbl	column	kind	text
+domains.lorry_restrictions_odbl	column	sign	text
+domains.lorry_restrictions_odbl	column	value	numeric(8,2)
+domains.lorry_restrictions_odbl	column	unit	text
+domains.lorry_restrictions_odbl	column	published_text	text
+domains.lorry_restrictions_odbl	column	exceptions	jsonb not null default '[]'::jsonb
+domains.lorry_restrictions_odbl	column	times	text
+domains.lorry_restrictions_odbl	column	days	text
+domains.lorry_restrictions_odbl	column	one_way	boolean
+domains.lorry_restrictions_odbl	column	category	text
+domains.lorry_restrictions_odbl	column	direction	text
+domains.lorry_restrictions_odbl	column	length_m	numeric(10,1)
+domains.lorry_restrictions_odbl	column	network_state	text
+domains.lorry_restrictions_odbl	column	ordinance	text
+domains.lorry_restrictions_odbl	column	version_date	date
+domains.lorry_restrictions_odbl	column	source_publisher	text
+domains.lorry_restrictions_odbl	column	provider_updated_at	timestamp with time zone
+domains.lorry_restrictions_odbl	constraint	lorry_restrictions_odbl_owner_key	u UNIQUE (source_id, feed, external_id)
+domains.lorry_restrictions_odbl	constraint	lorry_restrictions_odbl_pkey	p PRIMARY KEY (id)
+domains.lorry_restrictions_odbl	index	lorry_restrictions_odbl_geography_open	CREATE INDEX lorry_restrictions_odbl_geography_open ON domains.lorry_restrictions_odbl USING gist (((geom)::public.geography)) WHERE (closed_at IS NULL)
+domains.lorry_restrictions_odbl	index	lorry_restrictions_odbl_geom	CREATE INDEX lorry_restrictions_odbl_geom ON domains.lorry_restrictions_odbl USING gist (geom)
+domains.lorry_restrictions_odbl	index	lorry_restrictions_odbl_match	CREATE INDEX lorry_restrictions_odbl_match ON domains.lorry_restrictions_odbl USING btree (match_key) WHERE (closed_at IS NULL)
+domains.lorry_restrictions_odbl	index	lorry_restrictions_odbl_owner_key	CREATE UNIQUE INDEX lorry_restrictions_odbl_owner_key ON domains.lorry_restrictions_odbl USING btree (source_id, feed, external_id)
+domains.lorry_restrictions_odbl	index	lorry_restrictions_odbl_owner_open	CREATE INDEX lorry_restrictions_odbl_owner_open ON domains.lorry_restrictions_odbl USING btree (source_id, feed) WHERE (closed_at IS NULL)
+domains.lorry_restrictions_odbl	index	lorry_restrictions_odbl_pkey	CREATE UNIQUE INDEX lorry_restrictions_odbl_pkey ON domains.lorry_restrictions_odbl USING btree (id)
 domains.parking_facilities	column	id	bigint not null identity always
 domains.parking_facilities	column	source_id	text not null
 domains.parking_facilities	column	feed	text not null default 'default'::text
@@ -693,6 +813,91 @@ domains.route_recommendations	index	route_recommendations_match	CREATE INDEX rou
 domains.route_recommendations	index	route_recommendations_owner_key	CREATE UNIQUE INDEX route_recommendations_owner_key ON domains.route_recommendations USING btree (source_id, feed, external_id)
 domains.route_recommendations	index	route_recommendations_owner_open	CREATE INDEX route_recommendations_owner_open ON domains.route_recommendations USING btree (source_id, feed) WHERE (closed_at IS NULL)
 domains.route_recommendations	index	route_recommendations_pkey	CREATE UNIQUE INDEX route_recommendations_pkey ON domains.route_recommendations USING btree (id)
+domains.sharing_stations	column	id	bigint not null identity always
+domains.sharing_stations	column	source_id	text not null
+domains.sharing_stations	column	feed	text not null default 'default'::text
+domains.sharing_stations	column	external_id	text not null
+domains.sharing_stations	column	match_key	text
+domains.sharing_stations	column	observed_at	timestamp with time zone not null default clock_timestamp()
+domains.sharing_stations	column	first_seen_at	timestamp with time zone not null default clock_timestamp()
+domains.sharing_stations	column	updated_at	timestamp with time zone not null default clock_timestamp()
+domains.sharing_stations	column	closed_at	timestamp with time zone
+domains.sharing_stations	column	geom	public.geometry(Geometry,4326)
+domains.sharing_stations	column	extras	jsonb not null default '{}'::jsonb
+domains.sharing_stations	column	system_id	text not null
+domains.sharing_stations	column	station_id	text not null
+domains.sharing_stations	column	name	text
+domains.sharing_stations	column	capacity	integer
+domains.sharing_stations	column	is_virtual	boolean
+domains.sharing_stations	column	source_publisher	text
+domains.sharing_stations	column	provider_updated_at	timestamp with time zone
+domains.sharing_stations	column	last_seen_at	timestamp with time zone
+domains.sharing_stations	constraint	sharing_stations_owner_key	u UNIQUE (source_id, feed, external_id)
+domains.sharing_stations	constraint	sharing_stations_pkey	p PRIMARY KEY (id)
+domains.sharing_stations	index	sharing_stations_geom	CREATE INDEX sharing_stations_geom ON domains.sharing_stations USING gist (geom)
+domains.sharing_stations	index	sharing_stations_match	CREATE INDEX sharing_stations_match ON domains.sharing_stations USING btree (match_key) WHERE (closed_at IS NULL)
+domains.sharing_stations	index	sharing_stations_owner_key	CREATE UNIQUE INDEX sharing_stations_owner_key ON domains.sharing_stations USING btree (source_id, feed, external_id)
+domains.sharing_stations	index	sharing_stations_owner_open	CREATE INDEX sharing_stations_owner_open ON domains.sharing_stations USING btree (source_id, feed) WHERE (closed_at IS NULL)
+domains.sharing_stations	index	sharing_stations_pkey	CREATE UNIQUE INDEX sharing_stations_pkey ON domains.sharing_stations USING btree (id)
+domains.sharing_stations	index	sharing_stations_system_open	CREATE INDEX sharing_stations_system_open ON domains.sharing_stations USING btree (system_id) WHERE (closed_at IS NULL)
+domains.sharing_systems	column	id	bigint not null identity always
+domains.sharing_systems	column	source_id	text not null
+domains.sharing_systems	column	feed	text not null default 'default'::text
+domains.sharing_systems	column	external_id	text not null
+domains.sharing_systems	column	match_key	text
+domains.sharing_systems	column	observed_at	timestamp with time zone not null default clock_timestamp()
+domains.sharing_systems	column	first_seen_at	timestamp with time zone not null default clock_timestamp()
+domains.sharing_systems	column	updated_at	timestamp with time zone not null default clock_timestamp()
+domains.sharing_systems	column	closed_at	timestamp with time zone
+domains.sharing_systems	column	geom	public.geometry(Geometry,4326)
+domains.sharing_systems	column	extras	jsonb not null default '{}'::jsonb
+domains.sharing_systems	column	name	text
+domains.sharing_systems	column	operator	text
+domains.sharing_systems	column	gbfs_version	text
+domains.sharing_systems	column	license_id	text
+domains.sharing_systems	column	admitted	boolean not null
+domains.sharing_systems	column	refused_reason	text
+domains.sharing_systems	column	licence_basis	text
+domains.sharing_systems	column	licence_read_at	timestamp with time zone not null
+domains.sharing_systems	column	ttl_s	integer
+domains.sharing_systems	column	status_seen_at	timestamp with time zone
+domains.sharing_systems	column	vehicles_seen_at	timestamp with time zone
+domains.sharing_systems	column	source_publisher	text
+domains.sharing_systems	column	provider_updated_at	timestamp with time zone
+domains.sharing_systems	column	last_seen_at	timestamp with time zone
+domains.sharing_systems	constraint	sharing_systems_owner_key	u UNIQUE (source_id, feed, external_id)
+domains.sharing_systems	constraint	sharing_systems_pkey	p PRIMARY KEY (id)
+domains.sharing_systems	index	sharing_systems_geom	CREATE INDEX sharing_systems_geom ON domains.sharing_systems USING gist (geom)
+domains.sharing_systems	index	sharing_systems_match	CREATE INDEX sharing_systems_match ON domains.sharing_systems USING btree (match_key) WHERE (closed_at IS NULL)
+domains.sharing_systems	index	sharing_systems_owner_key	CREATE UNIQUE INDEX sharing_systems_owner_key ON domains.sharing_systems USING btree (source_id, feed, external_id)
+domains.sharing_systems	index	sharing_systems_owner_open	CREATE INDEX sharing_systems_owner_open ON domains.sharing_systems USING btree (source_id, feed) WHERE (closed_at IS NULL)
+domains.sharing_systems	index	sharing_systems_pkey	CREATE UNIQUE INDEX sharing_systems_pkey ON domains.sharing_systems USING btree (id)
+domains.sharing_vehicles	column	id	bigint not null identity always
+domains.sharing_vehicles	column	source_id	text not null
+domains.sharing_vehicles	column	feed	text not null default 'default'::text
+domains.sharing_vehicles	column	external_id	text not null
+domains.sharing_vehicles	column	match_key	text
+domains.sharing_vehicles	column	observed_at	timestamp with time zone not null default clock_timestamp()
+domains.sharing_vehicles	column	first_seen_at	timestamp with time zone not null default clock_timestamp()
+domains.sharing_vehicles	column	updated_at	timestamp with time zone not null default clock_timestamp()
+domains.sharing_vehicles	column	closed_at	timestamp with time zone
+domains.sharing_vehicles	column	geom	public.geometry(Geometry,4326)
+domains.sharing_vehicles	column	extras	jsonb not null default '{}'::jsonb
+domains.sharing_vehicles	column	system_id	text not null
+domains.sharing_vehicles	column	seq	integer not null
+domains.sharing_vehicles	column	form_factor	text
+domains.sharing_vehicles	column	propulsion	text
+domains.sharing_vehicles	column	range_m	integer
+domains.sharing_vehicles	column	source_publisher	text
+domains.sharing_vehicles	column	provider_updated_at	timestamp with time zone
+domains.sharing_vehicles	constraint	sharing_vehicles_owner_key	u UNIQUE (source_id, feed, external_id)
+domains.sharing_vehicles	constraint	sharing_vehicles_pkey	p PRIMARY KEY (id)
+domains.sharing_vehicles	index	sharing_vehicles_geom	CREATE INDEX sharing_vehicles_geom ON domains.sharing_vehicles USING gist (geom)
+domains.sharing_vehicles	index	sharing_vehicles_match	CREATE INDEX sharing_vehicles_match ON domains.sharing_vehicles USING btree (match_key) WHERE (closed_at IS NULL)
+domains.sharing_vehicles	index	sharing_vehicles_owner_key	CREATE UNIQUE INDEX sharing_vehicles_owner_key ON domains.sharing_vehicles USING btree (source_id, feed, external_id)
+domains.sharing_vehicles	index	sharing_vehicles_owner_open	CREATE INDEX sharing_vehicles_owner_open ON domains.sharing_vehicles USING btree (source_id, feed) WHERE (closed_at IS NULL)
+domains.sharing_vehicles	index	sharing_vehicles_pkey	CREATE UNIQUE INDEX sharing_vehicles_pkey ON domains.sharing_vehicles USING btree (id)
+domains.sharing_vehicles	index	sharing_vehicles_system_open	CREATE INDEX sharing_vehicles_system_open ON domains.sharing_vehicles USING btree (system_id) WHERE (closed_at IS NULL)
 domains.speed_cameras	column	id	bigint not null identity always
 domains.speed_cameras	column	source_id	text not null
 domains.speed_cameras	column	feed	text not null default 'default'::text
@@ -718,6 +923,182 @@ domains.speed_cameras	index	speed_cameras_match	CREATE INDEX speed_cameras_match
 domains.speed_cameras	index	speed_cameras_owner_key	CREATE UNIQUE INDEX speed_cameras_owner_key ON domains.speed_cameras USING btree (source_id, feed, external_id)
 domains.speed_cameras	index	speed_cameras_owner_open	CREATE INDEX speed_cameras_owner_open ON domains.speed_cameras USING btree (source_id, feed) WHERE (closed_at IS NULL)
 domains.speed_cameras	index	speed_cameras_pkey	CREATE UNIQUE INDEX speed_cameras_pkey ON domains.speed_cameras USING btree (id)
+domains.station_equipment	column	id	bigint not null identity always
+domains.station_equipment	column	source_id	text not null
+domains.station_equipment	column	feed	text not null default 'default'::text
+domains.station_equipment	column	external_id	text not null
+domains.station_equipment	column	match_key	text
+domains.station_equipment	column	observed_at	timestamp with time zone not null default clock_timestamp()
+domains.station_equipment	column	first_seen_at	timestamp with time zone not null default clock_timestamp()
+domains.station_equipment	column	updated_at	timestamp with time zone not null default clock_timestamp()
+domains.station_equipment	column	closed_at	timestamp with time zone
+domains.station_equipment	column	geom	public.geometry(Geometry,4326)
+domains.station_equipment	column	extras	jsonb not null default '{}'::jsonb
+domains.station_equipment	column	kind	text not null
+domains.station_equipment	column	equipment_no	text
+domains.station_equipment	column	stop_place_id	text
+domains.station_equipment	column	eva_no	text
+domains.station_equipment	column	station_name	text
+domains.station_equipment	column	description	text
+domains.station_equipment	column	info_url	text
+domains.station_equipment	column	wheelchair_passable	boolean
+domains.station_equipment	column	source_publisher	text
+domains.station_equipment	column	provider_updated_at	timestamp with time zone
+domains.station_equipment	column	last_seen_at	timestamp with time zone
+domains.station_equipment	constraint	station_equipment_owner_key	u UNIQUE (source_id, feed, external_id)
+domains.station_equipment	constraint	station_equipment_pkey	p PRIMARY KEY (id)
+domains.station_equipment	index	station_equipment_dhid_open	CREATE INDEX station_equipment_dhid_open ON domains.station_equipment USING btree ("substring"(stop_place_id, '^(?:dhid:)?([a-z]{2}:[0-9]{5}:[0-9]+)'::text)) WHERE (closed_at IS NULL)
+domains.station_equipment	index	station_equipment_eva_open	CREATE INDEX station_equipment_eva_open ON domains.station_equipment USING btree (eva_no) WHERE (closed_at IS NULL)
+domains.station_equipment	index	station_equipment_geom	CREATE INDEX station_equipment_geom ON domains.station_equipment USING gist (geom)
+domains.station_equipment	index	station_equipment_match	CREATE INDEX station_equipment_match ON domains.station_equipment USING btree (match_key) WHERE (closed_at IS NULL)
+domains.station_equipment	index	station_equipment_owner_key	CREATE UNIQUE INDEX station_equipment_owner_key ON domains.station_equipment USING btree (source_id, feed, external_id)
+domains.station_equipment	index	station_equipment_owner_open	CREATE INDEX station_equipment_owner_open ON domains.station_equipment USING btree (source_id, feed) WHERE (closed_at IS NULL)
+domains.station_equipment	index	station_equipment_pkey	CREATE UNIQUE INDEX station_equipment_pkey ON domains.station_equipment USING btree (id)
+domains.station_equipment	index	station_equipment_stop_place_open	CREATE INDEX station_equipment_stop_place_open ON domains.station_equipment USING btree (stop_place_id) WHERE ((closed_at IS NULL) AND (stop_place_id IS NOT NULL))
+domains.station_equipment_state	column	id	bigint not null identity always
+domains.station_equipment_state	column	source_id	text not null
+domains.station_equipment_state	column	feed	text not null default 'default'::text
+domains.station_equipment_state	column	external_id	text not null
+domains.station_equipment_state	column	match_key	text
+domains.station_equipment_state	column	observed_at	timestamp with time zone not null default clock_timestamp()
+domains.station_equipment_state	column	first_seen_at	timestamp with time zone not null default clock_timestamp()
+domains.station_equipment_state	column	updated_at	timestamp with time zone not null default clock_timestamp()
+domains.station_equipment_state	column	closed_at	timestamp with time zone
+domains.station_equipment_state	column	geom	public.geometry(Geometry,4326)
+domains.station_equipment_state	column	extras	jsonb not null default '{}'::jsonb
+domains.station_equipment_state	column	status	text not null
+domains.station_equipment_state	column	state	text not null
+domains.station_equipment_state	column	status_description	text
+domains.station_equipment_state	column	status_since	timestamp with time zone not null
+domains.station_equipment_state	column	feed_ts	timestamp with time zone
+domains.station_equipment_state	column	known_equipment	boolean not null
+domains.station_equipment_state	column	source_publisher	text
+domains.station_equipment_state	column	provider_updated_at	timestamp with time zone
+domains.station_equipment_state	column	last_seen_at	timestamp with time zone
+domains.station_equipment_state	constraint	station_equipment_state_owner_key	u UNIQUE (source_id, feed, external_id)
+domains.station_equipment_state	constraint	station_equipment_state_pkey	p PRIMARY KEY (id)
+domains.station_equipment_state	index	station_equipment_state_feed_seen	CREATE INDEX station_equipment_state_feed_seen ON domains.station_equipment_state USING btree (source_id, feed, last_seen_at DESC)
+domains.station_equipment_state	index	station_equipment_state_geom	CREATE INDEX station_equipment_state_geom ON domains.station_equipment_state USING gist (geom)
+domains.station_equipment_state	index	station_equipment_state_inactive_open	CREATE INDEX station_equipment_state_inactive_open ON domains.station_equipment_state USING btree (external_id) WHERE ((state = 'inactive'::text) AND (closed_at IS NULL))
+domains.station_equipment_state	index	station_equipment_state_match	CREATE INDEX station_equipment_state_match ON domains.station_equipment_state USING btree (match_key) WHERE (closed_at IS NULL)
+domains.station_equipment_state	index	station_equipment_state_owner_key	CREATE UNIQUE INDEX station_equipment_state_owner_key ON domains.station_equipment_state USING btree (source_id, feed, external_id)
+domains.station_equipment_state	index	station_equipment_state_owner_open	CREATE INDEX station_equipment_state_owner_open ON domains.station_equipment_state USING btree (source_id, feed) WHERE (closed_at IS NULL)
+domains.station_equipment_state	index	station_equipment_state_pkey	CREATE UNIQUE INDEX station_equipment_state_pkey ON domains.station_equipment_state USING btree (id)
+domains.stop_accessibility	column	id	bigint not null identity always
+domains.stop_accessibility	column	source_id	text not null
+domains.stop_accessibility	column	feed	text not null default 'default'::text
+domains.stop_accessibility	column	external_id	text not null
+domains.stop_accessibility	column	match_key	text
+domains.stop_accessibility	column	observed_at	timestamp with time zone not null default clock_timestamp()
+domains.stop_accessibility	column	first_seen_at	timestamp with time zone not null default clock_timestamp()
+domains.stop_accessibility	column	updated_at	timestamp with time zone not null default clock_timestamp()
+domains.stop_accessibility	column	closed_at	timestamp with time zone
+domains.stop_accessibility	column	geom	public.geometry(Geometry,4326)
+domains.stop_accessibility	column	extras	jsonb not null default '{}'::jsonb
+domains.stop_accessibility	column	element_kind	text not null
+domains.stop_accessibility	column	stop_place_id	text
+domains.stop_accessibility	column	dhid	text
+domains.stop_accessibility	column	stop_ref	text
+domains.stop_accessibility	column	eva_no	text
+domains.stop_accessibility	column	eva_nos	jsonb not null default '[]'::jsonb
+domains.stop_accessibility	column	station_name	text
+domains.stop_accessibility	column	municipality	text
+domains.stop_accessibility	column	quay_type	text
+domains.stop_accessibility	column	quay_name	text
+domains.stop_accessibility	column	plate_code	text
+domains.stop_accessibility	column	parent_quay_id	text
+domains.stop_accessibility	column	platform_height_raw	text
+domains.stop_accessibility	column	platform_height_cm	integer
+domains.stop_accessibility	column	has_assessment	boolean
+domains.stop_accessibility	column	mobility_impaired_access	text
+domains.stop_accessibility	column	step_free_access	text
+domains.stop_accessibility	column	wheelchair_access	text
+domains.stop_accessibility	column	lift_free_access	text
+domains.stop_accessibility	column	escalator_free_access	text
+domains.stop_accessibility	column	stair_free_access	text
+domains.stop_accessibility	column	ramp_free_access	text
+domains.stop_accessibility	column	tactile_guidance	text
+domains.stop_accessibility	column	audible_signals	text
+domains.stop_accessibility	column	visual_signs	text
+domains.stop_accessibility	column	guide_dog_access	text
+domains.stop_accessibility	column	level_access_into_vehicle	text
+domains.stop_accessibility	column	validated	boolean
+domains.stop_accessibility	column	collected_by	text
+domains.stop_accessibility	column	platforms	integer
+domains.stop_accessibility	column	platforms_height_known	integer
+domains.stop_accessibility	column	platform_height_min_cm	numeric(5,1)
+domains.stop_accessibility	column	platform_height_max_cm	numeric(5,1)
+domains.stop_accessibility	column	platforms_guidance	integer
+domains.stop_accessibility	column	platforms_level_boarding	integer
+domains.stop_accessibility	column	platforms_ramp_boarding	integer
+domains.stop_accessibility	column	platforms_limited_boarding	integer
+domains.stop_accessibility	column	platforms_no_step_free	integer
+domains.stop_accessibility	column	lifts	integer
+domains.stop_accessibility	column	lift_door_min_cm	integer
+domains.stop_accessibility	column	lift_cabin_min_width_cm	integer
+domains.stop_accessibility	column	lift_cabin_min_length_cm	integer
+domains.stop_accessibility	column	ramps	integer
+domains.stop_accessibility	column	ramp_max_slope_pct	numeric(5,2)
+domains.stop_accessibility	column	stairs	integer
+domains.stop_accessibility	column	escalators	integer
+domains.stop_accessibility	column	entrances	integer
+domains.stop_accessibility	column	entrances_lift	integer
+domains.stop_accessibility	column	step_free	text
+domains.stop_accessibility	column	publisher_note	text
+domains.stop_accessibility	column	source_publisher	text
+domains.stop_accessibility	column	provider_updated_at	timestamp with time zone
+domains.stop_accessibility	column	last_seen_at	timestamp with time zone
+domains.stop_accessibility	constraint	stop_accessibility_owner_key	u UNIQUE (source_id, feed, external_id)
+domains.stop_accessibility	constraint	stop_accessibility_pkey	p PRIMARY KEY (id)
+domains.stop_accessibility	index	stop_accessibility_dhid_open	CREATE INDEX stop_accessibility_dhid_open ON domains.stop_accessibility USING btree (dhid) WHERE (closed_at IS NULL)
+domains.stop_accessibility	index	stop_accessibility_geom	CREATE INDEX stop_accessibility_geom ON domains.stop_accessibility USING gist (geom)
+domains.stop_accessibility	index	stop_accessibility_match	CREATE INDEX stop_accessibility_match ON domains.stop_accessibility USING btree (match_key) WHERE (closed_at IS NULL)
+domains.stop_accessibility	index	stop_accessibility_owner_key	CREATE UNIQUE INDEX stop_accessibility_owner_key ON domains.stop_accessibility USING btree (source_id, feed, external_id)
+domains.stop_accessibility	index	stop_accessibility_owner_open	CREATE INDEX stop_accessibility_owner_open ON domains.stop_accessibility USING btree (source_id, feed) WHERE (closed_at IS NULL)
+domains.stop_accessibility	index	stop_accessibility_pkey	CREATE UNIQUE INDEX stop_accessibility_pkey ON domains.stop_accessibility USING btree (id)
+domains.stop_accessibility	index	stop_accessibility_stop_place_open	CREATE INDEX stop_accessibility_stop_place_open ON domains.stop_accessibility USING btree (stop_place_id) WHERE ((closed_at IS NULL) AND (stop_place_id IS NOT NULL))
+domains.stop_accessibility_odbl	column	id	bigint not null identity always
+domains.stop_accessibility_odbl	column	source_id	text not null
+domains.stop_accessibility_odbl	column	feed	text not null default 'default'::text
+domains.stop_accessibility_odbl	column	external_id	text not null
+domains.stop_accessibility_odbl	column	match_key	text
+domains.stop_accessibility_odbl	column	observed_at	timestamp with time zone not null default clock_timestamp()
+domains.stop_accessibility_odbl	column	first_seen_at	timestamp with time zone not null default clock_timestamp()
+domains.stop_accessibility_odbl	column	updated_at	timestamp with time zone not null default clock_timestamp()
+domains.stop_accessibility_odbl	column	closed_at	timestamp with time zone
+domains.stop_accessibility_odbl	column	geom	public.geometry(Geometry,4326)
+domains.stop_accessibility_odbl	column	extras	jsonb not null default '{}'::jsonb
+domains.stop_accessibility_odbl	column	dhid	text not null
+domains.stop_accessibility_odbl	column	source_stop_ids	jsonb not null default '[]'::jsonb
+domains.stop_accessibility_odbl	column	name	text not null
+domains.stop_accessibility_odbl	column	quays	integer not null default 0
+domains.stop_accessibility_odbl	column	quays_rail	integer not null default 0
+domains.stop_accessibility_odbl	column	quays_height_known	integer not null default 0
+domains.stop_accessibility_odbl	column	quay_height_min_cm	numeric(6,1)
+domains.stop_accessibility_odbl	column	quay_height_max_cm	numeric(6,1)
+domains.stop_accessibility_odbl	column	quays_high_kerb	integer not null default 0
+domains.stop_accessibility_odbl	column	quays_tactile	integer not null default 0
+domains.stop_accessibility_odbl	column	quays_portable_ramp	integer not null default 0
+domains.stop_accessibility_odbl	column	quays_platform_lift	integer not null default 0
+domains.stop_accessibility_odbl	column	lifts	integer not null default 0
+domains.stop_accessibility_odbl	column	lift_cabin_min_width_cm	integer
+domains.stop_accessibility_odbl	column	lift_cabin_min_length_cm	integer
+domains.stop_accessibility_odbl	column	ramps	integer not null default 0
+domains.stop_accessibility_odbl	column	ramp_max_slope_pct	numeric(5,1)
+domains.stop_accessibility_odbl	column	stairs	integer not null default 0
+domains.stop_accessibility_odbl	column	escalators	integer not null default 0
+domains.stop_accessibility_odbl	column	published_at	timestamp with time zone
+domains.stop_accessibility_odbl	column	source_publisher	text
+domains.stop_accessibility_odbl	column	provider_updated_at	timestamp with time zone
+domains.stop_accessibility_odbl	column	last_seen_at	timestamp with time zone
+domains.stop_accessibility_odbl	constraint	stop_accessibility_odbl_owner_key	u UNIQUE (source_id, feed, external_id)
+domains.stop_accessibility_odbl	constraint	stop_accessibility_odbl_pkey	p PRIMARY KEY (id)
+domains.stop_accessibility_odbl	index	stop_accessibility_odbl_dhid_open	CREATE INDEX stop_accessibility_odbl_dhid_open ON domains.stop_accessibility_odbl USING btree (dhid) WHERE (closed_at IS NULL)
+domains.stop_accessibility_odbl	index	stop_accessibility_odbl_geom	CREATE INDEX stop_accessibility_odbl_geom ON domains.stop_accessibility_odbl USING gist (geom)
+domains.stop_accessibility_odbl	index	stop_accessibility_odbl_match	CREATE INDEX stop_accessibility_odbl_match ON domains.stop_accessibility_odbl USING btree (match_key) WHERE (closed_at IS NULL)
+domains.stop_accessibility_odbl	index	stop_accessibility_odbl_owner_key	CREATE UNIQUE INDEX stop_accessibility_odbl_owner_key ON domains.stop_accessibility_odbl USING btree (source_id, feed, external_id)
+domains.stop_accessibility_odbl	index	stop_accessibility_odbl_owner_open	CREATE INDEX stop_accessibility_odbl_owner_open ON domains.stop_accessibility_odbl USING btree (source_id, feed) WHERE (closed_at IS NULL)
+domains.stop_accessibility_odbl	index	stop_accessibility_odbl_pkey	CREATE UNIQUE INDEX stop_accessibility_odbl_pkey ON domains.stop_accessibility_odbl USING btree (id)
 domains.street_bay_state	column	id	bigint not null identity always
 domains.street_bay_state	column	source_id	text not null
 domains.street_bay_state	column	feed	text not null default 'default'::text
@@ -769,6 +1150,127 @@ domains.street_bays	index	street_bays_match	CREATE INDEX street_bays_match ON do
 domains.street_bays	index	street_bays_owner_key	CREATE UNIQUE INDEX street_bays_owner_key ON domains.street_bays USING btree (source_id, feed, external_id)
 domains.street_bays	index	street_bays_owner_open	CREATE INDEX street_bays_owner_open ON domains.street_bays USING btree (source_id, feed) WHERE (closed_at IS NULL)
 domains.street_bays	index	street_bays_pkey	CREATE UNIQUE INDEX street_bays_pkey ON domains.street_bays USING btree (id)
+domains.traffic_count_profiles	column	id	bigint not null identity always
+domains.traffic_count_profiles	column	source_id	text not null
+domains.traffic_count_profiles	column	feed	text not null default 'default'::text
+domains.traffic_count_profiles	column	external_id	text not null
+domains.traffic_count_profiles	column	match_key	text
+domains.traffic_count_profiles	column	observed_at	timestamp with time zone not null default clock_timestamp()
+domains.traffic_count_profiles	column	first_seen_at	timestamp with time zone not null default clock_timestamp()
+domains.traffic_count_profiles	column	updated_at	timestamp with time zone not null default clock_timestamp()
+domains.traffic_count_profiles	column	closed_at	timestamp with time zone
+domains.traffic_count_profiles	column	geom	public.geometry(Geometry,4326)
+domains.traffic_count_profiles	column	extras	jsonb not null default '{}'::jsonb
+domains.traffic_count_profiles	column	site_id	text not null
+domains.traffic_count_profiles	column	month	date not null
+domains.traffic_count_profiles	column	day_kind	text not null
+domains.traffic_count_profiles	column	hour	integer not null
+domains.traffic_count_profiles	column	vehicles	integer not null
+domains.traffic_count_profiles	column	heavy	integer
+domains.traffic_count_profiles	column	speed_kmh	numeric(5,1)
+domains.traffic_count_profiles	column	days	integer not null
+domains.traffic_count_profiles	column	source_publisher	text
+domains.traffic_count_profiles	column	provider_updated_at	timestamp with time zone
+domains.traffic_count_profiles	constraint	traffic_count_profiles_owner_key	u UNIQUE (source_id, feed, external_id)
+domains.traffic_count_profiles	constraint	traffic_count_profiles_pkey	p PRIMARY KEY (id)
+domains.traffic_count_profiles	index	traffic_count_profiles_geom	CREATE INDEX traffic_count_profiles_geom ON domains.traffic_count_profiles USING gist (geom)
+domains.traffic_count_profiles	index	traffic_count_profiles_match	CREATE INDEX traffic_count_profiles_match ON domains.traffic_count_profiles USING btree (match_key) WHERE (closed_at IS NULL)
+domains.traffic_count_profiles	index	traffic_count_profiles_owner_key	CREATE UNIQUE INDEX traffic_count_profiles_owner_key ON domains.traffic_count_profiles USING btree (source_id, feed, external_id)
+domains.traffic_count_profiles	index	traffic_count_profiles_owner_open	CREATE INDEX traffic_count_profiles_owner_open ON domains.traffic_count_profiles USING btree (source_id, feed) WHERE (closed_at IS NULL)
+domains.traffic_count_profiles	index	traffic_count_profiles_pkey	CREATE UNIQUE INDEX traffic_count_profiles_pkey ON domains.traffic_count_profiles USING btree (id)
+domains.traffic_count_profiles	index	traffic_count_profiles_site_open	CREATE INDEX traffic_count_profiles_site_open ON domains.traffic_count_profiles USING btree (site_id, month, day_kind, hour) WHERE (closed_at IS NULL)
+domains.traffic_count_ticks	column	id	bigint not null identity always
+domains.traffic_count_ticks	column	source_id	text not null
+domains.traffic_count_ticks	column	feed	text not null default 'default'::text
+domains.traffic_count_ticks	column	external_id	text not null
+domains.traffic_count_ticks	column	match_key	text
+domains.traffic_count_ticks	column	observed_at	timestamp with time zone not null default clock_timestamp()
+domains.traffic_count_ticks	column	first_seen_at	timestamp with time zone not null default clock_timestamp()
+domains.traffic_count_ticks	column	updated_at	timestamp with time zone not null default clock_timestamp()
+domains.traffic_count_ticks	column	closed_at	timestamp with time zone
+domains.traffic_count_ticks	column	geom	public.geometry(Geometry,4326)
+domains.traffic_count_ticks	column	extras	jsonb not null default '{}'::jsonb
+domains.traffic_count_ticks	column	site_id	text not null
+domains.traffic_count_ticks	column	measure	text not null
+domains.traffic_count_ticks	column	interval_start	timestamp with time zone not null
+domains.traffic_count_ticks	column	interval_end	timestamp with time zone not null
+domains.traffic_count_ticks	column	vehicles	integer not null
+domains.traffic_count_ticks	column	result_time	timestamp with time zone not null
+domains.traffic_count_ticks	column	source_run_id	bigint
+domains.traffic_count_ticks	constraint	traffic_count_ticks_owner_key	u UNIQUE (source_id, feed, external_id, observed_at)
+domains.traffic_count_ticks	constraint	traffic_count_ticks_pkey	p PRIMARY KEY (id, observed_at)
+domains.traffic_count_ticks	index	traffic_count_ticks_brin	CREATE INDEX traffic_count_ticks_brin ON ONLY domains.traffic_count_ticks USING brin (observed_at)
+domains.traffic_count_ticks	index	traffic_count_ticks_geom	CREATE INDEX traffic_count_ticks_geom ON ONLY domains.traffic_count_ticks USING gist (geom)
+domains.traffic_count_ticks	index	traffic_count_ticks_match	CREATE INDEX traffic_count_ticks_match ON ONLY domains.traffic_count_ticks USING btree (match_key) WHERE (closed_at IS NULL)
+domains.traffic_count_ticks	index	traffic_count_ticks_owner_key	CREATE UNIQUE INDEX traffic_count_ticks_owner_key ON ONLY domains.traffic_count_ticks USING btree (source_id, feed, external_id, observed_at)
+domains.traffic_count_ticks	index	traffic_count_ticks_owner_open	CREATE INDEX traffic_count_ticks_owner_open ON ONLY domains.traffic_count_ticks USING btree (source_id, feed) WHERE (closed_at IS NULL)
+domains.traffic_count_ticks	index	traffic_count_ticks_pkey	CREATE UNIQUE INDEX traffic_count_ticks_pkey ON ONLY domains.traffic_count_ticks USING btree (id, observed_at)
+domains.traffic_count_ticks	index	traffic_count_ticks_site	CREATE INDEX traffic_count_ticks_site ON ONLY domains.traffic_count_ticks USING btree (site_id, measure, interval_start DESC, observed_at DESC)
+domains.traffic_sites	column	id	bigint not null identity always
+domains.traffic_sites	column	source_id	text not null
+domains.traffic_sites	column	feed	text not null default 'default'::text
+domains.traffic_sites	column	external_id	text not null
+domains.traffic_sites	column	match_key	text
+domains.traffic_sites	column	observed_at	timestamp with time zone not null default clock_timestamp()
+domains.traffic_sites	column	first_seen_at	timestamp with time zone not null default clock_timestamp()
+domains.traffic_sites	column	updated_at	timestamp with time zone not null default clock_timestamp()
+domains.traffic_sites	column	closed_at	timestamp with time zone
+domains.traffic_sites	column	geom	public.geometry(Geometry,4326)
+domains.traffic_sites	column	extras	jsonb not null default '{}'::jsonb
+domains.traffic_sites	column	kind	text not null
+domains.traffic_sites	column	parent_site_id	text
+domains.traffic_sites	column	lane	integer
+domains.traffic_sites	column	section	text
+domains.traffic_sites	column	carriageway	text
+domains.traffic_sites	column	direction	text
+domains.traffic_sites	column	road	text
+domains.traffic_sites	column	road_rule	text
+domains.traffic_sites	column	version	text
+domains.traffic_sites	column	confidentiality	text
+domains.traffic_sites	column	location_key	text
+domains.traffic_sites	column	section_key	text
+domains.traffic_sites	column	scope	text
+domains.traffic_sites	column	name	text
+domains.traffic_sites	column	vehicles_stream	text
+domains.traffic_sites	column	heavy_stream	text
+domains.traffic_sites	column	source_publisher	text
+domains.traffic_sites	column	provider_updated_at	timestamp with time zone
+domains.traffic_sites	column	last_seen_at	timestamp with time zone
+domains.traffic_sites	constraint	traffic_sites_owner_key	u UNIQUE (source_id, feed, external_id)
+domains.traffic_sites	constraint	traffic_sites_pkey	p PRIMARY KEY (id)
+domains.traffic_sites	index	traffic_sites_geom	CREATE INDEX traffic_sites_geom ON domains.traffic_sites USING gist (geom)
+domains.traffic_sites	index	traffic_sites_match	CREATE INDEX traffic_sites_match ON domains.traffic_sites USING btree (match_key) WHERE (closed_at IS NULL)
+domains.traffic_sites	index	traffic_sites_owner_key	CREATE UNIQUE INDEX traffic_sites_owner_key ON domains.traffic_sites USING btree (source_id, feed, external_id)
+domains.traffic_sites	index	traffic_sites_owner_open	CREATE INDEX traffic_sites_owner_open ON domains.traffic_sites USING btree (source_id, feed) WHERE (closed_at IS NULL)
+domains.traffic_sites	index	traffic_sites_parent_open	CREATE INDEX traffic_sites_parent_open ON domains.traffic_sites USING btree (parent_site_id) WHERE ((closed_at IS NULL) AND (parent_site_id IS NOT NULL))
+domains.traffic_sites	index	traffic_sites_pkey	CREATE UNIQUE INDEX traffic_sites_pkey ON domains.traffic_sites USING btree (id)
+domains.traffic_state	column	id	bigint not null identity always
+domains.traffic_state	column	source_id	text not null
+domains.traffic_state	column	feed	text not null default 'default'::text
+domains.traffic_state	column	external_id	text not null
+domains.traffic_state	column	match_key	text
+domains.traffic_state	column	observed_at	timestamp with time zone not null default clock_timestamp()
+domains.traffic_state	column	first_seen_at	timestamp with time zone not null default clock_timestamp()
+domains.traffic_state	column	updated_at	timestamp with time zone not null default clock_timestamp()
+domains.traffic_state	column	closed_at	timestamp with time zone
+domains.traffic_state	column	geom	public.geometry(Geometry,4326)
+domains.traffic_state	column	extras	jsonb not null default '{}'::jsonb
+domains.traffic_state	column	kind	text not null
+domains.traffic_state	column	parent_site_id	text
+domains.traffic_state	column	status	text not null
+domains.traffic_state	column	measured_at	timestamp with time zone
+domains.traffic_state	column	status_since	timestamp with time zone not null
+domains.traffic_state	column	confidentiality	text
+domains.traffic_state	column	source_publisher	text
+domains.traffic_state	column	provider_updated_at	timestamp with time zone
+domains.traffic_state	column	last_seen_at	timestamp with time zone
+domains.traffic_state	constraint	traffic_state_owner_key	u UNIQUE (source_id, feed, external_id)
+domains.traffic_state	constraint	traffic_state_pkey	p PRIMARY KEY (id)
+domains.traffic_state	index	traffic_state_geom	CREATE INDEX traffic_state_geom ON domains.traffic_state USING gist (geom)
+domains.traffic_state	index	traffic_state_match	CREATE INDEX traffic_state_match ON domains.traffic_state USING btree (match_key) WHERE (closed_at IS NULL)
+domains.traffic_state	index	traffic_state_owner_key	CREATE UNIQUE INDEX traffic_state_owner_key ON domains.traffic_state USING btree (source_id, feed, external_id)
+domains.traffic_state	index	traffic_state_owner_open	CREATE INDEX traffic_state_owner_open ON domains.traffic_state USING btree (source_id, feed) WHERE (closed_at IS NULL)
+domains.traffic_state	index	traffic_state_pkey	CREATE UNIQUE INDEX traffic_state_pkey ON domains.traffic_state USING btree (id)
 domains.train_board_departures	column	id	bigint not null identity always
 domains.train_board_departures	column	eva	text not null
 domains.train_board_departures	column	observed_at	timestamp with time zone not null
@@ -810,6 +1312,48 @@ domains.transit_agencies_odbl	index	transit_agencies_odbl_match	CREATE INDEX tra
 domains.transit_agencies_odbl	index	transit_agencies_odbl_owner_key	CREATE UNIQUE INDEX transit_agencies_odbl_owner_key ON domains.transit_agencies_odbl USING btree (source_id, feed, external_id)
 domains.transit_agencies_odbl	index	transit_agencies_odbl_owner_open	CREATE INDEX transit_agencies_odbl_owner_open ON domains.transit_agencies_odbl USING btree (source_id, feed) WHERE (closed_at IS NULL)
 domains.transit_agencies_odbl	index	transit_agencies_odbl_pkey	CREATE UNIQUE INDEX transit_agencies_odbl_pkey ON domains.transit_agencies_odbl USING btree (id)
+domains.transit_estimated_calls_bysa	column	id	bigint not null identity always
+domains.transit_estimated_calls_bysa	column	source_id	text not null
+domains.transit_estimated_calls_bysa	column	feed	text not null default 'default'::text
+domains.transit_estimated_calls_bysa	column	external_id	text not null
+domains.transit_estimated_calls_bysa	column	match_key	text
+domains.transit_estimated_calls_bysa	column	observed_at	timestamp with time zone not null default clock_timestamp()
+domains.transit_estimated_calls_bysa	column	first_seen_at	timestamp with time zone not null default clock_timestamp()
+domains.transit_estimated_calls_bysa	column	updated_at	timestamp with time zone not null default clock_timestamp()
+domains.transit_estimated_calls_bysa	column	closed_at	timestamp with time zone
+domains.transit_estimated_calls_bysa	column	geom	public.geometry(Geometry,4326)
+domains.transit_estimated_calls_bysa	column	extras	jsonb not null default '{}'::jsonb
+domains.transit_estimated_calls_bysa	column	feed_ts	timestamp with time zone
+domains.transit_estimated_calls_bysa	column	service_day	date not null
+domains.transit_estimated_calls_bysa	column	journey_ref	text not null
+domains.transit_estimated_calls_bysa	column	stop_ref	text not null
+domains.transit_estimated_calls_bysa	column	visit	integer not null
+domains.transit_estimated_calls_bysa	column	line	text
+domains.transit_estimated_calls_bysa	column	category	text
+domains.transit_estimated_calls_bysa	column	operator_ref	text
+domains.transit_estimated_calls_bysa	column	destination	text
+domains.transit_estimated_calls_bysa	column	aimed_arr	timestamp with time zone
+domains.transit_estimated_calls_bysa	column	expected_arr	timestamp with time zone
+domains.transit_estimated_calls_bysa	column	aimed_dep	timestamp with time zone
+domains.transit_estimated_calls_bysa	column	expected_dep	timestamp with time zone
+domains.transit_estimated_calls_bysa	column	delay_s	integer
+domains.transit_estimated_calls_bysa	column	platform	text
+domains.transit_estimated_calls_bysa	column	recorded	boolean not null default false
+domains.transit_estimated_calls_bysa	column	cancelled	boolean not null default false
+domains.transit_estimated_calls_bysa	column	journey_cancelled	boolean not null default false
+domains.transit_estimated_calls_bysa	column	extra	boolean not null default false
+domains.transit_estimated_calls_bysa	column	vehicle_mode	text
+domains.transit_estimated_calls_bysa	column	content_hash	text not null
+domains.transit_estimated_calls_bysa	column	source_run_id	bigint
+domains.transit_estimated_calls_bysa	constraint	transit_estimated_calls_bysa_owner_key	u UNIQUE (source_id, feed, external_id, observed_at)
+domains.transit_estimated_calls_bysa	constraint	transit_estimated_calls_bysa_pkey	p PRIMARY KEY (id, observed_at)
+domains.transit_estimated_calls_bysa	index	transit_estimated_calls_bysa_brin	CREATE INDEX transit_estimated_calls_bysa_brin ON ONLY domains.transit_estimated_calls_bysa USING brin (observed_at)
+domains.transit_estimated_calls_bysa	index	transit_estimated_calls_bysa_geom	CREATE INDEX transit_estimated_calls_bysa_geom ON ONLY domains.transit_estimated_calls_bysa USING gist (geom)
+domains.transit_estimated_calls_bysa	index	transit_estimated_calls_bysa_match	CREATE INDEX transit_estimated_calls_bysa_match ON ONLY domains.transit_estimated_calls_bysa USING btree (match_key) WHERE (closed_at IS NULL)
+domains.transit_estimated_calls_bysa	index	transit_estimated_calls_bysa_owner_key	CREATE UNIQUE INDEX transit_estimated_calls_bysa_owner_key ON ONLY domains.transit_estimated_calls_bysa USING btree (source_id, feed, external_id, observed_at)
+domains.transit_estimated_calls_bysa	index	transit_estimated_calls_bysa_owner_open	CREATE INDEX transit_estimated_calls_bysa_owner_open ON ONLY domains.transit_estimated_calls_bysa USING btree (source_id, feed) WHERE (closed_at IS NULL)
+domains.transit_estimated_calls_bysa	index	transit_estimated_calls_bysa_pkey	CREATE UNIQUE INDEX transit_estimated_calls_bysa_pkey ON ONLY domains.transit_estimated_calls_bysa USING btree (id, observed_at)
+domains.transit_estimated_calls_bysa	index	transit_estimated_calls_bysa_stop_aimed	CREATE INDEX transit_estimated_calls_bysa_stop_aimed ON ONLY domains.transit_estimated_calls_bysa USING btree (stop_ref, aimed_dep)
 domains.transit_punctuality	column	id	bigint not null identity always
 domains.transit_punctuality	column	source_id	text not null
 domains.transit_punctuality	column	feed	text not null default 'default'::text
@@ -867,6 +1411,46 @@ domains.transit_routes_odbl	index	transit_routes_odbl_owner_key	CREATE UNIQUE IN
 domains.transit_routes_odbl	index	transit_routes_odbl_owner_open	CREATE INDEX transit_routes_odbl_owner_open ON domains.transit_routes_odbl USING btree (source_id, feed) WHERE (closed_at IS NULL)
 domains.transit_routes_odbl	index	transit_routes_odbl_pkey	CREATE UNIQUE INDEX transit_routes_odbl_pkey ON domains.transit_routes_odbl USING btree (id)
 domains.transit_routes_odbl	index	transit_routes_odbl_route	CREATE INDEX transit_routes_odbl_route ON domains.transit_routes_odbl USING btree (external_id, feed_version) WHERE (closed_at IS NULL)
+domains.transit_service_alerts_bysa	column	id	bigint not null identity always
+domains.transit_service_alerts_bysa	column	source_id	text not null
+domains.transit_service_alerts_bysa	column	feed	text not null default 'default'::text
+domains.transit_service_alerts_bysa	column	external_id	text not null
+domains.transit_service_alerts_bysa	column	match_key	text
+domains.transit_service_alerts_bysa	column	observed_at	timestamp with time zone not null default clock_timestamp()
+domains.transit_service_alerts_bysa	column	first_seen_at	timestamp with time zone not null default clock_timestamp()
+domains.transit_service_alerts_bysa	column	updated_at	timestamp with time zone not null default clock_timestamp()
+domains.transit_service_alerts_bysa	column	closed_at	timestamp with time zone
+domains.transit_service_alerts_bysa	column	geom	public.geometry(Geometry,4326)
+domains.transit_service_alerts_bysa	column	extras	jsonb not null default '{}'::jsonb
+domains.transit_service_alerts_bysa	column	header	text not null
+domains.transit_service_alerts_bysa	column	description	text
+domains.transit_service_alerts_bysa	column	cause	text
+domains.transit_service_alerts_bysa	column	effect	text
+domains.transit_service_alerts_bysa	column	url	text
+domains.transit_service_alerts_bysa	column	active_from	timestamp with time zone
+domains.transit_service_alerts_bysa	column	active_to	timestamp with time zone
+domains.transit_service_alerts_bysa	column	active_periods	jsonb not null default '[]'::jsonb
+domains.transit_service_alerts_bysa	column	route_ids	jsonb not null default '[]'::jsonb
+domains.transit_service_alerts_bysa	column	line_names	jsonb not null default '[]'::jsonb
+domains.transit_service_alerts_bysa	column	stop_ids	jsonb not null default '[]'::jsonb
+domains.transit_service_alerts_bysa	column	kreise	jsonb not null default '[]'::jsonb
+domains.transit_service_alerts_bysa	column	lands	jsonb not null default '[]'::jsonb
+domains.transit_service_alerts_bysa	column	placed_by	text not null default 'none'::text
+domains.transit_service_alerts_bysa	column	dedupe_key	text not null
+domains.transit_service_alerts_bysa	column	message_ref	text
+domains.transit_service_alerts_bysa	column	content_hash	text not null
+domains.transit_service_alerts_bysa	column	confidentiality	text
+domains.transit_service_alerts_bysa	column	source_publisher	text
+domains.transit_service_alerts_bysa	column	provider_updated_at	timestamp with time zone
+domains.transit_service_alerts_bysa	column	last_seen_at	timestamp with time zone
+domains.transit_service_alerts_bysa	constraint	transit_service_alerts_bysa_owner_key	u UNIQUE (source_id, feed, external_id)
+domains.transit_service_alerts_bysa	constraint	transit_service_alerts_bysa_pkey	p PRIMARY KEY (id)
+domains.transit_service_alerts_bysa	index	transit_service_alerts_bysa_geom	CREATE INDEX transit_service_alerts_bysa_geom ON domains.transit_service_alerts_bysa USING gist (geom)
+domains.transit_service_alerts_bysa	index	transit_service_alerts_bysa_lands_open	CREATE INDEX transit_service_alerts_bysa_lands_open ON domains.transit_service_alerts_bysa USING gin (lands) WHERE (closed_at IS NULL)
+domains.transit_service_alerts_bysa	index	transit_service_alerts_bysa_match	CREATE INDEX transit_service_alerts_bysa_match ON domains.transit_service_alerts_bysa USING btree (match_key) WHERE (closed_at IS NULL)
+domains.transit_service_alerts_bysa	index	transit_service_alerts_bysa_owner_key	CREATE UNIQUE INDEX transit_service_alerts_bysa_owner_key ON domains.transit_service_alerts_bysa USING btree (source_id, feed, external_id)
+domains.transit_service_alerts_bysa	index	transit_service_alerts_bysa_owner_open	CREATE INDEX transit_service_alerts_bysa_owner_open ON domains.transit_service_alerts_bysa USING btree (source_id, feed) WHERE (closed_at IS NULL)
+domains.transit_service_alerts_bysa	index	transit_service_alerts_bysa_pkey	CREATE UNIQUE INDEX transit_service_alerts_bysa_pkey ON domains.transit_service_alerts_bysa USING btree (id)
 domains.transit_service_dates_odbl	column	id	bigint not null identity always
 domains.transit_service_dates_odbl	column	source_id	text not null
 domains.transit_service_dates_odbl	column	feed	text not null default 'default'::text
@@ -3746,6 +4330,16 @@ public.site_visits_search_engines	column	visits	integer not null
 public.site_visits_search_engines	constraint	site_visits_search_engines_day_fkey	f FOREIGN KEY (day) REFERENCES public.site_visits_daily(day) ON DELETE CASCADE
 public.site_visits_search_engines	constraint	site_visits_search_engines_pkey	p PRIMARY KEY (day, engine)
 public.site_visits_search_engines	index	site_visits_search_engines_pkey	CREATE UNIQUE INDEX site_visits_search_engines_pkey ON public.site_visits_search_engines USING btree (day, engine)
+public.source_family_rules	column	family	text not null
+public.source_family_rules	column	priority	integer
+public.source_family_rules	column	excluded	boolean
+public.source_family_rules	column	audience	text
+public.source_family_rules	column	display_class	text
+public.source_family_rules	column	terms_gate	text
+public.source_family_rules	column	hold_reason	text
+public.source_family_rules	column	origin_restriction	text
+public.source_family_rules	constraint	source_family_rules_pkey	p PRIMARY KEY (family)
+public.source_family_rules	index	source_family_rules_pkey	CREATE UNIQUE INDEX source_family_rules_pkey ON public.source_family_rules USING btree (family)
 public.source_hosts	column	host	text not null
 public.source_hosts	column	started_at	timestamp with time zone not null
 public.source_hosts	column	heartbeat_at	timestamp with time zone not null
@@ -3774,16 +4368,6 @@ public.source_register_notes	column	body	text not null
 public.source_register_notes	constraint	source_register_notes_pkey	p PRIMARY KEY (source_id, note_kind, lang)
 public.source_register_notes	constraint	source_register_notes_source_id_fkey	f FOREIGN KEY (source_id) REFERENCES public.source_register(source_id)
 public.source_register_notes	index	source_register_notes_pkey	CREATE UNIQUE INDEX source_register_notes_pkey ON public.source_register_notes USING btree (source_id, note_kind, lang)
-public.source_family_rules	column	family	text not null
-public.source_family_rules	column	priority	integer
-public.source_family_rules	column	excluded	boolean
-public.source_family_rules	column	audience	text
-public.source_family_rules	column	display_class	text
-public.source_family_rules	column	terms_gate	text
-public.source_family_rules	column	hold_reason	text
-public.source_family_rules	column	origin_restriction	text
-public.source_family_rules	constraint	source_family_rules_pkey	p PRIMARY KEY (family)
-public.source_family_rules	index	source_family_rules_pkey	CREATE UNIQUE INDEX source_family_rules_pkey ON public.source_family_rules USING btree (family)
 public.source_rules	column	priority	integer not null
 public.source_rules	column	pattern	text not null
 public.source_rules	column	excluded	boolean not null
