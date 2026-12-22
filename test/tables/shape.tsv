@@ -2396,7 +2396,6 @@ public.delfi_siri_et_calls_latest	index	delfi_siri_et_calls_latest_contract_ref_
 public.delfi_siri_et_calls_latest	index	delfi_siri_et_calls_latest_departed	CREATE INDEX delfi_siri_et_calls_latest_departed ON public.delfi_siri_et_calls_latest USING btree (aimed_dep)
 public.delfi_siri_et_calls_latest	index	delfi_siri_et_calls_latest_line	CREATE INDEX delfi_siri_et_calls_latest_line ON public.delfi_siri_et_calls_latest USING btree (line)
 public.delfi_siri_et_calls_latest	index	delfi_siri_et_calls_latest_pkey	CREATE UNIQUE INDEX delfi_siri_et_calls_latest_pkey ON public.delfi_siri_et_calls_latest USING btree (stop_ref, service_day, journey_ref, visit, source_feed)
-public.delfi_siri_et_calls_latest	index	delfi_siri_et_calls_latest_recorded	CREATE INDEX delfi_siri_et_calls_latest_recorded ON public.delfi_siri_et_calls_latest USING btree (aimed_dep) WHERE recorded
 public.delfi_siri_et_stop_pairs	column	eva	text not null
 public.delfi_siri_et_stop_pairs	column	dhid	text not null
 public.delfi_siri_et_stop_pairs	column	station_dhid	text not null
@@ -3515,6 +3514,7 @@ public.opendata_roadworks	column	closure_window_rule	smallint
 public.opendata_roadworks	constraint	opendata_roadworks_pkey	p PRIMARY KEY (source_feed, site_id)
 public.opendata_roadworks	index	opendata_roadworks_answerable_anchor	CREATE INDEX opendata_roadworks_answerable_anchor ON public.opendata_roadworks USING gist (anchor) WHERE ((closed_at IS NULL) AND answerable AND affects_traffic)
 public.opendata_roadworks	index	opendata_roadworks_answerable_geom	CREATE INDEX opendata_roadworks_answerable_geom ON public.opendata_roadworks USING gist (geom) WHERE ((closed_at IS NULL) AND answerable AND affects_traffic)
+public.opendata_roadworks	index	opendata_roadworks_beside_traffic_anchor	CREATE INDEX opendata_roadworks_beside_traffic_anchor ON public.opendata_roadworks USING gist (anchor) WHERE ((closed_at IS NULL) AND answerable AND (NOT affects_traffic))
 public.opendata_roadworks	index	opendata_roadworks_feed_open	CREATE INDEX opendata_roadworks_feed_open ON public.opendata_roadworks USING btree (source_feed) WHERE (closed_at IS NULL)
 public.opendata_roadworks	index	opendata_roadworks_pkey	CREATE UNIQUE INDEX opendata_roadworks_pkey ON public.opendata_roadworks USING btree (source_feed, site_id)
 public.ops_audit	column	id	bigint not null identity always

@@ -145,7 +145,8 @@ describe.skipIf(url === undefined)("0397 transit punctuality", () => {
   it("lets viafrei_ingestor read the three tables the definition reads", async () => {
     for (const rel of ["public.transit_delays", "public.gtfs_untimed_trips", "public.gazetteer_places"]) {
       expect(await may("viafrei_ingestor", rel, "SELECT"), rel).toBe(true);
-      for (const p of ["INSERT", "UPDATE", "DELETE"]) expect(await may("viafrei_ingestor", rel, p), `${rel} ${p}`).toBe(false);
+      // 0420 lets it append delays as well
+      for (const p of ["INSERT", "UPDATE", "DELETE"]) expect(await may("viafrei_ingestor", rel, p), `${rel} ${p}`).toBe(rel === "public.transit_delays" && p === "INSERT");
     }
     const n = await t.asSource(null, async (c) => {
       const counts = [];
