@@ -2080,6 +2080,7 @@ public.charging_points	index	charging_points_open_site	CREATE INDEX charging_poi
 public.charging_points	index	charging_points_operator	CREATE INDEX charging_points_operator ON public.charging_points USING btree (operator, source_feed) WHERE (closed_at IS NULL)
 public.charging_points	index	charging_points_pkey	CREATE UNIQUE INDEX charging_points_pkey ON public.charging_points USING btree (source_feed, point_key)
 public.charging_points	index	charging_points_provider_point	CREATE INDEX charging_points_provider_point ON public.charging_points USING btree (source_feed, provider_point_id) WHERE (provider_point_id IS NOT NULL)
+public.charging_points	index	charging_points_provider_point_id	CREATE INDEX charging_points_provider_point_id ON public.charging_points USING btree (provider_point_id) WHERE ((provider_point_id IS NOT NULL) AND (deleted_at IS NULL))
 public.charging_points	index	charging_points_site	CREATE INDEX charging_points_site ON public.charging_points USING btree (source_feed, site_id)
 public.charging_site_twin_claims	column	register_feed	text not null
 public.charging_site_twin_claims	column	register_site_id	text not null
