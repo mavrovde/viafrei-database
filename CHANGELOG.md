@@ -11,6 +11,46 @@ own format (a version heading linking the comparison, entries linking their
 commits) under the Keep a Changelog section names; a released section is not
 edited by hand.
 
+## [0.30.0](https://github.com/mavrovde/viafrei-database/compare/v0.29.0...v0.30.0) (2026-12-22)
+
+
+### ⚠ BREAKING CHANGES
+
+* **roles:** the role viafrei_digest is gone. Before a pin back to 0.28.0 or older, create it again: create role viafrei_digest with nosuperuser inherit nocreaterole nocreatedb login noreplication nobypassrls;
+
+### Added
+
+* **control:** the DWD warnings' status, holdings and figure follow the feed that is written now (0417) ([ad17c6c](https://github.com/mavrovde/viafrei-database/commit/ad17c6cc9ae2edd330bf7b5669442e29a04d8b64))
+* **ingestor:** 0416 lets the ingestor write the feeds handed to it into seven existing tables ([ad17c6c](https://github.com/mavrovde/viafrei-database/commit/ad17c6cc9ae2edd330bf7b5669442e29a04d8b64))
+
+
+### Fixed
+
+* **migrate:** a lock timeout in a file without a transaction no longer says that nothing was applied ([ad17c6c](https://github.com/mavrovde/viafrei-database/commit/ad17c6cc9ae2edd330bf7b5669442e29a04d8b64))
+* **release:** the mutant v0.29.0's release left alive plants a grant the schema does not hold ([ad17c6c](https://github.com/mavrovde/viafrei-database/commit/ad17c6cc9ae2edd330bf7b5669442e29a04d8b64))
+
+
+### Changed
+
+* **charging:** 0414 indexes charging_points by provider_point_id alone for the API's status twins ([ad17c6c](https://github.com/mavrovde/viafrei-database/commit/ad17c6cc9ae2edd330bf7b5669442e29a04d8b64))
+* **lorry:** 0415 gives lorry_sevas geom_utm, its geometry in EPSG:25832 kept by a trigger, for a planar distance ([ad17c6c](https://github.com/mavrovde/viafrei-database/commit/ad17c6cc9ae2edd330bf7b5669442e29a04d8b64))
+
+
+### Documentation
+
+* **release:** 0.29.0 was tagged and never published, 0.30.0 contains it ([ad17c6c](https://github.com/mavrovde/viafrei-database/commit/ad17c6cc9ae2edd330bf7b5669442e29a04d8b64))
+
+
+### Build and CI
+
+* migrate once per coverage shard, not once per test file, and cut five shards ([#235](https://github.com/mavrovde/viafrei-database/issues/235)) ([251f26a](https://github.com/mavrovde/viafrei-database/commit/251f26ac9d512e476990a166487a3dcbf76288c4))
+* **release:** the mutation set runs in sixty-three shards ([ad17c6c](https://github.com/mavrovde/viafrei-database/commit/ad17c6cc9ae2edd330bf7b5669442e29a04d8b64))
+
+
+### Chores
+
+* **roles:** 0413 drops the retired digest's role viafrei_digest and its password step ([ad17c6c](https://github.com/mavrovde/viafrei-database/commit/ad17c6cc9ae2edd330bf7b5669442e29a04d8b64))
+
 ## [0.29.0](https://github.com/mavrovde/viafrei-database/compare/v0.28.0...v0.29.0) (2026-12-22)
 
 0.29.0 was tagged but never published: its release stopped in the mutation check, on a mutant that 0412 had made equivalent, so no 0.29.0 image exists. 0.30.0 contains everything listed under 0.29.0 below.
