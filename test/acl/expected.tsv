@@ -365,10 +365,15 @@ viafrei_ingestor	relation	public.osm_addresses	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.osm_pois	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.osm_replication_state	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.osm_speed_cameras	INSERT,SELECT,UPDATE
+viafrei_ingestor	relation	public.parking_facilities	INSERT,SELECT,UPDATE
+viafrei_ingestor	relation	public.parking_forecast_profiles	INSERT,SELECT,UPDATE
+viafrei_ingestor	relation	public.parking_occupancy	INSERT,SELECT
 viafrei_ingestor	relation	public.road_context_features	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.speed_enforcement	INSERT,SELECT,UPDATE
+viafrei_ingestor	relation	public.street_bay_state	INSERT,SELECT,UPDATE
+viafrei_ingestor	relation	public.street_bay_ticks	INSERT,SELECT
 viafrei_ingestor	relation	public.street_bays	INSERT,SELECT,UPDATE
-viafrei_ingestor	relation	public.transit_delays	SELECT
+viafrei_ingestor	relation	public.transit_delays	INSERT,SELECT
 viafrei_ingestor	schema	control	USAGE
 viafrei_ingestor	schema	domains	USAGE
 viafrei_ingestor	schema	ingestor	USAGE

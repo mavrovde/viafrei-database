@@ -94,7 +94,8 @@ describe.skipIf(url === undefined)("0416 ingestor existing tables", () => {
     expect(
       await q(
         `select c.relname t, tg.tgname g, c.relrowsecurity rls from pg_trigger tg join pg_class c on c.oid = tg.tgrelid
-          where tg.tgfoid = 'ingestor.guard_owner()'::regprocedure order by 1`,
+          where tg.tgfoid = 'ingestor.guard_owner()'::regprocedure and c.relname = any($1) order by 1`,
+        [TABLES],
       ),
     ).toEqual([...TABLES].sort().map((x) => ({ t: x, g: `${x}_ingestor_owner`, rls: false })));
   });

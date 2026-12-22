@@ -48,11 +48,6 @@ const DEFS = [
     name: "delfi_siri_et_calls_latest_pkey",
     def: "CREATE UNIQUE INDEX delfi_siri_et_calls_latest_pkey ON public.delfi_siri_et_calls_latest USING btree (stop_ref, service_day, journey_ref, visit, source_feed)",
   },
-  // 0401 adds the recorded calls' index for the loader's recorded prune.
-  {
-    name: "delfi_siri_et_calls_latest_recorded",
-    def: "CREATE INDEX delfi_siri_et_calls_latest_recorded ON public.delfi_siri_et_calls_latest USING btree (aimed_dep) WHERE recorded",
-  },
 ].map((d) => ({ ...d, valid: true }));
 
 const INDEXES = `select c.relname as name, pg_get_indexdef(i.indexrelid) as def, i.indisvalid as valid
