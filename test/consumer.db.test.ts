@@ -211,9 +211,9 @@ function carried(): { keyword: string; identity: string; text: string }[] {
 /**
  * The 0303 statements a later migration replaced on purpose, with the migration whose own comment the object holds
  * now. 0360 turned control.data_status into a fold of the ledgers and the families; 0303's text, which describes
- * the ledgers alone, moved in substance to control.ledger_status.
+ * the ledgers alone, moved in substance to control.ledger_status. 0417 set the fold's text anew.
  */
-const SUPERSEDED: Readonly<Record<string, string>> = { "VIEW control.data_status": "0360_data_status_families.sql" };
+const SUPERSEDED: Readonly<Record<string, string>> = { "VIEW control.data_status": "0417_dwd_warnings_follow_ingestor.sql" };
 
 /**
  * The 0303 statements whose object a later migration dropped on purpose, with that migration: 0385 dropped indexes no

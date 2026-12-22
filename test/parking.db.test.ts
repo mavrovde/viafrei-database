@@ -403,7 +403,9 @@ describe.skipIf(url === undefined)("the parking domains", () => {
     expect(r.rows).toEqual([{ a: ["x", "y"], b: [], c: null }]);
   });
 
-  it("leaves the old tables as the baseline made them: the same columns and constraints", async () => {
+  it("leaves the old tables as the baseline made them: the same columns and constraints, but for the four bay sources 0416 adds", async () => {
+    const bays = (...more: string[]): string =>
+      `street_bays_source_registered CHECK ((source_feed = ANY (ARRAY[${["dortmund_parksensoren_bays", "frankfurt_behindertenparkplaetze", ...more].map((f) => `'${f}'::text`).join(", ")}])))`;
     for (const table of [
       "parking_facilities",
       "parking_facilities_bysa",
@@ -418,7 +420,12 @@ describe.skipIf(url === undefined)("the parking domains", () => {
     ]) {
       const a = await t.baselineAgreement(table);
       expect(a.baseline.columns.length, table).toBeGreaterThan(5);
-      expect(a.catalogue, table).toEqual(a.baseline);
+      const was = a.baseline.constraints.filter((d) => d === bays());
+      expect(was, table).toHaveLength(table === "street_bays" ? 1 : 0);
+      const now = a.baseline.constraints.map((d) =>
+        d === bays() ? bays("hh-behindertenstellplaetze", "koeln-behindertenparkplaetze", "neuss-behindertenparkplaetze", "ulm-behindertenparkplaetze") : d,
+      );
+      expect(a.catalogue, table).toEqual({ ...a.baseline, constraints: now });
     }
   });
 });
