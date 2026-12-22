@@ -150,6 +150,18 @@ describe.skipIf(url === undefined)("0402 source family rules", () => {
     expect(await q("select family, xmin::text x from public.source_family_rules order by 1")).toEqual(before);
   });
 
+  it("PUBLIC may not run the resolve or the sync function (their ACL names no PUBLIC grant)", async () => {
+    const rows = await q(
+      `select p.proname, (p.proacl is null or exists (select from aclexplode(p.proacl) a where a.grantee = 0 and a.privilege_type = 'EXECUTE')) public_exec
+         from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+        where n.nspname = 'public' and p.proname in ('source_family_rules_resolve', 'source_family_rules_sync') order by p.proname`,
+    );
+    expect(rows).toEqual([
+      { proname: "source_family_rules_resolve", public_exec: false },
+      { proname: "source_family_rules_sync", public_exec: false },
+    ]);
+  });
+
   it("api_reader may read the table, and may neither write it nor run the resolve", async () => {
     const c = await t.pool.connect();
     try {
