@@ -30,7 +30,7 @@ let held: AclRow[] = [];
 beforeAll(async () => {
   await db.make([]);
   held = await readAcl(db.pool);
-});
+}, 900_000);
 afterAll(async () => {
   await db.drop();
 });

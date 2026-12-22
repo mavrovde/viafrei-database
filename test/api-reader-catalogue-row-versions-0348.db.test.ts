@@ -4,8 +4,8 @@
  * their own.
  *
  *  - api_reader reads ctid and xmin of every row of both, as itself;
- *  - it reads no column of their own, not the whole row, and nothing else in
- *    the schema ingestor;
+ *  - it reads no column of the sources' own, not the whole row, and nothing
+ *    else in the schema ingestor; the catalogue it reads whole since 0412;
  *  - a row written anew has another version: the digest moves;
  *  - the file applied again, its ledger row deleted, is a no-op.
  *
@@ -68,12 +68,17 @@ describe.skipIf(url === undefined)("0348 api_reader catalogue row versions", () 
     expect(sources.rows[0]?.n).toBe((await t.pool.query<{ n: number }>("select count(*)::int n from ingestor.sources")).rows[0]?.n);
   });
 
-  it("api_reader reads no column of the catalogue's own, nor the whole row, nor holds a table privilege on it", async () => {
-    expect(await readable()).toEqual(["ctid", "xmin"]);
-    const r = await t.pool.query<{ ok: boolean }>("select has_table_privilege('api_reader', 'public.feed_catalog', 'SELECT') ok");
-    expect(r.rows[0]?.ok).toBe(false);
-    expect(await refusal(as((c) => c.query("select feed_key from public.feed_catalog limit 0")))).toMatchObject({ code: "42501" });
-    expect(await refusal(as((c) => c.query("select t from public.feed_catalog t limit 0")))).toMatchObject({ code: "42501" });
+  it("api_reader reads the catalogue as a whole table since 0412 and writes none of it, and reads no column of the sources' own", async () => {
+    const all = await t.pool.query<{ a: string }>(
+      "select attname a from pg_attribute where attrelid = 'public.feed_catalog'::regclass and not attisdropped order by 1",
+    );
+    expect(await readable()).toEqual(all.rows.map((x) => x.a));
+    const r = await t.pool.query<{ p: string }>(
+      `select p from unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER']) p
+        where has_table_privilege('api_reader', 'public.feed_catalog', p) order by 1`,
+    );
+    expect(r.rows.map((x) => x.p)).toEqual(["SELECT"]);
+    expect(await refusal(as((c) => c.query("select t from public.feed_catalog t limit 0")))).toBeNull();
     expect(await readable("ingestor.sources")).toEqual(["ctid", "xmin"]);
     expect(await refusal(as((c) => c.query("select id from ingestor.sources limit 0")))).toMatchObject({ code: "42501" });
     const other = await t.pool.query<{ n: string }>(

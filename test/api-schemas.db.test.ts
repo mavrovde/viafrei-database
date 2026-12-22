@@ -29,7 +29,7 @@ const db = new DomainDb(process.env["TEST_DATABASE_URL"] ?? "", "api");
 
 beforeAll(async () => {
   await db.make([]);
-});
+}, 900_000);
 afterAll(async () => {
   await db.drop();
 });

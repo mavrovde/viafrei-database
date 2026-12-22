@@ -146,7 +146,9 @@ describe.skipIf(url === undefined)("domains.road_works reader columns", () => {
     expect(mine).toMatch(/row_number\(\) OVER/);
     expect(mine).toBe(model);
     const g = await t.grants(["road_works", "road_works_merged", "speed_cameras", "speed_cameras_merged"]);
-    expect(g.get("road_works")).toEqual(g.get("speed_cameras"));
+    // The one grant beyond speed_cameras': api_reader's SELECT of the table (0412), so the API reads the city roadworks.
+    expect(g.get("road_works")).toEqual(["api_reader:SELECT", ...(g.get("speed_cameras") ?? [])].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)));
+    expect(g.get("speed_cameras")).not.toContain("api_reader:SELECT");
     expect(g.get("road_works_merged")).toEqual(g.get("speed_cameras_merged"));
     expect((await t.readable([W, `${W}_merged`])).open).toEqual([]);
   });

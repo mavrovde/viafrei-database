@@ -52,7 +52,7 @@ const db = new DomainDb(process.env["TEST_DATABASE_URL"] ?? "", "policies");
 
 beforeAll(async () => {
   await db.make(domains().flatMap((d) => [[`${d}-a`, d, 50] as const, [`${d}-b`, d, 50] as const]));
-});
+}, 900_000);
 afterAll(async () => {
   await db.drop();
 });

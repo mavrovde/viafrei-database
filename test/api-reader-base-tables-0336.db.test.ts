@@ -26,7 +26,7 @@ if (url === undefined && required) {
 }
 
 
-/** Relations api_reader must still not read: the access store, the tables under its owner-rights views, the ledger. (gtfs_untimed_trips, under transit_punctuality_area_live, is granted by 0345; station_slugs, under station_index_live, by 0347.) */
+/** Relations api_reader must still not read: the access store, the tables under its owner-rights views, the ledger. (public.feed_catalog is 0412's whole-table read; gtfs_untimed_trips, under transit_punctuality_area_live, is granted by 0345; station_slugs, under station_index_live, by 0347.) */
 const FORBIDDEN: readonly string[] = [
   "access.api_key",
   "access.audit",
@@ -36,7 +36,6 @@ const FORBIDDEN: readonly string[] = [
   "access.schema_version",
   "access.terms_acceptance",
   "access.usage",
-  "public.feed_catalog",
   "public.registered_sources",
   "public.runtime_config",
   "public.source_schedule",
