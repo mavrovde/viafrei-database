@@ -151,6 +151,7 @@ control.family_status_sources	column	ledger	text not null
 control.family_status_sources	column	key	text not null
 control.family_status_sources	column	changed_at	timestamp with time zone
 control.family_status_sources	column	loader	text not null
+control.family_status_sources	column	supersedes	boolean not null default false
 control.family_status_sources	constraint	family_status_sources_pkey	p PRIMARY KEY (family, ledger, key)
 control.family_status_sources	index	family_status_sources_pkey	CREATE UNIQUE INDEX family_status_sources_pkey ON control.family_status_sources USING btree (family, ledger, key)
 control.feed_state	column	ledger	text not null

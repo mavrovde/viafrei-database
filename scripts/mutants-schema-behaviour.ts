@@ -599,17 +599,29 @@ const fold0359: SchemaMutant[] = [
 /** 0360: the family rows of control.data_status. */
 const M0360 = join(ROOT, "db", "migrations", "0360_data_status_families.sql");
 const families0360: SchemaMutant[] = [
-  { name: "0360: a family is confirmed by its newest part", from: "CASE WHEN bool_and(p.held_since IS NOT NULL) THEN min(p.held_since) END,", to: "CASE WHEN bool_and(p.held_since IS NOT NULL) THEN max(p.held_since) END," },
-  { name: "0360: a family's change is its oldest part's", from: "    max(p.last_changed_at), bool_and(p.paused)", to: "    min(p.last_changed_at), bool_and(p.paused)" },
-  { name: "0360: a family is paused when one part is", from: "    max(p.last_changed_at), bool_and(p.paused)", to: "    max(p.last_changed_at), bool_or(p.paused)" },
-  { name: "0360: the shortest cadence", from: "SELECT 'family'::text, p.family, NULL::text, max(p.cadence_s)", to: "SELECT 'family'::text, p.family, NULL::text, min(p.cadence_s)" },
-  { name: "0360: a family with its own row is folded too", from: "  WHERE NOT EXISTS (SELECT FROM control.feed_state y WHERE y.key = p.family)\n", to: "" },
-  { name: "0360: an unconfirmed part does not unconfirm the family", from: "CASE WHEN bool_and(p.held_since IS NOT NULL) THEN min(p.held_since) END,", to: "min(p.held_since)," },
-  { name: "0360: the rules are dated by the topics alone", from: "                                    UNION ALL SELECT max(k.reviewed_on) FROM public.driving_rule_facts k\n", to: "" },
   { name: "0360: a constant without its instant", from: "    check ((ledger = 'constant') = (changed_at is not null)),\n", to: "" },
   { name: "0360: the ParkAPI families are not mapped", from: "  ('parkapi_bw_vrs', 'feed', 'parkapi_bw', null, 'main app ingest-mobilithek: the ParkAPI BW cycle'),\n", to: "" },
   { name: "0360: PUBLIC reads the mapping", from: "revoke all on table control.family_status_sources from public;", to: "grant select on table control.family_status_sources to public;" },
 ].map((m) => ({ ...m, file: M0360, tests: ["test/data-status-families-0360.db.test.ts"] }));
+
+/** 0417 defines control.data_status again: a mutant of 0360's fold is planted in 0417, the text a migrated database carries. */
+const M0417 = join(ROOT, "db", "migrations", "0417_dwd_warnings_follow_ingestor.sql");
+const foldIn0417: SchemaMutant[] = [
+  { name: "0360: a family is confirmed by its newest part", from: "CASE WHEN bool_and(p.held_since IS NOT NULL) THEN min(p.held_since) END,", to: "CASE WHEN bool_and(p.held_since IS NOT NULL) THEN max(p.held_since) END," },
+  { name: "0360: a family's change is its oldest part's", from: "    max(p.last_changed_at), bool_and(p.paused)", to: "    min(p.last_changed_at), bool_and(p.paused)" },
+  { name: "0360: a family is paused when one part is", from: "    max(p.last_changed_at), bool_and(p.paused)", to: "    max(p.last_changed_at), bool_or(p.paused)" },
+  { name: "0360: the shortest cadence", from: "SELECT 'family'::text, p.family, NULL::text, max(p.cadence_s)", to: "SELECT 'family'::text, p.family, NULL::text, min(p.cadence_s)" },
+  { name: "0360: a family with its own row is folded too", from: "  WHERE p.supersedes OR NOT EXISTS (SELECT FROM control.feed_state y WHERE y.key = p.family)\n", to: "" },
+  { name: "0360: an unconfirmed part does not unconfirm the family", from: "CASE WHEN bool_and(p.held_since IS NOT NULL) THEN min(p.held_since) END,", to: "min(p.held_since)," },
+  { name: "0360: the rules are dated by the topics alone", from: "                                    UNION ALL SELECT max(k.reviewed_on) FROM public.driving_rule_facts k\n", to: "" },
+].map((m) => ({ ...m, file: M0417, tests: ["test/data-status-families-0360.db.test.ts"] }));
+const follow0417: SchemaMutant[] = [
+  { name: "0417: a superseded ledger row is still shown", from: "WHERE f.family = l.key AND f.supersedes)", to: "WHERE f.family = l.key AND false)" },
+  { name: "0417: a mapping without the ingestor's ledger row hides the family's own", from: "                      JOIN control.feed_state y ON y.ledger = f.ledger AND y.key = f.key\n                     WHERE f.family = l.key", to: "                     WHERE f.family = l.key" },
+  { name: "0417: the holdings name the ingestor's id", from: "when 'dwd-warnungen-gemeinden' then 'dwd_warnings' when", to: "when" },
+  { name: "0417: the rollup keeps the old table", from: "    execute replace(def, old_entry, new_entry);\n", to: "" },
+  { name: "0417: a missing cadence is taken", from: "    if r.cadence_s is null then\n", to: "    if false then\n" },
+].map((m) => ({ ...m, file: M0417, tests: ["test/dwd-warnings-follow-ingestor-0417.db.test.ts"] }));
 
 /**
  * 0339 defines again, verbatim with a pinned search_path, every baseline function a mutant here plants
@@ -630,4 +642,4 @@ const carried = (m: SchemaMutant): SchemaMutant => {
   return readFileSync(M0339, "utf8").includes(`CREATE OR REPLACE FUNCTION ${head[1] ?? ""}(`) ? { ...m, file: M0339 } : m;
 };
 
-export const SCHEMA_BEHAVIOUR_MUTANTS: readonly SchemaMutant[] = [...control, ...ledgers, ...road, ...ops, ...text, ...fuel, ...derived, ...loads, ...merged, ...views, ...complex, ...fold0306, ...maintenance0322, ...refresh0357, ...rawFields0358, ...fold0359, ...families0360, ...derived0330, ...views0330, ...current0335].map(carried);
+export const SCHEMA_BEHAVIOUR_MUTANTS: readonly SchemaMutant[] = [...control, ...ledgers, ...road, ...ops, ...text, ...fuel, ...derived, ...loads, ...merged, ...views, ...complex, ...fold0306, ...maintenance0322, ...refresh0357, ...rawFields0358, ...fold0359, ...families0360, ...foldIn0417, ...follow0417, ...derived0330, ...views0330, ...current0335].map(carried);
