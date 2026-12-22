@@ -11,6 +11,13 @@ own format (a version heading linking the comparison, entries linking their
 commits) under the Keep a Changelog section names; a released section is not
 edited by hand.
 
+## [0.31.0](https://github.com/mavrovde/viafrei-database/compare/v0.30.0...v0.31.0) (2026-12-22)
+
+
+### Added
+
+* **db:** fewer index writes on the SIRI calls, roadworks beside the road by position, six tables for the ingestor ([#236](https://github.com/mavrovde/viafrei-database/issues/236)) ([44602cb](https://github.com/mavrovde/viafrei-database/commit/44602cb54be161dceac5a0fdb9253b75f95de58a))
+
 ## [0.30.0](https://github.com/mavrovde/viafrei-database/compare/v0.29.0...v0.30.0) (2026-12-22)
 
 
