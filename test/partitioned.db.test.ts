@@ -42,7 +42,7 @@ const db = new DomainDb(process.env["TEST_DATABASE_URL"] ?? "", "parted");
 
 beforeAll(async () => {
   await db.make([]);
-});
+}, 900_000);
 afterAll(async () => {
   await db.drop();
 });

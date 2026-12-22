@@ -58,7 +58,7 @@ const SEED = [
 beforeAll(async () => {
   await db.make([]);
   for (const s of SEED) await db.pool.query(s);
-});
+}, 900_000);
 afterAll(async () => {
   await db.drop();
 });

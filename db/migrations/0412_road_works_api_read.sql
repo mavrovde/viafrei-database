@@ -8,10 +8,12 @@
 -- 1. api_reader may select domains.road_works (it has USAGE on schema
 --    domains since 0336). The table is row-level secured with a read policy
 --    for every role (road_works_read); api_reader writes nothing.
--- 2. api_reader may select two columns of public.feed_catalog, feed_key and
---    enabled: a source its owner switches off keeps the rows it left open, and
---    the API answers none of them. No other column of the catalogue is
---    granted.
+-- 2. api_reader may select public.feed_catalog, the whole table, as it reads
+--    every base table (owner's order of 2026-11-23: table-level SELECT, no
+--    column grants). The reader needs feed_key and enabled (a source its owner
+--    switches off keeps the rows it left open, and the API answers none of
+--    them) and cadence_s (the freshness of a source). The catalogue holds no
+--    secret: subscription_var is the name of a variable, not its value.
 --
 -- No index: the read takes road_works_geom (the works in the box around the
 -- position) and feed_catalog_pkey. Production, around Bochum at 20 km: 138
@@ -21,10 +23,10 @@
 --
 -- rollback:
 --   revoke select on domains.road_works from api_reader;
---   revoke select (feed_key, enabled) on public.feed_catalog from api_reader;
+--   revoke select on public.feed_catalog from api_reader;
 --   delete from schema_migrations where version = 412;
 
 set local lock_timeout = '5s';
 
 grant select on domains.road_works to api_reader;
-grant select (feed_key, enabled) on public.feed_catalog to api_reader;
+grant select on public.feed_catalog to api_reader;

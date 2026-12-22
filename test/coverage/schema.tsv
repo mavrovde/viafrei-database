@@ -4425,4 +4425,6 @@ table	domains.traffic_state	test/domain-traffic-flow-0408.db.test.ts > has the s
 table	domains.transit_estimated_calls_bysa	test/domain-transit-siri-bysa-0405.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares
 table	domains.transit_service_alerts_bysa	test/domain-transit-siri-bysa-0405.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares
 grant	api_reader@domains.road_works	test/road-works-api-read-0412.db.test.ts > api_reader reads every source's works as itself, sees which source is on, and writes nothing
-grant	api_reader@domains.road_works	test/road-works-api-read-0412.db.test.ts > api_reader selects the works and two columns of the catalogue, and no more; no other reader gains the works
+grant	api_reader@domains.road_works	test/road-works-api-read-0412.db.test.ts > api_reader selects the works and the catalogue as whole tables, and no more; no other reader gains the works
+grant	api_reader@public.feed_catalog	test/road-works-api-read-0412.db.test.ts > api_reader selects the works and the catalogue as whole tables, and no more; no other reader gains the works
+grant	api_reader@public.feed_catalog	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
