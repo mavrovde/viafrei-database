@@ -36,7 +36,7 @@ const NEAR = `select site_id from opendata_roadworks
 
 const COLS = "(source_feed, source_publisher, site_id, kind, title, props, geom, anchor, content_hash, first_seen_at, last_seen_at, affects_traffic, answerable, closed_at)";
 const row = (id: string, x: string, y: string, affects: string, answerable: string, closed: string): string =>
-  `select 'vf0419', 'test', ${id}, 'works', 'T', '{}'::jsonb, p, p, 'h', now(), now(), ${affects}, ${answerable}, ${closed}
+  `select 'vf0419', 'test', ${id}, 'roadworks', 'T', '{}'::jsonb, p, p, 'h', now(), now(), ${affects}, ${answerable}, ${closed}
      from (select st_setsrid(st_makepoint(${x}, ${y}), 4326) p) q`;
 /** 20 000 rows over the country, a third beside the traffic; at the point asked one of each kind, and one 2 km away. */
 const PLANT = `

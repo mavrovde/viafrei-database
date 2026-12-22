@@ -8,7 +8,8 @@
 -- the table instead of staying heap-only. 0401 counted that as once in a call's
 -- life and rare; it is about half of the table's updates. Production, read only,
 -- 2026-12-22: 98 % of the updates were heap-only before 0401 and 48 % after it.
--- The index served one scan in its first 17 hours there.
+-- The prune runs there since that evening and does take this index; what it
+-- costs without it is below.
 --
 -- The recorded prune without it:
 --   ... from delfi_siri_et_calls_latest
@@ -21,7 +22,11 @@
 -- range, never the whole table. The band is the loader's setting
 -- INGEST_SIRI_RECORDED_PRUNE_BAND_S (30 minutes by default); a shorter one reads
 -- fewer rows. A row the band misses leaves with the loader's eight-hour prune.
--- Rows read, written and removed are the same with and without the index.
+-- The prune's select over one whole band, read only on production, 2026-12-22:
+-- 78 k buffers and 0.36 to 0.68 s through this index, 144 k buffers and 0.76 to
+-- 0.80 s through the departed one, one to two times a minute. Against that stand
+-- about 160 updates a second that write five index entries each.
+-- The rows removed are the same with and without the index.
 --
 -- A concurrent drop takes SHARE UPDATE EXCLUSIVE on the table, waits for the
 -- transactions that hold a lock on it, then takes ACCESS EXCLUSIVE on the index
