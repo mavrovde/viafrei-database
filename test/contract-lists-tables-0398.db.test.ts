@@ -44,6 +44,11 @@ const LINKED = [
   "stuttgart-strategisches-routing",
 ];
 
+/** The three links 0410 added later (the steward's ruling of 2026-12-22), each to a register row keyed apart from its feed. */
+const LINKED_0410: Record<string, string> = {
+  "dwd-warnungen-gemeinden": "dwd_warnungen_gemeinden", "dwd-cap-en": "dwd_cap_en", "delfi-punctuality": "delfi_punctuality",
+};
+
 describe("0398: the contract lists are tables, the views' rows unchanged", () => {
   const { t } = migratedSuite(url ?? "postgresql://x@127.0.0.1/x", "lists0398");
 
@@ -74,14 +79,16 @@ describe("0398: the contract lists are tables, the views' rows unchanged", () =>
     expect((await t.pool.query("select terms_gate from public.source_rules where 'truckpark_sid_dyn' ~ pattern order by priority limit 1")).rows).toEqual([{ terms_gate: "sid-terms-1" }]);
   });
 
-  it("feed_source_links holds exactly 0342's thirteen links, beside 0404's 37 own-key links", async () => {
+  it("feed_source_links holds exactly 0342's thirteen links and 0410's three, beside 0404's 37 own-key links", async () => {
     // 0404's links tie a family to a register row of its own key (the predicate the 0342 test's GATE leaves out)
     const counts = (await t.pool.query<{ own: number; other: number }>(
       "select count(*) filter (where feed_key = source_id)::int own, count(*) filter (where feed_key <> source_id)::int other from public.feed_source_links",
     )).rows;
-    expect(counts).toEqual([{ own: 37, other: 13 }]);
+    // 0410 added three links of its own later, so 0398's thirteen are sixteen at head
+    expect(counts).toEqual([{ own: 37, other: 16 }]);
     const links = (await t.pool.query<{ k: string; s: string }>("select feed_key k, source_id s from public.feed_source_links where feed_key <> source_id order by 1")).rows;
-    expect(links.map((x) => x.k).sort()).toEqual([...LINKED].sort());
+    expect(links.map((x) => x.k).sort()).toEqual([...LINKED, ...Object.keys(LINKED_0410)].sort());
+    expect(Object.fromEntries(links.filter((x) => x.k in LINKED_0410).map((x) => [x.k, x.s]))).toEqual(LINKED_0410);
     expect(Object.fromEntries(links.map((x) => [x.k, x.s]))).toMatchObject({
       "flix-stops": "flix_transit", "flix-trip-updates": "flix_transit", "bochum-baustellen": "bochum_baustellen",
       "stuttgart-strategisches-routing": "stuttgart_strategisches_routing",
@@ -91,9 +98,11 @@ describe("0398: the contract lists are tables, the views' rows unchanged", () =>
   it("contract_sources answers row for row what 0342's view answered, over every linked feed and the SID", async () => {
     await t.planted(async (c) => {
       await seed(c);
-      // 0404's own-key links of the ingestor's AFIR families came later; 0342's view never knew them
-      const ROWS =
-        "select * from public.contract_sources s where not exists (select from public.feed_source_links l where l.feed_key = s.source_ref and l.source_id = s.source_ref)";
+      // 0404's own-key links of the ingestor's AFIR families and 0410's three links came later; 0342's view never knew
+      // them, so it lists 0410's register rows as register-only sources of their own, which the table's view does not
+      const ROWS = `select * from public.contract_sources s
+         where not exists (select from public.feed_source_links l where l.feed_key = s.source_ref and l.source_id = s.source_ref)
+           and s.source_ref <> all(array[${Object.values(LINKED_0410).map((v) => `'${v}'`).join(", ")}])`;
       const after = await rowsOf(c, ROWS);
       await c.query("savepoint old");
       await c.query(viewOf("0342_register_h2_flix_roads.sql", "contract_sources"));
@@ -116,7 +125,7 @@ describe("0398: the contract lists are tables, the views' rows unchanged", () =>
         return fn(c);
       });
     expect((await asReader((c) => c.query("select count(*)::int n from public.source_rules"))).rows).toEqual([{ n: 11 }]);
-    expect((await asReader((c) => c.query("select count(*)::int n from public.feed_source_links where feed_key <> source_id"))).rows).toEqual([{ n: 13 }]);
+    expect((await asReader((c) => c.query("select count(*)::int n from public.feed_source_links where feed_key <> source_id"))).rows).toEqual([{ n: 16 }]);
     expect((await asReader((c) => c.query("select count(*)::int n from public.contract_source_rules"))).rows).toEqual([{ n: 11 }]);
     expect(await asReader((c) => c.query("select 1 from public.contract_sources limit 1"))).toBeTruthy();
     expect(await refusal(asReader((c) => c.query("update public.source_rules set excluded = false")))).toMatchObject({ code: "42501" });
