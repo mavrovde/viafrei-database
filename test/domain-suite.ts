@@ -42,6 +42,8 @@ export function domainSuite(o: {
   readonly refusals: readonly RefusalCase[];
   /** Old public tables of this domain that no later migration changed: compared with the baseline's text. */
   readonly old: readonly string[];
+  /** Columns a later migration appended to an old table (0415 lorry_sevas.geom_utm), by table: held at its end. */
+  readonly oldAdded?: Readonly<Record<string, readonly string[]>>;
   readonly extra: (t: DomainDb, h: Helpers, catalogue: Catalogue) => void;
 }): void {
   const url = process.env["TEST_DATABASE_URL"];
@@ -189,7 +191,7 @@ export function domainSuite(o: {
       for (const table of o.old) {
         const a = await t.baselineAgreement(table);
         expect(a.baseline.columns.length, table).toBeGreaterThan(3);
-        expect(a.catalogue, table).toEqual(a.baseline);
+        expect(a.catalogue, table).toEqual({ ...a.baseline, columns: [...a.baseline.columns, ...(o.oldAdded?.[table] ?? [])] });
       }
     });
 

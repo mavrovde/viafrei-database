@@ -4210,3 +4210,6 @@ grant	api_reader@domains.road_works	test/road-works-api-read-0412.db.test.ts > a
 grant	api_reader@domains.road_works	test/road-works-api-read-0412.db.test.ts > api_reader selects the works and the catalogue as whole tables, and no more; no other reader gains the works
 grant	api_reader@public.feed_catalog	test/road-works-api-read-0412.db.test.ts > api_reader selects the works and the catalogue as whole tables, and no more; no other reader gains the works
 grant	api_reader@public.feed_catalog	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
+trigger	public.lorry_sevas.lorry_sevas_geom_utm	test/lorry-sevas-geom-utm-0415.db.test.ts > carries geom in 25832 for a written row, moves with an update of geom, and overwrites a value of a writer
+function	public.lorry_sevas_fill_geom_utm()	test/lorry-sevas-geom-utm-0415.db.test.ts > carries geom in 25832 for a written row, moves with an update of geom, and overwrites a value of a writer
+grant	api_reader@public.lorry_sevas	test/lorry-sevas-geom-utm-0415.db.test.ts > api_reader reads the table whole, and the view is as it was

@@ -3282,6 +3282,7 @@ public.lorry_sevas	column	source_run_id	bigint
 public.lorry_sevas	column	provider_updated_at	timestamp with time zone
 public.lorry_sevas	column	created_at	timestamp with time zone not null default now()
 public.lorry_sevas	column	updated_at	timestamp with time zone not null default now()
+public.lorry_sevas	column	geom_utm	public.geometry(Geometry,25832)
 public.lorry_sevas	constraint	lorry_sevas_key	u UNIQUE (source_feed, feature_key)
 public.lorry_sevas	constraint	lorry_sevas_pkey	p PRIMARY KEY (id)
 public.lorry_sevas	index	lorry_sevas_contract_geography	CREATE INDEX lorry_sevas_contract_geography ON public.lorry_sevas USING gist ((((geom)::public.geometry)::public.geography)) WHERE (closed_at IS NULL)

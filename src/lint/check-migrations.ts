@@ -304,7 +304,9 @@ export function lint(io: LintIo): LintResult {
       if (!first20.some((l) => /^-- no-transaction:/.test(l))) {
         fail(`${name}: has a '-- no-transaction:' note, but not as a line of its own within the first 20 lines — the migrate step would wrap it in a transaction anyway and 'create index concurrently' would fail in production`);
       }
-      if (!/concurrently/i.test(text)) fail(`${name}: is marked '-- no-transaction:' but runs nothing that needs it — the marker costs atomicity, so it is only for statements PostgreSQL refuses inside a transaction`);
+      // a do block that commits, a transaction a batch, is refused inside a transaction as well (0415)
+      const commits = /\bdo\s+\$\$(?:(?!\$\$)[\s\S])*?\bcommit\s*;/i.test(stripComments(text));
+      if (!/concurrently/i.test(text) && !commits) fail(`${name}: is marked '-- no-transaction:' but runs nothing that needs it — the marker costs atomicity, so it is only for statements PostgreSQL refuses inside a transaction`);
       // Statements only: a string literal (a drop built for \gexec) is not one.
       const code = stripComments(text).replace(/'(?:[^']|'')*'/g, "''");
       const bareBuild = /\bcreate\s+(?:unique\s+)?index\s+concurrently\s+(?!if\s+not\s+exists\b)/i.exec(code);
