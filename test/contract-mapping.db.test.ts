@@ -154,7 +154,7 @@ describe("register views", () => {
     expect(await read("select source_ref from contract.source where source_ref in ('delfi_rt_tu', 'toll_collect_sid', 'tankerkoenig_hist') order by 1")).toEqual([{ source_ref: "delfi_rt_tu" }]);
   });
 
-  it("source_note: the conditions and the MTS-K purpose note, verbatim, under the feed that names the register row", async () => {
+  it("source_note: the conditions and the MTS-K and SID purpose notes, verbatim, under the feed that names the register row", async () => {
     const r = await read<{ source_ref: string; note_kind: string; lang: string; body: string }>(
       "select source_ref, note_kind, lang, body from contract.source_note where source_ref in ('tankerkoenig', 'truckpark_sid_static', 'mobilithek_traffic_bw') order by 1, 2, 3",
     );
@@ -165,10 +165,15 @@ describe("register views", () => {
       "tankerkoenig/purpose/en",
       "truckpark_sid_static/condition/de",
       "truckpark_sid_static/condition/en",
+      "truckpark_sid_static/purpose/de",
+      "truckpark_sid_static/purpose/en",
     ]);
     expect(r[2]?.body).toMatch(/^Hinweis zu den Kraftstoffpreisdaten \(MTS-K\): Diese Daten dürfen ausschließlich zum Zweck der Verbraucherinformation verwendet werden;/);
     expect(r[3]?.body).toBe(r[2]?.body);
     expect(r[5]?.body).toMatch(/terms of use, section 2, apply/);
+    // 0411: the SID terms' purpose clause, the German sentence under both languages.
+    expect(r[6]?.body).toMatch(/^Die bereitgestellten Daten dienen ausschließlich als Hilfsmittel zur Identifizierung belegten Parkraums/);
+    expect(r[7]?.body).toBe(r[6]?.body);
   });
 
   it("licence: a label's URL, category, share-alike and attribution flags", async () => {
