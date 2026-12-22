@@ -621,9 +621,9 @@ export function coverageFaults(ci: string): string[] {
   const faults: string[] = [];
   const shards = job(ci, "coverage-shards");
   const integ = job(ci, "integration");
-  if (!shards.includes("\n        shard: [1, 2, 3, 4]\n")) faults.push("the coverage shards are not the four of the matrix");
+  if (!shards.includes("\n        shard: [1, 2, 3, 4, 5]\n")) faults.push("the coverage shards are not the five of the matrix");
   if (!shards.includes("\n    timeout-minutes: 15\n")) faults.push("a coverage shard may run past 15 minutes");
-  if (!shards.includes('\n        run: npm run coverage:shard -- --shard "$SHARD/4"\n')) faults.push("the shard job does not run its shard of npm run coverage:shard");
+  if (!shards.includes('\n        run: npm run coverage:shard -- --shard "$SHARD/5"\n')) faults.push("the shard job does not run its shard of npm run coverage:shard");
   if (shards.includes("\n        run: npm run test:db\n") || integ.includes("\n        run: npm run test:db\n")) faults.push("the coverage jobs still run plain test:db");
   if (/\n {10}POSTGRES_DB:/.test(shards)) faults.push("the shard database is the image's POSTGRES_DB, not a plain create database");
   if (!shards.includes("-c 'create database viafrei_empty'\n")) faults.push("the shard job does not make its database with a plain create database");
@@ -632,7 +632,7 @@ export function coverageFaults(ci: string): string[] {
   if (!integ.includes("\n    needs: coverage-shards\n    if: ${{ always() }}\n")) faults.push("the fan-in can be skipped when a shard fails or the run is cancelled");
   if (!integ.includes("\n          SHARDS: ${{ needs.coverage-shards.result }}\n") || !integ.includes("[[ $SHARDS == success ]] ||")) faults.push("the fan-in does not fail on a shard that did not finish green");
   if (!integ.includes("\n          pattern: coverage-blob-*\n          path: .vitest/blob\n          merge-multiple: true\n")) faults.push("the fan-in does not download every shard's blob");
-  if (!integ.includes("(( n == 4 ))")) faults.push("the fan-in does not count the four blobs");
+  if (!integ.includes("(( n == 5 ))") || !integ.includes("-name 'blob-*-5.json'")) faults.push("the fan-in does not count the five blobs");
   if (!integ.includes("\n        run: npm run coverage:merge\n")) faults.push("the integration job does not run npm run coverage:merge");
   if (!integ.includes("\n        run: npm run coverage:schema\n")) faults.push("the integration job does not run the schema coverage gate");
   if (!integ.includes('node scripts/coverage-summary.ts coverage/coverage-summary.json >> "$GITHUB_STEP_SUMMARY"')) faults.push("no coverage summary in the job summary");
@@ -903,18 +903,19 @@ describe("the coverage gate", () => {
   });
 
   it("a planted removal goes red", () => {
-    expect(coverageFaults(ci.replace('        run: npm run coverage:shard -- --shard "$SHARD/4"\n', "        run: npm run test:db\n"))).toEqual([
+    expect(coverageFaults(ci.replace('        run: npm run coverage:shard -- --shard "$SHARD/5"\n', "        run: npm run test:db\n"))).toEqual([
       "the shard job does not run its shard of npm run coverage:shard",
       "the coverage jobs still run plain test:db",
     ]);
-    expect(coverageFaults(ci.replace("        shard: [1, 2, 3, 4]\n", "        shard: [1, 2, 3]\n"))).toEqual(["the coverage shards are not the four of the matrix"]);
+    expect(coverageFaults(ci.replace("        shard: [1, 2, 3, 4, 5]\n", "        shard: [1, 2, 3]\n"))).toEqual(["the coverage shards are not the five of the matrix"]);
     expect(coverageFaults(ci.replace(/(\n {2}coverage-shards:\n[^]*?)\n {4}timeout-minutes: 15\n/, "$1\n    timeout-minutes: 30\n"))).toEqual(["a coverage shard may run past 15 minutes"]);
     expect(coverageFaults(ci.replace("          include-hidden-files: true\n", ""))).toEqual(["a shard's blob is not uploaded"]);
     expect(coverageFaults(ci.replace("    needs: coverage-shards\n    if: ${{ always() }}\n", "    needs: coverage-shards\n"))).toEqual(["the fan-in can be skipped when a shard fails or the run is cancelled"]);
     expect(coverageFaults(ci.replace("    needs: coverage-shards\n    if: ${{ always() }}\n", "    needs: coverage-shards\n    if: ${{ !cancelled() }}\n"))).toEqual(["the fan-in can be skipped when a shard fails or the run is cancelled"]);
     expect(coverageFaults(ci.replace("[[ $SHARDS == success ]] ||", "true ||"))).toEqual(["the fan-in does not fail on a shard that did not finish green"]);
     expect(coverageFaults(ci.replace("          merge-multiple: true\n", ""))).toEqual(["the fan-in does not download every shard's blob"]);
-    expect(coverageFaults(ci.replace("(( n == 4 ))", "(( n > 0 ))"))).toEqual(["the fan-in does not count the four blobs"]);
+    expect(coverageFaults(ci.replace("(( n == 5 ))", "(( n > 0 ))"))).toEqual(["the fan-in does not count the five blobs"]);
+    expect(coverageFaults(ci.replace("blob-*-5.json", "blob-*-4.json"))).toEqual(["the fan-in does not count the five blobs"]);
     expect(coverageFaults(ci.replace("        run: npm run coverage:merge\n", "        run: npm run coverage\n"))).toEqual(["the integration job does not run npm run coverage:merge"]);
     expect(coverageFaults(ci.replace("        run: npm run coverage:schema\n", "        run: true\n"))).toEqual(["the integration job does not run the schema coverage gate"]);
     expect(coverageFaults(ci.replace(/ {6}- name: Upload the coverage report\n[^]*?retention-days: 14\n/, ""))).toEqual(["the coverage directory is not uploaded"]);

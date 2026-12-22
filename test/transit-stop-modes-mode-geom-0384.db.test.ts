@@ -99,6 +99,8 @@ describe.skipIf(url === undefined)("0384 transit_stop_modes mode indexes", () =>
     await t.pool.query(`insert into stop_times (gtfs_feed_key, trip_id, stop_sequence, stop_id, departure)
       select s.gtfs_feed_key, 't' || (s.g / 20), s.g % 20, s.id, make_interval(mins => s.g % 20)
         from (select gtfs_feed_key, id, substr(id, 2)::int g from stops where id ~ '^s[0-9]+$') s`);
+    // the view's own query, planned without statistics of the planted rows, took most of a minute
+    await t.pool.query("analyze stops, routes, trips, stop_times");
     await t.pool.query("refresh materialized view transit_stop_modes");
     await t.pool.query("vacuum analyze transit_stop_modes");
     await t.pool.query("analyze feeds");

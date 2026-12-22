@@ -1,7 +1,7 @@
 /**
  * What every domain-table DB test shares: a database of its own next to
- * TEST_DATABASE_URL's (migrate.db.test.ts needs that one EMPTY), migrated to
- * head through the service, with the test's sources registered; the ingestor
+ * TEST_DATABASE_URL's (migrate.db.test.ts needs that one EMPTY), at head: a
+ * copy of the run's one migrated template (template-db.ts), booted by the service, with the test's sources registered; the ingestor
  * role's transaction; and the catalogue reads that compare a domain table with
  * domains.speed_cameras, the convention's model.
  */
@@ -14,6 +14,7 @@ import { DatabaseService } from "../src/service.js";
 import { endPool } from "../scripts/end-pool.js";
 import { byCodeUnit } from "./generator-input.js";
 import { REPO } from "./helpers.js";
+import { templateDb } from "./template-db.js";
 
 export const SYSTEM = ["id", "source_id", "feed", "external_id", "match_key", "observed_at", "first_seen_at", "updated_at", "closed_at", "geom", "extras"];
 export const MERGE_COLUMNS = ["entity_key", "trust", "attribution", "licence_id", "sources", "source_count"];
@@ -64,6 +65,7 @@ export async function rerunIsNoop(t: DomainDb, file: string, probe: string): Pro
 
 export class DomainDb {
   readonly name: string;
+  private readonly adminUrl: string;
   private readonly admin: pg.Pool;
   private readonly own: URL;
   private svc: DatabaseService | undefined;
@@ -71,6 +73,7 @@ export class DomainDb {
 
   constructor(url: string, suffix: string) {
     this.name = `test_vfdb_${suffix}_${String(process.pid)}`;
+    this.adminUrl = url;
     this.admin = new pg.Pool({ connectionString: url, max: 1 });
     this.own = new URL(url);
     this.own.pathname = `/${this.name}`;
@@ -94,7 +97,8 @@ export class DomainDb {
   async make(sources: readonly Source[]): Promise<void> {
     const log = { info: () => undefined, warn: () => undefined, error: () => undefined };
     await this.admin.query(`drop database if exists ${this.name} with (force)`);
-    await this.admin.query(`create database ${this.name}`);
+    const template = await templateDb(this.adminUrl);
+    await this.admin.query(`create database ${this.name}${template === null ? "" : ` template ${template}`}`);
     this.svc = new DatabaseService({ config: loadConfig({ DATABASE_URL: this.own.toString(), DB_MIGRATE_LOCK_PAUSE_S: "1" }, "serve"), log });
     await this.svc.boot(1_000);
     this.p = new pg.Pool({ connectionString: this.own.toString(), max: 2 });

@@ -72,12 +72,14 @@ jobs:
         run: test -n "$(find db/baseline db/migrations -maxdepth 1 -name '[0-9][0-9][0-9][0-9]_*.sql' -print -quit 2>/dev/null)"
       - run: npm run lint:migrations
 
-  # The coverage run, cut into four parallel shards (vitest --shard k/4, by
-  # file; each database test file migrates a database of its own, so a shard
-  # needs no other). One run grew past the 15-minute limit (12 min of tests on
-  # main, 2026-11-24); a shard runs about a quarter of it. A shard writes its
-  # results and raw coverage as a blob and holds no threshold of its own: the
-  # gate is the merged figure, in Integration tests (PostGIS) below.
+  # The coverage run, cut into five parallel shards (vitest --shard k/5, by
+  # file; each database test file makes a database of its own, a copy of the
+  # one its shard migrated, test/template-db.ts, so a shard needs no other).
+  # One run grew past the 15-minute limit (12 min of tests on main,
+  # 2026-11-24), and so did one of four shards on 2026-12-22, when every file
+  # still migrated from empty. A shard writes its results and raw coverage as
+  # a blob and holds no threshold of its own: the gate is the merged figure,
+  # in Integration tests (PostGIS) below.
   coverage-shards:
     name: Coverage shard
     runs-on: ubuntu-24.04
@@ -85,7 +87,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5]
     services:
       postgis:
         image: postgis/postgis:16-3.4@sha256:44126d872ac91993766c341e369c539e8196614321765d36a6f1bab0419a5fa5
@@ -116,7 +118,7 @@ jobs:
           TEST_DATABASE_URL: postgresql://postgres:ci@127.0.0.1:5432/viafrei_empty
           VF_REQUIRE_DB: "1"
           SHARD: ${{ matrix.shard }}
-        run: npm run coverage:shard -- --shard "$SHARD/4"
+        run: npm run coverage:shard -- --shard "$SHARD/5"
       - name: Upload the shard's blob
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -168,10 +170,10 @@ jobs:
           pattern: coverage-blob-*
           path: .vitest/blob
           merge-multiple: true
-      - name: Four shard blobs
+      - name: Five shard blobs
         run: |
-          n=$(find .vitest/blob -maxdepth 1 -name 'blob-*-4.json' | wc -l)
-          (( n == 4 )) || { echo "::error::expected 4 shard blobs, found $n"; exit 1; }
+          n=$(find .vitest/blob -maxdepth 1 -name 'blob-*-5.json' | wc -l)
+          (( n == 5 )) || { echo "::error::expected 5 shard blobs, found $n"; exit 1; }
       # The shards' coverage merged into one report (vitest.coverage.config.ts):
       # the from-empty migration counts, and a figure below a threshold fails.
       - name: Coverage (the shards merged)
