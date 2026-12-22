@@ -9,7 +9,7 @@
  */
 import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { appendSql, DomainDb, refusal, upsertSql } from "./domain-db.js";
+import { appendSql, DomainDb, READERS, refusal, upsertSql } from "./domain-db.js";
 import { expectSystemThenDomainColumns, expectTickShape } from "./domain-expect.js";
 
 export type Cols = Readonly<Record<string, string>>;
@@ -42,6 +42,8 @@ export function domainSuite(o: {
   readonly refusals: readonly RefusalCase[];
   /** Old public tables of this domain that no later migration changed: compared with the baseline's text. */
   readonly old: readonly string[];
+  /** Columns a later migration appended to an old table (0415 lorry_sevas.geom_utm), by table: held at its end. */
+  readonly oldAdded?: Readonly<Record<string, readonly string[]>>;
   readonly extra: (t: DomainDb, h: Helpers, catalogue: Catalogue) => void;
 }): void {
   const url = process.env["TEST_DATABASE_URL"];
@@ -108,7 +110,7 @@ export function domainSuite(o: {
       for (const table of states) expect(g.get(table.name), table.name).toEqual(g.get("speed_cameras"));
       for (const table of ticks) expect(g.get(table.name), table.name).toEqual(["viafrei_ingestor:INSERT,SELECT"]);
       const r = await t.readable(o.tables.map((x) => `domains.${x.name}`));
-      expect(r.checked).toBe(5 * o.tables.length);
+      expect(r.checked).toBe(READERS.length * o.tables.length);
       expect(r.open).toEqual([]);
     };
 
@@ -189,7 +191,7 @@ export function domainSuite(o: {
       for (const table of o.old) {
         const a = await t.baselineAgreement(table);
         expect(a.baseline.columns.length, table).toBeGreaterThan(3);
-        expect(a.catalogue, table).toEqual(a.baseline);
+        expect(a.catalogue, table).toEqual({ ...a.baseline, columns: [...a.baseline.columns, ...(o.oldAdded?.[table] ?? [])] });
       }
     });
 

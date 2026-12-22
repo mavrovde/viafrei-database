@@ -476,10 +476,10 @@ describe.skipIf(url === undefined)("the weather domains", () => {
       expect(a.catalogue, table).toEqual(a.baseline);
     }
     const g = await t.pool.query<{ r: string; ok: boolean }>(
-      `select r, has_table_privilege(r, 'public.weather_warnings_area_live', 'select') and has_function_privilege(r, 'public.weather_warning_english(bigint)', 'execute') as ok
-         from unnest(array['viafrei_digest']) r order by 1`,
+      `select 'area' as r, to_regclass('public.weather_warnings_area_live') is not null and to_regprocedure('public.weather_warning_english(bigint)') is not null as ok`,
     );
-    expect(g.rows).toEqual([{ r: "viafrei_digest", ok: true }]);
+    // Its reader, the digest, is gone with its role (0413); the view and the English join stay.
+    expect(g.rows).toEqual([{ r: "area", ok: true }]);
     expect((await t.pool.query("select * from public.weather_warnings_area_live limit 0")).fields.map((f) => f.name)).toContain("en_headline");
   });
 });

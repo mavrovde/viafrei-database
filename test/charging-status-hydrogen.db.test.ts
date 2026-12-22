@@ -13,7 +13,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type pg from "pg";
-import { DomainDb, refusal, SYSTEM, upsertSql, WRITER_TYPES } from "./domain-db.js";
+import { DomainDb, READERS, refusal, SYSTEM, upsertSql, WRITER_TYPES } from "./domain-db.js";
 
 const url = process.env["TEST_DATABASE_URL"];
 const required = process.env["VF_REQUIRE_DB"] === "1";
@@ -219,7 +219,7 @@ describe.skipIf(url === undefined)("domains.hydrogen_stations and the domains ti
     const part = await t.pool.query<{ n: number }>(`select count(*)::int as n from pg_inherits i join pg_class k on k.oid = i.inhrelid where i.inhparent = '${S}'::regclass and k.relacl is not null`);
     expect(part.rows[0]?.n).toBe(0);
     const r = await t.readable([H]);
-    expect(r.checked).toBe(5);
+    expect(r.checked).toBe(READERS.length);
     expect(r.open).toEqual([]);
   });
 

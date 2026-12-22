@@ -130,8 +130,9 @@ describe.skipIf(url === undefined)("0332 plan estimates and the lorry read", () 
       expect(open.rows[0]!.n).toBe(open.rows[0]!.m);
       expect(Number(open.rows[0]!.m)).toBeGreaterThanOrEqual(9);
       const digest = await c.query<{ v: boolean; t: boolean }>(
-        "select has_table_privilege('viafrei_digest', 'public.traffic_count_sites_live', 'select') as v, has_table_privilege('viafrei_digest', 'public.traffic_count_sites', 'select') as t",
+        "select has_table_privilege('viafrei_mcp', 'public.traffic_count_sites_live', 'select') as v, has_table_privilege('viafrei_status', 'public.traffic_count_sites', 'select') as t",
       );
+      // 0332 granted the view to the digest, whose role 0413 dropped; viafrei_mcp reads it (0335), no reader the table.
       expect(digest.rows[0]).toEqual({ v: true, t: false });
     } finally {
       await c.query("rollback");

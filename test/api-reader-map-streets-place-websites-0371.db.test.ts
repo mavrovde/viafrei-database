@@ -5,8 +5,8 @@
  *    as itself;
  *  - it may write none of them (no INSERT, UPDATE, DELETE or TRUNCATE, and an
  *    insert as itself is refused with 42501);
- *  - no other reader role gains a privilege on them: viafrei_digest keeps its
- *    own SELECT, the rest still hold none;
+ *  - no other reader role gains a privilege on them (viafrei_digest kept its
+ *    own SELECT until 0413 dropped the role);
  *  - the file applied again, its ledger row deleted, is a no-op.
  *
  *   TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/empty npm run test:db
@@ -85,10 +85,10 @@ describe.skipIf(url === undefined)("0371 api_reader map streets and place websit
     expect(insert?.code).toBe("42501");
   });
 
-  it("no other reader gains anything: viafrei_digest keeps its own read, the rest hold none", async () => {
+  it("no other reader gains anything: none holds a read", async () => {
     for (const rel of RELATIONS) {
       expect(await may("api_reader", rel, "SELECT"), rel).toBe(true);
-      for (const role of READERS) expect(await may(role, rel, "SELECT"), `${role} ${rel}`).toBe(role === "viafrei_digest");
+      for (const role of READERS) expect(await may(role, rel, "SELECT"), `${role} ${rel}`).toBe(false);
     }
   });
 

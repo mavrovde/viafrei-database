@@ -11,7 +11,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type pg from "pg";
-import { DomainDb, refusal, SYSTEM, upsertSql, WRITER_TYPES } from "./domain-db.js";
+import { DomainDb, READERS, refusal, SYSTEM, upsertSql, WRITER_TYPES } from "./domain-db.js";
 
 const url = process.env["TEST_DATABASE_URL"];
 const required = process.env["VF_REQUIRE_DB"] === "1";
@@ -148,7 +148,7 @@ describe.skipIf(url === undefined)("domains.road_events", () => {
     expect(g.get("road_events")).toEqual(g.get("speed_cameras"));
     expect(g.get("road_events")).toEqual(["viafrei_ingestor:INSERT,SELECT,UPDATE"]);
     const r = await t.readable([E]);
-    expect(r.checked).toBe(5);
+    expect(r.checked).toBe(READERS.length);
     expect(r.open).toEqual([]);
   });
 

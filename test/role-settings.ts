@@ -12,10 +12,30 @@ export type Setting = { readonly role: string; readonly name: string; readonly v
 
 const STATEMENT = /^DO \$\$ BEGIN EXECUTE format\('ALTER ROLE (\S+) IN DATABASE %I SET ("?)([A-Za-z_]+)\2 TO ''([^']*)''', current_database\(\)\); END \$\$;$/;
 
-/** The statements of a text, each as written, in order. */
+/** The statements of a text, each as written, in order. A role's RESET ALL sets nothing: the DROP ROLE beside it removes its settings (`droppedRoles`). */
 export function settingStatements(sql: string): string[] {
-  return sql.split("\n").filter((l) => !l.trimStart().startsWith("--") && /\bALTER ROLE\b.*\bIN DATABASE\b/i.test(l));
+  return sql.split("\n").filter((l) => !l.trimStart().startsWith("--") && /\bALTER ROLE\b.*\bIN DATABASE\b/i.test(l) && !/\bRESET ALL\b/i.test(l));
 }
+
+/** The roles a text drops (`DROP ROLE <role>;` on a line of its own): their settings, in every database and IN DATABASE, go with them. */
+export function droppedRoles(sql: string): string[] {
+  return sql
+    .split("\n")
+    .filter((l) => !l.trimStart().startsWith("--"))
+    .flatMap((l) => {
+      const m = /^\s*DROP ROLE (?:IF EXISTS )?([a-z_]+);\s*$/i.exec(l);
+      return m === null ? [] : [m[1] ?? ""];
+    });
+}
+
+/** The migration files after the baseline, in file order. */
+const migrationTexts = (): string[] =>
+  readdirSync(join(REPO, "db", "migrations"))
+    .filter((n) => /^\d{4}_.*\.sql$/.test(n))
+    .sort()
+    .map((f) => readFileSync(join(REPO, "db", "migrations", f), "utf8"));
+
+const statementRole = (l: string): string => /\bALTER ROLE (\S+)/i.exec(l)?.[1] ?? "";
 
 /** The settings of a text; a line that names ALTER ROLE … IN DATABASE in another shape throws, so none is skipped. */
 export function parseSettings(sql: string): Setting[] {
@@ -26,11 +46,12 @@ export function parseSettings(sql: string): Setting[] {
   });
 }
 
-/** The baseline's statements, then every migration's after it, in file order. */
+/** The baseline's statements, then every migration's after it, in file order; a role a later file drops loses its earlier ones. */
 export function schemaSettingStatements(): string[] {
-  const out = settingStatements(readFileSync(join(REPO, "db", "baseline", "0293_baseline.sql"), "utf8"));
-  for (const f of readdirSync(join(REPO, "db", "migrations")).filter((n) => /^\d{4}_.*\.sql$/.test(n)).sort()) {
-    out.push(...settingStatements(readFileSync(join(REPO, "db", "migrations", f), "utf8")));
+  let out = settingStatements(readFileSync(join(REPO, "db", "baseline", "0293_baseline.sql"), "utf8"));
+  for (const sql of migrationTexts()) {
+    const gone = new Set(droppedRoles(sql));
+    out = [...out.filter((l) => !gone.has(statementRole(l))), ...settingStatements(sql)];
   }
   return out;
 }
@@ -49,11 +70,12 @@ export function allDatabaseSettings(sql: string): Setting[] {
     });
 }
 
-/** The baseline's and every migration's settings in every database, in file order. */
+/** The baseline's and every migration's settings in every database, in file order; a role a later file drops loses its earlier ones. */
 export function schemaAllDatabaseSettings(): Setting[] {
-  const out = allDatabaseSettings(readFileSync(join(REPO, "db", "baseline", "0293_baseline.sql"), "utf8"));
-  for (const f of readdirSync(join(REPO, "db", "migrations")).filter((n) => /^\d{4}_.*\.sql$/.test(n)).sort()) {
-    out.push(...allDatabaseSettings(readFileSync(join(REPO, "db", "migrations", f), "utf8")));
+  let out = allDatabaseSettings(readFileSync(join(REPO, "db", "baseline", "0293_baseline.sql"), "utf8"));
+  for (const sql of migrationTexts()) {
+    const gone = new Set(droppedRoles(sql));
+    out = [...out.filter((x) => !gone.has(x.role)), ...allDatabaseSettings(sql)];
   }
   return out;
 }

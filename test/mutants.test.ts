@@ -61,6 +61,15 @@ const changeAt = (from: string, to: string): number => {
   return i;
 };
 
+/** Every `PRIVILEGE object role` the plain `grant … on … to …;` statements of `sql` give; a comment line or a column grant is none. */
+const grantsIn = (sql: string): string[] => {
+  const list = (s: string | undefined): string[] => (s ?? "").split(",").map((x) => x.trim().replace(/\s+/g, " "));
+  const code = sql.replace(/^--.*$/gm, "");
+  return [...code.matchAll(/^\s*grant ([\w, ]+) on (?:table |schema )?([\w.,\s]+?)\s+to ([\w, ]+);/gim)].flatMap((g) =>
+    list(g[1]).flatMap((p) => list(g[2]).flatMap((o) => list(g[3]).map((r) => `${p.toUpperCase()} ${o} ${r}`))),
+  );
+};
+
 describe("the mutant set", () => {
   const texts = new Map<string, string>();
   const text = (f: string): string => {
@@ -95,6 +104,37 @@ describe("the mutant set", () => {
       if (by.length > 0) bad.push(`${m.name}: ${def.name} is defined again by ${by.join(", ")}`);
     }
     expect(bad).toEqual([]);
+  });
+
+  // v0.29.0 stopped on such a mutant: 0412 granted for real what a mutant of 0336 plants, and nothing could kill it.
+  it("no mutant plants a grant the migrated schema holds, or takes away one a later migration makes again", () => {
+    const held = new Map(
+      text(join(REPO, "test", "acl", "expected.tsv")).split("\n").map((l) => l.split("\t")).map(([role, , object, privileges]) => [`${String(object)} ${String(role)}`, String(privileges).split(",")]),
+    );
+    const bad: string[] = [];
+    let planted = 0;
+    let taken = 0;
+    for (const m of MUTANTS) {
+      const [before, after] = [grantsIn(m.from), grantsIn(m.to)];
+      for (const g of after.filter((x) => !before.includes(x))) {
+        planted++;
+        const [privilege, rest] = [g.slice(0, g.indexOf(" ")), g.slice(g.indexOf(" ") + 1)];
+        if (held.get(rest)?.includes(privilege) === true) bad.push(`${m.name}: the schema holds ${g}`);
+      }
+      for (const g of before.filter((x) => !after.includes(x))) {
+        taken++;
+        for (const x of later) if (x.v > version(m.file ?? FILE) && grantsIn(x.sql).includes(g)) bad.push(`${m.name}: ${String(x.v)} grants ${g} again`);
+      }
+    }
+    expect(bad).toEqual([]);
+    expect(planted).toBeGreaterThan(20);
+    expect(taken).toBeGreaterThan(10);
+  });
+
+  it("the grant check reads each privilege, relation and role of a grant, and no comment", () => {
+    expect(grantsIn("grant select, insert on a.t, b.u to r;\n-- grant select on a.v to r;\ngrant usage on schema c to r;")).toEqual([
+      "SELECT a.t r", "SELECT b.u r", "INSERT a.t r", "INSERT b.u r", "USAGE c r",
+    ]);
   });
 
   it("the replacement check sees a view a later migration replaces", () => {
@@ -133,8 +173,8 @@ export function shardCountOf(workflow: string): number {
 }
 
 describe("the release's shards of the set", () => {
-  it("reads the shard count from release.yml's matrix (61), and 0 from a workflow without one", () => {
-    expect(shardCountOf(readFileSync(join(REPO, ".github", "workflows", "release.yml"), "utf8"))).toBe(61);
+  it("reads the shard count from release.yml's matrix (63), and 0 from a workflow without one", () => {
+    expect(shardCountOf(readFileSync(join(REPO, ".github", "workflows", "release.yml"), "utf8"))).toBe(63);
     expect(shardCountOf("jobs:\n  a:\n    strategy:\n      matrix:\n        shard: [1, 2, 3]\n")).toBe(3);
     expect(shardCountOf("jobs: {}\n")).toBe(0);
   });

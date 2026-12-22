@@ -19,7 +19,7 @@
  *    that day is detached; a DEFAULT partition's older tick and a MINVALUE
  *    bound lower it;
  *  - api_reader and viafrei_mcp read the table and run the function,
- *    viafrei_digest neither; the table has fillfactor 80.
+ *    the table has fillfactor 80 (viafrei_digest held neither, 0413 dropped it).
  *
  *   TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/empty npm run test:db
  *
@@ -234,15 +234,14 @@ describe.skipIf(url === undefined)("0367-0368 charging_point_status_newest_delta
     }
   });
 
-  it("api_reader and viafrei_mcp read the table and run held_since; viafrei_digest neither; the table has fillfactor 80", async () => {
+  it("api_reader and viafrei_mcp read the table and run held_since; the table has fillfactor 80", async () => {
     const r = await t.pool.query<{ role: string; tbl: boolean; fn: boolean }>(
       `select r as role, has_table_privilege(r, 'public.charging_point_status_newest_delta', 'select') as tbl,
               has_function_privilege(r, 'public.charging_point_status_held_since()', 'execute') as fn
-         from unnest(array['api_reader', 'viafrei_digest', 'viafrei_mcp']) r order by 1`,
+         from unnest(array['api_reader', 'viafrei_mcp']) r order by 1`,
     );
     expect(r.rows).toEqual([
       { role: "api_reader", tbl: true, fn: true },
-      { role: "viafrei_digest", tbl: false, fn: false },
       { role: "viafrei_mcp", tbl: true, fn: true },
     ]);
     const o = await t.pool.query<{ o: string[] }>("select reloptions as o from pg_class where oid = 'public.charging_point_status_newest_delta'::regclass");

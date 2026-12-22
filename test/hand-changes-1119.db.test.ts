@@ -29,7 +29,7 @@ import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadConfig } from "../src/config.js";
 import { DatabaseService } from "../src/service.js";
-import { endPool } from "./domain-db.js";
+import { DIGEST_ROLE_AS_BASELINE, endPool } from "./domain-db.js";
 import { REPO } from "./helpers.js";
 import { migratedSuite, reapply } from "./no-transaction-index.js";
 import { settingStatements } from "./role-settings.js";
@@ -90,7 +90,7 @@ const roleSettings = async (q: Q): Promise<Record<string, string[]>> => {
 const memory = (s: Record<string, string[]>): Record<string, string[]> =>
   Object.fromEntries(
     Object.entries(s)
-      .filter(([role]) => ["owner", "viafrei_digest", "viafrei_mcp"].includes(role))
+      .filter(([role]) => ["owner", "viafrei_mcp"].includes(role))
       .map(([role, v]) => [role, v.filter((x) => /^(work_mem|hash_mem_multiplier|maintenance_work_mem|effective_cache_size)=/.test(x))]),
   );
 
@@ -176,10 +176,9 @@ describe.skipIf(url === undefined)("0319-0321 hand changes of 2026-11-19", () =>
       expect(await compression(t.pool)).toBe("l");
     });
 
-    it("holds the owner's and both readers' new memory settings in this database", async () => {
+    it("holds the owner's and the mcp reader's new memory settings in this database (the digest's went with its role, 0413)", async () => {
       expect(memory(await roleSettings(t.pool))).toEqual({
         owner: ["effective_cache_size=40GB", "hash_mem_multiplier=2", "maintenance_work_mem=256MB", "work_mem=32MB"],
-        viafrei_digest: ["effective_cache_size=40GB", "hash_mem_multiplier=2", "work_mem=64MB"],
         viafrei_mcp: ["effective_cache_size=40GB", "hash_mem_multiplier=2", "work_mem=64MB"],
       });
     });
@@ -187,6 +186,9 @@ describe.skipIf(url === undefined)("0319-0321 hand changes of 2026-11-19", () =>
     it("is a no-op run again, each file alone with its ledger row deleted, and as a whole", async () => {
       const s = service();
       const before = { ix: await geomIndexes(t.pool), cat: await catalogue(t.pool) };
+      // 0321 sets viafrei_digest's memory, and 0413 dropped the role: it comes back as the baseline makes it, and 0413
+      // takes it away again below.
+      await t.pool.query(DIGEST_ROLE_AS_BASELINE);
       for (const f of NEW.slice(0, 1)) await reapply(t, s, f);
       for (const f of NEW.slice(1)) {
         const version = Number(f.slice(0, 4));
@@ -197,6 +199,9 @@ describe.skipIf(url === undefined)("0319-0321 hand changes of 2026-11-19", () =>
       }
       const again = await s.migrate("cli");
       expect(again.lines.join("\n")).toMatch(/✓ 0 migration\(s\) applied/);
+      await t.pool.query("delete from schema_migrations where version = 413");
+      const drop = await s.migrate("cli");
+      expect(drop.lines.filter((l) => l.startsWith("applying"))).toEqual(["applying 0413_drop_digest_role.sql"]);
       expect({ ix: await geomIndexes(t.pool), cat: await catalogue(t.pool) }).toEqual(before);
     });
 

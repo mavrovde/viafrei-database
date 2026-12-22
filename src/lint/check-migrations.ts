@@ -304,12 +304,19 @@ export function lint(io: LintIo): LintResult {
       if (!first20.some((l) => /^-- no-transaction:/.test(l))) {
         fail(`${name}: has a '-- no-transaction:' note, but not as a line of its own within the first 20 lines — the migrate step would wrap it in a transaction anyway and 'create index concurrently' would fail in production`);
       }
-      if (!/concurrently/i.test(text)) fail(`${name}: is marked '-- no-transaction:' but runs nothing that needs it — the marker costs atomicity, so it is only for statements PostgreSQL refuses inside a transaction`);
+      // a do block that commits, a transaction a batch, is refused inside a transaction as well (0415)
+      const commits = /\bdo\s+\$\$(?:(?!\$\$)[\s\S])*?\bcommit\s*;/i.test(stripComments(text));
+      if (!/concurrently/i.test(text) && !commits) fail(`${name}: is marked '-- no-transaction:' but runs nothing that needs it — the marker costs atomicity, so it is only for statements PostgreSQL refuses inside a transaction`);
       // Statements only: a string literal (a drop built for \gexec) is not one.
       const code = stripComments(text).replace(/'(?:[^']|'')*'/g, "''");
       const bareBuild = /\bcreate\s+(?:unique\s+)?index\s+concurrently\s+(?!if\s+not\s+exists\b)/i.exec(code);
       const bareDrop = /\bdrop\s+index\s+concurrently\s+(?!if\s+exists\b)/i.exec(code);
       const bare = bareBuild ?? bareDrop;
+      // a file that commits batches holds other statements too, and one 'if not exists' does not cover a bare one
+      const bareStep = commits
+        ? /\badd\s+column\s+(?!\s|if\s+not\s+exists\b)|\bcreate\s+(?:table|sequence|schema|(?:unique\s+)?index)\s+(?!\s|concurrently\b|if\s+not\s+exists\b)|\bcreate\s+(?:function|procedure|trigger|view)\b/i.exec(code)
+        : null;
+      if (bareStep !== null) fail(`${name}: commits a batch at a time and so can half-apply and be retried from the top — '${bareStep[0].trim()}' must carry 'if not exists' or 'or replace'`);
       if (bare !== null)
         fail(`${name}: is marked '-- no-transaction:' and so can half-apply and be retried from the top — '${bare[0].trim()}' must carry '${bareBuild !== null ? "if not exists" : "if exists"}'`);
       else if (!/if not exists|or replace|\bdrop\s+index\s+concurrently\s+if\s+exists\b/i.test(code)) fail(`${name}: is marked '-- no-transaction:' and so can half-apply and be retried from the top — every statement in it must be idempotent ('if not exists' / 'or replace' / 'drop index concurrently if exists')`);

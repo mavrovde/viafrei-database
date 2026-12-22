@@ -78,7 +78,8 @@ a database the baseline starts writes.
    `create index concurrently` inside a transaction. A file that runs it
    carries a `-- no-transaction: <why>` line within its first 20 lines, and
    every statement in it is idempotent (`if not exists` / `or replace`),
-   because such a file can half-apply and be retried from the top.
+   because such a file can half-apply and be retried from the top. A `do`
+   block that commits a batch at a time needs the line for the same reason.
 
 Schema conventions:
 

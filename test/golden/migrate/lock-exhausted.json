@@ -1,6 +1,6 @@
 {
   "exitCode": 75,
-  "lastStderr": "✗ 0002_b.sql: lock timeout (SQLSTATE 55P03) on all 3 attempt(s) — a long transaction holds its table; nothing of this file is applied, every file before it is",
+  "lastStderr": "✗ 0002_b.sql: lock timeout (SQLSTATE 55P03) on all 3 attempt(s) — a long transaction holds its table; the file has no transaction around it: what it finished stays, and the next run goes on from there; every file before it is applied",
   "calls": [
     {
       "args": [

@@ -147,9 +147,13 @@ describe.skipIf(url === undefined)("0360 data status families", () => {
       "stale:boolean",
     ]);
     expect(
-      await rows(t.pool, "select distinct f.family from control.family_status_sources f where not exists (select from public.source_register g where g.source_id = f.family)"),
+      await rows(t.pool, "select distinct f.family from control.family_status_sources f where not f.supersedes and not exists (select from public.source_register g where g.source_id = f.family)"),
     ).toEqual([]);
-    expect(await one(t.pool, "select count(distinct family)::int as n from control.family_status_sources")).toEqual({ n: 31 });
+    // 0417 added the two DWD warnings families, whose names are ledger keys and not register rows
+    expect(await rows(t.pool, "select supersedes, count(distinct family)::int as n from control.family_status_sources group by 1 order by 1")).toEqual([
+      { supersedes: false, n: 31 },
+      { supersedes: true, n: 2 },
+    ]);
   });
 
   it("a reader's ledger and key still reach the ledger rows: no materialized step, no family branch for a ledger read", async () => {
@@ -157,7 +161,11 @@ describe.skipIf(url === undefined)("0360 data status families", () => {
       (await rows<{ "QUERY PLAN": string }>(t.pool, `explain ${sql}`)).map((r) => r["QUERY PLAN"]).join("\n");
     const keyed = await plan("select * from control.data_status where ledger = 'feed' and key = 'parkapi_bw'");
     expect(keyed).not.toMatch(/CTE/);
-    expect(keyed).not.toMatch(/family_status_sources/);
+    // the family branch is planned away: nothing of the rules, and the mapping is read once, by its key, for the
+    // question 0417 added to the ledger branch (does a family of this name supersede the row)
+    expect(keyed).not.toMatch(/driving_rule|lez_list_entries/);
+    expect(keyed.match(/ on family_status_sources f /g)).toHaveLength(1);
+    expect(keyed).toMatch(/ on family_status_sources f [^\n]*\n(?:[^\n]*\n)?[^\n]*supersedes/);
     expect(await plan("select * from control.data_status where key = 'flix_transit'")).not.toMatch(/CTE/);
   });
 
@@ -184,8 +192,8 @@ describe.skipIf(url === undefined)("0360 data status families", () => {
   });
 
   it("run again over its own result, the file is a no-op", async () => {
-    const q = `select pg_get_viewdef('control.data_status'::regclass) as v,
-                      (select array_agg(f::text order by f::text) from control.family_status_sources f) as m`;
+    // the view is 0417's now (its own test runs that file again); this file's result is its mapping rows
+    const q = "select array_agg(f::text order by f::text) as m from control.family_status_sources f";
     await rerunIsNoop(t, "0360_data_status_families.sql", q);
   });
 });

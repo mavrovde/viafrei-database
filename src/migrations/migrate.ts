@@ -133,7 +133,7 @@ export async function migrate(o: MigrateOptions): Promise<MigrateResult> {
       if (attempt >= attempts) {
         return stop(
           EXIT_TEMPFAIL,
-          `✗ ${label}: lock timeout (SQLSTATE 55P03) on all ${String(attempts)} attempt(s) — a long transaction holds its table; nothing of this file is applied, every file before it is`,
+          `✗ ${label}: lock timeout (SQLSTATE 55P03) on all ${String(attempts)} attempt(s) — a long transaction holds its table; ${idempotent ? "the file has no transaction around it: what it finished stays, and the next run goes on from there" : "nothing of this file is applied"}; every file before it is applied`,
           before,
         );
       }

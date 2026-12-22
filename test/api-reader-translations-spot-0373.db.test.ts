@@ -6,7 +6,7 @@
  *    any(keys)), the digest's one read;
  *  - it writes nothing of it (no INSERT, UPDATE, DELETE or TRUNCATE, and an
  *    insert as itself is refused with 42501); viafrei_translate keeps its
- *    insert-only writes, viafrei_digest its read, and no other reader gains
+ *    insert-only writes (viafrei_digest its read, until 0413), and no other reader gains
  *    one;
  *  - a session of api_reader in this database runs with
  *    log_parameter_max_length = 0 and log_parameter_max_length_on_error = 0,
@@ -61,7 +61,7 @@ describe.skipIf(url === undefined)("0373 api_reader translations and spot", () =
     // default_transaction_read_only refuses first on a session of the role; as a role switched to, the grant does.
     expect(insert?.code).toBe("42501");
     expect(await may("api_reader", "SELECT")).toBe(true);
-    for (const role of READERS) expect(await may(role, "SELECT"), role).toBe(role === "viafrei_digest" || role === "viafrei_translate");
+    for (const role of READERS) expect(await may(role, "SELECT"), role).toBe(role === "viafrei_translate");
     expect(await may("viafrei_translate", "INSERT")).toBe(false); // column grants only (0225)
   });
 

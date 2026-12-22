@@ -79,9 +79,8 @@ describe.skipIf(url === undefined)("autobahn and road derived columns (0330)", (
     const live = await cols("public.road_events_live");
     expect(live).toEqual(await cols("public.road_events"));
     expect(live.slice(-3)).toEqual(["entry_static", "land_code", "entry_records"]);
-    const g = await one<{ d: boolean; m: boolean; c: string | null }>(t.pool, `select has_table_privilege('viafrei_digest', 'public.road_events_live', 'select') as d,
-      has_table_privilege('viafrei_mcp', 'public.road_events_live', 'select') as m, to_regclass('public.road_events_current')::text as c`);
-    expect(g).toEqual({ d: true, m: true, c: "road_events_current" });
+    const g = await one<{ m: boolean; c: string | null }>(t.pool, `select has_table_privilege('viafrei_mcp', 'public.road_events_live', 'select') as m, to_regclass('public.road_events_current')::text as c`);
+    expect(g).toEqual({ m: true, c: "road_events_current" });
   });
 
   it("the single-pass overlaps answers as the 0293 two-pass body on every planted description, instant and range", async () => {

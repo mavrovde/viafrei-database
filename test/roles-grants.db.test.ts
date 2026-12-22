@@ -10,7 +10,7 @@
  *                       relation, column, schema and function of ours, so a
  *                       privilege that arrives another way (a membership, a
  *                       PUBLIC grant, a column grant) is caught too;
- *   consumers           what viafrei's digest, mcp and status say their role
+ *   consumers           what viafrei's mcp and status (the digest's went with its role, 0413) say their role
  *                       reads, writes and must never read (test/acl/consumers.tsv);
  *   roles               each role's attributes as the baseline creates it, no
  *                       membership, and its settings (db/roles/settings.sql).
@@ -181,7 +181,6 @@ describe("each grantee: the catalogue and expected.tsv, both directions", () => 
     expect(b.rows).toBeGreaterThan(0);
     expect({ notInTable: b.notInTable, notHeld: b.notHeld }).toEqual({ notInTable: [], notHeld: [] });
   };
-  it("viafrei_digest: every privilege it holds is a row, every row is held", () => check("viafrei_digest"));
   it("viafrei_mcp: every privilege it holds is a row, every row is held", () => check("viafrei_mcp"));
   it("viafrei_status: every privilege it holds is a row, every row is held", () => check("viafrei_status"));
   it("viafrei_ops: every privilege it holds is a row, every row is held", () => check("viafrei_ops"));
@@ -199,7 +198,6 @@ describe("each role: what has_*_privilege says it can do is exactly the table", 
     expect(d.checked).toBeGreaterThan(1000);
     expect(d.wrong).toEqual([]);
   };
-  it("viafrei_digest: every relation, column, schema and function of ours", () => check("viafrei_digest"));
   it("viafrei_mcp: every relation, column, schema and function of ours", () => check("viafrei_mcp"));
   it("viafrei_status: every relation, column, schema and function of ours", () => check("viafrei_status"));
   it("viafrei_ops: every relation, column, schema and function of ours", () => check("viafrei_ops"));
@@ -211,12 +209,6 @@ describe("each role: what has_*_privilege says it can do is exactly the table", 
 });
 
 describe("each consumer's own declared list", () => {
-  it("viafrei_digest reads every relation digest names and none it forbids", async () => {
-    const c = await consumer("viafrei_digest");
-    expect(c.claims).toBeGreaterThan(100);
-    expect(c.forbiddenPresent).toBeGreaterThan(10);
-    expect(c.wrong).toEqual([]);
-  });
   it("viafrei_mcp reads, writes and deletes what mcp names and reads none it forbids", async () => {
     const c = await consumer("viafrei_mcp");
     expect(c.claims).toBeGreaterThan(100);
@@ -231,7 +223,17 @@ describe("each consumer's own declared list", () => {
 });
 
 describe("each role: its attributes, no membership, its settings", () => {
-  it("viafrei_digest: as the baseline creates it", () => roleShape("viafrei_digest"));
+  it("viafrei_digest: gone (0413), with no privilege, policy, setting or password step left of it", async () => {
+    const r = await db.pool.query<{ role: number; acl: number; pol: number; set: number }>(
+      `select (select count(*)::int from pg_roles where rolname = 'viafrei_digest') as role,
+              (select count(*)::int from pg_class c cross join lateral aclexplode(c.relacl) a where a.grantee::regrole::text = 'viafrei_digest') as acl,
+              (select count(*)::int from pg_policies where 'viafrei_digest' = any(roles)) as pol,
+              (select count(*)::int from pg_db_role_setting s where s.setrole::regrole::text = 'viafrei_digest') as set`,
+    );
+    expect(r.rows[0]).toEqual({ role: 0, acl: 0, pol: 0, set: 0 });
+    expect(expectedAcl().filter((x) => x.grantee === "viafrei_digest")).toEqual([]);
+    expect(ROLES.map((x) => x.role)).not.toContain("viafrei_digest");
+  });
   it("viafrei_mcp: as the baseline creates it", () => roleShape("viafrei_mcp"));
   it("viafrei_status: as the baseline creates it", () => roleShape("viafrei_status"));
   it("viafrei_ops: as the baseline creates it", () => roleShape("viafrei_ops"));

@@ -99,6 +99,8 @@ describe("migrate", () => {
     const fake = fakePsql({ fail: (s) => (s.startsWith("begin;") ? { code: 3, stdout: "", stderr: "ERROR:  55P03: lock timeout\n" } : null) });
     const r = await migrate({ psql: fake.run, files: files.slice(0, 1), lockAttempts: 2, sleep: () => Promise.resolve(), out: () => undefined, err: () => undefined });
     expect(r.exitCode).toBe(EXIT_TEMPFAIL);
+    // true of a wrapped file only; the golden lock-exhausted holds the words for a file without a transaction
+    expect(r.message).toContain("nothing of this file is applied; every file before it is applied");
     expect(fake.ledger).toEqual([]);
   });
 

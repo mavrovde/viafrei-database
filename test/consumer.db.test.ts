@@ -125,7 +125,7 @@ describe("1 — the role settings reach every database migrate touches", () => {
       const m = await svc.migrate("cli");
       expect(m.ok).toBe(true);
       expect(m.lines.join("\n")).toMatch(/✓ 0 migration\(s\) applied/);
-      expect(m.lines.join("\n")).toMatch(/role settings: 51 applied to this database/);
+      expect(m.lines.join("\n")).toMatch(/role settings: 40 applied to this database/);
     } finally {
       await svc.close();
     }
@@ -147,7 +147,7 @@ describe("1 — the role settings reach every database migrate touches", () => {
     expect((await heldSettings(CLONE)).size).toBe(0);
     const r = await cli(["roles", "settings"], { DATABASE_URL: urlOf(CLONE) });
     expect(r.code).toBe(0);
-    expect(r.out).toMatch(/role settings: 51 applied/);
+    expect(r.out).toMatch(/role settings: 40 applied/);
     expect(await heldSettings(CLONE)).toEqual(expected());
   });
 });
@@ -211,9 +211,9 @@ function carried(): { keyword: string; identity: string; text: string }[] {
 /**
  * The 0303 statements a later migration replaced on purpose, with the migration whose own comment the object holds
  * now. 0360 turned control.data_status into a fold of the ledgers and the families; 0303's text, which describes
- * the ledgers alone, moved in substance to control.ledger_status.
+ * the ledgers alone, moved in substance to control.ledger_status. 0417 set the fold's text anew.
  */
-const SUPERSEDED: Readonly<Record<string, string>> = { "VIEW control.data_status": "0360_data_status_families.sql" };
+const SUPERSEDED: Readonly<Record<string, string>> = { "VIEW control.data_status": "0417_dwd_warnings_follow_ingestor.sql" };
 
 /**
  * The 0303 statements whose object a later migration dropped on purpose, with that migration: 0385 dropped indexes no

@@ -5,11 +5,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PsqlResult, PsqlRunner } from "../src/psql.js";
 import { applyRolePasswords, applyRoleSettings, passwordUsable, roleScript, ROLES, SETTINGS_FILE, type RoleSpec } from "../src/roles.js";
 import { REPO } from "./helpers.js";
-import { allDatabaseSettings, byRole, databaseSettings, inForce, parseSettings, prodSettings, schemaAllDatabaseSettings, schemaSettingStatements, settingsFile, settingStatements } from "./role-settings.js";
+import { allDatabaseSettings, byRole, databaseSettings, inForce, parseSettings, prodSettings, schemaAllDatabaseSettings, schemaSettingStatements, settingsFile, settingStatements, droppedRoles } from "./role-settings.js";
 
 const PW = "a3f9c2e1b4d5a6f7c8e9d0b1";
 const specs: RoleSpec[] = [
-  { role: "viafrei_digest", sqlFile: "digest-role-password.sql", fatal: false },
+  { role: "viafrei_status", sqlFile: "status-role-password.sql", fatal: false },
   { role: "viafrei_mcp", sqlFile: "mcp-role-password.sql", fatal: true },
 ];
 
@@ -31,7 +31,7 @@ function psql(o: { roles?: string[]; applyCode?: number; askCode?: number } = {}
     const ask = args.find((a) => a.startsWith("select coalesce((select 1 from pg_roles"));
     if (ask !== undefined) {
       const role = /rolname = '([a-z_]+)'/.exec(ask)?.[1] ?? "";
-      return Promise.resolve<PsqlResult>({ code: o.askCode ?? 0, stdout: (o.roles ?? ["viafrei_digest", "viafrei_mcp"]).includes(role) ? "1\n" : "0\n", stderr: "" });
+      return Promise.resolve<PsqlResult>({ code: o.askCode ?? 0, stdout: (o.roles ?? ["viafrei_status", "viafrei_mcp"]).includes(role) ? "1\n" : "0\n", stderr: "" });
     }
     scripts.push(text);
     return Promise.resolve<PsqlResult>({ code: o.applyCode ?? 0, stdout: "", stderr: `ERROR: alter role x password '${PW}'` });
@@ -45,7 +45,7 @@ describe("applyRolePasswords", () => {
   it("applies each mounted password through stdin's first line, never argv, and never logs it", async () => {
     const p = psql();
     const log: string[] = [];
-    const r = await applyRolePasswords({ psql: p.run, secretDir: secrets({ viafrei_digest: `${PW}\n`, viafrei_mcp: PW }), sqlDir, roles: specs, log: (l) => log.push(l) });
+    const r = await applyRolePasswords({ psql: p.run, secretDir: secrets({ viafrei_status: `${PW}\n`, viafrei_mcp: PW }), sqlDir, roles: specs, log: (l) => log.push(l) });
     expect(r.ok).toBe(true);
     expect(r.outcomes.map((x) => x.outcome)).toEqual(["applied", "applied"]);
     expect(p.scripts[0]?.startsWith(`\\set pw ${PW}\n-- `)).toBe(true);
@@ -56,28 +56,28 @@ describe("applyRolePasswords", () => {
   it("is not ok when a fatal role has no file, but only warns for a non-fatal one", async () => {
     const r1 = await applyRolePasswords({ psql: psql().run, secretDir: secrets({ viafrei_mcp: PW }), sqlDir, roles: specs, log: () => undefined });
     expect(r1.ok).toBe(true);
-    expect(r1.outcomes[0]).toEqual({ role: "viafrei_digest", outcome: "no-file", fatal: false });
+    expect(r1.outcomes[0]).toEqual({ role: "viafrei_status", outcome: "no-file", fatal: false });
     rmSync(dir, { recursive: true, force: true });
-    const r2 = await applyRolePasswords({ psql: psql().run, secretDir: secrets({ viafrei_digest: PW }), sqlDir, roles: specs, log: () => undefined });
+    const r2 = await applyRolePasswords({ psql: psql().run, secretDir: secrets({ viafrei_status: PW }), sqlDir, roles: specs, log: () => undefined });
     expect(r2.ok).toBe(false);
   });
 
   it("refuses a password that is not one word, without printing it", async () => {
     const log: string[] = [];
     const bad = "two words and enough length";
-    const r = await applyRolePasswords({ psql: psql().run, secretDir: secrets({ viafrei_digest: PW, viafrei_mcp: bad }), sqlDir, roles: specs, log: (l) => log.push(l) });
+    const r = await applyRolePasswords({ psql: psql().run, secretDir: secrets({ viafrei_status: PW, viafrei_mcp: bad }), sqlDir, roles: specs, log: (l) => log.push(l) });
     expect(r.ok).toBe(false);
     expect(r.outcomes[1]?.outcome).toBe("unusable");
     expect(log.join("\n")).not.toContain(bad);
   });
 
   it("reports a role the migrations did not create, and a psql that fails, without its error text", async () => {
-    const r1 = await applyRolePasswords({ psql: psql({ roles: ["viafrei_digest"] }).run, secretDir: secrets({ viafrei_digest: PW, viafrei_mcp: PW }), sqlDir, roles: specs, log: () => undefined });
+    const r1 = await applyRolePasswords({ psql: psql({ roles: ["viafrei_status"] }).run, secretDir: secrets({ viafrei_status: PW, viafrei_mcp: PW }), sqlDir, roles: specs, log: () => undefined });
     expect(r1.outcomes[1]?.outcome).toBe("no-role");
     expect(r1.ok).toBe(false);
     rmSync(dir, { recursive: true, force: true });
     const log: string[] = [];
-    const r2 = await applyRolePasswords({ psql: psql({ applyCode: 3 }).run, secretDir: secrets({ viafrei_digest: PW, viafrei_mcp: PW }), sqlDir, roles: specs, log: (l) => log.push(l) });
+    const r2 = await applyRolePasswords({ psql: psql({ applyCode: 3 }).run, secretDir: secrets({ viafrei_status: PW, viafrei_mcp: PW }), sqlDir, roles: specs, log: (l) => log.push(l) });
     expect(r2.outcomes.map((x) => x.outcome)).toEqual(["failed", "failed"]);
     expect(log.join("\n")).not.toContain(PW);
     expect(log.join("\n")).not.toContain("ERROR");
@@ -98,12 +98,16 @@ describe("the role table and its SQL", () => {
     }
   });
   it("holds viafrei-api's two roles and the live ingestor's as warnings: a deployment that runs neither stays ready", () => {
-    expect(ROLES.filter((r) => !r.fatal && r.role !== "viafrei_status" && r.role !== "viafrei_digest")).toEqual([
+    expect(ROLES.filter((r) => !r.fatal && r.role !== "viafrei_status")).toEqual([
       { role: "api_reader", sqlFile: "api-reader-role-password.sql", fatal: false },
       { role: "api_access", sqlFile: "api-access-role-password.sql", fatal: false },
       { role: "viafrei_live_ingestor", sqlFile: "live-ingestor-role-password.sql", fatal: false },
     ]);
     expect(ROLES.filter((r) => r.fatal).map((r) => r.role)).toEqual(["viafrei_mcp", "viafrei_translate", "viafrei_ops", "viafrei_ingestor"]);
+  });
+  it("sets no password for viafrei_digest, the role 0413 dropped, and ships no SQL file for it", () => {
+    expect(ROLES.map((r) => r.role)).toEqual(["viafrei_status", "viafrei_mcp", "viafrei_translate", "viafrei_ops", "viafrei_ingestor", "api_reader", "api_access", "viafrei_live_ingestor"]);
+    expect(() => readFileSync(join(REPO, "db", "roles", "digest-role-password.sql"), "utf8")).toThrow(/ENOENT/);
   });
   it("roleScript puts the \\set line first", () => {
     expect(roleScript("x", "sql")).toBe("\\set pw x\nsql");
@@ -132,7 +136,7 @@ describe("the role table and its SQL", () => {
     } finally {
       spy.mockRestore();
     }
-    expect(out).toEqual(["⚠ viafrei_digest: no password file was mounted — the password was NOT applied\n"]);
+    expect(out).toEqual(["⚠ viafrei_status: no password file was mounted — the password was NOT applied\n"]);
   });
 });
 
@@ -144,7 +148,7 @@ describe("applyRoleSettings (db/roles/settings.sql)", () => {
     const run: PsqlRunner = (s, a = []) => (seen.push({ script: String(s), args: a.join(" ") }), Promise.resolve({ code: 0, stdout: "", stderr: "" }));
     const r = await applyRoleSettings(run, join(REPO, "db", "roles"));
     expect(r.ok).toBe(true);
-    expect(r.line).toMatch(/^ {2}role settings: 51 applied to this database/);
+    expect(r.line).toMatch(/^ {2}role settings: 40 applied to this database/);
     expect(seen).toHaveLength(1);
     expect(seen[0]?.args).toBe("-f -");
     expect(seen[0]?.script).toBe(readFileSync(join(REPO, "db", "roles", SETTINGS_FILE), "utf8"));
@@ -167,7 +171,7 @@ describe("applyRoleSettings (db/roles/settings.sql)", () => {
 describe("db/roles/settings.sql is the schema's role settings", () => {
   it("holds what the baseline's ALTER ROLE … IN DATABASE statements and every later migration's leave in force, each setting once, and nothing else", () => {
     const schema = schemaSettingStatements();
-    expect(schema.length).toBeGreaterThanOrEqual(53);
+    expect(schema.length).toBeGreaterThanOrEqual(44);
     const key = (x: { role: string; name: string; value: string }): string => `${x.role}|${x.name}=${x.value}`;
     const file = parseSettings(settingsFile());
     expect(file.map(key).sort()).toEqual(inForce(parseSettings(schema.join("\n"))).map(key).sort());
@@ -177,7 +181,7 @@ describe("db/roles/settings.sql is the schema's role settings", () => {
 
   it("holds production's settings: every role's, value for value, and the database-wide search_path of database viafrei", () => {
     const prod = prodSettings();
-    expect(prod).toHaveLength(53);
+    expect(prod).toHaveLength(41);
     const norm = (x: string): string => {
       const [n = "", ...v] = x.split("=");
       return `${n.toLowerCase()}=${v.join("=").toLowerCase()}`;
@@ -186,12 +190,10 @@ describe("db/roles/settings.sql is the schema's role settings", () => {
     // equal production's in database viafrei, where every role setting is held since 2026-11-19.
     const ours = [...byRole(parseSettings(settingsFile()), "viafrei")].flatMap(([role, s]) => s.map((x) => `${role}|${norm(x)}`)).sort();
     const theirs = prod.filter((p) => p.database === "viafrei" && p.role !== "(all roles)").map((p) => `${p.role}|${norm(p.setting)}`).sort();
-    expect(prod.filter((p) => p.database === "(all dbs)")).toEqual([{ role: "viafrei_digest", database: "(all dbs)", setting: "random_page_cost=1.1" }]);
+    expect(prod.filter((p) => p.database === "(all dbs)")).toEqual([]);
+    expect(prod.filter((p) => p.role === "viafrei_digest")).toEqual([]);
     expect(ours).toEqual(theirs);
     expect(ours.filter((x) => /\|(work_mem|hash_mem_multiplier|maintenance_work_mem|effective_cache_size)=/.test(x))).toEqual([
-      "viafrei_digest|effective_cache_size=40gb",
-      "viafrei_digest|hash_mem_multiplier=2",
-      "viafrei_digest|work_mem=64mb",
       "viafrei_mcp|effective_cache_size=40gb",
       "viafrei_mcp|hash_mem_multiplier=2",
       "viafrei_mcp|work_mem=64mb",
@@ -211,7 +213,11 @@ describe("db/roles/settings.sql is the schema's role settings", () => {
       .map((p) => `${p.role}|${p.setting.toLowerCase()}`);
     const ours = inForce(schemaAllDatabaseSettings()).map((x) => `${x.role}|${x.name}=${x.value.toLowerCase()}`);
     expect(ours).toEqual(theirs);
-    expect(ours).toEqual(["viafrei_digest|random_page_cost=1.1"]);
+    // 0353 carried production's hand-given value (read 2026-11-25); it went with the role (0413): none is left in force.
+    expect(allDatabaseSettings(readFileSync(join(REPO, "db", "migrations", "0353_digest_random_page_cost.sql"), "utf8"))).toEqual([{ role: "viafrei_digest", name: "random_page_cost", value: "1.1" }]);
+    expect(ours).toEqual([]);
+    expect(droppedRoles(readFileSync(join(REPO, "db", "migrations", "0413_drop_digest_role.sql"), "utf8"))).toEqual(["viafrei_digest"]);
+    expect(droppedRoles("-- DROP ROLE x;\n  DROP ROLE IF EXISTS y;\nselect 1; DROP ROLE z;\n")).toEqual(["y"]);
     expect(allDatabaseSettings(settingsFile())).toEqual([]);
     expect(() => allDatabaseSettings("ALTER ROLE viafrei_digest SET random_page_cost TO '1.1';")).toThrow(/a shape this reader does not know/);
     expect(() =>
@@ -231,13 +237,12 @@ describe("db/roles/settings.sql is the schema's role settings", () => {
 
   it("every statement parses to a role, a setting and a value, the readers' memory and jit among them", () => {
     const s = parseSettings(settingsFile());
-    expect(s).toHaveLength(50);
+    expect(s).toHaveLength(39);
     const m = byRole(s, "owner");
     expect(m.get("viafrei_mcp")).toContain("jit=off");
-    expect(m.get("viafrei_digest")).toEqual(expect.arrayContaining(["jit=off", "work_mem=64MB", "hash_mem_multiplier=2", "max_parallel_workers_per_gather=0", "default_transaction_read_only=on"]));
-    expect(m.get("viafrei_digest")).not.toContain("work_mem=16MB");
+    expect(m.has("viafrei_digest")).toBe(false);
     expect(m.get("owner")).toEqual(["effective_cache_size=40GB", "hash_mem_multiplier=2", "jit=off", "maintenance_work_mem=256MB", "max_parallel_maintenance_workers=0", "max_parallel_workers_per_gather=0", "work_mem=32MB"]);
-    expect([...m.keys()].sort()).toEqual(["api_access", "api_reader", "owner", "viafrei_digest", "viafrei_ingestor", "viafrei_live_ingestor", "viafrei_mcp", "viafrei_ops", "viafrei_status", "viafrei_translate"]);
+    expect([...m.keys()].sort()).toEqual(["api_access", "api_reader", "owner", "viafrei_ingestor", "viafrei_live_ingestor", "viafrei_mcp", "viafrei_ops", "viafrei_status", "viafrei_translate"]);
     expect(() => parseSettings("DO $$ BEGIN EXECUTE 'ALTER ROLE x IN DATABASE y SET a = 1'; END $$;")).toThrow(/a shape this reader does not know/);
   });
 });

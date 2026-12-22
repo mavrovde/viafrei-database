@@ -3,7 +3,7 @@
  * domains.speed_cameras as the convention's model (DomainDb's catalogue reads).
  */
 import { expect } from "vitest";
-import { type DomainDb, SYSTEM, WRITER_TYPES } from "./domain-db.js";
+import { type DomainDb, READERS, SYSTEM, WRITER_TYPES } from "./domain-db.js";
 
 /** What these assertions read of a test's table description. */
 export type DomainTable = {
@@ -75,6 +75,6 @@ export async function expectGrantsReadable(
   for (const table of states) expect(g.get(table.name), table.name).toEqual([...(g.get("speed_cameras") ?? []), ...(later[table.name] ?? [])].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)));
   expect(g.get(tick)).toEqual(["viafrei_ingestor:INSERT,SELECT"]);
   const r = await t.readable(tables.map((x) => `domains.${x.name}`));
-  expect(r.checked).toBe(5 * tables.length);
+  expect(r.checked).toBe(READERS.length * tables.length);
   expect(r.open).toEqual([]);
 }

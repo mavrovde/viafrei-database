@@ -61,7 +61,7 @@ describe.skipIf(url === undefined)("0363 family holdings", () => {
       { dataset: "lorry", reads: ["lorry_long_network", "lorry_sevas", "lorry_ivm", "lorry_hb", "lorry_city"] },
       { dataset: "sharing", reads: ["gbfs_stations", "gbfs_vehicles", "gbfs_systems"] },
       { dataset: "speed_cameras", reads: ["speed_enforcement", "osm_speed_cameras"] },
-      { dataset: "warnings", reads: ["weather_warnings"] },
+      { dataset: "warnings", reads: ["domains.weather_warnings"] }, // 0417
       { dataset: "zones", reads: ["lez_zones"] },
     ]);
   });
@@ -174,16 +174,18 @@ describe.skipIf(url === undefined)("0363 family holdings", () => {
 
   it("a dataset without a rule holds families with ruled NULL; a blank family is no family", async () => {
     await t.planted(async (c) => {
-      await c.query("delete from weather_warnings");
+      await c.query("delete from domains.weather_warnings");
+      // 0417: the domain table refuses a blank source itself; without its check the refresh still names no blank family
+      await c.query("alter table domains.weather_warnings drop constraint weather_warnings_source_id_check");
       const sha = "a".repeat(64);
       for (const [feed, id] of [["dwd_cap", "w1"], ["dwd_cap", "w2"], [" ", "w3"]] as const) {
         await c.query(
-          `insert into weather_warnings (source_feed, source_id, identifier, warncell_id, version, level, official_sha256, valid_from, area_sha256, raw)
-           values ($1, 'dwd', $2, '1', 1, 2, $3, now(), $3, '{}'::jsonb)`,
+          `insert into domains.weather_warnings (source_id, external_id, identifier, warncell_id, version, level, official_sha256, valid_from, area_sha256)
+           values ($1, $2 || ':1:1', $2, '1', 1, 2, $3, now(), $3)`,
           [feed, id, sha],
         );
       }
-      expect(await refresh(c, ["public.weather_warnings"])).toBe(1);
+      expect(await refresh(c, ["domains.weather_warnings"])).toBe(1);
       expect(await held(c, "warnings")).toEqual([{ source_ref: "dwd_cap", ruled: null }]);
     });
   });
@@ -246,7 +248,8 @@ describe.skipIf(url === undefined)("0363 family holdings", () => {
   });
 
   it("run again over its own result, the file is a no-op", async () => {
-    const q = `select (select array_agg(row(d.dataset, d.reads, d.families)::text order by d.dataset) from control.family_holdings_datasets d) ds,
+    // the warnings' row is 0417's now (its own test runs that file again)
+    const q = `select (select array_agg(row(d.dataset, d.reads, d.families)::text order by d.dataset) from control.family_holdings_datasets d where d.dataset <> 'warnings') ds,
                       (select array_agg(h.dataset || '/' || h.source_ref order by 1) from control.family_holdings h) hs`;
     await rerunIsNoop(t, "0363_family_holdings.sql", q);
   });

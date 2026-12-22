@@ -93,6 +93,7 @@ domainSuite({
   tables: TABLES,
   refusals: REFUSALS,
   old: ["lorry_sevas", "lorry_ivm"],
+  oldAdded: { lorry_sevas: ["geom_utm"] },
   extra: (t, h, catalogue) => {
     it("has the system columns of speed_cameras, then the domain columns, each in a type a writer declares", catalogue.columns);
     it("has the constraints and indexes of the convention, and each table its own", catalogue.shape);

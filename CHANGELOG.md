@@ -13,6 +13,8 @@ edited by hand.
 
 ## [0.29.0](https://github.com/mavrovde/viafrei-database/compare/v0.28.0...v0.29.0) (2026-12-22)
 
+0.29.0 was tagged but never published: its release stopped in the mutation check, on a mutant that 0412 had made equivalent, so no 0.29.0 image exists. 0.30.0 contains everything listed under 0.29.0 below.
+
 
 ### Added
 

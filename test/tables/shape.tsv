@@ -151,6 +151,7 @@ control.family_status_sources	column	ledger	text not null
 control.family_status_sources	column	key	text not null
 control.family_status_sources	column	changed_at	timestamp with time zone
 control.family_status_sources	column	loader	text not null
+control.family_status_sources	column	supersedes	boolean not null default false
 control.family_status_sources	constraint	family_status_sources_pkey	p PRIMARY KEY (family, ledger, key)
 control.family_status_sources	index	family_status_sources_pkey	CREATE UNIQUE INDEX family_status_sources_pkey ON control.family_status_sources USING btree (family, ledger, key)
 control.feed_state	column	ledger	text not null
@@ -2080,6 +2081,7 @@ public.charging_points	index	charging_points_open_site	CREATE INDEX charging_poi
 public.charging_points	index	charging_points_operator	CREATE INDEX charging_points_operator ON public.charging_points USING btree (operator, source_feed) WHERE (closed_at IS NULL)
 public.charging_points	index	charging_points_pkey	CREATE UNIQUE INDEX charging_points_pkey ON public.charging_points USING btree (source_feed, point_key)
 public.charging_points	index	charging_points_provider_point	CREATE INDEX charging_points_provider_point ON public.charging_points USING btree (source_feed, provider_point_id) WHERE (provider_point_id IS NOT NULL)
+public.charging_points	index	charging_points_provider_point_id	CREATE INDEX charging_points_provider_point_id ON public.charging_points USING btree (provider_point_id) WHERE ((provider_point_id IS NOT NULL) AND (deleted_at IS NULL))
 public.charging_points	index	charging_points_site	CREATE INDEX charging_points_site ON public.charging_points USING btree (source_feed, site_id)
 public.charging_site_twin_claims	column	register_feed	text not null
 public.charging_site_twin_claims	column	register_site_id	text not null
@@ -3281,6 +3283,7 @@ public.lorry_sevas	column	source_run_id	bigint
 public.lorry_sevas	column	provider_updated_at	timestamp with time zone
 public.lorry_sevas	column	created_at	timestamp with time zone not null default now()
 public.lorry_sevas	column	updated_at	timestamp with time zone not null default now()
+public.lorry_sevas	column	geom_utm	public.geometry(Geometry,25832)
 public.lorry_sevas	constraint	lorry_sevas_key	u UNIQUE (source_feed, feature_key)
 public.lorry_sevas	constraint	lorry_sevas_pkey	p PRIMARY KEY (id)
 public.lorry_sevas	index	lorry_sevas_contract_geography	CREATE INDEX lorry_sevas_contract_geography ON public.lorry_sevas USING gist ((((geom)::public.geometry)::public.geography)) WHERE (closed_at IS NULL)

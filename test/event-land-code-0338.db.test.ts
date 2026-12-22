@@ -219,7 +219,7 @@ describe.skipIf(url === undefined)("0338 the Land of a road event, stored at wri
     expect(await cols("public.road_events_live")).toEqual(base);
     expect(await cols("public.road_events_current")).toEqual(base);
     expect(base.slice(-3)).toEqual(["entry_static", "land_code", "entry_records"]);
-    expect(await q(`select has_table_privilege('viafrei_digest', 'public.road_events_live', 'select') d, has_table_privilege('viafrei_mcp', 'public.road_events_live', 'select') m`)).toEqual([{ d: true, m: true }]);
+    expect(await q(`select has_table_privilege('viafrei_mcp', 'public.road_events_live', 'select') m`)).toEqual([{ m: true }]);
     expect(await q("select land_code from road_events_live where publication_id = 'r3'")).toEqual([{ land_code: "05" }]);
   });
 
