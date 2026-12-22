@@ -44,9 +44,9 @@
 --   single read at 21:0x UTC: a NIGHT sample, to be measured again at the
 --   daytime peak before this repository's next release. Peak sessions per
 --   login role
---   bound: peaks viafrei=25 viafrei_digest=25 viafrei_mcp=9 viafrei_ingestor=2 viafrei_translate=1 margin_pct=30
---   (no other login role held a session).
---   bound: viafrei_digest connections=33 work_mem_mb=64 hash_mem_multiplier=2 nodes=2 processes=1
+--   bound: peaks viafrei=25 viafrei_mcp=9 viafrei_ingestor=2 viafrei_translate=1 margin_pct=30
+--   (no other login role held a session; viafrei_digest's 25, the retired
+--   digest's, left the bound with the role, 0413).
 --   bound: viafrei_mcp connections=12 work_mem_mb=64 hash_mem_multiplier=2 nodes=2 processes=2
 --   readers ≤ 80 % of the headroom; everything ≤ cap_pct of it:
 --   bound: owner_role work_mem_mb=32 hash_mem_multiplier=2 parallel_per_gather=0 maintenance_work_mem_mb=256 parallel_maintenance=0
@@ -61,16 +61,19 @@
 --   one index build at a time (migrations run one file after another):
 --   bound: maintenance builds=1 maintenance_work_mem_mb=256
 --   bound: autovacuum workers=3 work_mem_mb=30
---   bound: readers_mb=14592
+--   bound: readers_mb=6144
 --   the headroom is the database pod's memory limit less shared_buffers:
 --   bound: pod_mb=40960 shared_buffers_mb=10240 headroom_mb=30720 cap_pct=90
 --   total = readers + owner_other + others + maintenance + autovacuum + the
---   build budget = 27574 MB, under the cap of 27648 MB by 74 MB; per build
+--   build budget = 19126 MB, under the cap of 27648 MB by 8522 MB; per build
 --   work_mem = max(floor_mb, floor(budget / nodes)). The build budget is the
 --   ceiling a build may take: a build sets its own work_mem and multiplier in
 --   its session (the ingest workers' build plan: at most 82 MB, multiplier 1,
 --   no parallel worker), so it does not follow the owner role's work_mem,
---   and the budget is what is left under the cap, rounded down to 7900.
+--   and the budget was what was left under the cap, rounded down to 7900.
+--   0413 dropped the digest's reader (8448 MB): that share is left as
+--   headroom, not given to the build, so the budget stays 7900 and fits
+--   under what is left.
 --   The bound holds only once the pod runs at 40 GiB with shared_buffers
 --   10 GB: a release carrying it is pinned strictly after that deploy.
 --
@@ -92,17 +95,6 @@ DO $$ BEGIN EXECUTE format('ALTER ROLE CURRENT_USER IN DATABASE %I SET jit TO ''
 DO $$ BEGIN EXECUTE format('ALTER ROLE CURRENT_USER IN DATABASE %I SET maintenance_work_mem TO ''256MB''', current_database()); END $$;
 DO $$ BEGIN EXECUTE format('ALTER ROLE CURRENT_USER IN DATABASE %I SET effective_cache_size TO ''40GB''', current_database()); END $$;
 DO $$ BEGIN EXECUTE format('ALTER ROLE CURRENT_USER IN DATABASE %I SET max_parallel_maintenance_workers TO ''0''', current_database()); END $$;
-DO $$ BEGIN EXECUTE format('ALTER ROLE viafrei_digest IN DATABASE %I SET statement_timeout TO ''5s''', current_database()); END $$;
-DO $$ BEGIN EXECUTE format('ALTER ROLE viafrei_digest IN DATABASE %I SET default_transaction_read_only TO ''on''', current_database()); END $$;
-DO $$ BEGIN EXECUTE format('ALTER ROLE viafrei_digest IN DATABASE %I SET idle_in_transaction_session_timeout TO ''10s''', current_database()); END $$;
-DO $$ BEGIN EXECUTE format('ALTER ROLE viafrei_digest IN DATABASE %I SET "TimeZone" TO ''UTC''', current_database()); END $$;
-DO $$ BEGIN EXECUTE format('ALTER ROLE viafrei_digest IN DATABASE %I SET jit TO ''off''', current_database()); END $$;
-DO $$ BEGIN EXECUTE format('ALTER ROLE viafrei_digest IN DATABASE %I SET work_mem TO ''64MB''', current_database()); END $$;
-DO $$ BEGIN EXECUTE format('ALTER ROLE viafrei_digest IN DATABASE %I SET hash_mem_multiplier TO ''2''', current_database()); END $$;
-DO $$ BEGIN EXECUTE format('ALTER ROLE viafrei_digest IN DATABASE %I SET effective_cache_size TO ''40GB''', current_database()); END $$;
-DO $$ BEGIN EXECUTE format('ALTER ROLE viafrei_digest IN DATABASE %I SET max_parallel_workers_per_gather TO ''0''', current_database()); END $$;
-DO $$ BEGIN EXECUTE format('ALTER ROLE viafrei_digest IN DATABASE %I SET log_parameter_max_length TO ''0''', current_database()); END $$;
-DO $$ BEGIN EXECUTE format('ALTER ROLE viafrei_digest IN DATABASE %I SET log_parameter_max_length_on_error TO ''0''', current_database()); END $$;
 DO $$ BEGIN EXECUTE format('ALTER ROLE viafrei_ingestor IN DATABASE %I SET statement_timeout TO ''120s''', current_database()); END $$;
 DO $$ BEGIN EXECUTE format('ALTER ROLE viafrei_ingestor IN DATABASE %I SET idle_in_transaction_session_timeout TO ''300s''', current_database()); END $$;
 DO $$ BEGIN EXECUTE format('ALTER ROLE viafrei_ingestor IN DATABASE %I SET "TimeZone" TO ''UTC''', current_database()); END $$;

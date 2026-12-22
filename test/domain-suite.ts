@@ -9,7 +9,7 @@
  */
 import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { appendSql, DomainDb, refusal, upsertSql } from "./domain-db.js";
+import { appendSql, DomainDb, READERS, refusal, upsertSql } from "./domain-db.js";
 import { expectSystemThenDomainColumns, expectTickShape } from "./domain-expect.js";
 
 export type Cols = Readonly<Record<string, string>>;
@@ -108,7 +108,7 @@ export function domainSuite(o: {
       for (const table of states) expect(g.get(table.name), table.name).toEqual(g.get("speed_cameras"));
       for (const table of ticks) expect(g.get(table.name), table.name).toEqual(["viafrei_ingestor:INSERT,SELECT"]);
       const r = await t.readable(o.tables.map((x) => `domains.${x.name}`));
-      expect(r.checked).toBe(5 * o.tables.length);
+      expect(r.checked).toBe(READERS.length * o.tables.length);
       expect(r.open).toEqual([]);
     };
 

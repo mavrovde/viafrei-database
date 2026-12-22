@@ -7,16 +7,19 @@
  *    not by `kind = 'fuel'`, not in count(*), not by key; it writes none;
  *  - the catalogue read of one charging part (kind, generation, ord range)
  *    is the primary key's range scan for it, with the policy applied;
- *  - viafrei_digest reads both kinds, and its sitemap statements plan exactly
- *    as the owner's, which RLS does not touch (no added predicate);
+ *  - viafrei_digest, while it stood, read both kinds, and its sitemap
+ *    statements planned exactly as the owner's, which RLS does not touch (no
+ *    added predicate): proved with the role back as the baseline made it and
+ *    the file applied again, then 0413 dropping it once more;
  *  - the owner, the writer job's role, writes a generation, flips its head
  *    and prunes the old one as before, also when it is not a superuser;
  *  - no other reader role gains a privilege, and the policies name only
- *    viafrei_digest and api_reader;
+ *    api_reader (0413 dropped viafrei_digest and its two);
  *  - the guard stops the file before it changes anything while a role with
  *    no policy can read a table (a table grant, a column grant, membership
  *    in pg_read_all_data), or while api_reader is BYPASSRLS;
- *  - the file applied again, its ledger row deleted, is a no-op.
+ *  - the file applied again, its ledger row deleted, with 0413 after it (the
+ *    file names viafrei_digest, so the role comes back first), changes nothing.
  *
  *   TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/empty npm run test:db
  *
@@ -26,7 +29,7 @@ import type pg from "pg";
 import { describe, expect, it } from "vitest";
 import { loadConfig } from "../src/config.js";
 import { DatabaseService } from "../src/service.js";
-import { endPool, READERS, refusal, rerunIsNoop } from "./domain-db.js";
+import { DIGEST_ROLE_AS_BASELINE, endPool, READERS, refusal } from "./domain-db.js";
 import { migratedSuite } from "./no-transaction-index.js";
 
 const url = process.env["TEST_DATABASE_URL"];
@@ -40,6 +43,7 @@ if (url === undefined && process.env["VF_REQUIRE_DB"] === "1") {
 }
 
 const FILE = "0370_api_reader_place_slugs_charging_keys.sql";
+const DROP = "0413_drop_digest_role.sql";
 const KEYS = "public.energy_page_keys";
 const HEADS = "public.energy_page_key_heads";
 const CHARGING_GEN = 8;
@@ -109,7 +113,26 @@ async function plan(c: pg.PoolClient, sql: string): Promise<string> {
 const count = async (c: pg.PoolClient, sql: string, values: unknown[] = []): Promise<number> => Number((await c.query<{ n: string }>(sql, values)).rows[0]?.n ?? -1);
 
 describe.skipIf(url === undefined)("0370 api_reader place slugs and charging page keys", () => {
-  const { t } = migratedSuite(url ?? "postgresql://x@127.0.0.1/x", "keys0370");
+  const { t, service } = migratedSuite(url ?? "postgresql://x@127.0.0.1/x", "keys0370");
+
+  /** Deletes the ledger rows of `versions` and migrates: the run succeeds and applies exactly `files`. */
+  const migrateOnly = async (versions: number[], files: string[]): Promise<void> => {
+    await t.pool.query("delete from schema_migrations where version = any($1::int[])", [versions]);
+    const run = await service().migrate("cli");
+    expect(run.ok, run.lines.join("\n")).toBe(true);
+    expect(run.lines.filter((l) => l.startsWith("applying")).map((l) => l.split(" ")[1])).toEqual(files);
+  };
+  /** viafrei_digest as production held it before 0413: the baseline's role and its read of both tables; 0370 applied again over it. */
+  const digestBack = async (): Promise<void> => {
+    await t.pool.query(DIGEST_ROLE_AS_BASELINE);
+    await t.pool.query(`grant select on ${KEYS}, ${HEADS} to viafrei_digest`);
+    await migrateOnly([370], [FILE]);
+  };
+  /** 0413 again: the role and everything of it gone. */
+  const digestGone = async (): Promise<void> => {
+    await migrateOnly([413], [DROP]);
+    expect((await t.pool.query("select 1 from pg_roles where rolname = 'viafrei_digest'")).rowCount).toBe(0);
+  };
 
   it("api_reader reads place_slugs, as itself", async () => {
     const r = await t.planted(async (c) => {
@@ -167,7 +190,8 @@ describe.skipIf(url === undefined)("0370 api_reader place slugs and charging pag
     expect(p).not.toMatch(/Seq Scan|Filter:/);
   });
 
-  it("viafrei_digest reads both kinds and both heads, and its statements plan exactly as the owner's", async () => {
+  it("viafrei_digest, back as it stood before 0413, reads both kinds and both heads, and its statements plan exactly as the owner's", async () => {
+    await digestBack();
     const r = await t.planted(async (c) => {
       await plant(c);
       const owner: string[] = [];
@@ -190,6 +214,7 @@ describe.skipIf(url === undefined)("0370 api_reader place slugs and charging pag
     expect(r.range).toBe(5);
     expect(r.digest).toEqual(r.owner);
     expect(r.owner[1]).toMatch(/^Index Scan using energy_page_keys_pkey/);
+    await digestGone();
   });
 
   it("the owner, the writer job's role, writes a generation, flips its head and prunes the old one as before, also when it is no superuser", async () => {
@@ -245,13 +270,13 @@ describe.skipIf(url === undefined)("0370 api_reader place slugs and charging pag
     ]);
   });
 
-  it("no other reader role gains a privilege; the policies name only viafrei_digest and api_reader", async () => {
+  it("no other reader role gains a privilege; the policies name only api_reader", async () => {
     const may = async (role: string, rel: string): Promise<boolean> =>
       (await t.pool.query<{ ok: boolean }>("select has_table_privilege($1, $2, 'SELECT') ok", [role, rel])).rows[0]?.ok ?? false;
     for (const role of READERS) {
-      expect(await may(role, KEYS), role).toBe(role === "viafrei_digest");
-      expect(await may(role, HEADS), role).toBe(role === "viafrei_digest");
-      expect(await may(role, "public.place_slugs"), role).toBe(role === "viafrei_digest" || role === "viafrei_mcp");
+      expect(await may(role, KEYS), role).toBe(false);
+      expect(await may(role, HEADS), role).toBe(false);
+      expect(await may(role, "public.place_slugs"), role).toBe(role === "viafrei_mcp");
     }
     const pols = await t.pool.query<{ p: string }>(
       `select tablename || ' ' || policyname || ' ' || permissive || ' ' || cmd || ' ' || array_to_string(roles, ',') || ' ' || coalesce(qual, '-') p
@@ -260,10 +285,8 @@ describe.skipIf(url === undefined)("0370 api_reader place slugs and charging pag
     expect(pols.rows.map((x) => x.p)).toEqual([
       "energy_page_key_heads energy_page_key_heads_api_charging_only RESTRICTIVE ALL api_reader (kind = 'charging'::text)",
       "energy_page_key_heads energy_page_key_heads_api_read PERMISSIVE SELECT api_reader true",
-      "energy_page_key_heads energy_page_key_heads_digest_read PERMISSIVE SELECT viafrei_digest true",
       "energy_page_keys energy_page_keys_api_charging_only RESTRICTIVE ALL api_reader (kind = 'charging'::text)",
       "energy_page_keys energy_page_keys_api_read PERMISSIVE SELECT api_reader true",
-      "energy_page_keys energy_page_keys_digest_read PERMISSIVE SELECT viafrei_digest true",
     ]);
   });
 
@@ -286,9 +309,13 @@ describe.skipIf(url === undefined)("0370 api_reader place slugs and charging pag
       expect(rls.rows[0]?.e).toBe(false);
     } finally {
       for (const q of unplant) await t.pool.query(q);
+      // The file names viafrei_digest: the role comes back for it, and 0413 takes it away again after it.
+      await t.pool.query(DIGEST_ROLE_AS_BASELINE);
+      await t.pool.query("delete from schema_migrations where version = 413");
       const again = await svc.migrate("cli");
       await endPool(svc.pool, () => svc.close());
       expect(again.ok, again.lines.join("\n")).toBe(true);
+      expect(again.lines.filter((l) => l.startsWith("applying")).map((l) => l.split(" ")[1])).toEqual([FILE, DROP]);
     }
   }
 
@@ -313,11 +340,14 @@ describe.skipIf(url === undefined)("0370 api_reader place slugs and charging pag
     expect(now?.b).toBe(false);
   });
 
-  it("applied again, its ledger row deleted, applies that file alone and changes nothing", async () => {
+  it("applied again, its ledger row deleted, with 0413 after it, changes nothing", async () => {
     const probe = `select c.relname, c.relrowsecurity, c.relforcerowsecurity, c.relacl::text,
                           (select string_agg(p.oid::text || ':' || p.polname || ':' || p.polpermissive || ':' || p.polcmd::text || ':' || p.polroles::text || ':' || coalesce(pg_get_expr(p.polqual, p.polrelid), '-'), ' ' order by p.polname)
                              from pg_policy p where p.polrelid = c.oid) pols
                      from pg_class c where c.oid in ('${KEYS}'::regclass, '${HEADS}'::regclass, 'public.place_slugs'::regclass) order by 1`;
-    await rerunIsNoop(t, FILE, probe);
+    const before = (await t.pool.query(probe)).rows;
+    await t.pool.query(DIGEST_ROLE_AS_BASELINE);
+    await migrateOnly([370, 413], [FILE, DROP]);
+    expect((await t.pool.query(probe)).rows).toEqual(before);
   });
 });

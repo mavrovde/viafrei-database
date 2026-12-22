@@ -149,7 +149,7 @@ describe.skipIf(url === undefined)("0351 each record's entry facts, stored at wr
     expect(base.at(-1)).toBe("entry_records");
     expect(await cols("public.road_events_live")).toEqual(base);
     expect(await cols("public.road_events_current")).toEqual(base);
-    expect(await q(`select has_table_privilege('viafrei_digest', 'public.road_events_live', 'select') d, has_table_privilege('viafrei_mcp', 'public.road_events_live', 'select') m`)).toEqual([{ d: true, m: true }]);
+    expect(await q(`select has_table_privilege('viafrei_mcp', 'public.road_events_live', 'select') m`)).toEqual([{ m: true }]);
   });
 
 });

@@ -190,11 +190,6 @@ describe("0109: the stations-near relations of the digest", () => {
     });
   });
 
-  it("the digest's role reads the stop families and the alerts; the SIRI ET view 0109 granted it was taken back by 0258", async () => {
-    await tx(async (c) => {
-      expect(await col(c, "select has_table_privilege('viafrei_digest', r, 'select') as v from unnest(array['transit_stop_modes', 'delfi_siri_et_calls_live', 'delfi_service_alerts_live']) as u(r)")).toEqual([true, false, true]);
-    });
-  });
 });
 
 describe("0158: an alert naming a LINE is placed by the Kreise of that line's timetable routes", () => {
@@ -366,7 +361,7 @@ describe("0274/0285/0286: the callers' shares of a budget key", () => {
     await tx(async (c) => {
       expect(await key(c, "db_timetables", 60, [["mcp", 29, 59], ["worker", 1, 30]])).toBeNull();
       expect(await attempt(c, "select control.set_budget('db_timetables', 'worker', 'cap', 30, 'migration', 'the stored boards take at most half of DB''s minute')")).toBeNull();
-      expect(await col(c, "select has_table_privilege(r, 'db_station_boards', 'select') as v from unnest(array['viafrei_digest', 'viafrei_mcp', 'viafrei_status']) as r")).toEqual([true, true, false]);
+      expect(await col(c, "select has_table_privilege(r, 'db_station_boards', 'select') as v from unnest(array['viafrei_mcp', 'viafrei_status']) as r")).toEqual([true, false]);
     });
   });
 

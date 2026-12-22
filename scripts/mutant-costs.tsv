@@ -7,7 +7,7 @@
 22.1	0306: the fold skips a finished pending feed run again
 16.9	0306: the fold skips a finished running or pending ingest run again
 17.4	0306: the ingest recompute drops a key whose only fact is a change
-0.4	0321 and settings.sql disagree on the digest's work_mem
+0.4	0321 and settings.sql disagree on the mcp's work_mem
 31.3	0322: a reader may run the maintenance
 31.6	0322: analyze_after_load analyses a table outside the loaded set
 45.7	0322: analyze_after_load analyses nothing
@@ -416,6 +416,7 @@
 77.2	db: 0402 PUBLIC may run the resolve
 75.1	db: 0402 PUBLIC may run the sync
 16.5	db: 0410 files dwd-cap-en under roads
+14.0	db: 0413 drops what the role owns instead of stopping
 14.1	db: a clash numbers with an underscore
 25.7	db: a dry run applies the role settings
 25.1	db: a migration drops a foreign key
@@ -865,8 +866,7 @@
 14.5	text: street key keeps the ß
 16.5	text: the postcode trigger keeps the raw
 0.3	the build budget is raised past the cap
-0.3	the digest's line leaves out its processes
-0.4	the digest's measured peak is lowered without its connections
+0.4	the mcp's measured peak is lowered without its connections
 0.8	the image head is the file count, not the highest version
 0.3	the owner's maintenance_work_mem moves without its bound
 0.3	the owner's work_mem goes back to 64MB without its bound

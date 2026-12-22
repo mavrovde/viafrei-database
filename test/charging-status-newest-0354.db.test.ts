@@ -17,7 +17,7 @@
  *  - 0355's catch-up takes the ticks from 0354's start less an hour on, newer
  *    wins: it replaces an older row, keeps an equal or a newer one, and leaves
  *    a tick older than its margin;
- *  - api_reader and viafrei_mcp read the table, viafrei_digest the view only;
+ *  - api_reader and viafrei_mcp read the table (viafrei_digest read the view only, until 0413 dropped it);
  *    the table has fillfactor 80.
  *
  *   TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/empty npm run test:db
@@ -26,6 +26,7 @@
  */
 import { beforeAll, describe, expect, it } from "vitest";
 import { type Row, at, chargingSteps, requireDatabase, rollback } from "./charging-status-fixture.js";
+import { DIGEST_ROLE_AS_BASELINE } from "./domain-db.js";
 import { migratedSuite } from "./no-transaction-index.js";
 
 const url = process.env["TEST_DATABASE_URL"];
@@ -146,7 +147,10 @@ describe.skipIf(url === undefined)("0354-0355 charging_point_status_newest", () 
     await tick("E5", "fb", 10, "g10");
     for (const s of [...rollback("0355_charging_point_status_newest_triggers.sql"), ...rollback("0354_charging_point_status_newest.sql")]) await t.pool.query(s);
     expect((await t.pool.query("select to_regclass('public.charging_point_status_newest') as r")).rows[0]).toEqual({ r: null });
-    await migrate(["0354_charging_point_status_newest.sql", "0355_charging_point_status_newest_triggers.sql"]);
+    // 0354 grants viafrei_digest, which 0413 dropped: the role comes back as the baseline makes it, and 0413 takes it away again.
+    await t.pool.query(DIGEST_ROLE_AS_BASELINE);
+    await t.pool.query("delete from schema_migrations where version = 413");
+    await migrate(["0354_charging_point_status_newest.sql", "0355_charging_point_status_newest_triggers.sql", "0413_drop_digest_role.sql"]);
     expect(await newest("E5")).toEqual([await tickRow("E5", "fa", "f4"), await tickRow("E5", "fb", "g10")]);
     expect(await newest("E1")).toEqual([await tickRow("E1", "fa", "a2"), await tickRow("E1", "fb", "b7")]);
   });
@@ -178,15 +182,14 @@ describe.skipIf(url === undefined)("0354-0355 charging_point_status_newest", () 
     expect(await newest("K2")).toEqual([await tickRow("K2", "fa", "k2-after")]);
   });
 
-  it("api_reader and viafrei_mcp read the table; viafrei_digest reads the view and not the table; the table has fillfactor 80", async () => {
+  it("api_reader and viafrei_mcp read the table; the table has fillfactor 80", async () => {
     const r = await t.pool.query<{ role: string; tbl: boolean; vw: boolean }>(
       `select r as role, has_table_privilege(r, 'public.charging_point_status_newest', 'select') as tbl,
               has_table_privilege(r, 'public.charging_point_status_newest_live', 'select') as vw
-         from unnest(array['api_reader', 'viafrei_digest', 'viafrei_mcp']) r order by 1`,
+         from unnest(array['api_reader', 'viafrei_mcp']) r order by 1`,
     );
     expect(r.rows).toEqual([
       { role: "api_reader", tbl: true, vw: false },
-      { role: "viafrei_digest", tbl: false, vw: true },
       { role: "viafrei_mcp", tbl: true, vw: false },
     ]);
     const o = await t.pool.query<{ o: string[] }>("select reloptions as o from pg_class where oid = 'public.charging_point_status_newest'::regclass");

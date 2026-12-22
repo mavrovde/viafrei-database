@@ -10,8 +10,9 @@
  * Never an argument, never `-v`: argv is readable by every process.
  *
  * Severity: a missing ROLE is fatal for the roles a service
- * cannot run without (mcp, translate, ops, ingestor) and a warning for the two
- * whose service degrades to "unavailable" (status, digest), and a warning for
+ * cannot run without (mcp, translate, ops, ingestor) and a warning for the one
+ * whose service degrades to "unavailable" (status; the digest's role went in
+ * 0413, and its password with it), and a warning for
  * viafrei-api's two (api_reader, api_access, 0307 and 0308) and the live
  * ingestor's (viafrei_live_ingestor, 0315), so a deployment that runs neither
  * stays ready without mounting their secrets. A missing FILE
@@ -25,7 +26,6 @@ export type RoleSpec = { readonly role: string; readonly sqlFile: string; readon
 
 export const ROLES: readonly RoleSpec[] = [
   { role: "viafrei_status", sqlFile: "status-role-password.sql", fatal: false },
-  { role: "viafrei_digest", sqlFile: "digest-role-password.sql", fatal: false },
   { role: "viafrei_mcp", sqlFile: "mcp-role-password.sql", fatal: true },
   { role: "viafrei_translate", sqlFile: "translate-role-password.sql", fatal: true },
   { role: "viafrei_ops", sqlFile: "ops-role-password.sql", fatal: true },

@@ -21,8 +21,14 @@ export const MERGE_COLUMNS = ["entity_key", "trust", "attribution", "licence_id"
 /** domains.speed_cameras' own domain checks, outside the convention (0302: a camera's kind is required). */
 export const SPEED_CAMERAS_OWN: readonly string[] = ["c T_kind_nonempty CHECK ((kind <> ''::text))"];
 export const WRITER_TYPES = new Set(["text", "integer", "bigint", "double precision", "numeric", "boolean", "timestamp with time zone", "date", "jsonb"]);
-/** Every reader role of the baseline: none may read a new domain relation. */
-export const READERS = ["viafrei_mcp", "viafrei_digest", "viafrei_status", "viafrei_ops", "viafrei_translate"];
+/** Every reader role of the baseline still standing (viafrei_digest went in 0413): none may read a new domain relation. */
+export const READERS = ["viafrei_mcp", "viafrei_status", "viafrei_ops", "viafrei_translate"];
+/**
+ * viafrei_digest back on the server as the baseline creates it, for a test that re-runs a file written while the
+ * role stood (0353, 0370) or 0413 itself; the test deletes 0413's ledger row and migrates, so 0413 takes it away again.
+ */
+export const DIGEST_ROLE_AS_BASELINE =
+  "DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'viafrei_digest') THEN CREATE ROLE viafrei_digest WITH NOSUPERUSER INHERIT NOCREATEROLE NOCREATEDB LOGIN NOREPLICATION NOBYPASSRLS; END IF; END $$";
 
 export type Source = readonly [id: string, domain: string, trust: number];
 export type Refusal = { code?: string; message: string } | null;

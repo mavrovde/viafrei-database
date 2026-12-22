@@ -253,7 +253,7 @@ describe.skipIf(url === undefined)("0331 charging stored references", () => {
     await t.asSource(null, async (c) => {
       expect((await c.query<{ n: number }>("select refresh_charging_derived($1) as n", [REG])).rows[0]?.n).toBe(0);
     });
-    for (const role of ["viafrei_digest", "viafrei_mcp"]) {
+    for (const role of ["viafrei_mcp"]) {
       await t.planted(async (c) => {
         await c.query(`set local role ${role}`);
         expect((await c.query<{ n: number }>("select count(*)::int as n from charging_site_twin_claims")).rows[0]?.n).toBe(0);

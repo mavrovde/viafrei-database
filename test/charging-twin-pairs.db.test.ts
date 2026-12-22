@@ -193,7 +193,7 @@ describe.skipIf(url === undefined)("0326 charging_site_twin_pairs", () => {
     await t.asSource(null, async (c) => {
       expect(await refresh(c, REG)).toBe(0);
     });
-    for (const role of ["viafrei_digest", "viafrei_mcp"]) {
+    for (const role of ["viafrei_mcp"]) {
       await t.planted(async (c) => {
         await c.query(`set local role ${role}`);
         expect((await c.query<{ n: number }>("select count(*)::int as n from charging_site_twin_pairs")).rows[0]?.n).toBe(0);

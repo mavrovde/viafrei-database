@@ -2,6 +2,7 @@
 # (all roles) = a database-wide setting; (all dbs) = a role's setting in every database. One row per setting.
 # Read again read-only 2026-11-25 for one row more (51 rows): viafrei_digest random_page_cost=1.1 in every database, given by hand 2026-11-21, carried by 0353.
 # Two rows more (53 rows), NOT yet measured: api_reader log_parameter_max_length=0 and log_parameter_max_length_on_error=0, set by 0373; read prod again read-only after its deploy.
+# Twelve rows fewer (41 rows), the role gone: 0413 drops viafrei_digest, and with it its eleven IN DATABASE viafrei settings and its random_page_cost=1.1 in every database (all twelve read on production read-only 2026-12-22, before the drop); read prod again read-only after its deploy.
 # Every other role setting is held IN DATABASE viafrei; db/roles/settings.sql must hold, in force, exactly the role settings of database viafrei here, and its database-wide one.
 (all roles)	template_postgis	search_path="$user", public, topology, tiger
 (all roles)	viafrei	search_path="$user", public, topology, tiger
@@ -19,18 +20,6 @@ viafrei	viafrei	maintenance_work_mem=256MB
 viafrei	viafrei	max_parallel_maintenance_workers=0
 viafrei	viafrei	max_parallel_workers_per_gather=0
 viafrei	viafrei	work_mem=32MB
-viafrei_digest	(all dbs)	random_page_cost=1.1
-viafrei_digest	viafrei	TimeZone=UTC
-viafrei_digest	viafrei	default_transaction_read_only=on
-viafrei_digest	viafrei	effective_cache_size=40GB
-viafrei_digest	viafrei	hash_mem_multiplier=2
-viafrei_digest	viafrei	idle_in_transaction_session_timeout=10s
-viafrei_digest	viafrei	jit=off
-viafrei_digest	viafrei	log_parameter_max_length=0
-viafrei_digest	viafrei	log_parameter_max_length_on_error=0
-viafrei_digest	viafrei	max_parallel_workers_per_gather=0
-viafrei_digest	viafrei	statement_timeout=5s
-viafrei_digest	viafrei	work_mem=64MB
 viafrei_ingestor	viafrei	TimeZone=UTC
 viafrei_ingestor	viafrei	idle_in_transaction_session_timeout=300s
 viafrei_ingestor	viafrei	statement_timeout=120s

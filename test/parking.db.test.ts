@@ -12,7 +12,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type pg from "pg";
-import { appendSql, DomainDb, refusal, upsertSql } from "./domain-db.js";
+import { appendSql, DomainDb, READERS, refusal, upsertSql } from "./domain-db.js";
 import { expectSystemThenDomainColumns, expectTickShape } from "./domain-expect.js";
 
 const url = process.env["TEST_DATABASE_URL"];
@@ -244,7 +244,7 @@ describe.skipIf(url === undefined)("the parking domains", () => {
     for (const table of STATES) expect(g.get(table.name), table.name).toEqual(g.get("speed_cameras"));
     for (const table of TICKS) expect(g.get(table.name), table.name).toEqual(["viafrei_ingestor:INSERT,SELECT"]);
     const r = await t.readable(TABLES.map((x) => `domains.${x.name}`));
-    expect(r.checked).toBe(5 * TABLES.length);
+    expect(r.checked).toBe(READERS.length * TABLES.length);
     expect(r.open).toEqual([]);
   });
 

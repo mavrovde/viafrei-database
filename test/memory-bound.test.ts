@@ -46,7 +46,7 @@ const get = (name: string, key: string): number => {
 };
 const worst = (name: string): number =>
   get(name, "connections") * get(name, "work_mem_mb") * get(name, "hash_mem_multiplier") * get(name, "nodes") * (b.get(name)?.get("processes") ?? 1);
-const READERS = ["viafrei_digest", "viafrei_mcp"];
+const READERS = ["viafrei_mcp"];
 const BUILDS = [...(b.get("build_nodes")?.keys() ?? [])].sort();
 const cap = (): number => (get("", "cap_pct") / 100) * get("", "headroom_mb");
 const autovacuum = (): number => get("autovacuum", "workers") * get("autovacuum", "work_mem_mb");
@@ -62,8 +62,8 @@ describe("the memory bound: the arithmetic of its lines", () => {
   const rest = (): number => worst("owner_other") + worst("others") + maintenance() + autovacuum() + get("build", "budget_mb");
   const total = (): number => get("", "readers_mb") + rest();
 
-  it("settings.sql carries every bound line: the peaks, both readers, the owner's, the others, maintenance, autovacuum and the pod", () => {
-    expect([...b.keys()].sort()).toEqual(["", "autovacuum", "build", "build_nodes", "maintenance", "others", "owner_other", "owner_role", "peaks", "viafrei_digest", "viafrei_mcp"]);
+  it("settings.sql carries every bound line: the peaks, the reader (the digest's left with its role, 0413), the owner's, the others, maintenance, autovacuum and the pod", () => {
+    expect([...b.keys()].sort()).toEqual(["", "autovacuum", "build", "build_nodes", "maintenance", "others", "owner_other", "owner_role", "peaks", "viafrei_mcp"]);
     expect({ pod: get("", "pod_mb"), sb: get("", "shared_buffers_mb"), cap: get("", "cap_pct") }).toEqual({ pod: 40960, sb: 10240, cap: 90 });
     expect(get("", "headroom_mb")).toBe(headroom(get("", "shared_buffers_mb")));
     expect(get("", "headroom_mb")).toBe(30720);
@@ -75,8 +75,8 @@ describe("the memory bound: the arithmetic of its lines", () => {
     for (const r of READERS) expect(get(r, "connections"), r).toBe(peak(r));
     expect(get("owner_other", "connections")).toBe(peak("viafrei") - 1);
     expect(get("others", "connections")).toBe(peak("viafrei_ingestor") + peak("viafrei_translate"));
-    expect({ digest: get("viafrei_digest", "connections"), mcp: get("viafrei_mcp", "connections"), owner_other: get("owner_other", "connections"), others: get("others", "connections") }).toEqual({
-      digest: 33,
+    expect(b.get("peaks")?.has("viafrei_digest")).toBe(false);
+    expect({ mcp: get("viafrei_mcp", "connections"), owner_other: get("owner_other", "connections"), others: get("others", "connections") }).toEqual({
       mcp: 12,
       owner_other: 32,
       others: 5,
@@ -88,11 +88,11 @@ describe("the memory bound: the arithmetic of its lines", () => {
       expect(b.get(r)?.has("processes"), r).toBe(true);
       expect(get(r, "processes"), r).toBe(1 + Number(setting(r, "max_parallel_workers_per_gather") ?? "0"));
     }
-    expect(Object.fromEntries(READERS.map((r) => [r, get(r, "processes")]))).toEqual({ viafrei_digest: 1, viafrei_mcp: 2 });
+    expect(Object.fromEntries(READERS.map((r) => [r, get(r, "processes")]))).toEqual({ viafrei_mcp: 2 });
   });
 
   it("each reader's worst case, their sum the owner's readers_mb, and inside 80 % of the headroom", () => {
-    expect(Object.fromEntries(READERS.map((r) => [r, worst(r)]))).toEqual({ viafrei_digest: 8448, viafrei_mcp: 6144 });
+    expect(Object.fromEntries(READERS.map((r) => [r, worst(r)]))).toEqual({ viafrei_mcp: 6144 });
     const readers = READERS.reduce((s, r) => s + worst(r), 0);
     expect(readers).toBe(get("", "readers_mb"));
     expect(readers).toBeLessThanOrEqual(0.8 * get("", "headroom_mb"));
@@ -106,11 +106,13 @@ describe("the memory bound: the arithmetic of its lines", () => {
       autovacuum: 90,
       build: 7900,
     });
-    expect(total()).toBe(27574);
+    expect(total()).toBe(19126);
     expect(cap()).toBe(27648);
-    expect(cap() - total()).toBe(74);
-    // The budget is what is left under the cap, rounded down to a hundred.
-    expect(get("build", "budget_mb")).toBe(Math.floor((cap() - get("", "readers_mb") - rest() + get("build", "budget_mb")) / 100) * 100);
+    expect(cap() - total()).toBe(8522);
+    // The budget was what was left under the cap, rounded down to a hundred, with both readers (7900). 0413 dropped
+    // the digest's reader: its 8448 MB stay headroom, the budget is not raised, and it still fits what is left.
+    expect(get("build", "budget_mb")).toBe(Math.floor((cap() - get("", "readers_mb") - 8448 - rest() + get("build", "budget_mb")) / 100) * 100);
+    expect(get("build", "budget_mb")).toBeLessThanOrEqual(cap() - get("", "readers_mb") - rest() + get("build", "budget_mb"));
   });
 
   it("shared_buffers is a quarter of the pod", () => {

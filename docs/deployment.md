@@ -58,7 +58,7 @@ Keep the token in a password manager. Only the hash goes into the deployment.
 - every migration in the image is applied with an equal checksum;
 - the boot's partitions ensure succeeded;
 - every required role password was applied, or the role step is not configured
-  (a password missing for `viafrei_status`, `viafrei_digest`, `api_reader`,
+  (a password missing for `viafrei_status`, `api_reader`,
   `api_access` or `viafrei_live_ingestor` is reported as a warning and does not hold readiness back).
 
 In every other case it answers `503 NOT READY: <why>`. A database that a
