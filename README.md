@@ -241,7 +241,10 @@ release runs. A tag whose release failed still counts: a later, lower patch
 does not move `latest` past it. A version tag is never reused, moved or
 deleted: a release that stopped for an outside reason is started again on
 the same tag, and a fault in the tagged commit is fixed forward with a new
-patch ([CONTRIBUTING](CONTRIBUTING.md#releases) says which applies when).
+patch or minor ([CONTRIBUTING](CONTRIBUTING.md#releases) says which applies when).
+
+0.29.0 is such a tag: its release stopped in the mutation check, so there is no
+0.29.0 image. 0.30.0 contains everything of 0.29.0; from 0.28.0, go to 0.30.0.
 
 Versions come from the commit messages on `main`
 ([Conventional Commits](CONTRIBUTING.md#pull-requests)). release-please keeps
