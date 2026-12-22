@@ -254,7 +254,7 @@ merge of the release pull request into main
   -> a draft GitHub release, then the annotated tag vX.Y.Z on that commit
      (CI and Security checked again first; an existing tag is refused)
   -> the release workflow, started on that tag:
-     gate, every mutant (npm run mutate, in sixty-one parallel shards), build,
+     gate, every mutant (npm run mutate, in sixty-three parallel shards), build,
      push by digest, sign,
      attest, verify, tag the image
   -> the draft release is published with the image digest and how to verify it
@@ -274,7 +274,7 @@ A release is published only from an annotated `vX.Y.Z` tag (no pre-release
 suffix: an `rc` tag publishes nothing) whose version equals `package.json`,
 whose commit is on `main` and whose CI and Security workflows concluded
 successfully on that commit (the newest run of each, a push to `main`).
-Every mutant of `npm run mutate` must then be killed on that commit (sixty-one
+Every mutant of `npm run mutate` must then be killed on that commit (sixty-three
 Mutation shard jobs in parallel, gathered by the Mutation check job); a
 survivor stops the release before anything is built.
 Each image is built for `linux/amd64` and `linux/arm64`, carries the OCI
@@ -335,7 +335,7 @@ When each one runs, scheduled scans included: [SECURITY.md](SECURITY.md).
 | Snyk | Snyk (dependencies) | Snyk Open Source over the npm dependencies (high or critical fails); another exception, it runs weekly on `main` only, never on a pull request or a push; skipped while the repository variable `SNYK_DISABLED` is `true` |
 | Snyk | Snyk switched off (SNYK_DISABLED) | runs instead of the scan on a weekly or dispatched run while the repository variable `SNYK_DISABLED` is `true` (Snyk itself cannot run, e.g. an expired token), and says so in a warning; unset, it is skipped |
 | Release | Release gate | a tag publishes an image only when it is an annotated `vX.Y.Z` on `main`, equals `package.json`, names the commit the run was started for, and its CI and Security workflows concluded successfully on that commit |
-| Release | Mutation shard | one of sixty-one parallel jobs (`npm run mutate -- --shard k/61`, the mutants cut by their cost in `scripts/mutant-costs.tsv` so no shard plans more than 8 of its 15 minutes), each against an empty PostGIS of its own, with its own unmutated control runs first and a 15-minute limit, uploading the seconds each mutant took: one surviving mutant, a mutant whose pattern no longer matches or matches more than one place, a unit or database run that fails before any mutant is planted, or a shard that selects no mutant fails the shard. Together the sixty-one are the only run of the full set; no pull request or push runs it |
+| Release | Mutation shard | one of sixty-three parallel jobs (`npm run mutate -- --shard k/63`, the mutants cut by their cost in `scripts/mutant-costs.tsv` so no shard plans more than 8 of its 15 minutes), each against an empty PostGIS of its own, with its own unmutated control runs first and a 15-minute limit, uploading the seconds each mutant took: one surviving mutant, a mutant whose pattern no longer matches or matches more than one place, a unit or database run that fails before any mutant is planted, or a shard that selects no mutant fails the shard. Together the sixty-three are the only run of the full set; no pull request or push runs it |
 | Release | Mutation check | the fan-in the build waits for: green only when every Mutation shard finished green, so a survivor in any shard, or a shard that failed, timed out or never started, stops the release before anything is built; it joins the shards' measured seconds into the artifact `mutant-costs`, the next `scripts/mutant-costs.tsv` |
 | Release | Snyk (dependencies) | the same Snyk scan, called on that commit before anything is built: a high or critical advisory stops the release. While `SNYK_DISABLED` is `true` it is skipped, the build accepts that skip (never a failed scan), and the run and the release page say the release was published without Snyk |
 
@@ -408,12 +408,12 @@ TEST_DATABASE_URL=postgresql://… npm run test:db     # empty PostGIS → head
 TEST_DATABASE_URL=postgresql://… npm run coverage    # both, with the coverage gate
 scripts/image-smoke.sh                               # build + harden + serve + probe
 TEST_DATABASE_URL=postgresql://… npm run mutate -- --only <text>   # the mutants whose name contains <text>; the full set is run by the release (below)
-TEST_DATABASE_URL=postgresql://… npm run mutate -- --shard 2/61    # one shard of the set, as one release job runs it
+TEST_DATABASE_URL=postgresql://… npm run mutate -- --shard 2/63    # one shard of the set, as one release job runs it
 TEST_DATABASE_URL=postgresql://… npm run coverage:schema   # every catalogue object has its test (or a gap row)
 npm run coverage:schema -- --gap                     # the uncovered objects, as gap.tsv rows
 ```
 
-The mutation tally is proved by the release workflow: its sixty-one Mutation shard
+The mutation tally is proved by the release workflow: its sixty-three Mutation shard
 jobs run every mutant on the tagged commit in parallel before the image is
 built, the Mutation check job gathers them, and the release stops on a
 survivor in any shard. There is no separate local run of the full set to
