@@ -4244,3 +4244,12 @@ trigger	public.street_bay_state.street_bay_state_ingestor_owner	test/ingestor-pa
 trigger	public.street_bay_ticks.street_bay_ticks_ingestor_feed	test/ingestor-parking-delays-0420.db.test.ts > on the readings without an owner column the ingestor appends under a feed of its own alone, and no other role is asked
 trigger	public.transit_delays.transit_delays_ingestor_feed	test/ingestor-parking-delays-0420.db.test.ts > on the readings without an owner column the ingestor appends under a feed of its own alone, and no other role is asked
 function	ingestor.guard_feed()	test/ingestor-parking-delays-0420.db.test.ts > on the readings without an owner column the ingestor appends under a feed of its own alone, and no other role is asked
+grant	viafrei_ingestor@public.opendata_roadwork_versions	test/ingestor-history-0421.db.test.ts > grants SELECT and INSERT alone on the four history tables
+grant	viafrei_ingestor@public.hh_roadwork_versions	test/ingestor-history-0421.db.test.ts > grants SELECT and INSERT alone on the four history tables
+grant	viafrei_ingestor@public.road_context_feature_versions	test/ingestor-history-0421.db.test.ts > grants SELECT and INSERT alone on the four history tables
+grant	viafrei_ingestor@public.lez_zone_versions	test/ingestor-history-0421.db.test.ts > grants SELECT and INSERT alone on the four history tables
+trigger	public.opendata_roadwork_versions.opendata_roadwork_versions_ingestor_owner	test/ingestor-history-0421.db.test.ts > has the trigger <table>_ingestor_owner on each of the four, for each row
+trigger	public.hh_roadwork_versions.hh_roadwork_versions_ingestor_owner	test/ingestor-history-0421.db.test.ts > has the trigger <table>_ingestor_owner on each of the four, for each row
+trigger	public.road_context_feature_versions.road_context_feature_versions_ingestor_owner	test/ingestor-history-0421.db.test.ts > has the trigger <table>_ingestor_owner on each of the four, for each row
+trigger	public.lez_zone_versions.lez_zone_versions_ingestor_owner	test/ingestor-history-0421.db.test.ts > has the trigger <table>_ingestor_owner on each of the four, for each row
+function	ingestor.guard_version_owner()	test/ingestor-history-0421.db.test.ts > a version of a Hamburg site is judged by the site's row: its feed's own source appends, after the site, and nobody else
