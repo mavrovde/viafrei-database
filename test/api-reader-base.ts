@@ -73,5 +73,8 @@ export const API_READER_0398: readonly string[] = ["public.feed_source_links", "
 /** 0402: each known family's resolved source rule, which the API joins by name instead of matching the rules' patterns (viafrei-api #63). */
 export const API_READER_0402: readonly string[] = ["public.source_family_rules"];
 
-/** Every relation outside contract that api_reader reads: 0336's, 0345's, 0347's, 0350's, 0354's, 0363's, 0367's, 0370's, 0371's, 0373's, 0396's, 0397's, 0398's and 0402's. */
-export const API_READER_RELATIONS: readonly string[] = [...API_READER_BASE, ...API_READER_0345, ...API_READER_0347, ...API_READER_0350, ...API_READER_0354, ...API_READER_0363, ...API_READER_0367, ...API_READER_0370, ...API_READER_0371, ...API_READER_0373, ...API_READER_0396, ...API_READER_0397, ...API_READER_0398, ...API_READER_0402].sort((a, b) => a.localeCompare(b));
+/** 0412: the city roadworks the ingestor writes, which the API reads around a position (the source catalogue only by column, feed_key and enabled). */
+export const API_READER_0412: readonly string[] = ["domains.road_works"];
+
+/** Every relation outside contract that api_reader reads: 0336's, 0345's, 0347's, 0350's, 0354's, 0363's, 0367's, 0370's, 0371's, 0373's, 0396's, 0397's, 0398's, 0402's and 0412's. */
+export const API_READER_RELATIONS: readonly string[] = [...API_READER_BASE, ...API_READER_0345, ...API_READER_0347, ...API_READER_0350, ...API_READER_0354, ...API_READER_0363, ...API_READER_0367, ...API_READER_0370, ...API_READER_0371, ...API_READER_0373, ...API_READER_0396, ...API_READER_0397, ...API_READER_0398, ...API_READER_0402, ...API_READER_0412].sort((a, b) => a.localeCompare(b));

@@ -19,6 +19,8 @@ api_access	schema	access	USAGE
 api_access	schema	live	USAGE
 api_reader	column	control.family_holdings_datasets.checked_at	SELECT
 api_reader	column	control.family_holdings_datasets.dataset	SELECT
+api_reader	column	public.feed_catalog.enabled	SELECT
+api_reader	column	public.feed_catalog.feed_key	SELECT
 api_reader	column	public.feed_runs.etag	SELECT
 api_reader	column	public.feed_runs.exchange_protocol	SELECT
 api_reader	column	public.feed_runs.feed_key	SELECT
@@ -88,6 +90,7 @@ api_reader	relation	contract.transit_trip_delay	SELECT
 api_reader	relation	contract.weather_warning	SELECT
 api_reader	relation	control.data_status	SELECT
 api_reader	relation	control.family_holdings	SELECT
+api_reader	relation	domains.road_works	SELECT
 api_reader	relation	domains.train_board_departures	SELECT
 api_reader	relation	domains.transit_punctuality	SELECT
 api_reader	relation	domains.weather_warnings	SELECT
