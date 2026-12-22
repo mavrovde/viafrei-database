@@ -281,6 +281,7 @@ viafrei_ingestor	column	public.feed_runs.status	INSERT
 viafrei_ingestor	column	public.feed_runs.wire_bytes	INSERT
 viafrei_ingestor	column	public.feed_runs.worker_version	INSERT
 viafrei_ingestor	function	control.family_holdings_refresh(p_tables text[])	EXECUTE
+viafrei_ingestor	function	ingestor.owns_feed(p_feed_key text)	EXECUTE
 viafrei_ingestor	function	ingestor.project_run(p_run_id bigint)	EXECUTE
 viafrei_ingestor	function	ingestor.register_feed(p_feed_key text, p_display_name text, p_provider text, p_licence_id text, p_licence_label text, p_attribution text, p_cadence_s integer, p_min_interval_s integer, p_enabled boolean, p_registry_version text)	EXECUTE
 viafrei_ingestor	function	ingestor.taken_feed_keys(p_ids text[])	EXECUTE
@@ -356,10 +357,17 @@ viafrei_ingestor	relation	public.charging_points	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.charging_sites	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.gazetteer_places	SELECT
 viafrei_ingestor	relation	public.gtfs_untimed_trips	SELECT
+viafrei_ingestor	relation	public.hh_cameras	INSERT,SELECT,UPDATE
+viafrei_ingestor	relation	public.hh_roadworks	INSERT,SELECT,UPDATE
+viafrei_ingestor	relation	public.hydrogen_stations	INSERT,SELECT,UPDATE
+viafrei_ingestor	relation	public.opendata_roadworks	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.osm_addresses	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.osm_pois	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.osm_replication_state	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.osm_speed_cameras	INSERT,SELECT,UPDATE
+viafrei_ingestor	relation	public.road_context_features	INSERT,SELECT,UPDATE
+viafrei_ingestor	relation	public.speed_enforcement	INSERT,SELECT,UPDATE
+viafrei_ingestor	relation	public.street_bays	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.transit_delays	SELECT
 viafrei_ingestor	schema	control	USAGE
 viafrei_ingestor	schema	domains	USAGE
