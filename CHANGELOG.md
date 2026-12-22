@@ -11,6 +11,13 @@ own format (a version heading linking the comparison, entries linking their
 commits) under the Keep a Changelog section names; a released section is not
 edited by hand.
 
+## [0.28.0](https://github.com/mavrovde/viafrei-database/compare/v0.27.0...v0.28.0) (2026-12-22)
+
+
+### Added
+
+* **db:** 0405-0409 the domain tables of SIRI calls and alerts, station access, lorry restrictions, traffic flow and sharing ([#20](https://github.com/mavrovde/viafrei-database/issues/20), [#21](https://github.com/mavrovde/viafrei-database/issues/21), [#23](https://github.com/mavrovde/viafrei-database/issues/23), [#24](https://github.com/mavrovde/viafrei-database/issues/24), [#25](https://github.com/mavrovde/viafrei-database/issues/25)) ([#227](https://github.com/mavrovde/viafrei-database/issues/227)) ([5ebf2b5](https://github.com/mavrovde/viafrei-database/commit/5ebf2b5f520c511d8f3781e45594d2b1d90ae2eb))
+
 ## [0.27.0](https://github.com/mavrovde/viafrei-database/compare/v0.26.0...v0.27.0) (2026-12-22)
 
 
