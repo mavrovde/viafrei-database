@@ -163,12 +163,13 @@ describe("the partitioned tables of schema public", () => {
     expect(wrong).toEqual([]);
     // Where a partition's name and its columns pass 63 bytes and the cut reaches the day, every day's clone shares one
     // base and takes the first free number in the order the days were made: those names are NOT a function of the
-    // day. Exactly these three parent indexes (four until 0392 dropped domains.charging_point_status), all of schema domains (README.md, Partitions); a reader names them by
+    // day. Exactly these four parent indexes (four until 0392 dropped domains.charging_point_status, four again since 0405 added domains.transit_estimated_calls_bysa), all of schema domains (README.md, Partitions); a reader names them by
     // their parent (pg_inherits), never by the clone's name.
     expect([...dayless].sort()).toEqual([
       "domains.parking_occupancy_sid_owner_key",
       "domains.road_weather_forecast_owner_key",
       "domains.road_weather_forecast_station",
+      "domains.transit_estimated_calls_bysa_owner_key",
     ]);
     expect(r.rows.length).toBeGreaterThanOrEqual(daily().length * WINDOW * 2);
     // The rule's edges: a clash numbers the label, and 63 bytes are kept by shortening the longer part.
