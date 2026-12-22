@@ -2,7 +2,8 @@
  * 0408 (viafrei-database#24): domains.traffic_sites, traffic_state,
  * traffic_count_ticks, traffic_count_profiles and bus_load against the domain
  * battery (test/domain-suite.ts): one site and state pair for LOS and counts,
- * count ticks keyed on their interval so a count published again is a no-op,
+ * count ticks keyed as their old twin (the pull that carried the count is the
+ * partition key, so a late interval lands and a correction is a second row),
  * and the newest count of a site read from its index.
  *
  *   TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/empty npm run test:db
@@ -14,6 +15,8 @@ const TAIL = { source_publisher: "text", provider_updated_at: TZ, last_seen_at: 
 const TAIL_ROW = { source_publisher: "Ein Land", provider_updated_at: "2026-12-20T04:00:00Z", last_seen_at: "2026-12-21T08:00:00Z" };
 const quarter = new Date(Math.floor(Date.now() / 900_000) * 900_000 - 900_000);
 const iso = (d: Date, minutes = 0): string => new Date(d.getTime() + minutes * 60_000).toISOString();
+/** The tick's external_id: site, measure and the interval's start in epoch seconds. */
+const tickId = (site: string, measure: string, start: string): string => `${site}:${measure}:${String(Math.floor(Date.parse(start) / 1000))}`;
 
 const SITE: Row = {
   external_id: "mq.1/1",
@@ -39,8 +42,8 @@ const SITE: Row = {
 const COUNT_SITE: Row = { ...SITE, external_id: "S-1", kind: "count", parent_site_id: null, lane: null, carriageway: null, road: null, road_rule: null, location_key: "L-1", section_key: "Q-1", scope: "both", name: "Musterallee", vehicles_stream: "v-1", heavy_stream: "h-1" };
 const STATE: Row = { external_id: "mq.1", kind: "los", parent_site_id: null, status: "free", measured_at: "2026-12-21T07:59:00Z", status_since: "2026-12-21T06:00:00Z", confidentiality: "noRestriction", ...TAIL_ROW };
 const TICK: Row = {
-  external_id: "S-1:vehicles",
-  observed_at: iso(quarter),
+  external_id: tickId("S-1", "vehicles", iso(quarter)),
+  observed_at: iso(quarter, 16),
   site_id: "S-1",
   measure: "vehicles",
   interval_start: iso(quarter),
@@ -142,11 +145,11 @@ const REFUSALS: readonly RefusalCase[] = [
   ["traffic_state", { ...STATE, kind: "los_lane" }, "23514", "traffic_state_lane_parent"],
   ["traffic_state", { ...STATE, parent_site_id: "mq.1" }, "23514", "traffic_state_lane_parent"],
   ["traffic_state", { ...STATE, status_since: null }, "23502", "status_since"],
-  ["traffic_count_ticks", { ...TICK, external_id: "S-1:bikes", measure: "bikes" }, "23514", "traffic_count_ticks_measure"],
+  ["traffic_count_ticks", { ...TICK, external_id: tickId("S-1", "bikes", iso(quarter)), measure: "bikes" }, "23514", "traffic_count_ticks_measure"],
   ["traffic_count_ticks", { ...TICK, interval_end: TICK.interval_start }, "23514", "traffic_count_ticks_interval"],
   ["traffic_count_ticks", { ...TICK, vehicles: -1 }, "23514", "traffic_count_ticks_count"],
-  ["traffic_count_ticks", { ...TICK, external_id: "S-1:heavy" }, "23514", "traffic_count_ticks_key"],
-  ["traffic_count_ticks", { ...TICK, observed_at: iso(quarter, 1) }, "23514", "traffic_count_ticks_key"],
+  ["traffic_count_ticks", { ...TICK, external_id: tickId("S-1", "heavy", iso(quarter)) }, "23514", "traffic_count_ticks_key"],
+  ["traffic_count_ticks", { ...TICK, interval_start: iso(quarter, -15) }, "23514", "traffic_count_ticks_key"],
   ["traffic_count_ticks", { ...TICK, result_time: null }, "23502", "result_time"],
   ["traffic_count_profiles", { ...PROFILE, vehicles: -1 }, "23514", "traffic_count_profiles_counts"],
   ["traffic_count_profiles", { ...PROFILE, speed_kmh: -1 }, "23514", "traffic_count_profiles_counts"],
@@ -184,14 +187,57 @@ domainSuite({
       });
     });
 
-    it("keeps one row per site, measure and interval: a count published again moves no row, the next interval is a new row", async () => {
+    it("keeps one row per site, measure, interval and pull: the same pull replayed moves no row, the next interval is a new row", async () => {
       const table = h.byName("traffic_count_ticks");
       await t.asSource(h.src("traffic_count_ticks"), async (c) => {
-        const next = { ...TICK, observed_at: iso(quarter, 15), interval_start: iso(quarter, 15), interval_end: iso(quarter, 30), vehicles: 51 };
+        const start = iso(quarter, 15);
+        const next = { ...TICK, external_id: tickId("S-1", "vehicles", start), interval_start: start, interval_end: iso(quarter, 30), vehicles: 51 };
         expect((await h.write(c, table, h.src("traffic_count_ticks"), [TICK, next])).rows).toEqual([{ inserted: true }, { inserted: true }]);
         expect((await h.write(c, table, h.src("traffic_count_ticks"), [TICK, next])).rows).toEqual([]);
-        const newest = await c.query<{ vehicles: number }>("select vehicles from domains.traffic_count_ticks where site_id = 'S-1' and measure = 'vehicles' order by observed_at desc limit 1");
+        const newest = await c.query<{ vehicles: number }>(
+          "select vehicles from domains.traffic_count_ticks where site_id = 'S-1' and measure = 'vehicles' order by interval_start desc, observed_at desc limit 1",
+        );
         expect(newest.rows).toEqual([{ vehicles: 51 }]);
+      });
+    });
+
+    it("lands a late count of an interval older than every partition in the partition of the pull that carried it, as the old twin did", async () => {
+      const table = h.byName("traffic_count_ticks");
+      const old = new Date(Date.now() - 60 * 86_400_000);
+      old.setUTCHours(6, 0, 0, 0);
+      const before = await t.pool.query<{ n: string }>(
+        "select count(*) as n from pg_inherits i join pg_class p on p.oid = i.inhparent join pg_namespace s on s.oid = p.relnamespace where s.nspname = 'domains' and p.relname = 'traffic_count_ticks'",
+      );
+      expect(Number(before.rows[0]?.n)).toBeGreaterThan(0);
+      await t.asSource(h.src("traffic_count_ticks"), async (c) => {
+        const late = { ...TICK, external_id: tickId("S-1", "vehicles", old.toISOString()), interval_start: old.toISOString(), interval_end: iso(old, 15), result_time: iso(old, 16), vehicles: 17 };
+        expect((await h.write(c, table, h.src("traffic_count_ticks"), [late])).rows).toEqual([{ inserted: true }]);
+        const r = await c.query<{ part: string; vehicles: number; same_day: boolean }>(
+          `select tableoid::regclass::text as part, vehicles, date_trunc('day', observed_at) = date_trunc('day', $1::timestamptz) as same_day
+             from domains.traffic_count_ticks where interval_start = $2::timestamptz`,
+          [TICK["observed_at"], old.toISOString()],
+        );
+        expect(r.rows).toHaveLength(1);
+        expect(r.rows[0]).toMatchObject({ vehicles: 17, same_day: true });
+        expect(r.rows[0]?.part).not.toMatch(/default/);
+      });
+    });
+
+    it("keeps a corrected count of an interval, carried by a later pull, as a second row beside the first, and reads the correction as the newest", async () => {
+      const table = h.byName("traffic_count_ticks");
+      await t.asSource(h.src("traffic_count_ticks"), async (c) => {
+        const corrected = { ...TICK, observed_at: iso(quarter, 31), result_time: iso(quarter, 30), vehicles: 45 };
+        expect((await h.write(c, table, h.src("traffic_count_ticks"), [TICK])).rows).toEqual([{ inserted: true }]);
+        expect((await h.write(c, table, h.src("traffic_count_ticks"), [corrected])).rows).toEqual([{ inserted: true }]);
+        const all = await c.query<{ vehicles: number }>(
+          "select vehicles from domains.traffic_count_ticks where site_id = 'S-1' and measure = 'vehicles' and interval_start = $1::timestamptz order by observed_at",
+          [TICK["interval_start"]],
+        );
+        expect(all.rows).toEqual([{ vehicles: 42 }, { vehicles: 45 }]);
+        const newest = await c.query<{ vehicles: number }>(
+          "select vehicles from domains.traffic_count_ticks where site_id = 'S-1' and measure = 'vehicles' order by interval_start desc, observed_at desc limit 1",
+        );
+        expect(newest.rows).toEqual([{ vehicles: 45 }]);
       });
     });
 
@@ -199,14 +245,14 @@ domainSuite({
       await t.planted(async (c) => {
         await c.query(
           `insert into domains.traffic_count_ticks (source_id, external_id, observed_at, site_id, measure, interval_start, interval_end, vehicles, result_time)
-           select 'traffic-count-ticks-a', 'S' || (g % 400) || ':vehicles', ts, 'S' || (g % 400), 'vehicles', ts, ts + interval '15 minutes', g % 90, ts + interval '16 minutes'
+           select 'traffic-count-ticks-a', 'S' || (g % 400) || ':vehicles:' || floor(extract(epoch from ts))::bigint, ts + interval '16 minutes', 'S' || (g % 400), 'vehicles', ts, ts + interval '15 minutes', g % 90, ts + interval '16 minutes'
              from generate_series(1, 12000) g, lateral (select date_trunc('hour', now()) - (g / 400) * interval '15 minutes' as ts) x
             where ts > now() - interval '2 days'`,
         );
         await c.query("analyze domains.traffic_count_ticks");
         await c.query("set local enable_seqscan = off");
         const plan = (await c.query<{ "QUERY PLAN": string }>(
-          "explain select vehicles, observed_at from domains.traffic_count_ticks where site_id = 'S42' and measure = 'vehicles' and observed_at > now() - interval '2 hours' order by observed_at desc limit 1",
+          "explain select vehicles, interval_start from domains.traffic_count_ticks where site_id = 'S42' and measure = 'vehicles' and observed_at > now() - interval '2 hours' order by interval_start desc, observed_at desc limit 1",
         )).rows.map((x) => x["QUERY PLAN"]).join("\n");
         expect(plan).toMatch(/traffic_count_ticks_\w*site_id_measure\w*/);
         expect(plan).not.toContain("Seq Scan");

@@ -25,14 +25,24 @@
 -- traffic_state: los or los_lane, site or lane id -> external_id, site_id ->
 -- parent_site_id for a lane; status, measured_at, status_since, confidentiality.
 -- traffic_count_ticks: a tick table, append-only, day-partitioned, retention
--- 14 days then the cold store, as its old twin; one row per site, measure and
--- interval: external_id = <site_id>:<measure> and observed_at = interval_start,
--- both checked, so a count published again is a no-op and the newest count of a
--- site and measure (what traffic_count_latest held) is the first row of the
--- (site_id, measure, observed_at desc) index. site_id is the external_id of the
--- site (was the bigint id of traffic_count_sites); measure, interval_start,
--- interval_end, vehicles, result_time, source_run_id under their names. When we
--- read it is first_seen_at.
+-- 14 days then the cold store, keyed as its old twin (0172 of the main app:
+-- partitioned on observed_at, the pull that first carried the count, unique on
+-- site, measure, interval_start and observed_at). observed_at is therefore the
+-- pull, never the interval: a late or backfilled count of an interval older
+-- than every partition lands in the partition of the pull that carried it, and
+-- a corrected count of an interval, carried by a later pull, is a second row
+-- beside the first (the old row stays), never a conflict skipped.
+-- external_id = <site_id>:<measure>:<interval_start in epoch seconds>
+-- (checked), so the owner key (source_id, feed, external_id, observed_at) is
+-- the old unique key; a replay of the same pull is a no-op, and an unchanged
+-- count read again by a later pull is skipped by the writer's held-already
+-- probe against the newest row of the interval, as the old loader did. The
+-- newest count of a site and measure (what traffic_count_latest held), and the
+-- newest correction of an interval, are the first row of the (site_id,
+-- measure, interval_start desc, observed_at desc) index. site_id is the
+-- external_id of the site (was the bigint id of traffic_count_sites); measure,
+-- interval_start, interval_end, vehicles, result_time, source_run_id under
+-- their names.
 -- traffic_count_profiles: not named by the issue, but read by readers, so it
 -- moves here: site_id (text, the site's external_id), month, day_kind, hour,
 -- vehicles, heavy, speed_kmh, days under their names (smallint -> integer).
@@ -179,16 +189,16 @@ create table domains.traffic_count_ticks (
   constraint traffic_count_ticks_measure check (measure in ('vehicles', 'heavy')),
   constraint traffic_count_ticks_interval check (interval_end > interval_start),
   constraint traffic_count_ticks_count check (vehicles >= 0),
-  constraint traffic_count_ticks_key check (external_id = site_id || ':' || measure and observed_at = interval_start)
+  constraint traffic_count_ticks_key check (external_id = site_id || ':' || measure || ':' || floor(extract(epoch from interval_start))::bigint::text)
 ) partition by range (observed_at);
 
-comment on table domains.traffic_count_ticks is 'Vehicle counts of a site of domains.traffic_sites, one row per site, measure and counting interval: observed_at is the interval''s start, so a count published again is a no-op and the newest count of a site is the first row of its index. Append-only, day-partitioned.';
+comment on table domains.traffic_count_ticks is 'Vehicle counts of a site of domains.traffic_sites, one row per site, measure, counting interval and pull: observed_at is the pull that first carried the count (the partition key, as the old twin), so a late or backfilled interval lands in the pull''s partition and a corrected count is a second row beside the first; the newest count of a site, and the newest correction of an interval, is the first row of its index. Append-only, day-partitioned.';
 
 create index traffic_count_ticks_match on domains.traffic_count_ticks (match_key) where closed_at is null;
 create index traffic_count_ticks_owner_open on domains.traffic_count_ticks (source_id, feed) where closed_at is null;
 create index traffic_count_ticks_geom on domains.traffic_count_ticks using gist (geom);
 create index traffic_count_ticks_brin on domains.traffic_count_ticks using brin (observed_at);
-create index traffic_count_ticks_site on domains.traffic_count_ticks (site_id, measure, observed_at desc);
+create index traffic_count_ticks_site on domains.traffic_count_ticks (site_id, measure, interval_start desc, observed_at desc);
 
 alter table domains.traffic_count_ticks enable row level security;
 alter table domains.traffic_count_ticks force row level security;

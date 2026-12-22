@@ -253,7 +253,7 @@ domains.traffic_count_ticks	traffic_count_ticks_count	CHECK ((vehicles >= 0))	{"
 domains.traffic_count_ticks	traffic_count_ticks_external_id_check	CHECK ((external_id <> ''::text))	{"external_id":""}
 domains.traffic_count_ticks	traffic_count_ticks_geom_point	CHECK (((geom IS NULL) OR (public.geometrytype(geom) = 'POINT'::text)))	{"geom":"SRID=4326;LINESTRING(0 0,1 1)"}
 domains.traffic_count_ticks	traffic_count_ticks_interval	CHECK ((interval_end > interval_start))	{"interval_start":"2026-12-21T10:00:00Z","interval_end":"2026-12-21T09:00:00Z"}
-domains.traffic_count_ticks	traffic_count_ticks_key	CHECK (((external_id = ((site_id || ':'::text) || measure)) AND (observed_at = interval_start)))	{"interval_start":"2026-01-01 00:30:17.5+00"}
+domains.traffic_count_ticks	traffic_count_ticks_key	CHECK ((external_id = ((((site_id || ':'::text) || measure) || ':'::text) || ((floor(EXTRACT(epoch FROM interval_start)))::bigint)::text)))	{"external_id":"x","site_id":"s","measure":"vehicles","interval_start":"2026-01-01 00:30:17.5+00"}
 domains.traffic_count_ticks	traffic_count_ticks_measure	CHECK ((measure = ANY (ARRAY['vehicles'::text, 'heavy'::text])))	{"measure":""}
 domains.traffic_count_ticks	traffic_count_ticks_source_id_check	CHECK ((source_id ~ '^[a-z][a-z0-9_-]{2,62}$'::text))	{"source_id":""}
 domains.traffic_sites	traffic_sites_carriageway_known	CHECK (((carriageway IS NULL) OR (carriageway = ANY (ARRAY['hfb'::text, 'entry'::text, 'exit'::text, 'other'::text]))))	{"carriageway":""}

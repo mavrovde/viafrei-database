@@ -1205,7 +1205,7 @@ domains.traffic_count_ticks	index	traffic_count_ticks_match	CREATE INDEX traffic
 domains.traffic_count_ticks	index	traffic_count_ticks_owner_key	CREATE UNIQUE INDEX traffic_count_ticks_owner_key ON ONLY domains.traffic_count_ticks USING btree (source_id, feed, external_id, observed_at)
 domains.traffic_count_ticks	index	traffic_count_ticks_owner_open	CREATE INDEX traffic_count_ticks_owner_open ON ONLY domains.traffic_count_ticks USING btree (source_id, feed) WHERE (closed_at IS NULL)
 domains.traffic_count_ticks	index	traffic_count_ticks_pkey	CREATE UNIQUE INDEX traffic_count_ticks_pkey ON ONLY domains.traffic_count_ticks USING btree (id, observed_at)
-domains.traffic_count_ticks	index	traffic_count_ticks_site	CREATE INDEX traffic_count_ticks_site ON ONLY domains.traffic_count_ticks USING btree (site_id, measure, observed_at DESC)
+domains.traffic_count_ticks	index	traffic_count_ticks_site	CREATE INDEX traffic_count_ticks_site ON ONLY domains.traffic_count_ticks USING btree (site_id, measure, interval_start DESC, observed_at DESC)
 domains.traffic_sites	column	id	bigint not null identity always
 domains.traffic_sites	column	source_id	text not null
 domains.traffic_sites	column	feed	text not null default 'default'::text
