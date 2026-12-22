@@ -11,6 +11,19 @@ own format (a version heading linking the comparison, entries linking their
 commits) under the Keep a Changelog section names; a released section is not
 edited by hand.
 
+## [0.29.0](https://github.com/mavrovde/viafrei-database/compare/v0.28.0...v0.29.0) (2026-12-22)
+
+
+### Added
+
+* **register:** 0411 gives toll_collect_sid the SID terms' purpose clause as its purpose note ([#230](https://github.com/mavrovde/viafrei-database/issues/230)) ([0d8d423](https://github.com/mavrovde/viafrei-database/commit/0d8d4236863a2876c449cf91c1820e1f8629dfe5))
+* **roads:** the API's role reads the city roadworks of domains.road_works (0412) ([#231](https://github.com/mavrovde/viafrei-database/issues/231)) ([2e8dcef](https://github.com/mavrovde/viafrei-database/commit/2e8dcef3896455209117e7fd6917e1a09b8a7d0c))
+
+
+### Fixed
+
+* **register:** register rows for dwd-warnungen-gemeinden, dwd-cap-en and delfi-punctuality (0410) ([#229](https://github.com/mavrovde/viafrei-database/issues/229)) ([e684acd](https://github.com/mavrovde/viafrei-database/commit/e684acd13752ff592dd85ac7e986b092ae759c26))
+
 ## [0.28.0](https://github.com/mavrovde/viafrei-database/compare/v0.27.0...v0.28.0) (2026-12-22)
 
 
