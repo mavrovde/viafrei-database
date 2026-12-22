@@ -1,7 +1,7 @@
 /**
  * 0409 (viafrei-database#25): domains.sharing_systems, sharing_stations and
  * sharing_vehicles (GBFS) against the domain battery (test/domain-suite.ts):
- * the licence checks of the systems, and vehicles that keep no history.
+ * the licence checks of the systems, and vehicle slots that keep no history.
  *
  *   TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/empty npm run test:db
  */
@@ -115,7 +115,7 @@ domainSuite({
       });
     });
 
-    it("keeps no vehicle history: a vehicle that moves updates its one row, and a vehicle gone is closed, not deleted", async () => {
+    it("keeps no vehicle history: a slot (a feed position, not a vehicle) whose vehicle changes updates its one row, and a slot the feed no longer fills is closed, not deleted", async () => {
       const table = h.byName("sharing_vehicles");
       await t.asSource(h.src("sharing_vehicles"), async (c) => {
         await h.write(c, table, h.src("sharing_vehicles"), [VEHICLE]);

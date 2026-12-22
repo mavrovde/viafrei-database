@@ -13,10 +13,12 @@
 -- their data are not touched; switching the readers is part of each ingestor
 -- cutover.
 --
--- All three are state tables. sharing_vehicles keeps NO history: a vehicle
--- row is where it stands now, upserted when it moves and closed when it leaves
--- the feed (GBFS rotates vehicle ids, so a history would follow no vehicle);
--- as its old twin, which was replaced on every run.
+-- All three are state tables. sharing_vehicles keeps NO history. A row is a
+-- slot, not a vehicle: seq is the vehicle's position in the system's feed
+-- (GBFS rotates vehicle ids, so no column names a vehicle across runs). Each
+-- run upserts the slot with whatever vehicle stands in it now and closes a
+-- slot the feed no longer fills; as its old twin, which was replaced on every
+-- run.
 -- sharing_systems: system_id -> external_id; name, operator, gbfs_version,
 -- license_id, admitted, refused_reason, licence_basis, licence_read_at, ttl_s,
 -- status_seen_at, vehicles_seen_at, source_publisher, provider_updated_at,
@@ -159,7 +161,7 @@ create table domains.sharing_vehicles (
   constraint sharing_vehicles_external_id check (external_id = system_id || ':' || seq::text)
 );
 
-comment on table domains.sharing_vehicles is 'Free-floating vehicles of a system of domains.sharing_systems where they stand now, one row per vehicle and source; no history is kept (GBFS rotates vehicle ids), a vehicle gone from the feed is closed. external_id is <system_id>:<seq>.';
+comment on table domains.sharing_vehicles is 'Free-floating vehicles of a system of domains.sharing_systems where they stand now, one row per slot (seq, the position in the system''s feed, not a vehicle: GBFS rotates vehicle ids) and source, holding the vehicle in that slot now; no history is kept, a slot the feed no longer fills is closed. external_id is <system_id>:<seq>.';
 
 create index sharing_vehicles_match on domains.sharing_vehicles (match_key) where closed_at is null;
 create index sharing_vehicles_owner_open on domains.sharing_vehicles (source_id, feed) where closed_at is null;
