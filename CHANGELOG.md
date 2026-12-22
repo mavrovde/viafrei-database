@@ -11,6 +11,19 @@ own format (a version heading linking the comparison, entries linking their
 commits) under the Keep a Changelog section names; a released section is not
 edited by hand.
 
+## [0.27.0](https://github.com/mavrovde/viafrei-database/compare/v0.26.0...v0.27.0) (2026-12-22)
+
+
+### Added
+
+* **db:** 0403 the ingestor role writes the OSM geocoding tables ([#223](https://github.com/mavrovde/viafrei-database/issues/223)) ([9de0067](https://github.com/mavrovde/viafrei-database/commit/9de0067a2946a52d25dfc20e2e556969b5512a25))
+* **db:** 0404 registers the 37 shown AFIR families ([#225](https://github.com/mavrovde/viafrei-database/issues/225)) ([b6c4e81](https://github.com/mavrovde/viafrei-database/commit/b6c4e8188db0b176a9d0bb8bd78c24efc27abf0c))
+
+
+### Fixed
+
+* **db:** kill the two mutants v0.26.0's release left alive ([#226](https://github.com/mavrovde/viafrei-database/issues/226)) ([6e87f14](https://github.com/mavrovde/viafrei-database/commit/6e87f145a18f6f8375182837350c8e3d37f7a365))
+
 ## [0.26.0](https://github.com/mavrovde/viafrei-database/compare/v0.25.0...v0.26.0) (2026-12-21)
 
 
