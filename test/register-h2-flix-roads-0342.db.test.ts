@@ -45,6 +45,8 @@ const NEW_ROWS = [
   "hannover_routenempfehlungen",
   "stuttgart_strategisches_routing",
 ];
+/** Register rows of later files whose id is not their feed's key (0410): 0342's and 0312's views list them as sources. */
+const LINKED_LATER = ["dwd_warnungen_gemeinden", "dwd_cap_en", "delfi_punctuality"];
 
 /** The feeds as production's feed_catalog holds them (licence id and label), and a few that already resolved. */
 const FEEDS: readonly (readonly [string, string, string])[] = [
@@ -67,7 +69,8 @@ const FEEDS: readonly (readonly [string, string, string])[] = [
 /**
  * Each family the gate reads: its domain, register row and use classes, as viafrei-api's sourceCTE computes them.
  * The families 0404 links to a register row of their own key are left out: 0312's and 0342's views know no link
- * table, so they would list those register rows as sources of their own, which the views of 0398 on do not.
+ * table, so they would list those register rows as sources of their own, which the views of 0398 on do not; so
+ * are the register rows a later file keys apart from their feed's key (LINKED_LATER), for the same reason.
  */
 const GATE = `select s.source_ref, d.domain, s.register_id,
        case when coalesce(k.display_class, 'open') = 'open' then coalesce(g.use_classes, '{}')
@@ -78,6 +81,7 @@ const GATE = `select s.source_ref, d.domain, s.register_id,
   left join lateral (select k.excluded, k.display_class from public.contract_source_rules k where s.source_ref ~ k.pattern order by k.priority limit 1) k on true
  where not coalesce(k.excluded, false) and coalesce(s.licence_code, '') !~* '^pending'
    and not exists (select from public.feed_source_links l where l.feed_key = s.source_ref and l.source_id = s.source_ref)
+   and s.source_ref <> all($1)
  order by 1`;
 
 interface Family {
@@ -96,7 +100,7 @@ function view0312(view: string): string {
 }
 
 async function gate(c: pg.Pool | pg.PoolClient): Promise<Family[]> {
-  return (await c.query<Family>(GATE)).rows;
+  return (await c.query<Family>(GATE, [LINKED_LATER])).rows;
 }
 
 describe.skipIf(url === undefined)("0342 register: h2_mobility, flix and road feeds", () => {
