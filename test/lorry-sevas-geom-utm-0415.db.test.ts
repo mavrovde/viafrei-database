@@ -118,6 +118,17 @@ describe.skipIf(url === undefined)("0415 lorry sevas geom_utm", () => {
     expect(filled).toMatchObject({ node });
     await again();
     expect(await state()).toEqual(filled);
+    // a fill that stopped halfway: the run after it writes the rows without a value and no other
+    const half = "(substr(feature_key, 9)::int % 2 = 0)";
+    await t.pool.query("alter table public.lorry_sevas disable trigger lorry_sevas_geom_utm");
+    await t.pool.query(`update public.lorry_sevas set geom_utm = null where ${half}`);
+    await t.pool.query("alter table public.lorry_sevas enable trigger lorry_sevas_geom_utm");
+    expect(await missing()).toEqual({ n: 2500, wrong: 0 });
+    const kept = async (): Promise<unknown> => q(`select md5(string_agg(xmin::text, ',' order by id)) rows from public.lorry_sevas where not ${half}`);
+    const before = await kept();
+    await again();
+    expect(await missing()).toEqual({ n: 0, wrong: 0 });
+    expect(await kept()).toEqual(before);
     await t.pool.query(CLEAN);
   }, 300_000);
 });

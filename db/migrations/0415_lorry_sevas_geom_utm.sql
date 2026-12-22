@@ -21,8 +21,8 @@
 -- database with production's shape (150 938 rows, 118 MB and 37 MB of indexes,
 -- made-up lines of 26 points): 5.6 to 6.7 s in three runs, in which no reader
 -- gets an answer, and the API gives up after 2 s. The way taken here, on the
--- same rows: the empty column 1 ms, the trigger 2 ms, the fill in batches of
--- 5 000 rows 10 s, in which readers go on. As road_events.land_code (0338).
+-- same rows: the empty column 1 to 28 ms, the trigger 2 ms, the fill in batches
+-- of 5 000 rows 9 to 10 s, in which readers go on. As road_events.land_code (0338).
 --
 -- The cost: the fill writes a new version of every row, so the table and its
 -- indexes grow (measured: 315 MB and 49 MB, against 197 MB and 37 MB after a
@@ -30,9 +30,15 @@
 -- again. A row written or moved pays one ST_Transform (about 6 microseconds).
 --
 -- Locks: ADD COLUMN takes ACCESS EXCLUSIVE and CREATE TRIGGER SHARE ROW
--- EXCLUSIVE, held together for a few milliseconds; the fill locks a batch's rows. A load of
--- the feed at the same time and the fill wait for each other's rows only.
+-- EXCLUSIVE, held together for less than 50 ms; the fill locks a batch's rows.
 -- lock_timeout 5 s: a wait that long stops the file, and migrate runs it again.
+--
+-- NOT during the weekly load of the feed (lorry_sevas_nrw): the load closes rows
+-- in no fixed order, so it and the fill can each hold a row the other waits for.
+-- PostgreSQL then ends one of them (deadlock, 40P01); migrate does not retry
+-- that, and the load may be the one that loses its run. The last four loads ran
+-- on Mondays from 04:48 to 04:50 UTC (feed_runs, read 2026-12-22). If the fill
+-- was the one ended, run migrate again: it goes on where it was.
 --
 -- Writers: the table's one loader is the main application's lorry route load;
 -- its insert names its columns (read 2026-12-22) and needs no change. A value a
