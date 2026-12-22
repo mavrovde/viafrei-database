@@ -312,6 +312,11 @@ export function lint(io: LintIo): LintResult {
       const bareBuild = /\bcreate\s+(?:unique\s+)?index\s+concurrently\s+(?!if\s+not\s+exists\b)/i.exec(code);
       const bareDrop = /\bdrop\s+index\s+concurrently\s+(?!if\s+exists\b)/i.exec(code);
       const bare = bareBuild ?? bareDrop;
+      // a file that commits batches holds other statements too, and one 'if not exists' does not cover a bare one
+      const bareStep = commits
+        ? /\badd\s+column\s+(?!\s|if\s+not\s+exists\b)|\bcreate\s+(?:table|sequence|schema|(?:unique\s+)?index)\s+(?!\s|concurrently\b|if\s+not\s+exists\b)|\bcreate\s+(?:function|procedure|trigger|view)\b/i.exec(code)
+        : null;
+      if (bareStep !== null) fail(`${name}: commits a batch at a time and so can half-apply and be retried from the top — '${bareStep[0].trim()}' must carry 'if not exists' or 'or replace'`);
       if (bare !== null)
         fail(`${name}: is marked '-- no-transaction:' and so can half-apply and be retried from the top — '${bare[0].trim()}' must carry '${bareBuild !== null ? "if not exists" : "if exists"}'`);
       else if (!/if not exists|or replace|\bdrop\s+index\s+concurrently\s+if\s+exists\b/i.test(code)) fail(`${name}: is marked '-- no-transaction:' and so can half-apply and be retried from the top — every statement in it must be idempotent ('if not exists' / 'or replace' / 'drop index concurrently if exists')`);
