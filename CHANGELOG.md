@@ -11,6 +11,13 @@ own format (a version heading linking the comparison, entries linking their
 commits) under the Keep a Changelog section names; a released section is not
 edited by hand.
 
+## [0.32.0](https://github.com/mavrovde/viafrei-database/compare/v0.31.0...v0.32.0) (2026-12-22)
+
+
+### Added
+
+* **db:** 0421 lets the ingestor append to the four history tables ([#238](https://github.com/mavrovde/viafrei-database/issues/238)) ([b9e85ba](https://github.com/mavrovde/viafrei-database/commit/b9e85bafdcc790a40bbc5d5fea1508f185288675))
+
 ## [0.31.0](https://github.com/mavrovde/viafrei-database/compare/v0.30.0...v0.31.0) (2026-12-22)
 
 
