@@ -8,7 +8,9 @@
  *    parking_occupancy, a partition made later too;
  *  - as viafrei_ingestor: its owned feed's car park and readings pass, another feed's are refused (42501), a reading
  *    cannot be changed; a bay's state and tick and a trip's delay are appended;
- *  - the platform's own writes pass untouched.
+ *  - the trigger <table>_ingestor_feed on the two reading tables without an owner column, once per statement: the
+ *    ingestor appends there only under a source that is a feed of its own, refused (42501) under another or none;
+ *  - the platform's own writes pass untouched, under no source too.
  *
  *   TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/empty npm run test:db
  *
@@ -133,6 +135,36 @@ describe.skipIf(url === undefined)("0420 ingestor parking and delay tables", () 
     });
     await expect(as(FEED, (run) => run(bay))).rejects.toThrow(/guard_owner: a row for public\.street_bay_state/);
     await expect(as(BAYS, (run) => run("update public.transit_delays set delay_s = 0"))).rejects.toMatchObject({ code: "42501" });
+  });
+
+  it("on the readings without an owner column the ingestor appends under a feed of its own alone, and no other role is asked", async () => {
+    expect(
+      await q(
+        `select c.relname t, tg.tgname g, pg_get_triggerdef(tg.oid) ~ 'BEFORE INSERT ON [^ ]+ FOR EACH STATEMENT' s from pg_trigger tg join pg_class c on c.oid = tg.tgrelid
+          where tg.tgfoid = 'ingestor.guard_feed()'::regprocedure order by 1`,
+      ),
+    ).toEqual(["street_bay_ticks", "transit_delays"].map((x) => ({ t: x, g: `${x}_ingestor_feed`, s: true })));
+    await catalogue(FEED, "ingestor");
+    await catalogue(OTHER, "platform");
+    const appends = {
+      street_bay_ticks: "insert into public.street_bay_ticks (observed_at, bay_id, state, message_at) values (now(), 'dortmund:vf2', 'free', now())",
+      transit_delays: "insert into public.transit_delays (observed_at, feed_ts, trip_id) values (now(), now(), 'vf-trip-2')",
+    };
+    for (const [table, append] of Object.entries(appends)) {
+      await as(FEED, (run) => run(append));
+      // the empty setting is what a transaction without a source reads after an earlier one set it
+      for (const source of [OTHER, "vf0420_unknown", ""]) {
+        await expect(as(source, (run) => run(append)), `${table} under '${source}'`).rejects.toMatchObject({ code: "42501", message: expect.stringContaining(`guard_feed: public.${table}`) as string });
+      }
+      const c = await t.pool.connect();
+      try {
+        await c.query("begin");
+        expect((await c.query(append)).rowCount, `${table}, the platform under no source`).toBe(1);
+      } finally {
+        await c.query("rollback");
+        c.release();
+      }
+    }
   });
 
   it("the platform's own writes pass untouched, of a feed the ingestor owns too", async () => {
