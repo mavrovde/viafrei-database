@@ -88,12 +88,14 @@ describe.skipIf(url === undefined)("autobahn and road derived columns (0330)", (
       t.pool,
       `with d as (select x as d from jsonb_array_elements($1::jsonb) x),
             s as (select g as a from generate_series('2026-10-18T00:00:00Z'::timestamptz, '2026-10-27T00:00:00Z', interval '15 minutes') g),
-            w as (select v.w from (values (interval '0'), (interval '1 minute'), (interval '3 hours'), (interval '2 days')) v(w))
+            w as (select v.w from (values (interval '0'), (interval '1 minute'), (interval '3 hours'), (interval '2 days')) v(w)),
+            -- materialized: the slow 0293 body answers once a row, not once a count
+            r as materialized (select autobahn_validity_overlaps(d.d, s.a, s.a + w.w) as now_, test_overlaps_0293(d.d, s.a, s.a + w.w) as was from d cross join s cross join w)
        select count(*)::text as n,
-              count(*) filter (where autobahn_validity_overlaps(d.d, s.a, s.a + w.w) is distinct from test_overlaps_0293(d.d, s.a, s.a + w.w))::text as differ,
-              count(*) filter (where test_overlaps_0293(d.d, s.a, s.a + w.w))::text as inside,
-              count(*) filter (where test_overlaps_0293(d.d, s.a, s.a + w.w) is not null)::text as stated
-         from d cross join s cross join w`,
+              count(*) filter (where now_ is distinct from was)::text as differ,
+              count(*) filter (where was)::text as inside,
+              count(*) filter (where was is not null)::text as stated
+         from r`,
       [JSON.stringify(DESCRIPTIONS)],
     );
     expect(r.differ).toBe("0");

@@ -114,7 +114,7 @@ if (dirty.length > 0) {
 }
 const measured = new Map<string, number>();
 const result = runMutants(selected, { file: FILE, tests: TESTS }, {
-  run: (config, tests) => vitest([...(config === undefined ? [] : ["--config", config]), ...tests], config === undefined ? process.env : { ...process.env, VF_REQUIRE_DB: "1" }).status,
+  run: (config, tests) => vitest([...(config === undefined ? [] : ["--config", config]), ...tests], config === undefined ? process.env : { ...process.env, VF_REQUIRE_DB: "1", VF_DB_TEMPLATE: "0" }).status,
   read: (f) => readFileSync(f, "utf8"),
   write: (f, text) => writeFileSync(f, text),
   log: (line) => console.log(line),
