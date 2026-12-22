@@ -358,8 +358,11 @@ viafrei_ingestor	relation	public.charging_sites	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.gazetteer_places	SELECT
 viafrei_ingestor	relation	public.gtfs_untimed_trips	SELECT
 viafrei_ingestor	relation	public.hh_cameras	INSERT,SELECT,UPDATE
+viafrei_ingestor	relation	public.hh_roadwork_versions	INSERT,SELECT
 viafrei_ingestor	relation	public.hh_roadworks	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.hydrogen_stations	INSERT,SELECT,UPDATE
+viafrei_ingestor	relation	public.lez_zone_versions	INSERT,SELECT
+viafrei_ingestor	relation	public.opendata_roadwork_versions	INSERT,SELECT
 viafrei_ingestor	relation	public.opendata_roadworks	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.osm_addresses	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.osm_pois	INSERT,SELECT,UPDATE
@@ -368,6 +371,7 @@ viafrei_ingestor	relation	public.osm_speed_cameras	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.parking_facilities	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.parking_forecast_profiles	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.parking_occupancy	INSERT,SELECT
+viafrei_ingestor	relation	public.road_context_feature_versions	INSERT,SELECT
 viafrei_ingestor	relation	public.road_context_features	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.speed_enforcement	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.street_bay_state	INSERT,SELECT,UPDATE
