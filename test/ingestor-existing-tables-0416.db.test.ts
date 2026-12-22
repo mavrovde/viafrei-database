@@ -152,13 +152,13 @@ describe.skipIf(url === undefined)("0416 ingestor existing tables", () => {
   });
 
   it("a run a killed process left open blocks no more: ingest_runs after 6 hours, the schedule 10 minutes after its last mark, the ingestor's after its lease", async () => {
-    const KEY = "vf0416_dead";
-    await catalogue(KEY, "platform");
-    await source(KEY);
-    const take = (): Promise<unknown> => t.pool.query("select ingestor.take_feed($1, $1)", [KEY]);
-    const give = (): Promise<unknown> => t.pool.query("select ingestor.give_feed($1, 'platform')", [KEY]);
+    const TAKEN = "vf0416_dead";
+    await catalogue(TAKEN, "platform");
+    await source(TAKEN);
+    const take = (): Promise<unknown> => t.pool.query("select ingestor.take_feed($1, $1)", [TAKEN]);
+    const give = (): Promise<unknown> => t.pool.query("select ingestor.give_feed($1, 'platform')", [TAKEN]);
 
-    const [run] = await q<{ id: string }>("insert into public.ingest_runs (provider, status, started_at) values ($1, 'running', now() - interval '5 hours') returning id", [KEY]);
+    const [run] = await q<{ id: string }>("insert into public.ingest_runs (provider, status, started_at) values ($1, 'running', now() - interval '5 hours') returning id", [TAKEN]);
     await expect(take(), "ingest_runs open for 5 hours").rejects.toMatchObject({ code: "55006" });
     await t.pool.query("update public.ingest_runs set started_at = now() - interval '7 hours' where id = $1", [run!.id]);
     await take();
@@ -168,33 +168,33 @@ describe.skipIf(url === undefined)("0416 ingestor existing tables", () => {
     await t.pool.query(
       `insert into public.source_schedule (source_key, host, state, declared_cadence_s, granted_cadence_s, floor_s, running_since, heartbeat_at)
        values ($1, 'ingest-dwd', 'running', 60, 60, 60, now() - interval '1 day', now() - interval '1 minute')`,
-      [KEY],
+      [TAKEN],
     );
     await expect(take(), "marked a minute ago").rejects.toMatchObject({ code: "55006" });
-    await t.pool.query("update public.source_schedule set heartbeat_at = now() - interval '11 minutes' where source_key = $1", [KEY]);
+    await t.pool.query("update public.source_schedule set heartbeat_at = now() - interval '11 minutes' where source_key = $1", [TAKEN]);
     await take();
     await give();
-    await t.pool.query("update public.source_schedule set running_since = now() - interval '1 minute', heartbeat_at = null where source_key = $1", [KEY]);
+    await t.pool.query("update public.source_schedule set running_since = now() - interval '1 minute', heartbeat_at = null where source_key = $1", [TAKEN]);
     await expect(take(), "started a minute ago, not marked yet").rejects.toMatchObject({ code: "55006" });
-    await t.pool.query("update public.source_schedule set state = 'active', running_since = null where source_key = $1", [KEY]);
+    await t.pool.query("update public.source_schedule set state = 'active', running_since = null where source_key = $1", [TAKEN]);
     await take();
 
-    await t.pool.query("insert into ingestor.runs (source_id, status) values ($1, 'running')", [KEY]);
-    await t.pool.query("insert into ingestor.source_state (source_id, next_due_at) values ($1, now() + interval '1 minute')", [KEY]);
+    await t.pool.query("insert into ingestor.runs (source_id, status) values ($1, 'running')", [TAKEN]);
+    await t.pool.query("insert into ingestor.source_state (source_id, next_due_at) values ($1, now() + interval '1 minute')", [TAKEN]);
     await expect(give(), "the lease runs").rejects.toMatchObject({ code: "55006" });
-    await t.pool.query("update ingestor.source_state set next_due_at = now() - interval '1 second' where source_id = $1", [KEY]);
+    await t.pool.query("update ingestor.source_state set next_due_at = now() - interval '1 second' where source_id = $1", [TAKEN]);
     await give();
-    expect(await q("select published_by p from public.feed_catalog where feed_key = $1", [KEY])).toEqual([{ p: "platform" }]);
+    expect(await q("select published_by p from public.feed_catalog where feed_key = $1", [TAKEN])).toEqual([{ p: "platform" }]);
   });
 
   it("a feed the platform runs under another key is refused until the caller names it, and an open run under that key refuses too", async () => {
-    const KEY = "vf0416_member";
+    const TAKEN = "vf0416_member";
     const SWEEP = "vf0416_sweep";
-    await catalogue(KEY, "platform");
-    await source(KEY);
+    await catalogue(TAKEN, "platform");
+    await source(TAKEN);
     const take = (under?: string): Promise<unknown> =>
-      under === undefined ? t.pool.query("select ingestor.take_feed($1)", [KEY]) : t.pool.query("select ingestor.take_feed($1, $2)", [KEY, under]);
-    const give = (): Promise<unknown> => t.pool.query("select ingestor.give_feed($1, 'platform')", [KEY]);
+      under === undefined ? t.pool.query("select ingestor.take_feed($1)", [TAKEN]) : t.pool.query("select ingestor.take_feed($1, $2)", [TAKEN, under]);
+    const give = (): Promise<unknown> => t.pool.query("select ingestor.give_feed($1, 'platform')", [TAKEN]);
     const schedule = (key: string): Promise<unknown> =>
       t.pool.query(
         `insert into public.source_schedule (source_key, host, state, declared_cadence_s, granted_cadence_s, floor_s, running_since, heartbeat_at)
@@ -216,28 +216,28 @@ describe.skipIf(url === undefined)("0416 ingestor existing tables", () => {
     await give();
 
     // the feed's own open run counts when another key is named; with a row of its own the feed needs no name
-    await schedule(KEY);
+    await schedule(TAKEN);
     await expect(take(SWEEP), "its own open run").rejects.toMatchObject({ code: "55006" });
-    await idle(KEY);
+    await idle(TAKEN);
     await take();
-    expect(await q("select published_by p from public.feed_catalog where feed_key = $1", [KEY])).toEqual([{ p: "ingestor" }]);
+    expect(await q("select published_by p from public.feed_catalog where feed_key = $1", [TAKEN])).toEqual([{ p: "ingestor" }]);
   });
 
   it("the header's waiting call takes the feed in the gap between two cycles, and gives up on any other refusal at once", async () => {
-    const KEY = "vf0416_waits";
+    const TAKEN = "vf0416_wait";
     const SWEEP = "vf0416_busy";
     const head = readFileSync(join(REPO, "db", "migrations", "0416_ingestor_existing_tables.sql"), "utf8").split("\n");
     const from = head.indexOf("--   do $$");
     const block = head.slice(from, head.indexOf("--   end $$;", from) + 1).map((l) => l.slice(5)).join("\n");
-    const wait = (under: string): Promise<unknown> => t.pool.query(block.replace("<feed_key>", KEY).replace("<runs_under>", under));
-    await catalogue(KEY, "platform");
+    const wait = (under: string): Promise<unknown> => t.pool.query(block.replace("<feed_key>", TAKEN).replace("<runs_under>", under));
+    await catalogue(TAKEN, "platform");
     await t.pool.query(
       `insert into public.source_schedule (source_key, host, state, declared_cadence_s, granted_cadence_s, floor_s, running_since, heartbeat_at)
        values ($1, 'ingest-mobilithek', 'running', 60, 60, 60, now(), now())`,
       [SWEEP],
     );
     await expect(wait("vf0416_nobody")).rejects.toMatchObject({ code: "22023" });
-    const publisher = async (): Promise<unknown> => (await q<{ p: string }>("select published_by p from public.feed_catalog where feed_key = $1", [KEY]))[0]?.p;
+    const publisher = async (): Promise<unknown> => (await q<{ p: string }>("select published_by p from public.feed_catalog where feed_key = $1", [TAKEN]))[0]?.p;
     const waiting = wait(SWEEP);
     await new Promise((r) => setTimeout(r, 1_200));
     expect(await publisher(), "the cycle still runs").toBe("platform");
@@ -247,7 +247,7 @@ describe.skipIf(url === undefined)("0416 ingestor existing tables", () => {
   });
 
   it("a second takeover starts the source afresh: no success, validator, cursor or failure count of the first one; the provider's limits and the last run stay", async () => {
-    const KEY = "vf0416_twice";
+    const TAKEN = "vf0416_twice";
     const BESIDE = "vf0416_beside";
     const state = async (id: string): Promise<Record<string, unknown> | undefined> =>
       (
@@ -257,13 +257,13 @@ describe.skipIf(url === undefined)("0416 ingestor existing tables", () => {
           [id],
         )
       )[0];
-    for (const id of [KEY, BESIDE]) {
+    for (const id of [TAKEN, BESIDE]) {
       await catalogue(id, "platform");
       await source(id);
     }
-    expect(await q("select ingestor.take_feed($1, $1) was", [KEY])).toEqual([{ was: "platform" }]);
+    expect(await q("select ingestor.take_feed($1, $1) was", [TAKEN])).toEqual([{ was: "platform" }]);
     // every column filled, as the ingestor's runs of the first ownership leave it
-    for (const id of [KEY, BESIDE]) {
+    for (const id of [TAKEN, BESIDE]) {
       const [run] = await q<{ id: string }>("insert into ingestor.runs (source_id, status, finished_at) values ($1, 'error', clock_timestamp()) returning id", [id]);
       await t.pool.query(
         `insert into ingestor.source_state (source_id, last_run_id, last_status, last_success_at, last_error_at, last_error_class, consecutive_failures, next_due_at, etag, last_modified, cursor, limit_usage, updated_at)
@@ -271,16 +271,16 @@ describe.skipIf(url === undefined)("0416 ingestor existing tables", () => {
         [id, run!.id],
       );
     }
-    const filled = (await state(KEY))!;
+    const filled = (await state(TAKEN))!;
     expect(Object.values(filled)).not.toContain(null);
     const beside = await state(BESIDE);
 
-    await t.pool.query("select ingestor.give_feed($1, 'platform')", [KEY]);
-    expect(await state(KEY), "the way back leaves the state").toEqual(filled);
-    expect(await q("select ingestor.take_feed($1, $1) was", [KEY])).toEqual([{ was: "platform" }]);
+    await t.pool.query("select ingestor.give_feed($1, 'platform')", [TAKEN]);
+    expect(await state(TAKEN), "the way back leaves the state").toEqual(filled);
+    expect(await q("select ingestor.take_feed($1, $1) was", [TAKEN])).toEqual([{ was: "platform" }]);
 
-    expect(await state(KEY)).toEqual({ ...filled, success: null, etag: null, last_modified: null, cursor: null, failures: 0 });
-    expect(await q("select updated_at > '2026-12-21 10:00+00' moved from ingestor.source_state where source_id = $1", [KEY])).toEqual([{ moved: true }]);
+    expect(await state(TAKEN)).toEqual({ ...filled, success: null, etag: null, last_modified: null, cursor: null, failures: 0 });
+    expect(await q("select updated_at > '2026-12-21 10:00+00' moved from ingestor.source_state where source_id = $1", [TAKEN])).toEqual([{ moved: true }]);
     expect(await state(BESIDE), "another source's state").toEqual(beside);
   });
 
