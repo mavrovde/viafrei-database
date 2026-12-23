@@ -169,7 +169,7 @@ describe("every table refuses a null, a duplicate key and a dangling reference b
   it("every table of schema ingestor refuses each null, duplicate key and dangling reference by name", async () => {
     const r = await unrefused("ingestor");
     expect(r.wrong).toEqual([]);
-    expect(r.counts).toEqual({ tables: 6, notnull: 26, p: 6, u: 0, f: 5 });
+    expect(r.counts).toEqual({ tables: 7, notnull: 31, p: 7, u: 0, f: 6 }); // 0427 ingestor.target_tables
   });
 
   it("every table of schema live refuses each null, duplicate key and dangling reference by name", async () => {

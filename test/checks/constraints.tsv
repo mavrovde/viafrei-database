@@ -377,14 +377,14 @@ ingestor.sources	sources_id_check	CHECK ((id ~ '^[a-z][a-z0-9_-]{2,62}$'::text))
 ingestor.sources	sources_licence_id_check	CHECK ((btrim(licence_id) <> ''::text))	{"licence_id":""}
 ingestor.sources	sources_status_check	CHECK ((status = ANY (ARRAY['enabled'::text, 'disabled'::text])))	{"status":""}
 ingestor.sources	sources_trust_check	CHECK (((trust >= 0) AND (trust <= 100)))	{"trust":"-1"}
+ingestor.target_tables	target_tables_history_check	CHECK ((jsonb_typeof(history) = 'object'::text))	{"history":"[]"}
+ingestor.target_tables	target_tables_rights_check	CHECK ((jsonb_typeof(rights) = 'object'::text))	{"rights":"[]"}
+ingestor.target_tables	target_tables_table_name_check	CHECK ((table_name ~ '^public\\.[a-z][a-z0-9_]+$'::text))	{"table_name":""}
+ingestor.target_tables	target_tables_writer_check	CHECK ((writer = ANY (ARRAY['state'::text, 'readings'::text, 'delays'::text, 'charging'::text, 'events'::text])))	{"writer":""}
 ingestor.units	units_config_sha256_check	CHECK ((config_sha256 ~ '^[0-9a-f]{64}$'::text))	{"config_sha256":""}
 ingestor.units	units_members_check	CHECK ((cardinality(members) >= 1))	{"members":"{}"}
 ingestor.units	units_mode_check	CHECK ((mode = ANY (ARRAY['cron'::text, 'service'::text, 'stream'::text])))	{"mode":""}
 ingestor.units	units_name_check	CHECK ((name ~ '^[a-z][a-z0-9-]{1,40}$'::text))	{"name":""}
-ingestor.target_tables	target_tables_history_check	CHECK ((jsonb_typeof(history) = 'object'::text))	{"history":"[]"}
-ingestor.target_tables	target_tables_rights_check	CHECK ((jsonb_typeof(rights) = 'object'::text))	{"rights":"[]"}
-ingestor.target_tables	target_tables_table_name_check	CHECK ((table_name ~ '^public\.[a-z][a-z0-9_]+$'::text))	{"table_name":""}
-ingestor.target_tables	target_tables_writer_check	CHECK ((writer = ANY (ARRAY['state'::text, 'readings'::text, 'delays'::text, 'charging'::text, 'events'::text])))	{"writer":""}
 live.refresh_requests	refresh_requests_fuel_subject	CHECK (((source <> 'fuel-prices-de'::text) OR ((subject = jsonb_build_object('at', (subject ->> 'at'::text))) AND ((subject ->> 'at'::text) ~ '^(ags:[0-9]{8}|anchor:[0-9]{1,6})$'::text) AND (subject_key = (subject ->> 'at'::text)))))	{"source":"fuel-prices-de","subject":"{\"at\":\"pt:48.1,11.5\"}","subject_key":"pt:48.1,11.5"}
 live.refresh_requests	refresh_requests_order	CHECK (((claimed_at >= created_at) AND (settled_at >= created_at)))	{"claimed_at":"2026-01-01 00:30:17.5+00"}
 live.refresh_requests	refresh_requests_reason_check	CHECK (((length(reason) >= 1) AND (length(reason) <= 200)))	{"reason":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}
