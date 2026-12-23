@@ -11,6 +11,13 @@ own format (a version heading linking the comparison, entries linking their
 commits) under the Keep a Changelog section names; a released section is not
 edited by hand.
 
+## [0.34.0](https://github.com/mavrovde/viafrei-database/compare/v0.33.0...v0.34.0) (2026-12-23)
+
+
+### Added
+
+* **db:** thirteen more tables take a new source without a migration (0423), and the API may read city traffic and coach departures (0424) ([#243](https://github.com/mavrovde/viafrei-database/issues/243)) ([b7dccd1](https://github.com/mavrovde/viafrei-database/commit/b7dccd129f6301e715680679cddb2682e4621d54))
+
 ## [0.33.0](https://github.com/mavrovde/viafrei-database/compare/v0.32.0...v0.33.0) (2026-12-23)
 
 
