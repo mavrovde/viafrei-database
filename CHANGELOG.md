@@ -11,6 +11,13 @@ own format (a version heading linking the comparison, entries linking their
 commits) under the Keep a Changelog section names; a released section is not
 edited by hand.
 
+## [0.35.0](https://github.com/mavrovde/viafrei-database/compare/v0.34.0...v0.35.0) (2026-12-23)
+
+
+### Added
+
+* **db:** a new kind of place and a new charging feed need no migration (0425 to 0430) ([#245](https://github.com/mavrovde/viafrei-database/issues/245)) ([9e3f002](https://github.com/mavrovde/viafrei-database/commit/9e3f0028da6785b64533b63700457183ce9c4335))
+
 ## [0.34.0](https://github.com/mavrovde/viafrei-database/compare/v0.33.0...v0.34.0) (2026-12-23)
 
 
