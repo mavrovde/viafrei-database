@@ -315,8 +315,8 @@ describe.skipIf(url === undefined)("0427 ingestor target tables", () => {
           await register(c, with_(changes));
           return as(c, "viafrei_ingestor", OTHER, row);
         };
-        // share-alike is the licence's own, and the table credits it
-        await write({ "licence.share_alike": true });
+        // share-alike is the licence's own, and the table credits it: DELFI's gives no commercial use either
+        await write({ "licence.share_alike": !classes.includes("commercial") });
         for (const changes of STRICTER) await expect(write(changes), `${table} ${JSON.stringify(changes)}`).rejects.toMatchObject(refused("guard_delay_feed"));
         for (const u of classes) await expect(write({ "licence.use_classes": classes.filter((x) => x !== u) }), `${table} without ${u}`).rejects.toMatchObject(refused("guard_delay_feed"));
         await write({});
