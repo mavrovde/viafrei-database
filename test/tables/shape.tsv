@@ -1804,6 +1804,21 @@ ingestor.units	column	last_seen_at	timestamp with time zone not null default clo
 ingestor.units	column	last_pod	text
 ingestor.units	constraint	units_pkey	p PRIMARY KEY (name)
 ingestor.units	index	units_pkey	CREATE UNIQUE INDEX units_pkey ON ingestor.units USING btree (name)
+ingestor.target_tables	column	table_name	text not null
+ingestor.target_tables	column	writer	text not null
+ingestor.target_tables	column	written_with	text
+ingestor.target_tables	column	owner_column	text
+ingestor.target_tables	column	key_columns	text[]
+ingestor.target_tables	column	unique_columns	text[]
+ingestor.target_tables	column	reader_columns	text[] not null
+ingestor.target_tables	column	not_mapped	text[] not null
+ingestor.target_tables	column	withdrawn_column	text
+ingestor.target_tables	column	rights	jsonb not null
+ingestor.target_tables	column	licence_id	text
+ingestor.target_tables	column	history	jsonb
+ingestor.target_tables	constraint	target_tables_pkey	p PRIMARY KEY (table_name)
+ingestor.target_tables	constraint	target_tables_written_with_fkey	f FOREIGN KEY (written_with) REFERENCES ingestor.target_tables(table_name)
+ingestor.target_tables	index	target_tables_pkey	CREATE UNIQUE INDEX target_tables_pkey ON ingestor.target_tables USING btree (table_name)
 live.refresh_askers	column	request_id	bigint not null
 live.refresh_askers	column	key_id	text not null
 live.refresh_askers	column	asked_at	timestamp with time zone not null

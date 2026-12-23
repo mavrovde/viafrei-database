@@ -55,7 +55,7 @@ const CAMS: Cols = {
 
 type Table = { name: string; cols: Cols; kind: "state" | "tick"; required: readonly string[]; defaults?: Readonly<Record<string, string>>; generated?: readonly string[]; own: readonly string[] };
 const VARIANT =
-  "c T_variant CHECK ((((kind = 'border_crossing'::text) AND (variant = ANY (ARRAY['motorway'::text, 'federal'::text, 'state'::text, 'district'::text, 'ferry'::text, 'other'::text]))) OR ((kind = 'traffic_signal'::text) AND (variant = ANY (ARRAY['acoustic'::text, 'plain'::text]))) OR ((kind = 'winter_service'::text) AND (variant = ANY (ARRAY['priority_1'::text, 'priority_2'::text, 'priority_3'::text, 'unranked'::text]))) OR ((kind = 'pedestrian_zone_access'::text) AND (variant = ANY (ARRAY['pedestrian_zone'::text, 'no_motor_vehicles'::text, 'no_entry'::text, 'no_cycling'::text, 'sign_not_listed'::text]))) OR ((kind = 'detour'::text) AND (variant = ANY (ARRAY['motor_vehicles'::text, 'lorries'::text, 'cars'::text, 'cycles'::text, 'all_traffic'::text, 'other'::text]))) OR ((kind = 'loading_zone'::text) AND (variant = ANY (ARRAY['load_deliver'::text, 'load_deliver_work'::text, 'alternating'::text, 'other'::text]))) OR ((kind = 'coach_parking'::text) AND (variant = ANY (ARRAY['parking'::text, 'stop_only'::text]))) OR ((kind = 'motorway_detour'::text) AND (variant = 'signed'::text)) OR ((kind = 'street_parking'::text) AND (variant = ANY (ARRAY['ticket'::text, 'disc'::text, 'unmanaged'::text, 'disabled'::text, 'ev_charging'::text, 'loading'::text, 'sharing'::text, 'disabled_personal'::text, 'restricted_stopping'::text, 'no_stopping'::text, 'unresolved'::text, 'other'::text]))) OR ((kind = 'signal_installation'::text) AND (variant = ANY (ARRAY['junction'::text, 'pedestrian_crossing'::text, 'other'::text])))))";
+  "c T_variant CHECK ((((kind = 'border_crossing'::text) AND (variant = ANY (ARRAY['motorway'::text, 'federal'::text, 'state'::text, 'district'::text, 'ferry'::text, 'other'::text]))) OR ((kind = 'traffic_signal'::text) AND (variant = ANY (ARRAY['acoustic'::text, 'plain'::text]))) OR ((kind = 'winter_service'::text) AND (variant = ANY (ARRAY['priority_1'::text, 'priority_2'::text, 'priority_3'::text, 'unranked'::text]))) OR ((kind = 'pedestrian_zone_access'::text) AND (variant = ANY (ARRAY['pedestrian_zone'::text, 'no_motor_vehicles'::text, 'no_entry'::text, 'no_cycling'::text, 'sign_not_listed'::text]))) OR ((kind = 'detour'::text) AND (variant = ANY (ARRAY['motor_vehicles'::text, 'lorries'::text, 'cars'::text, 'cycles'::text, 'all_traffic'::text, 'other'::text]))) OR ((kind = 'loading_zone'::text) AND (variant = ANY (ARRAY['load_deliver'::text, 'load_deliver_work'::text, 'alternating'::text, 'other'::text]))) OR ((kind = 'coach_parking'::text) AND (variant = ANY (ARRAY['parking'::text, 'stop_only'::text]))) OR ((kind = 'motorway_detour'::text) AND (variant = 'signed'::text)) OR ((kind = 'street_parking'::text) AND (variant = ANY (ARRAY['ticket'::text, 'disc'::text, 'unmanaged'::text, 'disabled'::text, 'ev_charging'::text, 'loading'::text, 'sharing'::text, 'disabled_personal'::text, 'restricted_stopping'::text, 'no_stopping'::text, 'unresolved'::text, 'other'::text]))) OR ((kind = 'signal_installation'::text) AND (variant = ANY (ARRAY['junction'::text, 'pedestrian_crossing'::text, 'other'::text]))) OR ((kind <> ALL (ARRAY['border_crossing'::text, 'traffic_signal'::text, 'winter_service'::text, 'pedestrian_zone_access'::text, 'detour'::text, 'loading_zone'::text, 'coach_parking'::text, 'motorway_detour'::text, 'street_parking'::text, 'signal_installation'::text])) AND (variant ~ '^[a-z][a-z0-9_]{1,62}$'::text))))";
 const TABLES: readonly Table[] = [
   {
     name: "road_context_features",
@@ -67,7 +67,7 @@ const TABLES: readonly Table[] = [
     own: [
       "CREATE INDEX T_kind_open ON domains.T USING btree (kind) WHERE (closed_at IS NULL)",
       "c T_content_hash CHECK ((content_hash <> ''::text))",
-      "c T_kind CHECK ((kind = ANY (ARRAY['border_crossing'::text, 'traffic_signal'::text, 'winter_service'::text, 'pedestrian_zone_access'::text, 'detour'::text, 'loading_zone'::text, 'coach_parking'::text, 'motorway_detour'::text, 'street_parking'::text, 'signal_installation'::text])))",
+      "c T_kind CHECK ((kind ~ '^[a-z][a-z0-9_]{1,62}$'::text))",
       "c T_props_object CHECK ((jsonb_typeof(props) = 'object'::text))",
       VARIANT,
     ],
@@ -290,7 +290,7 @@ describe.skipIf(url === undefined)("the road context and webcam domains", () => 
 
   it("refuses what the old tables refused", async () => {
     const cases: [string, Row, string, string][] = [
-      ["road_context_features", { ...SIGNAL, kind: "speed_bump" }, "23514", "road_context_features_kind"],
+      ["road_context_features", { ...SIGNAL, kind: "Speed bump" }, "23514", "road_context_features_kind"],
       ["road_context_features", { ...SIGNAL, variant: "signed" }, "23514", "road_context_features_variant"],
       ["road_context_features", { ...DETOUR, kind: "motorway_detour", variant: "motor_vehicles" }, "23514", "road_context_features_variant"],
       ["road_context_features", { ...SIGNAL, name: null }, "23502", "name"],
@@ -323,13 +323,15 @@ describe.skipIf(url === undefined)("the road context and webcam domains", () => 
     });
   });
 
-  it("leaves the old tables and their live views as the baseline made them, but for the cameras' check of their feed's name, which 0422 drops", async () => {
-    const named = (d: string): boolean => d.startsWith("hh_cameras_source_known ");
+  it("leaves the old tables and their live views as the baseline made them, but for the cameras' check of their feed's name, which 0422 drops, and the list of kinds, which 0425 opens", async () => {
+    const named = (d: string): boolean => /^(hh_cameras_source_known|road_context_(kind|variant)_known) /.test(d);
     for (const table of ["road_context_features", "road_context_feature_versions", "hh_cameras"]) {
       const a = await t.baselineAgreement(table);
       expect(a.baseline.columns.length, table).toBeGreaterThan(5);
-      expect(a.baseline.constraints.filter(named), table).toHaveLength(table === "hh_cameras" ? 1 : 0);
-      expect(a.catalogue, table).toEqual({ ...a.baseline, constraints: a.baseline.constraints.filter((d) => !named(d)) });
+      expect(a.baseline.constraints.filter(named), table).toHaveLength({ hh_cameras: 1, road_context_features: 2 }[table] ?? 0);
+      expect(a.catalogue.constraints.filter(named), table).toHaveLength(table === "road_context_features" ? 2 : 0);
+      const rest = (x: typeof a.baseline): typeof a.baseline => ({ ...x, constraints: x.constraints.filter((d) => !named(d)) });
+      expect(rest(a.catalogue), table).toEqual(rest(a.baseline));
     }
     const g = await t.pool.query<{ ok: boolean }>(
       "select to_regclass('public.road_context_live') is not null and to_regclass('public.hh_cameras_live') is not null as ok",

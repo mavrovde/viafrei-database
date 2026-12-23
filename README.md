@@ -158,6 +158,25 @@ that hold a source back close its open rows in the same call; nothing else does.
 `city_traffic_segments` and `city_traffic_pulls` have no `closed_at`: a source held back
 writes no more there, and its last pull is too old to be answered after 30 minutes.
 
+### New kinds, charging feeds and target tables
+
+| What is new | What it takes |
+|---|---|
+| A kind of place in `road_context_features` | `kinds` in the source's facts: the kind and its name in each language, `[{"kind": "bike_pump", "names": {"de": "…", "en": "…"}}]`. The table takes any kind of the right form (0425); the ten kinds it knew keep their lists of variants. A reader shows a kind it does not know by the name in its own language, and leaves it out without one |
+| A charging feed | `charging` in the source's facts: `{"role": "site"}`, or `{"role": "status", "points_from": "<site feed>"}`. `register_source` writes the source's own row of `charging_feed_register` (0428). Without a `site_rank` a new feed gets 89, just before the national register; a reader orders copies of a point by `(site_rank, feed_key)`. |
+| A table of schema `public` the ingestor may write | A migration: the grant, the guard and a row of `ingestor.target_tables` (0427), which says what names a row, which columns a source may not map and how the history is written |
+
+A source is stored whatever its facts say. While they allow less than the rulings in
+`source_rules`, the source has a rule of its own there (priority below 0, 0428): the
+stricter of both, so that a reader that goes by the rules alone shows no more than the
+facts allow. It follows every change of the facts, the rulings and `source_register`.
+
+The ingestor writes road events (0427) of a feed handed over by `ingestor.take_feed`. It
+may not delete: `select ingestor.clear_event_locations(ids)` removes the stretches of its
+own events before they are written again. `road_events` is unique by `(source_id,
+publication_id)` over all feeds, so its upsert needs `where road_events.feed_key =
+excluded.feed_key`; without it another feed's event stops the statement (42501).
+
 ### Partition index names
 
 `partitions ensure` creates a day as `CREATE TABLE <table>_YYYYMMDD PARTITION OF <table>`,
@@ -285,7 +304,7 @@ merge of the release pull request into main
   -> a draft GitHub release, then the annotated tag vX.Y.Z on that commit
      (CI and Security checked again first; an existing tag is refused)
   -> the release workflow, started on that tag:
-     gate, every mutant (npm run mutate, in sixty-eight parallel shards), build,
+     gate, every mutant (npm run mutate, in seventy-one parallel shards), build,
      push by digest, sign,
      attest, verify, tag the image
   -> the draft release is published with the image digest and how to verify it
@@ -305,7 +324,7 @@ A release is published only from an annotated `vX.Y.Z` tag (no pre-release
 suffix: an `rc` tag publishes nothing) whose version equals `package.json`,
 whose commit is on `main` and whose CI and Security workflows concluded
 successfully on that commit (the newest run of each, a push to `main`).
-Every mutant of `npm run mutate` must then be killed on that commit (sixty-eight
+Every mutant of `npm run mutate` must then be killed on that commit (seventy-one
 Mutation shard jobs in parallel, gathered by the Mutation check job); a
 survivor stops the release before anything is built.
 Each image is built for `linux/amd64` and `linux/arm64`, carries the OCI
@@ -366,7 +385,7 @@ When each one runs, scheduled scans included: [SECURITY.md](SECURITY.md).
 | Snyk | Snyk (dependencies) | Snyk Open Source over the npm dependencies (high or critical fails); another exception, it runs weekly on `main` only, never on a pull request or a push; skipped while the repository variable `SNYK_DISABLED` is `true` |
 | Snyk | Snyk switched off (SNYK_DISABLED) | runs instead of the scan on a weekly or dispatched run while the repository variable `SNYK_DISABLED` is `true` (Snyk itself cannot run, e.g. an expired token), and says so in a warning; unset, it is skipped |
 | Release | Release gate | a tag publishes an image only when it is an annotated `vX.Y.Z` on `main`, equals `package.json`, names the commit the run was started for, and its CI and Security workflows concluded successfully on that commit |
-| Release | Mutation shard | one of sixty-eight parallel jobs (`npm run mutate -- --shard k/68`, the mutants cut by their cost in `scripts/mutant-costs.tsv` so no shard plans more than 8 of its 15 minutes), each against an empty PostGIS of its own, with its own unmutated control runs first and a 15-minute limit, uploading the seconds each mutant took: one surviving mutant, a mutant whose pattern no longer matches or matches more than one place, a unit or database run that fails before any mutant is planted, or a shard that selects no mutant fails the shard. Together the sixty-eight are the only run of the full set; no pull request or push runs it |
+| Release | Mutation shard | one of seventy-one parallel jobs (`npm run mutate -- --shard k/71`, the mutants cut by their cost in `scripts/mutant-costs.tsv` so no shard plans more than 8 of its 15 minutes), each against an empty PostGIS of its own, with its own unmutated control runs first and a 15-minute limit, uploading the seconds each mutant took: one surviving mutant, a mutant whose pattern no longer matches or matches more than one place, a unit or database run that fails before any mutant is planted, or a shard that selects no mutant fails the shard. Together the seventy-one are the only run of the full set; no pull request or push runs it |
 | Release | Mutation check | the fan-in the build waits for: green only when every Mutation shard finished green, so a survivor in any shard, or a shard that failed, timed out or never started, stops the release before anything is built; it joins the shards' measured seconds into the artifact `mutant-costs`, the next `scripts/mutant-costs.tsv` |
 | Release | Snyk (dependencies) | the same Snyk scan, called on that commit before anything is built: a high or critical advisory stops the release. While `SNYK_DISABLED` is `true` it is skipped, the build accepts that skip (never a failed scan), and the run and the release page say the release was published without Snyk |
 
@@ -439,12 +458,12 @@ TEST_DATABASE_URL=postgresql://… npm run test:db     # empty PostGIS → head
 TEST_DATABASE_URL=postgresql://… npm run coverage    # both, with the coverage gate
 scripts/image-smoke.sh                               # build + harden + serve + probe
 TEST_DATABASE_URL=postgresql://… npm run mutate -- --only <text>   # the mutants whose name contains <text>; the full set is run by the release (below)
-TEST_DATABASE_URL=postgresql://… npm run mutate -- --shard 2/68    # one shard of the set, as one release job runs it
+TEST_DATABASE_URL=postgresql://… npm run mutate -- --shard 2/71    # one shard of the set, as one release job runs it
 TEST_DATABASE_URL=postgresql://… npm run coverage:schema   # every catalogue object has its test (or a gap row)
 npm run coverage:schema -- --gap                     # the uncovered objects, as gap.tsv rows
 ```
 
-The mutation tally is proved by the release workflow: its sixty-eight Mutation shard
+The mutation tally is proved by the release workflow: its seventy-one Mutation shard
 jobs run every mutant on the tagged commit in parallel before the image is
 built, the Mutation check job gathers them, and the release stops on a
 survivor in any shard. There is no separate local run of the full set to

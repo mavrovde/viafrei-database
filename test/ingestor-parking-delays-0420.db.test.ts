@@ -35,6 +35,7 @@ const OWNED = ["parking_facilities", "parking_forecast_profiles", "parking_occup
 const FEED = "vf0420_park";
 const OTHER = "vf0420_other";
 const BAYS = "dortmund_parksensoren";
+const DELAYS = "delfi_rt_tu";
 
 describe.skipIf(url === undefined)("0420 ingestor parking and delay tables", () => {
   const { t } = migratedSuite(url ?? "postgresql://x@127.0.0.1/x", "ing0420");
@@ -127,6 +128,10 @@ describe.skipIf(url === undefined)("0420 ingestor parking and delay tables", () 
     await as(BAYS, async (run) => {
       await run(bay);
       await run("insert into public.street_bay_ticks (observed_at, bay_id, state, message_at) values (now(), 'dortmund:vf1', 'free', now())");
+    });
+    // since 0427 a delay's feed is the table's own, or a source of its licence
+    await catalogue(DELAYS, "ingestor");
+    await as(DELAYS, async (run) => {
       await run(
         `insert into public.transit_delays (observed_at, feed_ts, trip_id, stop_id, stop_sequence, delay_s, schedule_relationship, source, raw)
          values (now(), now(), 'vf-trip', 'de:05315:1', 1, 60, 'SCHEDULED', 'delfi_rt_tu', '{}')`,
@@ -134,21 +139,20 @@ describe.skipIf(url === undefined)("0420 ingestor parking and delay tables", () 
       expect(await run("select count(*)::int n from public.transit_delays where trip_id = 'vf-trip'")).toEqual([{ n: 1 }]);
     });
     await expect(as(FEED, (run) => run(bay))).rejects.toThrow(/guard_owner: a row for public\.street_bay_state/);
-    await expect(as(BAYS, (run) => run("update public.transit_delays set delay_s = 0"))).rejects.toMatchObject({ code: "42501" });
+    await expect(as(DELAYS, (run) => run("update public.transit_delays set delay_s = 0"))).rejects.toMatchObject({ code: "42501" });
   });
 
-  it("on the readings without an owner column the ingestor appends under a feed of its own alone, and no other role is asked", async () => {
+  it("on the bays' ticks, which have no owner column, the ingestor appends under a feed of its own alone, and no other role is asked", async () => {
     expect(
       await q(
         `select c.relname t, tg.tgname g, pg_get_triggerdef(tg.oid) ~ 'BEFORE INSERT ON [^ ]+ FOR EACH STATEMENT' s from pg_trigger tg join pg_class c on c.oid = tg.tgrelid
           where tg.tgfoid = 'ingestor.guard_feed()'::regprocedure order by 1`,
       ),
-    ).toEqual(["street_bay_ticks", "transit_delays"].map((x) => ({ t: x, g: `${x}_ingestor_feed`, s: true })));
+    ).toEqual([{ t: "street_bay_ticks", g: "street_bay_ticks_ingestor_feed", s: true }]);
     await catalogue(FEED, "ingestor");
     await catalogue(OTHER, "platform");
     const appends = {
       street_bay_ticks: "insert into public.street_bay_ticks (observed_at, bay_id, state, message_at) values (now(), 'dortmund:vf2', 'free', now())",
-      transit_delays: "insert into public.transit_delays (observed_at, feed_ts, trip_id) values (now(), now(), 'vf-trip-2')",
     };
     for (const [table, append] of Object.entries(appends)) {
       await as(FEED, (run) => run(append));

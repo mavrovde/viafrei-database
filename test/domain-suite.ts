@@ -32,8 +32,8 @@ export type RefusalCase = readonly [table: string, row: Row, code: string, word:
 export const TZ = "timestamp with time zone";
 export const ARRAY_DEFAULT = "'[]'::jsonb";
 
-/** The checks of the feeds' names that 0423 drops. */
-const GONE_0423 = new Set([
+/** The checks of the feeds' names that 0423, 0429 and 0430 drop. */
+const NAMED_FEEDS_GONE = new Set([
   "bfrk_stops_feed",
   "bw_detours_source_registered",
   "city_traffic_pulls_feed_registered",
@@ -43,13 +43,16 @@ const GONE_0423 = new Set([
   "lorry_long_network_source",
   "los_lane_sites_source_registered",
   "los_sites_source_registered",
+  "los_state_source_registered",
+  "los_lane_state_source_registered",
+  "gbfs_systems_publisher_known",
   "mvv_bus_load_feed",
   "station_accessibility_source_registered",
   "station_equipment_source_registered",
   "station_equipment_stop_place_known",
   "traffic_count_sites_feed_registered",
 ]);
-const since0423 = (baseline: readonly string[]): string[] => baseline.filter((d) => !GONE_0423.has(d.split(" ")[0] ?? ""));
+const withoutNamedFeeds = (baseline: readonly string[]): string[] => baseline.filter((d) => !NAMED_FEEDS_GONE.has(d.split(" ")[0] ?? ""));
 
 /** The suite; `extra` adds the file's own tests inside the same describe, with the database. */
 export function domainSuite(o: {
@@ -210,7 +213,7 @@ export function domainSuite(o: {
       for (const table of o.old) {
         const a = await t.baselineAgreement(table);
         expect(a.baseline.columns.length, table).toBeGreaterThan(3);
-        expect(a.catalogue, table).toEqual({ columns: [...a.baseline.columns, ...(o.oldAdded?.[table] ?? [])], constraints: since0423(a.baseline.constraints) });
+        expect(a.catalogue, table).toEqual({ columns: [...a.baseline.columns, ...(o.oldAdded?.[table] ?? [])], constraints: withoutNamedFeeds(a.baseline.constraints) });
       }
     });
 

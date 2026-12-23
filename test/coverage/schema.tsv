@@ -1557,7 +1557,6 @@ check	public.gbfs_station_status.gbfs_station_status_counts	test/checks.db.test.
 check	public.gbfs_systems.gbfs_systems_admitted_licence	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.gbfs_systems.gbfs_systems_basis_iff_admitted	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.gbfs_systems.gbfs_systems_licence_basis_known	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
-check	public.gbfs_systems.gbfs_systems_publisher_known	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.gbfs_systems.gbfs_systems_refusal_reasoned	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.gbfs_systems.gbfs_systems_source_is_publisher	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.gbfs_vehicles.gbfs_vehicles_source_known	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
@@ -1614,11 +1613,9 @@ check	public.lorry_sevas.lorry_sevas_layer	test/checks.db.test.ts > every check 
 check	public.lorry_sevas.lorry_sevas_source	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.los_lane_sites.los_lane_sites_lane_range	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.los_lane_sites.los_lane_sites_site_shape	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
-check	public.los_lane_state.los_lane_state_source_registered	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.los_sites.los_sites_carriageway_known	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.los_sites.los_sites_road_shape	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.los_sites.los_sites_rule_known	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
-check	public.los_state.los_state_source_registered	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.mcp_usage.mcp_usage_client_check	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.mcp_usage.mcp_usage_door_check	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.mcp_usage.mcp_usage_errors_check	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
@@ -4224,9 +4221,9 @@ trigger	public.parking_facilities.parking_facilities_ingestor_owner	test/ingesto
 trigger	public.parking_forecast_profiles.parking_forecast_profiles_ingestor_owner	test/ingestor-parking-delays-0420.db.test.ts > has the trigger on the four tables with an owner column, and on every partition of parking_occupancy, a later one too
 trigger	public.parking_occupancy.parking_occupancy_ingestor_owner	test/ingestor-parking-delays-0420.db.test.ts > has the trigger on the four tables with an owner column, and on every partition of parking_occupancy, a later one too
 trigger	public.street_bay_state.street_bay_state_ingestor_owner	test/ingestor-parking-delays-0420.db.test.ts > has the trigger on the four tables with an owner column, and on every partition of parking_occupancy, a later one too
-trigger	public.street_bay_ticks.street_bay_ticks_ingestor_feed	test/ingestor-parking-delays-0420.db.test.ts > on the readings without an owner column the ingestor appends under a feed of its own alone, and no other role is asked
-trigger	public.transit_delays.transit_delays_ingestor_feed	test/ingestor-parking-delays-0420.db.test.ts > on the readings without an owner column the ingestor appends under a feed of its own alone, and no other role is asked
-function	ingestor.guard_feed()	test/ingestor-parking-delays-0420.db.test.ts > on the readings without an owner column the ingestor appends under a feed of its own alone, and no other role is asked
+trigger	public.street_bay_ticks.street_bay_ticks_ingestor_feed	test/ingestor-parking-delays-0420.db.test.ts > on the bays' ticks, which have no owner column, the ingestor appends under a feed of its own alone, and no other role is asked
+trigger	public.transit_delays.transit_delays_ingestor_feed	test/ingestor-target-tables-0427.db.test.ts > a delay table takes its one feed once it is handed over, or a source of its licence whose facts allow no less than readers give, and none without facts
+function	ingestor.guard_feed()	test/ingestor-parking-delays-0420.db.test.ts > on the bays' ticks, which have no owner column, the ingestor appends under a feed of its own alone, and no other role is asked
 grant	viafrei_ingestor@public.opendata_roadwork_versions	test/ingestor-history-0421.db.test.ts > grants SELECT and INSERT alone on the four history tables
 grant	viafrei_ingestor@public.hh_roadwork_versions	test/ingestor-history-0421.db.test.ts > grants SELECT and INSERT alone on the four history tables
 grant	viafrei_ingestor@public.road_context_feature_versions	test/ingestor-history-0421.db.test.ts > grants SELECT and INSERT alone on the four history tables
@@ -4308,3 +4305,64 @@ grant	api_reader@domains.transit_trip_updates_odbl	test/api-reader-city-traffic-
 grant	api_reader@domains.transit_trip_updates_odbl	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
 grant	api_reader@domains.transit_trips_odbl	test/api-reader-city-traffic-coaches-0424.db.test.ts > api_reader reads the rows of each city traffic and coach table, as itself, whatever their source
 grant	api_reader@domains.transit_trips_odbl	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
+table	ingestor.target_tables	test/ingestor-target-tables-0427.db.test.ts > each row names a table, columns and a unique key the catalogue has, and the history it copies into
+grant	viafrei_ingestor@ingestor.target_tables	test/ingestor-target-tables-0427.db.test.ts > the ingestor reads the rows and writes none
+check	ingestor.target_tables.target_tables_history_check	test/checks.db.test.ts > every check of schema ingestor refuses its plant with its own name
+check	ingestor.target_tables.target_tables_rights_check	test/checks.db.test.ts > every check of schema ingestor refuses its plant with its own name
+check	ingestor.target_tables.target_tables_table_name_check	test/checks.db.test.ts > every check of schema ingestor refuses its plant with its own name
+check	ingestor.target_tables.target_tables_writer_check	test/checks.db.test.ts > every check of schema ingestor refuses its plant with its own name
+grant	viafrei_ingestor@public.road_events	test/ingestor-target-tables-0427.db.test.ts > each row's rights are held, the table's own exactly, and the guard of its owner stands
+grant	viafrei_ingestor@public.road_event_record_types	test/ingestor-target-tables-0427.db.test.ts > each row's rights are held, the table's own exactly, and the guard of its owner stands
+grant	viafrei_ingestor@public.road_event_locations	test/ingestor-target-tables-0427.db.test.ts > each row's rights are held, the table's own exactly, and the guard of its owner stands
+grant	viafrei_ingestor@public.road_event_ticks	test/ingestor-target-tables-0427.db.test.ts > each row's rights are held, the table's own exactly, and the guard of its owner stands
+grant	viafrei_ingestor@public.connect_transit_delays	test/ingestor-target-tables-0427.db.test.ts > each row's rights are held, the table's own exactly, and the guard of its owner stands
+grant	viafrei_ingestor@public.vbb_transit_delays	test/ingestor-target-tables-0427.db.test.ts > each row's rights are held, the table's own exactly, and the guard of its owner stands
+grant	viafrei_ingestor@public.vrn_transit_delays	test/ingestor-target-tables-0427.db.test.ts > each row's rights are held, the table's own exactly, and the guard of its owner stands
+trigger	public.road_events.road_events_ingestor_owner	test/ingestor-target-tables-0427.db.test.ts > the ingestor writes a road event with its stretches, tick and record type under its own source, and an event of another feed not at all
+trigger	public.road_event_record_types.road_event_record_types_ingestor_owner	test/ingestor-target-tables-0427.db.test.ts > the ingestor writes a road event with its stretches, tick and record type under its own source, and an event of another feed not at all
+trigger	public.road_event_locations.road_event_locations_ingestor_owner	test/ingestor-target-tables-0427.db.test.ts > the ingestor writes a road event with its stretches, tick and record type under its own source, and an event of another feed not at all
+trigger	public.road_event_ticks.road_event_ticks_ingestor_owner	test/ingestor-target-tables-0427.db.test.ts > the ingestor writes a road event with its stretches, tick and record type under its own source, and an event of another feed not at all
+trigger	public.road_events.road_events_ingestor_feed	test/ingestor-target-tables-0427.db.test.ts > the ingestor writes a road event with its stretches, tick and record type under its own source, and an event of another feed not at all
+trigger	public.road_events.road_events_shown	test/ingestor-target-tables-0427.db.test.ts > a new source shows a road event or a place only with facts that allow it, and loses its open rows when held back
+trigger	public.road_context_features.road_context_features_shown	test/ingestor-target-tables-0427.db.test.ts > a new source shows a road event or a place only with facts that allow it, and loses its open rows when held back
+trigger	public.connect_transit_delays.connect_transit_delays_ingestor_feed	test/ingestor-target-tables-0427.db.test.ts > a delay table takes its one feed once it is handed over, or a source of its licence whose facts allow no less than readers give, and none without facts
+trigger	public.vbb_transit_delays.vbb_transit_delays_ingestor_feed	test/ingestor-target-tables-0427.db.test.ts > a delay table takes its one feed once it is handed over, or a source of its licence whose facts allow no less than readers give, and none without facts
+trigger	public.vrn_transit_delays.vrn_transit_delays_ingestor_feed	test/ingestor-target-tables-0427.db.test.ts > a delay table takes its one feed once it is handed over, or a source of its licence whose facts allow no less than readers give, and none without facts
+function	ingestor.guard_event_location()	test/ingestor-target-tables-0427.db.test.ts > the ingestor writes a road event with its stretches, tick and record type under its own source, and an event of another feed not at all
+function	ingestor.guard_event_tick()	test/ingestor-target-tables-0427.db.test.ts > the ingestor writes a road event with its stretches, tick and record type under its own source, and an event of another feed not at all
+function	ingestor.guard_delay_feed()	test/ingestor-target-tables-0427.db.test.ts > a delay table takes its one feed once it is handed over, or a source of its licence whose facts allow no less than readers give, and none without facts
+function	ingestor.clear_event_locations(p_events bigint[])	test/ingestor-target-tables-0427.db.test.ts > stretches are deleted through the function alone, of the source's own events alone
+function	ingestor.register_source_facts(facts jsonb)	test/facts-kinds-charging-0428.db.test.ts > refuses each fault by its name and writes nothing
+function	ingestor.facts_fault(facts jsonb)	test/facts-kinds-charging-0428.db.test.ts > refuses each fault by its name and writes nothing
+function	ingestor.rule_of(p_source text)	test/facts-kinds-charging-0428.db.test.ts > a source no ruling names is stored and shown to nobody its facts leave out, from its first registration on, whichever table it writes
+function	ingestor.rule_sources(p_sources text[])	test/facts-kinds-charging-0428.db.test.ts > a ruling that changes the rules of two hundred sources writes them all, one level deep
+function	ingestor.rule_changed_source()	test/facts-kinds-charging-0428.db.test.ts > a source no ruling names is stored and shown to nobody its facts leave out, from its first registration on, whichever table it writes
+function	ingestor.rule_all_sources()	test/facts-kinds-charging-0428.db.test.ts > the stricter of ruling and facts wins, also when a ruling or a register row changes later
+trigger	public.source_facts.source_facts_rule	test/facts-kinds-charging-0428.db.test.ts > a source no ruling names is stored and shown to nobody its facts leave out, from its first registration on, whichever table it writes
+function	ingestor.lock_source_rules()	test/facts-kinds-charging-0428.db.test.ts > registrations that start together run one after the other, and each held source is hidden
+trigger	public.source_facts.source_rules_locked	test/facts-kinds-charging-0428.db.test.ts > registrations that start together run one after the other, and each held source is hidden
+trigger	public.source_register.source_rules_locked	test/facts-kinds-charging-0428.db.test.ts > registrations that start together run one after the other, and each held source is hidden
+trigger	public.feed_source_links.source_rules_locked	test/facts-kinds-charging-0428.db.test.ts > registrations that start together run one after the other, and each held source is hidden
+trigger	public.feed_catalog.source_rules_locked	test/facts-kinds-charging-0428.db.test.ts > registrations that start together run one after the other, and each held source is hidden
+trigger	ingestor.sources.source_rules_locked	test/facts-kinds-charging-0428.db.test.ts > registrations that start together run one after the other, and each held source is hidden
+trigger	public.source_rules.source_rules_facts	test/facts-kinds-charging-0428.db.test.ts > the stricter of ruling and facts wins, also when a ruling or a register row changes later
+trigger	public.source_register.source_register_facts	test/facts-kinds-charging-0428.db.test.ts > the stricter of ruling and facts wins, also when a ruling or a register row changes later
+trigger	public.feed_source_links.feed_source_links_facts	test/facts-kinds-charging-0428.db.test.ts > the stricter of ruling and facts wins, also when a ruling or a register row changes later
+grant	viafrei_ingestor@public.gbfs_systems	test/ingestor-sharing-targets-0429.db.test.ts > a new source writes its system, its stations and their counts, and api_reader reads them joined
+grant	viafrei_ingestor@public.gbfs_station_status	test/ingestor-sharing-targets-0429.db.test.ts > a new source writes its system, its stations and their counts, and api_reader reads them joined
+trigger	public.gbfs_systems.gbfs_systems_ingestor_owner	test/ingestor-sharing-targets-0429.db.test.ts > no source writes another one's system or a count for it, a held one admits none, and a count needs a feed handed over
+trigger	public.gbfs_systems.gbfs_systems_shown	test/ingestor-sharing-targets-0429.db.test.ts > no source writes another one's system or a count for it, a held one admits none, and a count needs a feed handed over
+trigger	public.gbfs_station_status.gbfs_station_status_ingestor_feed	test/ingestor-sharing-targets-0429.db.test.ts > no source writes another one's system or a count for it, a held one admits none, and a count needs a feed handed over
+function	ingestor.guard_station_status()	test/ingestor-sharing-targets-0429.db.test.ts > no source writes another one's system or a count for it, a held one admits none, and a count needs a feed handed over
+grant	viafrei_ingestor@public.los_state	test/ingestor-los-targets-0430.db.test.ts > a new source writes a state and its tick, for a site and for a lane, and api_reader reads the states joined
+grant	viafrei_ingestor@public.los_lane_state	test/ingestor-los-targets-0430.db.test.ts > a new source writes a state and its tick, for a site and for a lane, and api_reader reads the states joined
+grant	viafrei_ingestor@public.los_ticks	test/ingestor-los-targets-0430.db.test.ts > a new source writes a state and its tick, for a site and for a lane, and api_reader reads the states joined
+trigger	public.los_state.los_state_ingestor_owner	test/ingestor-los-targets-0430.db.test.ts > no source writes another one's state or a tick for it, and a held one writes none
+trigger	public.los_state.los_state_shown	test/ingestor-los-targets-0430.db.test.ts > no source writes another one's state or a tick for it, and a held one writes none
+trigger	public.los_lane_state.los_lane_state_ingestor_owner	test/ingestor-los-targets-0430.db.test.ts > no source writes another one's state or a tick for it, and a held one writes none
+trigger	public.los_lane_state.los_lane_state_shown	test/ingestor-los-targets-0430.db.test.ts > no source writes another one's state or a tick for it, and a held one writes none
+trigger	public.los_ticks.los_ticks_ingestor_feed	test/ingestor-los-targets-0430.db.test.ts > no source writes another one's state or a tick for it, and a held one writes none
+function	ingestor.guard_los_tick()	test/ingestor-los-targets-0430.db.test.ts > no source writes another one's state or a tick for it, and a held one writes none
+function	ingestor.guard_los_id()	test/ingestor-los-targets-0430.db.test.ts > no source writes another one's state or a tick for it, and a held one writes none
+trigger	public.los_state.los_state_id	test/ingestor-los-targets-0430.db.test.ts > no source writes another one's state or a tick for it, and a held one writes none
+trigger	public.los_lane_state.los_lane_state_id	test/ingestor-los-targets-0430.db.test.ts > no source writes another one's state or a tick for it, and a held one writes none
