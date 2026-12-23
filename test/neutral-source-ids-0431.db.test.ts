@@ -45,10 +45,10 @@ const SITE = "afir_somebody_stat";
 const STATUS = "afir_somebody_dyn";
 const NEW_SITE = OLD[SITE];
 const NEW_STATUS = OLD[STATUS];
-/** `large`: every table is treated as a large one. */
-function file(large = false): string {
-  expect(FILE).toContain("256 * 1024 * 1024");
-  return large ? FILE.replace("256 * 1024 * 1024", "-1") : FILE;
+/** `large`: every table is treated as a large one, or each of more bytes than that. */
+function file(large: boolean | number = false): string {
+  expect(FILE).toContain("32 * 1024 * 1024");
+  return large === false ? FILE : FILE.replace("32 * 1024 * 1024", large === true ? "-1" : String(large));
 }
 
 describe.skipIf(url === undefined)("0431 neutral source ids", () => {
@@ -162,6 +162,28 @@ describe.skipIf(url === undefined)("0431 neutral source ids", () => {
       const again = await state(c);
       await c.query(file(large));
       expect(await state(c)).toEqual(again);
+    });
+  });
+
+  it("counts what a table keeps in its TOAST: a small one with a large text is a large table", async () => {
+    await t.planted(async (c) => {
+      await plant(c);
+      await c.query(
+        `insert into ingestor.units (name, mode, members, config_sha256, last_pod)
+         select 'vf0431-other', 'cron', '{x}', repeat('0', 64), $1 || string_agg(md5(random()::text), '') from generate_series(1, 20000)`,
+        [`as ${SITE} `],
+      );
+      const [size] = await q<{ heap: number; whole: number }>(c, "select pg_relation_size('ingestor.units')::int heap, pg_table_size('ingestor.units')::int whole");
+      expect(size!.heap).toBeLessThan(100_000);
+      expect(size!.whole).toBeGreaterThan(200_000);
+      const note = async (): Promise<string | undefined> => (await q<{ w: string }>(c, "select split_part(last_pod, ' ', 2) w from ingestor.units where name = 'vf0431-other'"))[0]?.w;
+      await c.query("update public.source_rules set pattern = 'x' where pattern ~ any ($1)", [Object.keys(OLD)]);
+      await c.query("savepoint s");
+      await c.query(file(100_000));
+      expect(await note()).toBe(SITE);
+      await c.query("rollback to savepoint s");
+      await c.query(file(100_000_000));
+      expect(await note()).toBe(NEW_SITE);
     });
   });
 

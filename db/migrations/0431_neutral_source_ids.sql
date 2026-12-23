@@ -16,8 +16,9 @@
 --    order among each other.
 -- 2. Which tables hold them is read from the catalogue: all tables outside PostgreSQL's
 --    and the extensions' own, a partitioned one through its parent.
---      up to 256 MB   a row is found by the id anywhere in its text, text[] and json columns
+--      up to 32 MB    a row is found by the id anywhere in its text, text[] and json columns
 --      larger         a row is found by the columns that name its source (v_named below)
+--    The size counts the table's TOAST, which a read of its json columns unpacks.
 --    In a row that is found the id is replaced in all of these columns, so a path or a
 --    note that repeats it changes too. A rule of public.source_rules that lists ids
 --    lists the new one afterwards.
@@ -25,7 +26,7 @@
 --    ALWAYS (it is off for the update of its table and on again after it), so no load is noted, no derived
 --    row is worked out again and no history row is written. The derived and the history
 --    tables are tables like the others here. Each table's count is a NOTICE: the rows
---    found, and those left afterwards, which must be 0 or the file stops.
+--    changed, and those that still hold an old id, which must be 0 or the file stops.
 -- 3. ingestor.sources takes a source whose publisher is a private person ("Privatperson")
 --    only under a neutral id: privat_, one of the listed words, a number of two digits,
 --    and nothing else but afir_ before it and _stat or _dyn after it. An ingestor that
@@ -36,9 +37,29 @@
 -- table's own key (23505), and nothing is changed: run it before an ingestor with the new
 -- ids registers them.
 --
--- Locks: ACCESS SHARE while the tables are read, which nobody waits for. Then SHARE ROW
--- EXCLUSIVE on the tables that hold such rows, until the commit: their writers wait, no
--- reader does. A writer of an old id that waited finds its register row renamed and is
+-- Locks: ACCESS SHARE while the tables are read. No reader or writer waits for it, but a
+-- DROP or DETACH of a partition does, and whoever comes after that one: do not run the file
+-- while the partitions are cleaned up. Then SHARE ROW EXCLUSIVE on the tables that hold such
+-- rows, until the commit: their writers wait, no reader does. In that time each of these
+-- tables is read once more, by the update.
+--
+-- Measured on the production database of 23 December 2026, read-only, with made-up ids:
+--   the search before the lock   about 5 minutes, estimated: 43 GB are read whole, since no
+--                                index holds the column (delfi_siri_et_calls 21 GB,
+--                                osm_addresses 5.5, charging_point_status 5.3), and the
+--                                partitions that were timed came at 110 to 190 MB/s. The 215
+--                                tables up to 32 MB took 12 s together.
+--   the tables that are locked   26 held such a row, 1 to 4 each, by columns or anywhere. The
+--                                update has to look through each once: energy_page_slugs 0.5 s,
+--                                ops_rollup_feed 0.5 (3.4 when not in memory),
+--                                charging_site_twin_pairs 0.3, charging_site_twin_claims 0.2,
+--                                energy_page_keys 0.1; charging_points, charging_sites and
+--                                feed_runs under 1 ms, by index; the others 0.2 together. Their
+--                                writers wait about 2 s, and up to 5 when nothing is in memory.
+--   charging_point_status        held none. If a row comes before the run, this table is
+--                                locked too, and all the writers wait about 30 s more.
+-- Of the tables from 32 to 256 MB none held such an id outside the named columns.
+-- A writer of an old id that waited finds its register row renamed and is
 -- refused. At the end ACCESS EXCLUSIVE on ingestor.sources for the check. The role that runs
 -- the file must be a superuser, as for the extensions of the baseline
 -- (session_replication_role).
@@ -94,11 +115,13 @@ end $$;
 do $$
 declare
   -- the columns that hold a source id or a feed key as their whole value
-  v_named constant text := '^(id|key|feed|source|family|subject_key|points_from|sources|members|(source|feed)_(id|ids|key|feed|family)|(register|twin|other)_feed)$';
+  v_named constant text := '^(id|key|feed|source|provider|family|subject_key|points_from|sources|members|(source|feed)_(id|ids|key|feed|family)|(register|twin|other)_feed)$';
   v_old constant text[] := array(select old from pg_temp.vf0431_ids);
+  v_like constant text[] := array(select '%' || replace(old, '_', '\_') || '%' from pg_temp.vf0431_ids);
   t record;
   v_tables text[] := '{}';
   v_where text[] := '{}';
+  v_holds text[] := '{}';
   v_set text[] := '{}';
   v_any boolean;
   v_always text[];
@@ -112,10 +135,10 @@ begin
   end if;
 
   for t in
-    select c.oid::regclass::text as rel, s.bytes > 256 * 1024 * 1024 as large,
+    select c.oid::regclass::text as rel, s.bytes > 32 * 1024 * 1024 as large,
            string_agg(format(case when y.typname in ('text', 'varchar') then '%1$I = pg_temp.vf0431_new(%1$I)'
                                   else '%1$I = pg_temp.vf0431_new(%1$I::text)::%2$s' end, a.attname, format_type(a.atttypid, a.atttypmod)), ', ' order by a.attnum) as assign,
-           string_agg(format('exists (select 1 from unnest($1) o where strpos(%I::text, o) > 0)', a.attname), ' or ' order by a.attnum) as anywhere,
+           format($f$concat_ws(' ', %s) like any ($2)$f$, string_agg(format('%I::text', a.attname), ', ' order by a.attnum)) as anywhere,
            string_agg(format(case when y.typname = '_text' then '%I && $1' else '%I = any ($1)' end, a.attname), ' or ' order by a.attnum)
              filter (where a.attname ~ v_named and y.typname in ('text', 'varchar', '_text')) as named
       from pg_class c
@@ -123,7 +146,7 @@ begin
       join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped and a.attgenerated = ''
       join pg_type y on y.oid = a.atttypid and y.typname in ('text', 'varchar', '_text', 'json', 'jsonb')
       -- the partition tree of a table without partitions is empty
-      cross join lateral (select coalesce(sum(pg_relation_size(p.relid)), pg_relation_size(c.oid)) as bytes from pg_partition_tree(c.oid) p) s
+      cross join lateral (select coalesce(sum(pg_table_size(p.relid)), pg_table_size(c.oid)) as bytes from pg_partition_tree(c.oid) p) s
      where c.relkind in ('r', 'p') and not c.relispartition
        and n.nspname not in ('pg_catalog', 'information_schema') and n.nspname !~ '^pg_(toast|temp)'
        and not exists (select 1 from pg_depend d where d.classid = 'pg_class'::regclass and d.objid = c.oid and d.deptype = 'e')
@@ -131,10 +154,11 @@ begin
      order by 1
   loop
     continue when t.large and t.named is null;
-    execute format('select exists (select 1 from %s where %s)', t.rel, case when t.large then t.named else t.anywhere end) into strict v_any using v_old;
+    execute format('select exists (select 1 from %s where %s)', t.rel, case when t.large then t.named else t.anywhere end) into strict v_any using v_old, v_like;
     continue when not v_any;
     v_tables := v_tables || t.rel;
     v_where := v_where || case when t.large then t.named else t.anywhere end;
+    v_holds := v_holds || t.anywhere;
     v_set := v_set || t.assign;
   end loop;
 
@@ -142,10 +166,9 @@ begin
   for i in 1 .. cardinality(v_tables) loop
     v_always := array(select g.tgname from pg_trigger g where g.tgrelid = v_tables[i]::regclass and g.tgenabled = 'A' and not g.tgisinternal);
     foreach v_trigger in array v_always loop execute format('alter table %s disable trigger %I', v_tables[i], v_trigger); end loop;
-    execute format('update %s set %s where %s', v_tables[i], v_set[i], v_where[i]) using v_old;
-    get diagnostics v_n = row_count;
+    execute format('with u as (update %s set %s where %s returning %s as holds) select count(*), count(*) filter (where holds) from u', v_tables[i], v_set[i], v_where[i], v_holds[i])
+      into strict v_n, v_left using v_old, v_like;
     foreach v_trigger in array v_always loop execute format('alter table %s enable always trigger %I', v_tables[i], v_trigger); end loop;
-    execute format('select count(*) from %s where %s', v_tables[i], v_where[i]) into v_left using v_old;
     raise notice '0431: %: % rows renamed, % left', v_tables[i], v_n, v_left;
     if v_left > 0 then raise exception '0431: % still holds % rows of an old id', v_tables[i], v_left; end if;
   end loop;
