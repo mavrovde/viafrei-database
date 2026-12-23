@@ -330,7 +330,7 @@ describe.skipIf(url === undefined)("0422 source facts", () => {
         { role: "viafrei_ingestor", run: true, read: "source_id facts ruling config_sha256 config_commit updated_at", write: false },
       ]);
       await register(c, FACTS);
-      expect(await q("select facts ? 'ruling' within, ruling from public.source_facts")).toEqual([{ within: false, ruling: FACTS["ruling"] }]);
+      expect(await q("select facts ? 'ruling' inside, ruling from public.source_facts")).toEqual([{ inside: false, ruling: FACTS["ruling"] }]);
       const [first] = await held(q);
       await register(c, but({ "ruling.ref": "another" }));
       expect((await held(q))[0]!.at > first!.at).toBe(true);
