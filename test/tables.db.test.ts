@@ -142,7 +142,7 @@ describe("every table, catalogue and table both ways", () => {
   it("every row of the shape table is held, and the table names every table of ours", () => {
     const have = new Set(held.map(shapeLine));
     expect(expectedShape().map(shapeLine).filter((k) => !have.has(k))).toEqual([]);
-    expect(new Set(expectedShape().map((r) => r.relation)).size).toBe(259); // 0434 dropped eight unused domain tables; 0427 ingestor.target_tables; 0422 public.source_facts; 0405 +2, 0406 +4, 0407 +2, 0408 +5, 0409 +3 domain tables; 0392 dropped the two domain charging tables; 0397 added domains.transit_punctuality; 0398 public.source_rules and feed_source_links; 0399 access.key_origins; 0402 public.source_family_rules
+    expect(new Set(expectedShape().map((r) => r.relation)).size).toBe(260); // 0434 dropped eight unused domain tables; 0427 ingestor.target_tables; 0422 public.source_facts; 0405 +2, 0406 +4, 0407 +2, 0408 +5, 0409 +3 domain tables; 0392 dropped the two domain charging tables; 0397 added domains.transit_punctuality; 0398 public.source_rules and feed_source_links; 0399 access.key_origins; 0402 public.source_family_rules
   });
 });
 
