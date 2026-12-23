@@ -145,8 +145,13 @@ describe.skipIf(url === undefined)("0431 neutral source ids", () => {
       // the pattern of a rule names no source by a column of its own; the rules are few, so the table is never a large one
       if (large) await c.query("update public.source_rules set pattern = replace(replace(replace(replace(pattern, $1, 'x1'), $2, 'x2'), $3, 'x3'), $4, 'x4')", Object.keys(OLD));
 
+      // in a large table a row that names its source nowhere is not looked for: a note alone keeps its text
+      const note = "select last_pod note from ingestor.units where name = 'vf0431-other'";
+      await c.query("insert into ingestor.units (name, mode, members, config_sha256, last_pod) values ('vf0431-other', 'cron', '{x}', repeat('0', 64), $1)", [`as ${SITE}`]);
       const triggers = await enabled(c);
       await c.query(file(large));
+      expect(await q(c, note)).toEqual([{ note: `as ${large ? SITE : NEW_SITE}` }]);
+      await c.query("delete from ingestor.units where name = 'vf0431-other'");
       expect(await enabled(c)).toEqual(triggers);
       for (const old of Object.keys(OLD)) expect(await holding(c, old), old).toEqual({});
       const after = await state(c);

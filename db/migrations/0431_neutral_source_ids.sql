@@ -122,7 +122,8 @@ begin
       join pg_namespace n on n.oid = c.relnamespace
       join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped and a.attgenerated = ''
       join pg_type y on y.oid = a.atttypid and y.typname in ('text', 'varchar', '_text', 'json', 'jsonb')
-      cross join lateral (select sum(pg_relation_size(p.relid)) as bytes from pg_partition_tree(c.oid) p) s
+      -- the partition tree of a table without partitions is empty
+      cross join lateral (select coalesce(sum(pg_relation_size(p.relid)), pg_relation_size(c.oid)) as bytes from pg_partition_tree(c.oid) p) s
      where c.relkind in ('r', 'p') and not c.relispartition
        and n.nspname not in ('pg_catalog', 'information_schema') and n.nspname !~ '^pg_(toast|temp)'
        and not exists (select 1 from pg_depend d where d.classid = 'pg_class'::regclass and d.objid = c.oid and d.deptype = 'e')
