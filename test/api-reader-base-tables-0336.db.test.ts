@@ -95,7 +95,7 @@ describe.skipIf(url === undefined)("0336 api_reader base tables", () => {
     expect(failed).toEqual([]);
   });
 
-  it("holds SELECT and nothing more on them, and USAGE on exactly contract, control, domains, ingestor (0348) and public", async () => {
+  it("holds SELECT and nothing more on them, and USAGE on exactly contract, control, domains, ingestor (0348), live (0437) and public", async () => {
     const r = await db.pool.query<{ n: string; p: string }>(
       `select x.n, p from unnest($1::text[]) x(n) cross join unnest(array['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER']) p
         where has_table_privilege('api_reader', x.n, p)`,
@@ -107,7 +107,7 @@ describe.skipIf(url === undefined)("0336 api_reader base tables", () => {
         where nspname not like 'pg\\_%' and nspname <> 'information_schema' and has_schema_privilege('api_reader', oid, p) order by 1`,
     );
     // ingestor USAGE is 0348's (the catalogue's row versions), never CREATE.
-    expect(sch.rows.map((x) => x.s)).toEqual(["contract USAGE", "control USAGE", "domains USAGE", "ingestor USAGE", "public USAGE"]);
+    expect(sch.rows.map((x) => x.s)).toEqual(["contract USAGE", "control USAGE", "domains USAGE", "ingestor USAGE", "live USAGE", "public USAGE"]);
   });
 
   it("api_reader still cannot read the access store, the tables under its views or the ledger", async () => {

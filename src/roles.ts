@@ -13,7 +13,7 @@
  * cannot run without (mcp, translate, ops, ingestor) and a warning for the one
  * whose service degrades to "unavailable" (status; the digest's role went in
  * 0413, and its password with it), and a warning for
- * viafrei-api's two (api_reader, api_access, 0307 and 0308) and the live
+ * viafrei-api's three (api_reader, api_access, viafrei_kept, 0307, 0308 and 0437) and the live
  * ingestor's (viafrei_live_ingestor, 0315), so a deployment that runs neither
  * stays ready without mounting their secrets. A missing FILE
  * is a secret the deployment did not mount: reported, and fatal for the fatal ones.
@@ -33,6 +33,7 @@ export const ROLES: readonly RoleSpec[] = [
   { role: "api_reader", sqlFile: "api-reader-role-password.sql", fatal: false },
   { role: "api_access", sqlFile: "api-access-role-password.sql", fatal: false },
   { role: "viafrei_live_ingestor", sqlFile: "live-ingestor-role-password.sql", fatal: false },
+  { role: "viafrei_kept", sqlFile: "kept-role-password.sql", fatal: false },
 ];
 
 /**
@@ -123,16 +124,16 @@ export async function applyRoleSettings(psql: PsqlRunner, sqlDir: string): Promi
 }
 
 /**
- * The connection limits of viafrei-api's two roles are deploy-time settings,
- * not migration text: 0307 and 0308 create the roles with a first value and
+ * The connection limits of viafrei-api's three roles are deploy-time settings,
+ * not migration text: 0307, 0308 and 0437 create the roles with a first value and
  * their role checks assert none, so a cluster whose limit was raised still
  * migrates a fresh database (db/baseline/aliases.tsv records the checksums
- * the two files had before). `migrate` applies them after every good run and
+ * the first two files had before). `migrate` applies them after every good run and
  * `roles settings` alone, on every database it runs against; a role is a
  * cluster-wide object, so the last run in the cluster sets it.
  *
  * Unset (or empty), a role gets its default (16 for api_reader, 8 for
- * api_access) — a limit raised by hand is reset to it at the next migrate, so
+ * api_access, 4 for viafrei_kept) — a limit raised by hand is reset to it at the next migrate, so
  * a deployment that raises a limit carries the setting on every deploy.
  * Lowering a limit refuses new sessions beyond it; it ends none that are open.
  *
@@ -148,6 +149,7 @@ export type RoleLimitSpec = { readonly role: string; readonly env: string; reado
 export const ROLE_LIMITS: readonly RoleLimitSpec[] = [
   { role: "api_reader", env: "VF_DB_ROLE_CONNLIMIT_API_READER", fallback: 16 },
   { role: "api_access", env: "VF_DB_ROLE_CONNLIMIT_API_ACCESS", fallback: 8 },
+  { role: "viafrei_kept", env: "VF_DB_ROLE_CONNLIMIT_KEPT", fallback: 4 },
 ];
 
 /** A role's setting as the environment gave it: the raw text, or null when unset or empty. */

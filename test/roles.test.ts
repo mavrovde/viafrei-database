@@ -97,16 +97,17 @@ describe("the role table and its SQL", () => {
       expect(sql.indexOf("\nset pg_stat_statements.track_utility = off;")).toBeLessThan(sql.indexOf(`\nalter role ${r.role} password`));
     }
   });
-  it("holds viafrei-api's two roles and the live ingestor's as warnings: a deployment that runs neither stays ready", () => {
+  it("holds viafrei-api's three roles and the live ingestor's as warnings: a deployment that runs neither stays ready", () => {
     expect(ROLES.filter((r) => !r.fatal && r.role !== "viafrei_status")).toEqual([
       { role: "api_reader", sqlFile: "api-reader-role-password.sql", fatal: false },
       { role: "api_access", sqlFile: "api-access-role-password.sql", fatal: false },
       { role: "viafrei_live_ingestor", sqlFile: "live-ingestor-role-password.sql", fatal: false },
+      { role: "viafrei_kept", sqlFile: "kept-role-password.sql", fatal: false },
     ]);
     expect(ROLES.filter((r) => r.fatal).map((r) => r.role)).toEqual(["viafrei_mcp", "viafrei_translate", "viafrei_ops", "viafrei_ingestor"]);
   });
   it("sets no password for viafrei_digest, the role 0413 dropped, and ships no SQL file for it", () => {
-    expect(ROLES.map((r) => r.role)).toEqual(["viafrei_status", "viafrei_mcp", "viafrei_translate", "viafrei_ops", "viafrei_ingestor", "api_reader", "api_access", "viafrei_live_ingestor"]);
+    expect(ROLES.map((r) => r.role)).toEqual(["viafrei_status", "viafrei_mcp", "viafrei_translate", "viafrei_ops", "viafrei_ingestor", "api_reader", "api_access", "viafrei_live_ingestor", "viafrei_kept"]);
     expect(() => readFileSync(join(REPO, "db", "roles", "digest-role-password.sql"), "utf8")).toThrow(/ENOENT/);
   });
   it("roleScript puts the \\set line first", () => {
@@ -148,7 +149,7 @@ describe("applyRoleSettings (db/roles/settings.sql)", () => {
     const run: PsqlRunner = (s, a = []) => (seen.push({ script: String(s), args: a.join(" ") }), Promise.resolve({ code: 0, stdout: "", stderr: "" }));
     const r = await applyRoleSettings(run, join(REPO, "db", "roles"));
     expect(r.ok).toBe(true);
-    expect(r.line).toMatch(/^ {2}role settings: 40 applied to this database/);
+    expect(r.line).toMatch(/^ {2}role settings: 43 applied to this database/);
     expect(seen).toHaveLength(1);
     expect(seen[0]?.args).toBe("-f -");
     expect(seen[0]?.script).toBe(readFileSync(join(REPO, "db", "roles", SETTINGS_FILE), "utf8"));
@@ -181,7 +182,7 @@ describe("db/roles/settings.sql is the schema's role settings", () => {
 
   it("holds production's settings: every role's, value for value, and the database-wide search_path of database viafrei", () => {
     const prod = prodSettings();
-    expect(prod).toHaveLength(41);
+    expect(prod).toHaveLength(44);
     const norm = (x: string): string => {
       const [n = "", ...v] = x.split("=");
       return `${n.toLowerCase()}=${v.join("=").toLowerCase()}`;
@@ -237,12 +238,12 @@ describe("db/roles/settings.sql is the schema's role settings", () => {
 
   it("every statement parses to a role, a setting and a value, the readers' memory and jit among them", () => {
     const s = parseSettings(settingsFile());
-    expect(s).toHaveLength(39);
+    expect(s).toHaveLength(42);
     const m = byRole(s, "owner");
     expect(m.get("viafrei_mcp")).toContain("jit=off");
     expect(m.has("viafrei_digest")).toBe(false);
     expect(m.get("owner")).toEqual(["effective_cache_size=40GB", "hash_mem_multiplier=2", "jit=off", "maintenance_work_mem=256MB", "max_parallel_maintenance_workers=0", "max_parallel_workers_per_gather=0", "work_mem=32MB"]);
-    expect([...m.keys()].sort()).toEqual(["api_access", "api_reader", "owner", "viafrei_ingestor", "viafrei_live_ingestor", "viafrei_mcp", "viafrei_ops", "viafrei_status", "viafrei_translate"]);
+    expect([...m.keys()].sort()).toEqual(["api_access", "api_reader", "owner", "viafrei_ingestor", "viafrei_kept", "viafrei_live_ingestor", "viafrei_mcp", "viafrei_ops", "viafrei_status", "viafrei_translate"]);
     expect(() => parseSettings("DO $$ BEGIN EXECUTE 'ALTER ROLE x IN DATABASE y SET a = 1'; END $$;")).toThrow(/a shape this reader does not know/);
   });
 });
