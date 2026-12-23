@@ -26,7 +26,7 @@ describe.skipIf(url === undefined)("0434 unused domains", () => {
 
   it("the eight tables are gone, their neighbours are not", async () => {
     const r = await t.pool.query<{ n: string }>("select n from unnest($1::text[]) n where to_regclass('domains.' || n) is not null order by 1", [[...GONE, ...KEPT]]);
-    expect(r.rows.map((x) => x.n)).toEqual(KEPT);
+    expect(r.rows.map((x) => x.n).sort()).toEqual([...KEPT].sort());
   });
 
   it("drops an empty table, stops on one with a row and drops nothing then, and changes nothing without any", async () => {

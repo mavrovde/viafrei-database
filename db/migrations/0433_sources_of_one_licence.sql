@@ -19,9 +19,10 @@
 --      - its facts allow no less than the rulings and the register row of that source do:
 --        shown, to the same audience, class, terms gate and origin, for the same uses;
 --      - no other ruling lies on it.
--- 2. The tables open to everybody: hydrogen_stations, road_weather_stations,
---    station_equipment_state, street_bay_state. A new source needs facts that let
---    everybody see and use it, without share-alike (ingestor.shown_to_all, 0423).
+-- 2. The tables open to everybody: road_weather_stations, station_equipment_state,
+--    street_bay_state. A new source needs facts that let everybody see and use it, without
+--    share-alike (ingestor.shown_to_all, 0423). The readers of hydrogen_stations go by the
+--    rule of each source (0428), so there any source with facts passes.
 -- 3. Where a table credits a row by a column of its own (attribution_id, source_id), a new
 --    source has to give its own licence there, the id its facts name.
 -- 4. A row under a source or credit of today passes as before while its feed has no facts.
@@ -36,6 +37,10 @@
 -- 7. Each table gets its row in ingestor.target_tables; the ingestor gets SELECT, INSERT and
 --    UPDATE (SELECT and INSERT for the two tables of readings) and the trigger
 --    <table>_ingestor_owner. No feed changes hands here.
+-- 8. A state names its bay or lift by the id alone, and the two come from different feeds.
+--    The ingestor writes a state only for a place of the same provider (feed_catalog.provider),
+--    or for one no source has registered (trigger <table>_place on station_equipment_state and
+--    street_bay_state): a source cannot give a state to another publisher's place.
 --
 -- Not here, for a source of the ingestor could not be written there yet: gbfs_vehicles is
 -- replaced whole and needs DELETE; city_traffic_state, traffic_count_latest and
@@ -54,6 +59,7 @@
 -- (ingestor.give_feed), then for each table T, in a transaction of its own:
 --   set local lock_timeout = '5s';
 --   drop trigger T_licence on public.T;
+--   drop trigger T_place on public.T;                       -- the two of 8
 --   drop trigger T_ingestor_owner on public.T;              -- not hydrogen_stations, street_bay_state
 --   revoke all on public.T from viafrei_ingestor;           -- not hydrogen_stations, street_bay_state
 --   delete from ingestor.target_tables where table_name = 'public.T';  -- not these two either
@@ -62,6 +68,7 @@
 --   revoke usage on sequence public.parking_facilities_odbl_id_seq, public.parking_facilities_bysa_id_seq from viafrei_ingestor;
 --   drop trigger source_facts_licence on public.source_facts;
 --   drop function ingestor.close_unfit();
+--   drop function ingestor.guard_place();
 --   drop function ingestor.guard_licence();
 --   drop function ingestor.fits_licence(text, text, text[]);
 --   drop function ingestor.read_alike(text, text);
@@ -135,7 +142,7 @@ comment on function ingestor.read_alike(text, text) is 'Whether a source''s lice
 revoke all on function ingestor.read_alike(text, text) from public;
 
 -- Whether a row of p_source under the credit p_key may stand in a table. p_args are the trigger's: the
--- column that credits a row; "alike" or "open"; then the sources of the check it replaced.
+-- column that credits a row; "alike", "open" or "ruled"; then the sources of the check it replaced.
 create or replace function ingestor.fits_licence(p_source text, p_key text, p_args text[]) returns boolean
  language plpgsql stable set search_path to 'pg_catalog', 'public', 'pg_temp'
 as $$
@@ -146,6 +153,7 @@ begin
   select f.facts into v_facts from public.source_facts f where f.source_id = p_source;
   if v_facts is null then return p_key = any (v_today); end if;
   if p_args[1] <> 'source_feed' and v_facts #>> '{licence,id}' is distinct from p_key then return false; end if;
+  if p_args[2] = 'ruled' then return true; end if;
   if p_args[2] = 'open' then
     return coalesce(ingestor.shown_to_all(v_facts), false) or p_key = any (v_today) and not ingestor.held_back(v_facts);
   end if;
@@ -196,12 +204,30 @@ end $$;
 comment on function ingestor.close_unfit() is 'Closes the open rows of a source whose new facts do not fit the licence a table is read under (0433).';
 revoke all on function ingestor.close_unfit() from public;
 
+create or replace function ingestor.guard_place() returns trigger
+ language plpgsql security definer set search_path to 'pg_catalog', 'public', 'pg_temp'
+as $$
+declare
+  v_feed text;
+begin
+  if tg_table_name = 'street_bay_state' then select b.source_feed into v_feed from public.street_bays b where b.bay_id = new.bay_id;
+  else select e.source_feed into v_feed from public.station_equipment e where e.equipment_id = new.equipment_id; end if;
+  if v_feed <> new.source_feed
+     and (select c.provider from public.feed_catalog c where c.feed_key = v_feed) is distinct from (select c.provider from public.feed_catalog c where c.feed_key = new.source_feed) then
+    raise exception 'ingestor.guard_place: %.%: the place belongs to %, which is not of the provider of %', tg_table_schema, tg_table_name, v_feed, new.source_feed
+      using errcode = '42501';
+  end if;
+  return new;
+end $$;
+comment on function ingestor.guard_place() is 'Refuses the ingestor a state for a place that a source of another provider registered (0433).';
+revoke all on function ingestor.guard_place() from public;
+
 do $$
 declare v_table text; v_check text; v_column text; v_mode text; v_sources text;
 begin
   for v_table, v_check, v_column, v_mode in values
     ('delfi_service_alerts', 'delfi_service_alerts_licence', 'source_id', 'alike'),
-    ('hydrogen_stations', 'hydrogen_stations_licence', 'attribution_id', 'open'),
+    ('hydrogen_stations', 'hydrogen_stations_licence', 'attribution_id', 'ruled'),
     ('lorry_hb', 'lorry_hb_source', 'source_feed', 'alike'),
     ('lorry_ivm', 'lorry_ivm_source', 'source_feed', 'alike'),
     ('lorry_sevas', 'lorry_sevas_source', 'source_feed', 'alike'),
@@ -228,6 +254,9 @@ begin
     execute format('create or replace trigger %I before insert or update on public.%I for each row execute function ingestor.guard_owner()', v_table || '_ingestor_owner', v_table);
     execute format('create or replace trigger %I before insert or update on public.%I for each row execute function ingestor.guard_licence(%L, %L, %s)', v_table || '_licence', v_table, v_column, v_mode, v_sources);
     execute format('alter table public.%I drop constraint %I', v_table, v_check);
+    if v_table in ('station_equipment_state', 'street_bay_state') then
+      execute format('create or replace trigger %I before insert or update on public.%I for each row when (current_user = ''viafrei_ingestor'') execute function ingestor.guard_place()', v_table || '_place', v_table);
+    end if;
     if v_table = 'lorry_ivm' then
       alter table public.lorry_ivm drop constraint lorry_ivm_layer, add constraint lorry_ivm_layer check (layer in ('restriction', 'priority_route')) not valid;
     elsif v_table = 'road_weather_stations' then

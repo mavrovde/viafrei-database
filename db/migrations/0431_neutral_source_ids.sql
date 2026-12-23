@@ -21,7 +21,8 @@
 --    In a row that is found the id is replaced in all of these columns, so a path or a
 --    note that repeats it changes too. A rule of public.source_rules that lists ids
 --    lists the new one afterwards.
---    The rows are renamed and nothing else: no trigger runs, so no load is noted, no derived
+--    The rows are renamed and nothing else: no trigger runs, not even one that is enabled
+--    ALWAYS (it is off for the update of its table and on again after it), so no load is noted, no derived
 --    row is worked out again and no history row is written. The derived and the history
 --    tables are tables like the others here. Each table's count is a NOTICE: the rows
 --    found, and those left afterwards, which must be 0 or the file stops.
@@ -100,6 +101,8 @@ declare
   v_where text[] := '{}';
   v_set text[] := '{}';
   v_any boolean;
+  v_always text[];
+  v_trigger text;
   v_n bigint;
   v_left bigint;
 begin
@@ -136,8 +139,11 @@ begin
 
   execute format('lock table %s in share row exclusive mode', array_to_string(v_tables, ', '));
   for i in 1 .. cardinality(v_tables) loop
+    v_always := array(select g.tgname from pg_trigger g where g.tgrelid = v_tables[i]::regclass and g.tgenabled = 'A' and not g.tgisinternal);
+    foreach v_trigger in array v_always loop execute format('alter table %s disable trigger %I', v_tables[i], v_trigger); end loop;
     execute format('update %s set %s where %s', v_tables[i], v_set[i], v_where[i]) using v_old;
     get diagnostics v_n = row_count;
+    foreach v_trigger in array v_always loop execute format('alter table %s enable always trigger %I', v_tables[i], v_trigger); end loop;
     execute format('select count(*) from %s where %s', v_tables[i], v_where[i]) into v_left using v_old;
     raise notice '0431: %: % rows renamed, % left', v_tables[i], v_n, v_left;
     if v_left > 0 then raise exception '0431: % still holds % rows of an old id', v_tables[i], v_left; end if;

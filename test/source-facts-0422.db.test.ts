@@ -416,12 +416,12 @@ describe.skipIf(url === undefined)("0422 source facts", () => {
     });
   });
 
-  it("a bay's state still names its feed in a check: nothing else keeps a source from the bays of another feed", async () => {
+  it("a source gives no state to a bay of another provider (0433)", async () => {
     await planted(async (q, c) => {
       await register(c, FACTS);
       await c.query(OPEN[0]?.insert("dortmund_parksensoren_bays") ?? "");
       const state = `insert into public.street_bay_state (bay_id, state, message_at, last_seen_at, source_feed, source_publisher) values ('dortmund:b1', 'free', now(), now(), '${ID}', 'test')`;
-      await expect(as(c, "viafrei_ingestor", ID, state)).rejects.toMatchObject({ code: "23514", constraint: "street_bay_state_source_registered" });
+      await expect(as(c, "viafrei_ingestor", ID, state)).rejects.toMatchObject({ code: "42501", message: expect.stringContaining("ingestor.guard_place") as string });
       expect(await q("select state from contract.street_bay where bay_id = 'dortmund:b1'")).toEqual([{ state: null }]);
     });
   });

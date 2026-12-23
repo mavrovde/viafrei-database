@@ -44,8 +44,8 @@ type Table = {
   /** the column that credits a row, where it is not the feed */
   readonly credit?: "attribution_id" | "source_id";
   readonly today: readonly string[];
-  /** null: open to everybody */
-  readonly terms: Terms | null;
+  /** null: open to everybody; "ruled": read by the rule of each source */
+  readonly terms: Terms | null | "ruled";
   /** no closed_at: a source that stops fitting keeps its rows */
   readonly kept?: true;
 };
@@ -57,7 +57,7 @@ const READING = { columns: "facility_id, observed_at, raw", values: "433, now(),
 
 const TABLES: readonly Table[] = [
   { name: "delfi_service_alerts", columns: "alert_id, header, dedupe_key, content_hash", values: "'a1', 'h', 'd', 'x'", credit: "source_id", today: ["delfi_rt_sa", "delfi_siri_sx"], terms: BYSA },
-  { name: "hydrogen_stations", columns: "external_id, geom, refill", values: `'h1', ${POINT}, '[{"pressure": 700}]'`, credit: "attribution_id", today: ["mobilithek_h2_stations"], terms: null },
+  { name: "hydrogen_stations", columns: "external_id, geom, refill", values: `'h1', ${POINT}, '[{"pressure": 700}]'`, credit: "attribution_id", today: ["mobilithek_h2_stations"], terms: "ruled" },
   { name: "lorry_hb", columns: `${FEATURE}, published_text, publisher_id`, values: `'k1', 'restriction', ${POINT}, now(), 'test', '4,00 m', 'b1'`, today: ["lorry_hb_durchfahrtshoehen", "lorry_hb_fuehrungshoehen"], terms: CONSUMER },
   { name: "lorry_ivm", columns: FEATURE, values: `'k1', 'priority_route', ${POINT}, now(), 'test'`, today: ["lorry_ivm_beschilderung", "lorry_ivm_vorrangnetz"], terms: ODBL },
   { name: "lorry_sevas", columns: FEATURE, values: `'k1', 'restriction', ${POINT}, now(), 'test'`, today: ["lorry_sevas_nrw"], terms: ODBL },
@@ -76,7 +76,7 @@ const TABLES: readonly Table[] = [
     kept: true,
   },
   { name: "stop_access_odbl", columns: "dhid, source_stop_ids, name, source_publisher, first_seen_at, last_seen_at", values: "'de:1:1', '{1}', 'Halt', 'test', now(), now()", today: ["tuc_vdv462"], terms: ODBL },
-  { name: "street_bay_state", columns: "bay_id, state, message_at, last_seen_at, source_publisher", values: "'vf-1', 'free', now(), now(), 'test'", today: ["dortmund_parksensoren"], terms: null, kept: true },
+  { name: "street_bay_state", columns: "bay_id, state, message_at, last_seen_at, source_publisher", values: "'dortmund:b1', 'free', now(), now(), 'test'", today: ["dortmund_parksensoren"], terms: null, kept: true },
 ];
 const APPENDED = ["parking_occupancy_odbl", "parking_occupancy_sid"];
 
@@ -88,7 +88,7 @@ const insert = (x: Table, feed: string, credit: string): string => {
 /** Facts that say exactly what the readers of the table go by; the label without its version. */
 const alike = (x: Table, id = ID, credit = CREDIT): Facts => {
   const w = x.terms;
-  if (w === null) return changed(factsOf(id), { "licence.id": credit });
+  if (w === null || w === "ruled") return changed(factsOf(id), { "licence.id": credit });
   return changed(factsOf(id), {
     "licence.id": credit,
     "licence.label": w.label.replace(/ [0-9.]+$/, ""),
@@ -101,7 +101,7 @@ const alike = (x: Table, id = ID, credit = CREDIT): Facts => {
   });
 };
 
-/** Changes that make facts unfit for every table. */
+/** Changes that make facts unfit for every table but one read by each source's rule. */
 const UNFIT: Cases = [
   ["held", { "display.shown": false, "display.hold_reason": "held" }],
   ["own keys only", { "display.audience": "own" }],
@@ -112,10 +112,12 @@ const UNFIT: Cases = [
   ["no use reviewed", { "licence.use_classes": [] }],
 ];
 
-/** Changes to the licence that make a source unfit for a table. */
-const unlike = (w: Terms | null): Cases => {
-  if (w === null) return [["share-alike", { "licence.share_alike": true, "licence.share_alike_database": true }]];
-  const cases: [string, Changes][] = [
+/** Changes to the facts that make a source unfit for a table. */
+const unfit = (w: Table["terms"]): Cases => {
+  if (w === "ruled") return [];
+  if (w === null) return [...UNFIT, ["share-alike", { "licence.share_alike": true, "licence.share_alike_database": true }]];
+  const cases: (readonly [string, Changes])[] = [
+    ...UNFIT,
     ["another licence", { "licence.label": "CC BY 4.0" }],
     ["another word on the results", { "licence.share_alike": !w.results, "licence.share_alike_database": false }],
   ];
@@ -158,7 +160,7 @@ describe.skipIf(url === undefined)("0433 sources of one licence", () => {
       );
     }
     const w = x.terms;
-    if (w === null) return;
+    if (w === null || w === "ruled") return;
     await c.query(
       `insert into public.source_register (source_id, attribution_text, source_url, licence_label, share_alike, share_alike_database, use_classes, consumer_answers_only, no_redistribution, register_version)
        select s, 'test', 'https://example.org', $2, $3, $4, $5, $6, false, '2026-12-23' from unnest($1::text[]) s
@@ -202,7 +204,7 @@ describe.skipIf(url === undefined)("0433 sources of one licence", () => {
       const [column, mode, ...today] = [...x.d.matchAll(/'([^']+)'/g)].map((m) => m[1]);
       return { name: x.n, column, mode, today: today.sort() };
     });
-    expect(held).toEqual(TABLES.map((x) => ({ name: x.name, column: x.credit ?? "source_feed", mode: x.terms === null ? "open" : "alike", today: [...x.today] })));
+    expect(held).toEqual(TABLES.map((x) => ({ name: x.name, column: x.credit ?? "source_feed", mode: x.terms === null ? "open" : x.terms === "ruled" ? "ruled" : "alike", today: [...x.today] })));
   });
 
   it("grants the ingestor SELECT, INSERT and UPDATE, on the two tables of readings no UPDATE, on none DELETE, and USAGE on the id sequences", async () => {
@@ -240,7 +242,7 @@ describe.skipIf(url === undefined)("0433 sources of one licence", () => {
   it("a source is refused without facts, under facts that allow less, under another licence and under another credit, whoever writes", async () => {
     await eachTable(async (c, x) => {
       await expect(as(c, "none", ID, insert(x, ID, CREDIT)), `${x.name}, no facts`).rejects.toMatchObject(licence);
-      for (const [what, changes] of [...UNFIT, ...unlike(x.terms)]) {
+      for (const [what, changes] of unfit(x.terms)) {
         await register(c, changed(alike(x), changes));
         for (const role of ["none", "viafrei_ingestor"]) await expect(as(c, role, ID, insert(x, ID, CREDIT)), `${x.name}, ${what}, ${role}`).rejects.toMatchObject(licence);
       }
@@ -254,7 +256,7 @@ describe.skipIf(url === undefined)("0433 sources of one licence", () => {
 
   it("another ruling on a new source keeps it out of a table of one licence, and the same ruling does not", async () => {
     await eachTable(async (c, x) => {
-      if (x.terms === null) return;
+      if (x.terms === null || x.terms === "ruled") return;
       await register(c, alike(x));
       const same = x.terms.ruling ?? "null, null";
       const rulings: readonly [columns: string, values: string, ok: boolean][] = [
@@ -288,9 +290,9 @@ describe.skipIf(url === undefined)("0433 sources of one licence", () => {
         await as(c, "viafrei_ingestor", feed, insert(x, feed, feed));
         // a table open to everybody keeps today's source under share-alike (0423), a table of one licence does not take another one
         await register(c, changed(alike(x, feed, feed), { "licence.label": "CC BY-NC 4.0", "licence.share_alike": true, "licence.share_alike_database": true }));
-        expect(await open(c, x, feed), what).toBe(x.terms === null || x.kept === true ? 1 : 0);
+        expect(await open(c, x, feed), what).toBe(x.terms === null || x.terms === "ruled" || x.kept === true ? 1 : 0);
         await register(c, changed(alike(x, feed, feed), { "display.shown": false, "display.hold_reason": "held" }));
-        expect(await open(c, x, feed), what).toBe(x.kept === true ? 1 : 0);
+        expect(await open(c, x, feed), what).toBe(x.terms === "ruled" || x.kept === true ? 1 : 0);
         await c.query("rollback to savepoint feed");
       }
     });
@@ -298,7 +300,7 @@ describe.skipIf(url === undefined)("0433 sources of one licence", () => {
 
   it("facts that stop fitting close the source's open rows and no other source's, and a row may always be closed", async () => {
     await eachTable(async (c, x) => {
-      if (x.kept === true) return;
+      if (x.kept === true || x.terms === "ruled") return;
       const set = (closed: string): string => `update public.${x.name} set closed_at = ${closed} where source_feed = '${ID}'`;
       for (const id of [ID, OTHER]) {
         await register(c, alike(x, id));
@@ -316,12 +318,40 @@ describe.skipIf(url === undefined)("0433 sources of one licence", () => {
     });
   });
 
+  it("the ingestor writes the state of a place of its own provider and of one nobody registered, not of another provider's", async () => {
+    const places: Readonly<Record<string, string>> = {
+      station_equipment_state: "insert into public.station_equipment (equipment_id, kind, first_seen_at, last_seen_at, source_feed, source_publisher) values ('vf-1', 'elevator', now(), now(), 'kvb_aufzuege', 'test')",
+      street_bay_state:
+        "insert into public.street_bays (source_feed, source_publisher, bay_id, external_id, kind, geom, first_seen_at, last_seen_at) values ('dortmund_parksensoren_bays', 'test', 'dortmund:b1', 'b1', 'disabled', 'SRID=4326;POINT(9 50)', now(), now())",
+    };
+    await eachTable(async (c, x) => {
+      const place = places[x.name];
+      if (place === undefined) return;
+      const write = (): Promise<void> => as(c, "viafrei_ingestor", ID, insert(x, ID, CREDIT));
+      await register(c, alike(x));
+      await write();
+      await c.query(`delete from public.${x.name}`);
+      await c.query(place);
+      const feed = /'(kvb_aufzuege|dortmund_parksensoren_bays)'/.exec(place)?.[1];
+      await c.query("delete from public.feed_catalog where feed_key = $1", [feed]);
+      await expect(write(), x.name).rejects.toMatchObject(refusedBy("guard_place"));
+      await c.query("insert into public.feed_catalog (feed_key, provider, display_name, licence_id, published_by) select $1, 'somebody', 'T', 'x', 'platform'", [feed]);
+      await expect(write(), x.name).rejects.toMatchObject(refusedBy("guard_place"));
+      await c.query("update public.feed_catalog set provider = (select provider from public.feed_catalog where feed_key = $2) where feed_key = $1", [feed, ID]);
+      await write();
+      expect(await open(c, x, ID), x.name).toBe(1);
+    });
+  });
+
   it("sources of today without a register row let no new source in", async () => {
     await eachTable(async (c, x) => {
-      if (x.terms === null) return;
+      if (x.terms === null || x.terms === "ruled") return;
       await register(c, alike(x));
       await c.query("update public.feed_catalog set licence_id = 'vf0433_nowhere' where feed_key = any ($1)", [x.today]);
-      for (const table of ["source_register_notes", "source_terms", "source_register"]) await c.query(`delete from public.${table} where source_id = any ($1)`, [x.today]);
+      // the notes and terms that name the row stay behind
+      await c.query("set local session_replication_role = replica");
+      await c.query("delete from public.source_register where source_id = any ($1)", [x.today]);
+      await c.query("set local session_replication_role = origin");
       await expect(as(c, "none", ID, insert(x, ID, CREDIT)), x.name).rejects.toMatchObject(licence);
     });
   });

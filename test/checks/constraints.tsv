@@ -321,7 +321,7 @@ ingestor.sources	sources_config_sha256_check	CHECK ((config_sha256 ~ '^[0-9a-f]{
 ingestor.sources	sources_country_check	CHECK ((country ~ '^[A-Z]{2}$'::text))	{"country":""}
 ingestor.sources	sources_id_check	CHECK ((id ~ '^[a-z][a-z0-9_-]{2,62}$'::text))	{"id":""}
 ingestor.sources	sources_licence_id_check	CHECK ((btrim(licence_id) <> ''::text))	{"licence_id":""}
-ingestor.sources	sources_private_person_id	CHECK (((publisher !~* '\\mprivatperson\\M'::text) OR (id ~ '^(afir_)?privat_(laden|parken|tanken|wasserstoff|verleih|verkehr|baustellen|sonstiges)_[0-9]{2}(_(stat|dyn))?$'::text)))	{"publisher":"Privatperson"}
+ingestor.sources	sources_private_person_id	CHECK (((publisher !~* '\\mprivatperson\\M'::text) OR (id ~ '^(afir_)?privat_(laden|parken|tanken|wasserstoff|verleih|verkehr|baustellen|sonstiges)_[0-9]{2}(_(stat|dyn))?$'::text)))	{"id":"afir_somebody_stat","publisher":"Privatperson"}
 ingestor.sources	sources_status_check	CHECK ((status = ANY (ARRAY['enabled'::text, 'disabled'::text])))	{"status":""}
 ingestor.sources	sources_trust_check	CHECK (((trust >= 0) AND (trust <= 100)))	{"trust":"-1"}
 ingestor.target_tables	target_tables_history_check	CHECK ((jsonb_typeof(history) = 'object'::text))	{"history":"[]"}

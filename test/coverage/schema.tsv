@@ -4198,3 +4198,6 @@ grant	api_reader@public.lorry_city	test/api-reader-lorry-tables-0435.db.test.ts 
 grant	api_reader@public.lorry_hb	test/api-reader-lorry-tables-0435.db.test.ts > api_reader reads each table as itself, the closed rows its view leaves out too
 grant	api_reader@public.lorry_ivm	test/api-reader-lorry-tables-0435.db.test.ts > api_reader reads each table as itself, the closed rows its view leaves out too
 grant	api_reader@public.lorry_long_network	test/api-reader-lorry-tables-0435.db.test.ts > api_reader reads each table as itself, the closed rows its view leaves out too
+function	ingestor.guard_place()	test/sources-of-one-licence-0433.db.test.ts > the ingestor writes the state of a place of its own provider and of one nobody registered, not of another provider's
+trigger	public.station_equipment_state.station_equipment_state_place	test/sources-of-one-licence-0433.db.test.ts > the ingestor writes the state of a place of its own provider and of one nobody registered, not of another provider's
+trigger	public.street_bay_state.street_bay_state_place	test/sources-of-one-licence-0433.db.test.ts > the ingestor writes the state of a place of its own provider and of one nobody registered, not of another provider's

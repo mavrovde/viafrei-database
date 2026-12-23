@@ -158,9 +158,10 @@ that hold a source back close its open rows in the same call; nothing else does.
 `city_traffic_segments` and `city_traffic_pulls` have no `closed_at`: a source held back
 writes no more there, and its last pull is too old to be answered after 30 minutes.
 
-Fourteen more tables (0433) ask the facts through the trigger `<table>_licence`. Four are
-open to everybody under the same rule: `hydrogen_stations`, `road_weather_stations`,
-`station_equipment_state`, `street_bay_state`. Ten are read under one licence, for example
+Fourteen more tables (0433) ask the facts through the trigger `<table>_licence`. Three are
+open to everybody under the same rule: `road_weather_stations`, `station_equipment_state`,
+`street_bay_state`. `hydrogen_stations` takes any source with facts, for its readers go by
+the source's rule (0428). Ten are read under one licence, for example
 `parking_facilities_odbl` or `delfi_service_alerts`: a new source is taken there only if its
 licence is of the family of a source the table already had (the label without its version,
 and both share-alike values) and its facts allow no less than that source's ruling and

@@ -84,7 +84,7 @@ describe.skipIf(url === undefined)("0431 neutral source ids", () => {
 
   /** Rows of a load under the neutral ids; then every table's rows are given the old ids, as an older database holds them. */
   const plant = async (c: pg.PoolClient): Promise<Record<string, string>> => {
-    await c.query("insert into ingestor.units (name, members) values ('vf0431', $1)", [Object.values(OLD)]);
+    await c.query("insert into ingestor.units (name, mode, members, config_sha256) values ('vf0431', 'cron', $1, repeat('0', 64))", [Object.values(OLD)]);
     for (const id of Object.values(OLD)) await source(c, id, "Privatperson");
     await c.query("insert into public.feed_runs (feed_key, status, raw_path, finished_at) values ($1, 'ok', $2, now()), ($1, 'ok', null, now())", [NEW_SITE, `/raw/${NEW_SITE}/1.json`]);
     await c.query("insert into public.charging_sites (source_feed, site_id, geom) values ($1, 's1', 'SRID=4326;POINT(9 50)'), ('afir_eulektro_stat', 's1', 'SRID=4326;POINT(9 50)')", [NEW_SITE]);
@@ -93,6 +93,13 @@ describe.skipIf(url === undefined)("0431 neutral source ids", () => {
     const before = await state(c);
     await c.query("alter table ingestor.sources drop constraint sources_private_person_id");
     await c.query("set local session_replication_role = replica");
+    const always = await q<{ off: string; on: string }>(
+      c,
+      `select format('alter table %s disable trigger %I', tgrelid::regclass, tgname) off, format('alter table %s enable always trigger %I', tgrelid::regclass, tgname) as on
+         from pg_trigger where tgrelid = 'public.feed_runs'::regclass and tgenabled = 'A'`,
+    );
+    expect(always).not.toEqual([]);
+    for (const x of always) await c.query(x.off);
     for (const [old, now] of Object.entries(OLD))
       for (const rel of Object.keys(await holding(c, now))) {
         const cols = await q<{ set: string }>(
@@ -104,9 +111,12 @@ describe.skipIf(url === undefined)("0431 neutral source ids", () => {
         );
         await c.query(`update ${rel} x set ${cols[0]?.set ?? ""} where strpos(x::text, $1) > 0`, [now, old]);
       }
+    for (const x of always) await c.query(x.on);
     await c.query("set local session_replication_role = origin");
     return before;
   };
+  /** Each trigger that is not enabled as most are. */
+  const enabled = (c: pg.PoolClient): Promise<unknown[]> => q(c, "select tgrelid::regclass::text || ' ' || tgname g, tgenabled e from pg_trigger where not tgisinternal and tgenabled <> 'O' order by 1");
   const source = (c: pg.PoolClient, id: string, publisher: string): Promise<unknown> =>
     c.query(
       `insert into ingestor.sources (id, name, domain, provider, config_sha256, status, publisher, country, added_in, licence_id, attribution, schedule, registered_by)
@@ -135,7 +145,9 @@ describe.skipIf(url === undefined)("0431 neutral source ids", () => {
       // the pattern of a rule names no source by a column of its own; the rules are few, so the table is never a large one
       if (large) await c.query("update public.source_rules set pattern = replace(replace(replace(replace(pattern, $1, 'x1'), $2, 'x2'), $3, 'x3'), $4, 'x4')", Object.keys(OLD));
 
+      const triggers = await enabled(c);
       await c.query(file(large));
+      expect(await enabled(c)).toEqual(triggers);
       for (const old of Object.keys(OLD)) expect(await holding(c, old), old).toEqual({});
       const after = await state(c);
       if (large) for (const m of [before, after]) for (const k of ["source_rules", "source_family_rules"]) Reflect.deleteProperty(m, k);
