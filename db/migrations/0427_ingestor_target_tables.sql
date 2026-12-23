@@ -25,8 +25,8 @@
 -- 3. connect_transit_delays, vbb_transit_delays, vrn_transit_delays: SELECT and INSERT.
 --    These and transit_delays each hold one feed, and readers go by that feed's rules, never
 --    by the source of a row. ingestor.guard_delay_feed takes that feed, or a source whose
---    facts name it as their licence and allow no less than its ruling and register row do;
---    without facts none. On transit_delays it takes the place of 0420's guard, which asked
+--    facts name it as their licence and allow no less than its ruling and register row do,
+--    and on whom no other ruling lies; without facts none. On transit_delays it takes the place of 0420's guard, which asked
 --    no facts.
 -- 4. road_events and road_context_features name no feed in a check, and a reader that
 --    does not ask the facts may show a new source there. The trigger <table>_shown, 0422's
@@ -233,7 +233,8 @@ grant execute on function ingestor.clear_event_locations(bigint[]) to viafrei_in
 
 -- The readers of a delay table go by the one feed it holds, its argument, and never ask the row's own source. So another
 -- source may write there only while its facts name that feed as their licence and hold back nothing readers would give:
--- each fact is compared with the feed's own ruling and register row. A fact that is missing refuses.
+-- each fact is compared with the feed's own ruling and register row. A fact that is missing refuses, and so does a ruling
+-- on the source (0 or above; those below come from the facts) that is not the feed's.
 create or replace function ingestor.guard_delay_feed() returns trigger
  language plpgsql security definer set search_path to 'pg_catalog', 'public', 'pg_temp'
 as $$
@@ -264,6 +265,9 @@ begin
        and (v_facts #> '{display,origin_restriction}' = 'null' or v_facts #>> '{display,origin_restriction}' = v_ruling.origin_restriction)
        and (v_facts #> '{licence,no_redistribution}' = 'false' or v_row.no_redistribution)
        and (v_facts #> '{licence,consumer_answers_only}' = 'false' or v_row.consumer_answers_only)
+       and (select (k.excluded, coalesce(k.audience, 'public'), coalesce(k.display_class, 'open'), k.terms_gate, k.origin_restriction)
+                   is not distinct from (coalesce(v_ruling.excluded, false), coalesce(v_ruling.audience, 'public'), coalesce(v_ruling.display_class, 'open'), v_ruling.terms_gate, v_ruling.origin_restriction)
+              from public.source_rules k where k.priority >= 0 and v_source ~ k.pattern order by k.priority limit 1) is not false
        and v_facts #> '{licence,use_classes}' @> to_jsonb(v_row.use_classes), false) then
     raise exception 'ingestor.guard_delay_feed: %.% is read by the rules of %, and the facts of % allow less or name another licence', tg_table_schema, tg_table_name, v_feed, v_source using errcode = '42501';
   end if;

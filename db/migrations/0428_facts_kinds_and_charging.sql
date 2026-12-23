@@ -42,9 +42,10 @@
 -- that took 0402's weaker lock first and this one later would stop each other (40P01), and a
 -- source just held back would stay shown.
 --
--- Locks: SHARE ROW EXCLUSIVE on ingestor.sources, source_rules, feed_catalog, source_facts,
+-- Locks: SHARE ROW EXCLUSIVE on ingestor.sources, feed_catalog, source_rules, source_facts,
 -- source_register and feed_source_links for their triggers, until the commit; no reader
--- waits. All six are taken first, in the order a registration takes them. The rule of
+-- waits. All six are taken first, in the order that a registration and
+-- the platform's publish of its catalogue take them. The rule of
 -- every source with facts is computed once, some 0.1 ms each. On 2026-12-23 no source's
 -- facts allowed less than its rulings, so this file writes no rule there.
 -- Run again, the file changes nothing.
@@ -75,7 +76,7 @@
 
 set local lock_timeout = '5s';
 
-lock table ingestor.sources, public.source_rules, public.feed_catalog, public.source_facts, public.source_register, public.feed_source_links in share row exclusive mode;
+lock table ingestor.sources, public.feed_catalog, public.source_rules, public.source_facts, public.source_register, public.feed_source_links in share row exclusive mode;
 
 do $$
 begin

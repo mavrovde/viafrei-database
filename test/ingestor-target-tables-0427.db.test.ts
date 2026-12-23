@@ -76,6 +76,15 @@ const STRICTER: readonly Record<string, Json>[] = [
   { "licence.consumer_answers_only": true },
 ];
 
+/** Rulings on a source that say more than nothing: columns after excluded, and the values with it. */
+const RULINGS: readonly [columns: string, values: string][] = [
+  ["audience, display_class", "true, 'public', 'withhold'"],
+  ["audience", "false, 'own'"],
+  ["display_class", "false, 'consumer_only'"],
+  ["terms_gate", "false, 'terms-1'"],
+  ["origin_restriction", "false, 'x'"],
+];
+
 const EVENT = (feed: string, publication: string, id = 1): string =>
   `insert into public.road_events (id, feed_key, source_feed, source_id, publication_id, version, payload, geom) overriding system value
      values (${String(id)}, '${feed}', '${feed}', 'vf0427_register', '${publication}', 1, '{}', 'SRID=4326;POINT(9 50)')`;
@@ -314,9 +323,17 @@ describe.skipIf(url === undefined)("0427 ingestor target tables", () => {
         await c.query("delete from public.source_facts where source_id = $1", [OTHER]);
         await expect(as(c, "viafrei_ingestor", OTHER, row), table).rejects.toMatchObject(refused("guard_delay_feed"));
 
-        // what the feed's own ruling and row say, the source may say too
+        // open facts, and a ruling on the source that the feed does not have
+        for (const [columns, values] of RULINGS) {
+          await write({});
+          await c.query(`insert into public.source_rules (priority, pattern, excluded, ${columns}) values (0, '^${OTHER}$', ${values})`);
+          await expect(as(c, "viafrei_ingestor", OTHER, row), `${table} ruled ${values}`).rejects.toMatchObject(refused("guard_delay_feed"));
+          await c.query("delete from public.source_rules where priority = 0");
+        }
+
+        // what the feed's own ruling and row say, the source may say too, and be ruled the same
         await c.query("update public.source_register set no_redistribution = true, consumer_answers_only = true where source_id = $1", [feed]);
-        await c.query("insert into public.source_rules (priority, pattern, excluded, audience, display_class, terms_gate, origin_restriction) values (0, '^' || $1 || '$', false, 'own', 'gated', 'terms-1', 'x')", [feed]);
+        await c.query("insert into public.source_rules (priority, pattern, excluded, audience, display_class, terms_gate, origin_restriction) values (0, '^(' || $1 || '|' || $2 || ')$', false, 'own', 'gated', 'terms-1', 'x')", [feed, OTHER]);
         await write({ "licence.no_redistribution": true, "licence.consumer_answers_only": true, "display.audience": "own", "display.class": "gated", "display.terms_gate": "terms-1", "display.origin_restriction": "x" });
         await c.query("delete from public.source_rules where priority = 0");
 
