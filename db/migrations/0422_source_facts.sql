@@ -25,12 +25,14 @@
 -- 4. ingestor.give_feed deletes the facts row too: a feed that is the platform's
 --    again has no facts of the ingestor's.
 -- 5. ingestor.runs.config_commit: the commit of the config a run used.
--- 6. Four tables no longer name their feeds in a check, so a new source for one
---    needs no migration: street_bays, street_bay_state, hh_cameras and
---    hh_roadworks. The ingestor's rows are judged by the trigger
---    <table>_ingestor_owner (0416, 0420). The platform's own writes are judged by
---    nobody then, as in every table without such a check. The other tables that
---    name their feeds have no such trigger, and keep the check.
+-- 6. street_bays, hh_cameras and hh_roadworks no longer name their feeds in a check,
+--    so a new source for one needs no migration. Today's readers show an open row of
+--    a feed they do not know to everybody, so the trigger <table>_shown takes the
+--    check's place, for every writer: with facts, only a feed whose facts let
+--    everybody see and use it; without, only the feeds the check took, read from it
+--    when this file runs. Closing a row is always allowed: it hides it.
+--    street_bay_state keeps its check: a state names its bay alone, the owner trigger
+--    does not ask whose bay it is, and version 1 of the facts pairs no two sources.
 --
 -- Rights: viafrei_ingestor may execute register_source and read the facts, and
 -- writes the table through the functions alone. api_reader reads the facts.
@@ -40,7 +42,7 @@
 -- 1 000 000 runs, 2026-12-23: 0.1 s for the first, 31 ms for the others:
 -- SHARE ROW EXCLUSIVE on ingestor.sources (a registration waits, no reader does),
 -- then ACCESS EXCLUSIVE on ingestor.runs (the new column has no default, so no
--- rewrite), and last on the four tables of 6 (their readers wait too). While one of
+-- rewrite), and last on the three tables of 6 (their readers wait too). While one of
 -- them waits behind a long statement, later ones queue behind it; lock_timeout
 -- ends that after 5 s, nothing is changed, and the migrator tries the file again.
 --
@@ -51,8 +53,12 @@
 --   drop function ingestor.register_source(jsonb);
 --   drop table public.source_facts;
 --   alter table ingestor.runs drop column config_commit;
---   run the last statement of 0416 again (the check of street_bays), and add street_bay_state_source_registered,
---     hh_cameras_source_known and hh_roadworks_source_known as db/baseline/0293_baseline.sql writes them;
+--   drop trigger street_bays_shown on public.street_bays;
+--   drop trigger hh_cameras_shown on public.hh_cameras;
+--   drop trigger hh_roadworks_shown on public.hh_roadworks;
+--   drop function ingestor.guard_shown();
+--   add the check street_bays_source_registered as the last statement of 0416 writes it, and
+--     hh_cameras_source_known and hh_roadworks_source_known as db/baseline/0293_baseline.sql does;
 --   delete from schema_migrations where version = 422;
 --   commit;
 -- A check refuses to come back while a feed it does not name has rows in its
@@ -241,16 +247,36 @@ alter table ingestor.runs add column config_commit text;
 comment on column ingestor.runs.config_commit is 'The commit of the config the run used; null when unknown (0422).';
 grant insert (config_commit) on ingestor.runs to viafrei_ingestor;
 
--- The check of the feeds' names goes where the owner trigger takes its place, and only there.
-do $$
-declare v_table text; v_check text;
+-- BEFORE INSERT OR UPDATE, FOR EACH ROW, after <table>_ingestor_owner (by name). Its arguments are the feeds taken without facts.
+create or replace function ingestor.guard_shown() returns trigger
+ language plpgsql security definer set search_path to 'pg_catalog', 'public', 'pg_temp'
+as $$
+declare v_facts jsonb;
 begin
-  for v_table, v_check in values ('street_bays', 'street_bays_source_registered'), ('street_bay_state', 'street_bay_state_source_registered'),
-                                 ('hh_cameras', 'hh_cameras_source_known'), ('hh_roadworks', 'hh_roadworks_source_known') loop
-    if not exists (select 1 from pg_trigger t where t.tgrelid = format('public.%I', v_table)::regclass
-                      and t.tgname = v_table || '_ingestor_owner' and t.tgenabled in ('O', 'A')) then
-      raise exception '0422: public.% has no owner trigger, so its check of the feeds'' names stays', v_table;
+  if tg_op = 'UPDATE' and new.closed_at is not null then return new; end if;
+  select f.facts into v_facts from public.source_facts f where f.source_id = new.source_feed;
+  if v_facts is null and new.source_feed = any (tg_argv) then return new; end if;
+  if v_facts @> '{"display": {"shown": true, "audience": "public", "class": null, "terms_gate": null, "origin_restriction": null},
+                  "licence": {"use_classes": ["consumer", "non_commercial", "commercial"], "consumer_answers_only": false, "no_redistribution": false}}' then
+    return new;
+  end if;
+  raise exception 'ingestor.guard_shown: %.% is shown to everybody, and % has no facts that allow it', tg_table_schema, tg_table_name, new.source_feed
+    using errcode = '42501';
+end $$;
+comment on function ingestor.guard_shown() is 'Refuses an open row of a feed that not everybody may see and use, by its facts, in a table whose readers do not ask (0422). A feed without facts passes only if the trigger names it.';
+revoke all on function ingestor.guard_shown() from public;
+
+do $$
+declare v_table text; v_check text; v_feeds text;
+begin
+  for v_table, v_check in values ('street_bays', 'street_bays_source_registered'), ('hh_cameras', 'hh_cameras_source_known'), ('hh_roadworks', 'hh_roadworks_source_known') loop
+    select string_agg(quote_literal(m.feed[1]), ', ') into v_feeds
+      from pg_constraint k cross join lateral regexp_matches(pg_get_constraintdef(k.oid), '''([^'']+)''::text', 'g') m(feed)
+     where k.conrelid = format('public.%I', v_table)::regclass and k.conname = v_check;
+    if v_feeds is null then
+      raise exception '0422: the check % of public.% names no feed', v_check, v_table;
     end if;
+    execute format('create trigger %I before insert or update on public.%I for each row execute function ingestor.guard_shown(%s)', v_table || '_shown', v_table, v_feeds);
     execute format('alter table public.%I drop constraint %I', v_table, v_check);
   end loop;
 end $$;

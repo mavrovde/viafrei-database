@@ -173,8 +173,8 @@ export function shardCountOf(workflow: string): number {
 }
 
 describe("the release's shards of the set", () => {
-  it("reads the shard count from release.yml's matrix (64), and 0 from a workflow without one", () => {
-    expect(shardCountOf(readFileSync(join(REPO, ".github", "workflows", "release.yml"), "utf8"))).toBe(64);
+  it("reads the shard count from release.yml's matrix (65), and 0 from a workflow without one", () => {
+    expect(shardCountOf(readFileSync(join(REPO, ".github", "workflows", "release.yml"), "utf8"))).toBe(65);
     expect(shardCountOf("jobs:\n  a:\n    strategy:\n      matrix:\n        shard: [1, 2, 3]\n")).toBe(3);
     expect(shardCountOf("jobs: {}\n")).toBe(0);
   });

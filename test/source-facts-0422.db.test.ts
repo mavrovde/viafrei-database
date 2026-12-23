@@ -9,7 +9,8 @@
  *  - only the transaction's own source, registered and not another publisher's, is taken (42501);
  *  - register_feed and give_feed delete the facts row, so an ingestor that sends none is read by the register;
  *  - the ingestor executes and reads, the API's role reads, nobody writes the table;
- *  - ingestor.runs takes the config's commit; the four tables the owner trigger guards take a feed nobody named in a migration.
+ *  - ingestor.runs takes the config's commit;
+ *  - street_bays, hh_cameras and hh_roadworks take a feed nobody named in a migration, once its facts let everybody see it.
  *
  *   TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/empty npm run test:db
  *
@@ -131,6 +132,42 @@ const TAKEN: readonly [what: string, facts: Facts][] = [
   ["held", but({ "display.shown": false, "display.hold_reason": "held", "display.class": "withhold" })],
   ["behind terms, for own keys, with a rule on where it goes", but({ "display.class": "gated", "display.terms_gate": "terms-1", "display.audience": "own", "display.origin_restriction": "rule" })],
   ["one note of each kind and language", but({ notes: [NOTE, { ...NOTE, lang: "de" }, { ...NOTE, kind: "condition" }] })],
+];
+
+/** Facts that are taken and keep a feed from somebody, each by one value. */
+const RESTRICTED: readonly [what: string, facts: Facts][] = [
+  ["held", but({ "display.shown": false, "display.hold_reason": "held" })],
+  ["own keys only", but({ "display.audience": "own" })],
+  ["a class", but({ "display.class": "consumer_only" })],
+  ["terms", but({ "display.terms_gate": "terms-1" })],
+  ["a rule on where it goes", but({ "display.origin_restriction": "rule" })],
+  ["a use not allowed", but({ "licence.use_classes": ["consumer", "non_commercial"] })],
+  ["answers to a person only", but({ "licence.consumer_answers_only": true })],
+  ["not passed on", but({ "licence.no_redistribution": true })],
+];
+
+const POINT = "ST_SetSRID(ST_MakePoint(9.17, 47.66), 4326)";
+
+/** The tables whose readers show a feed they do not know, an open row of a feed, and the feeds the dropped check named. */
+const OPEN: readonly { table: string; insert: (feed: string) => string; feeds: readonly string[] }[] = [
+  {
+    table: "street_bays",
+    insert: (feed) => `insert into public.street_bays (source_feed, source_publisher, bay_id, external_id, kind, geom, first_seen_at, last_seen_at)
+      values ('${feed}', 'test', split_part('${feed}', '_', 1) || ':b1', 'b1', 'disabled', ${POINT}::geography, now(), now())`,
+    feeds: ["dortmund_parksensoren_bays", "frankfurt_behindertenparkplaetze", "hh-behindertenstellplaetze", "koeln-behindertenparkplaetze", "neuss-behindertenparkplaetze", "ulm-behindertenparkplaetze"],
+  },
+  {
+    table: "hh_roadworks",
+    insert: (feed) => `insert into public.hh_roadworks (site_id, title, released, props, geom, content_hash, first_seen_at, last_seen_at, source_feed, source_publisher)
+      values ('vf0422-site', 'Baustelle', true, '{}', ${POINT}, 'h1', now(), now(), '${feed}', 'test')`,
+    feeds: ["hh_bauweiser"],
+  },
+  {
+    table: "hh_cameras",
+    insert: (feed) => `insert into public.hh_cameras (camera_id, location_label, geom, first_seen_at, last_seen_at, source_feed, source_publisher)
+      values ('vf0422-cam', 'Kamera', ${POINT}, now(), now(), '${feed}', 'test')`,
+    feeds: ["hh_verkehrskameras"],
+  },
 ];
 
 describe.skipIf(url === undefined)("0422 source facts", () => {
@@ -294,29 +331,75 @@ describe.skipIf(url === undefined)("0422 source facts", () => {
     });
   });
 
-  it("the tables the owner trigger guards take a feed no migration names, from its own source alone, and none of them has a check of the names left", async () => {
+  it("today's readers show an open row of a feed they do not know to everybody, so the trigger has to refuse it", async () => {
+    await planted(async (q, c) => {
+      for (const { table, insert } of OPEN) {
+        await c.query(`alter table public.${table} disable trigger ${table}_shown`);
+        await c.query(insert(ID));
+      }
+      const open = { display_class: "open", audience: "public" };
+      expect(await q("select display_class, audience from contract.street_bay where source_ref = $1", [ID])).toEqual([open]);
+      expect(await q("select display_class, audience from contract.speed_camera where source_ref = $1", [ID])).toEqual([open]);
+      expect(await q("select bay_id from public.street_bays_live where source_feed = $1", [ID])).toHaveLength(1);
+      expect(await q("select camera_id from public.hh_cameras_live where camera_id = 'vf0422-cam'")).toHaveLength(1);
+      expect(await q("select site_id from public.hh_roadworks_live where source_feed = $1", [ID])).toHaveLength(1);
+    });
+  });
+
+  it("three tables take a feed no migration names once its facts let everybody see and use it, from its own source alone; before that from no writer", async () => {
+    await planted(async (q, c) => {
+      const refused = { code: "42501", message: expect.stringContaining("ingestor.guard_shown") as string };
+      for (const { table, insert } of OPEN) {
+        await registerFeed(c);
+        await expect(as(c, "viafrei_ingestor", ID, insert(ID)), table).rejects.toMatchObject(refused);
+        await expect(as(c, "none", ID, insert(ID)), `${table}, the platform's writer`).rejects.toMatchObject(refused);
+        for (const [what, facts] of RESTRICTED) {
+          await register(c, facts);
+          await expect(as(c, "viafrei_ingestor", ID, insert(ID)), `${table}, ${what}`).rejects.toMatchObject(refused);
+        }
+        await register(c, FACTS);
+        await expect(as(c, "viafrei_ingestor", OTHER, insert(ID)), table).rejects.toMatchObject({ code: "42501", message: expect.stringContaining("ingestor.guard_owner") as string });
+        await as(c, "viafrei_ingestor", ID, insert(ID));
+        // held later: its open row takes no change but the one that hides it, and does not open again
+        const set = (what: string): Promise<void> => as(c, "viafrei_ingestor", ID, `update public.${table} set ${what} where source_feed = '${ID}'`);
+        await set("last_seen_at = now()");
+        await register(c, but({ "display.shown": false, "display.hold_reason": "held" }));
+        await expect(set("last_seen_at = now()"), table).rejects.toMatchObject(refused);
+        await set("closed_at = now()");
+        expect(await q(`select count(*)::int n from public.${table} where source_feed = $1 and closed_at is not null`, [ID]), table).toEqual([{ n: 1 }]);
+        await expect(set("closed_at = null"), table).rejects.toMatchObject(refused);
+      }
+    });
+  });
+
+  it("the feeds the old checks named are taken without facts, as before, and by their facts once they have some", async () => {
+    await planted(async (q, c) => {
+      for (const { table, insert, feeds } of OPEN) {
+        for (const feed of feeds) {
+          await c.query("savepoint feed");
+          await c.query(insert(feed));
+          await c.query("rollback to savepoint feed");
+          await c.query(
+            `insert into ingestor.sources (id, name, domain, provider, config_sha256, status, publisher, country, added_in, licence_id, attribution, schedule, registered_by)
+             values ($1, $1, 'test', 'test', repeat('0', 64), 'enabled', 'test', 'DE', '0.1.0', 'x', 'x', '{}', 'test') on conflict (id) do nothing`,
+            [feed],
+          );
+          await c.query("insert into public.source_facts (source_id, facts, config_sha256) values ($1, $2, repeat('0', 64))", [feed, JSON.stringify(but({ "display.class": "withhold" }))]);
+          await expect(c.query(insert(feed)), `${table}, ${feed}`).rejects.toMatchObject({ code: "42501" });
+          await c.query("rollback to savepoint feed");
+        }
+      }
+      expect(await q("select conname from pg_constraint where conname in ('street_bays_source_registered', 'hh_cameras_source_known', 'hh_roadworks_source_known')")).toEqual([]);
+    });
+  });
+
+  it("a bay's state still names its feed in a check: nothing else keeps a source from the bays of another feed", async () => {
     await planted(async (q, c) => {
       await register(c, FACTS);
-      const point = "ST_SetSRID(ST_MakePoint(9.17, 47.66), 4326)";
-      const rows = [
-        `insert into public.street_bays (source_feed, source_publisher, bay_id, external_id, kind, geom, first_seen_at, last_seen_at)
-         values ('${ID}', 'test', 'vf0422:b1', 'b1', 'disabled', ${point}::geography, now(), now())`,
-        `insert into public.street_bay_state (bay_id, state, message_at, last_seen_at, source_feed, source_publisher) values ('vf0422:b1', 'free', now(), now(), '${ID}', 'test')`,
-        `insert into public.hh_roadworks (site_id, title, released, props, geom, content_hash, first_seen_at, last_seen_at, source_feed, source_publisher)
-         values ('vf0422-site', 'Baustelle', true, '{}', ${point}, 'h1', now(), now(), '${ID}', 'test')`,
-        `insert into public.hh_cameras (camera_id, location_label, geom, first_seen_at, last_seen_at, source_feed, source_publisher) values ('vf0422-cam', 'Kamera', ${point}, now(), now(), '${ID}', 'test')`,
-      ];
-      for (const row of rows) {
-        await expect(as(c, "viafrei_ingestor", OTHER, row), row).rejects.toMatchObject({ code: "42501" });
-        await as(c, "viafrei_ingestor", ID, row);
-      }
-      // every table with the trigger, not the four alone: a check that names feeds would need a migration for the next one
-      expect(
-        await q(
-          `select k.conrelid::regclass::text t, k.conname from pg_constraint k where k.contype = 'c' and pg_get_constraintdef(k.oid) ~ 'source_feed = (ANY|'''')'
-            and k.conrelid in (select tgrelid from pg_trigger where tgfoid = 'ingestor.guard_owner()'::regprocedure and tgparentid = 0)`,
-        ),
-      ).toEqual([]);
+      await c.query(OPEN[0]?.insert("dortmund_parksensoren_bays") ?? "");
+      const state = `insert into public.street_bay_state (bay_id, state, message_at, last_seen_at, source_feed, source_publisher) values ('dortmund:b1', 'free', now(), now(), '${ID}', 'test')`;
+      await expect(as(c, "viafrei_ingestor", ID, state)).rejects.toMatchObject({ code: "23514", constraint: "street_bay_state_source_registered" });
+      expect(await q("select state from contract.street_bay where bay_id = 'dortmund:b1'")).toEqual([{ state: null }]);
     });
   });
 });

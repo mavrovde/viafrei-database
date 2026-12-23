@@ -1902,6 +1902,7 @@ check	public.station_slugs.station_slugs_slug_check	test/checks.db.test.ts > eve
 check	public.stop_access_odbl.stop_access_odbl_counts	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.stop_access_odbl.stop_access_odbl_licence	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.street_bay_state.street_bay_state_known	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
+check	public.street_bay_state.street_bay_state_source_registered	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.street_bays.street_bays_id_shape	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.street_bays.street_bays_kind_known	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.street_bays.street_bays_postcode_five_digits	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
@@ -4253,3 +4254,7 @@ table	public.source_facts	test/source-facts-0422.db.test.ts > writes the catalog
 function	ingestor.register_source(facts jsonb)	test/source-facts-0422.db.test.ts > writes the catalogue row and the facts of the transaction's source, unknown keys too
 grant	api_reader@public.source_facts	test/source-facts-0422.db.test.ts > the ingestor registers and reads, api_reader reads, and no other role does either; no role writes the table itself
 grant	viafrei_ingestor@public.source_facts	test/source-facts-0422.db.test.ts > the ingestor registers and reads, api_reader reads, and no other role does either; no role writes the table itself
+trigger	public.hh_cameras.hh_cameras_shown	test/source-facts-0422.db.test.ts > three tables take a feed no migration names once its facts let everybody see and use it, from its own source alone; before that from no writer
+trigger	public.hh_roadworks.hh_roadworks_shown	test/source-facts-0422.db.test.ts > three tables take a feed no migration names once its facts let everybody see and use it, from its own source alone; before that from no writer
+trigger	public.street_bays.street_bays_shown	test/source-facts-0422.db.test.ts > three tables take a feed no migration names once its facts let everybody see and use it, from its own source alone; before that from no writer
+function	ingestor.guard_shown()	test/source-facts-0422.db.test.ts > three tables take a feed no migration names once its facts let everybody see and use it, from its own source alone; before that from no writer
