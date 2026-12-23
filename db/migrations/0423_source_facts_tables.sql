@@ -38,7 +38,8 @@
 -- Locks: per table, ACCESS EXCLUSIVE from the first statement on it to its commit; its
 -- readers and writers wait. No row is read or rewritten, but for lorry_ivm, whose new
 -- check is validated in a transaction of its own under SHARE UPDATE EXCLUSIVE, which
--- blocks neither. A lock not given within 5 s ends the run at that table: those before
+-- blocks neither. A test database, 2026-12-23: at most 6 ms per table, 27 ms for
+-- lorry_ivm's 100 000 rows. A lock not given within 5 s ends the run at that table: those before
 -- it are done, it and those after it are as they were, and the migrator tries again.
 --
 -- rollback: first give back each feed of these tables the ingestor took

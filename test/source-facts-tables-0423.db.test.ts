@@ -111,6 +111,7 @@ describe.skipIf(url === undefined)("0423 source facts tables", () => {
         const shown = refusedBy(x.kept === true ? "guard_shown_kept" : "guard_shown");
         const owner = refusedBy(x.key === undefined ? "guard_owner" : "guard_owner_key");
         // a feed with no facts, from the platform's writer too
+        await c.query("delete from public.source_facts where source_id = $1", [ID]);
         await expect(as(c, "none", ID, insert(x, ID)), x.name).rejects.toMatchObject(shown);
         await register(c, but({ "licence.use_classes": [] }));
         await expect(as(c, "viafrei_ingestor", ID, insert(x, ID)), x.name).rejects.toMatchObject(shown);
