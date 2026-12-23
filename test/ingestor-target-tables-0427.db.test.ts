@@ -219,7 +219,7 @@ describe.skipIf(url === undefined)("0427 ingestor target tables", () => {
       expect(await mine(c, upsert("p1", 5))).toEqual([{ version: 2 }]);
       // the platform's feed again: nothing of it is the ingestor's
       await c.query("select ingestor.give_feed($1, 'platform')", [ID]);
-      for (const sql of [EVENT(ID, "p6", 6), STRETCH(ID).replace(", 0,", ", 2,"), TICK(ID).replace("'p1'", "'p6'"), TYPE(ID).replace("Accident", "Roadworks")]) {
+      for (const sql of [EVENT(ID, "p6", 6), STRETCH(ID).replace(", 0,", ", 2,"), TICK(ID).replace("now()", "now() + interval '2 s'"), TYPE(ID).replace("Accident", "Roadworks")]) {
         await expect(mine(c, sql), sql).rejects.toMatchObject({ code: "42501" });
       }
     });
@@ -368,6 +368,8 @@ describe.skipIf(url === undefined)("0427 ingestor target tables", () => {
            union all select 'row', to_jsonb(x)::text from ingestor.target_tables x order by 1, 2`,
         );
       const before = await state();
+      // a feed whose rows came since is not let pass by the second run
+      await c.query(EVENT("vf0427_since", "p2", 2));
       await c.query(FILE);
       expect(await state()).toEqual(before);
     });

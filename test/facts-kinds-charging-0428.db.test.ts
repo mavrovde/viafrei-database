@@ -292,6 +292,9 @@ describe.skipIf(url === undefined)("0428 kinds and charging in the facts", () =>
         expect(await read(), table).toEqual([{ n: 0 }]);
         await register(c, facts());
         expect(await read(), table).toEqual([{ n: 1 }]);
+        // open to no use class: its rule hides it, also where no register row says so
+        await register(c, facts({ "licence.use_classes": [] }));
+        expect(await read(), table).toEqual([{ n: 0 }]);
       });
     }
   });
