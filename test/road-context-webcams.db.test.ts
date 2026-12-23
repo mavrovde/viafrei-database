@@ -290,7 +290,7 @@ describe.skipIf(url === undefined)("the road context and webcam domains", () => 
 
   it("refuses what the old tables refused", async () => {
     const cases: [string, Row, string, string][] = [
-      ["road_context_features", { ...SIGNAL, kind: "speed_bump" }, "23514", "road_context_features_kind"],
+      ["road_context_features", { ...SIGNAL, kind: "Speed bump" }, "23514", "road_context_features_kind"],
       ["road_context_features", { ...SIGNAL, variant: "signed" }, "23514", "road_context_features_variant"],
       ["road_context_features", { ...DETOUR, kind: "motorway_detour", variant: "motor_vehicles" }, "23514", "road_context_features_variant"],
       ["road_context_features", { ...SIGNAL, name: null }, "23502", "name"],

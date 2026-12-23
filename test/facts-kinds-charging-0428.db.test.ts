@@ -1,0 +1,238 @@
+/**
+ * 0428: a source with a new kind of place and a new charging feed are registered, written and read without a migration.
+ *
+ *  - facts.kinds and facts.charging are checked by their form and stored; a source that sends neither is registered as before;
+ *  - the charging row is the source's own; a row of the platform, or of the other role, is refused;
+ *  - what the facts leave out stays as it is; a status feed finds its site feed at the next registration;
+ *  - the old function is called by the new one alone; the file applied again changes nothing.
+ *
+ *   TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/empty npm run test:db
+ *
+ * Skipped without TEST_DATABASE_URL unless VF_REQUIRE_DB=1.
+ */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import type pg from "pg";
+import { describe, expect, it } from "vitest";
+import { REPO } from "./helpers.js";
+import { migratedSuite } from "./no-transaction-index.js";
+import { changed, factsOf, type Facts, type Json } from "./source-facts-fixture.js";
+
+const url = process.env["TEST_DATABASE_URL"];
+
+if (url === undefined && process.env["VF_REQUIRE_DB"] === "1") {
+  describe("0428 kinds and charging in the facts", () => {
+    it("has a database to run against", () => {
+      expect.fail("VF_REQUIRE_DB=1 but TEST_DATABASE_URL is not set — the 0428 test did not run");
+    });
+  });
+}
+
+const FILE = readFileSync(join(REPO, "db", "migrations", "0428_facts_kinds_and_charging.sql"), "utf8");
+const PLACES = "vf0428_places";
+const SITES = "vf0428_new_stat";
+const STATUS = "vf0428_new_dyn";
+const KIND: Json = { kind: "bike_pump", names: { de: "Luftpumpe", en: "Air pump" } };
+const but = (id: string, changes: Readonly<Record<string, Json | undefined>> = {}): Facts => changed(factsOf(id), changes);
+
+/** Facts that are refused, each with the word that names its fault. */
+const REFUSED: readonly [word: string, changes: Record<string, Json>][] = [
+  ["kinds is no list", { kinds: null }],
+  ["kinds is no list", { kinds: { bike_pump: "x" } }],
+  ["without a kind or without names", { kinds: ["bike_pump"] }],
+  ["without a kind or without names", { kinds: [{ kind: "Bike pump", names: { de: "x" } }] }],
+  ["without a kind or without names", { kinds: [{ kind: "bike_pump" }] }],
+  ["without a kind or without names", { kinds: [{ kind: "bike_pump", names: {} }] }],
+  ["without a two-letter language", { kinds: [{ kind: "bike_pump", names: { deu: "x" } }] }],
+  ["without a two-letter language", { kinds: [{ kind: "bike_pump", names: { de: " " } }] }],
+  ["without a two-letter language", { kinds: [{ kind: "bike_pump", names: { de: "x", en: null } }] }],
+  ["one kind twice", { kinds: [KIND, KIND] }],
+  ["charging is no object", { charging: "site" }],
+  ["charging is no object", { charging: null }],
+  ["neither site nor status", { charging: {} }],
+  ["neither site nor status", { charging: { role: "both" } }],
+  ["a key its role does not have", { charging: { role: "site", points_from: null } }],
+  ["a key its role does not have", { charging: { role: "status", site_rank: 80 } }],
+  ["points_from is no feed key", { charging: { role: "status", points_from: "A feed" } }],
+  ["points_from is no feed key", { charging: { role: "status", points_from: 1 } }],
+  ["a number out of its range", { charging: { role: "site", site_rank: 90 } }],
+  ["a number out of its range", { charging: { role: "site", site_rank: 0 } }],
+  ["a number out of its range", { charging: { role: "site", site_rank: "80" } }],
+  ["a number out of its range", { charging: { role: "status", stale_after_s: null } }],
+  ["a number out of its range", { charging: { role: "status", statement_max_age_s: 1.5 } }],
+];
+
+describe.skipIf(url === undefined)("0428 kinds and charging in the facts", () => {
+  const { t } = migratedSuite(url ?? "postgresql://x@127.0.0.1/x", "kinds0428");
+  const q = async <T = unknown>(c: pg.PoolClient, sql: string, p: unknown[] = []): Promise<T[]> => (await c.query(sql, p)).rows as T[];
+
+  /** Runs one statement as `role` under `source`, inside a savepoint kept only when it succeeds. */
+  const as = async <T = unknown>(c: pg.PoolClient, role: string, source: string, sql: string, p: unknown[] = []): Promise<T[]> => {
+    await c.query("savepoint s");
+    try {
+      await c.query("select set_config('viafrei.source_id', $1, true)", [source]);
+      await c.query(`set local role ${role}`);
+      const r = await c.query(sql, p);
+      await c.query("reset role");
+      return r.rows as T[];
+    } catch (e) {
+      await c.query("rollback to savepoint s");
+      throw e;
+    }
+  };
+
+  /** What the ingestor does before a source's first run, in its own role. */
+  const register = async (c: pg.PoolClient, facts: Facts): Promise<void> => {
+    const id = facts["id"] as string;
+    await as(
+      c,
+      "viafrei_ingestor",
+      id,
+      `insert into ingestor.sources (id, name, domain, provider, config_sha256, status, publisher, country, added_in, licence_id, attribution, schedule, registered_by)
+       values ($1, $1, 'test', 'test', repeat('0', 64), 'enabled', 'test', 'DE', '0.1.0', 'x', 'x', '{}', 'test') on conflict (id) do nothing`,
+      [id],
+    );
+    await as(c, "viafrei_ingestor", id, "select ingestor.register_source($1::jsonb)", [JSON.stringify(facts)]);
+  };
+  const row = async (c: pg.PoolClient, id: string): Promise<unknown> =>
+    (
+      await q(
+        c,
+        "select source_id, role, site_rank rank, twin_radius_m twin, stale_after_s stale, statement_max_age_s statement, frozen_after_s frozen, points_from, writer from public.charging_feed_register where feed_key = $1",
+        [id],
+      )
+    )[0];
+
+  it("a source with a kind no migration names is registered, written and read by its name in the reader's language", async () => {
+    await t.planted(async (c) => {
+      await register(c, but(PLACES, { kinds: [KIND] }));
+      await as(
+        c,
+        "viafrei_ingestor",
+        PLACES,
+        `insert into public.road_context_features (source_feed, source_publisher, feature_id, kind, variant, name, props, geom, anchor, content_hash, first_seen_at, last_seen_at)
+         values ('${PLACES}', 'Stadt Teststadt', 'p1', 'bike_pump', 'plain', 'Rathaus', '{}', 'SRID=4326;POINT(9 50)', 'SRID=4326;POINT(9 50)', 'h', now(), now())`,
+      );
+      const read = (lang: string): Promise<unknown[]> =>
+        as(
+          c,
+          "api_reader",
+          "",
+          `select w.name, k.value -> 'names' ->> $1 as kind_name
+             from public.road_context_features w
+             join public.source_facts f on f.source_id = w.source_feed
+             cross join lateral jsonb_array_elements(f.facts -> 'kinds') k
+            where w.closed_at is null and w.answerable and k.value ->> 'kind' = w.kind and k.value -> 'names' ? $1`,
+          [lang],
+        );
+      expect(await read("de")).toEqual([{ name: "Rathaus", kind_name: "Luftpumpe" }]);
+      expect(await read("en")).toEqual([{ name: "Rathaus", kind_name: "Air pump" }]);
+      expect(await read("tr")).toEqual([]);
+    });
+  });
+
+  it("a new charging feed and its status feed are registered, written and read, in an order that rank and key give", async () => {
+    await t.planted(async (c) => {
+      await register(c, but(SITES, { charging: { role: "site" } }));
+      await register(c, but("vf0428_a_stat", { charging: { role: "site" } }));
+      await register(c, but(STATUS, { charging: { role: "status", points_from: SITES } }));
+      expect(await row(c, SITES)).toEqual({ source_id: SITES, role: "site", rank: 89, twin: null, stale: null, statement: null, frozen: null, points_from: null, writer: "ingestor" });
+      expect(await row(c, STATUS)).toEqual({ source_id: STATUS, role: "status", rank: null, twin: null, stale: 2700, statement: 1800, frozen: 86400, points_from: SITES, writer: "ingestor" });
+
+      const at = "st_setsrid(st_makepoint(9, 49), 4326)::geography";
+      await as(c, "viafrei_ingestor", SITES, `insert into public.charging_sites (source_feed, site_id, name, geom) values ('${SITES}', 's1', 'Ladepark', ${at})`);
+      await as(c, "viafrei_ingestor", SITES, `insert into public.charging_points (source_feed, point_key, site_id, evse_id, geom) values ('${SITES}', 'p1', 's1', 'DE*VFT*E1', ${at})`);
+      await as(
+        c,
+        "viafrei_ingestor",
+        STATUS,
+        `insert into public.charging_point_status (evse_id, observed_at, source_feed, status, exchange_protocol, raw) values ('DE*VFT*E1', now(), '${STATUS}', 'AVAILABLE', 'snapshotPull', '{}')`,
+      );
+      await as(c, "viafrei_ingestor", SITES, "insert into public.feed_runs (feed_key, status, items_seen, started_at, finished_at) values ($1, 'ok', 1, now(), now())", [SITES]);
+      expect(
+        await as(
+          c,
+          "api_reader",
+          "",
+          `select s.name, n.status from public.charging_feed_register r
+             join public.charging_points p on p.source_feed = r.points_from
+             join public.charging_sites s on s.source_feed = p.source_feed and s.site_id = p.site_id
+             join public.charging_point_status_newest n on n.source_feed = r.feed_key and n.evse_id = p.evse_id
+            where r.role = 'status' and r.feed_key = '${STATUS}'`,
+        ),
+      ).toEqual([{ name: "Ladepark", status: "AVAILABLE" }]);
+      const order = await as<{ k: string }>(c, "api_reader", "", "select feed_key k from public.charging_feed_register where role = 'site' and site_rank >= 89 order by site_rank, feed_key");
+      expect(order.map((x) => x.k)).toEqual(["vf0428_a_stat", SITES, "bnetza_lsr"]);
+    });
+  });
+
+  it("refuses each fault by its name and writes nothing", async () => {
+    await t.planted(async (c) => {
+      for (const [word, changes] of REFUSED) {
+        await expect(register(c, but(PLACES, changes)), JSON.stringify(changes)).rejects.toMatchObject({ code: "22023", message: expect.stringContaining(word) as string });
+      }
+      expect([await q(c, "select 1 from public.source_facts"), await q(c, "select 1 from public.feed_catalog where feed_key = $1", [PLACES]), await row(c, PLACES)]).toEqual([[], [], undefined]);
+      await register(c, but(PLACES, { kinds: [] }));
+      await expect(register(c, but(PLACES, { version: 2 }))).rejects.toMatchObject({ code: "22023", message: expect.stringContaining("no valid version") as string });
+    });
+  });
+
+  it("what the facts leave out stays as it is, and what they name is written; without charging the row is left alone", async () => {
+    await t.planted(async (c) => {
+      await c.query("insert into public.charging_feed_register (feed_key, source_id, role, site_rank, twin_radius_m, writer) values ($1, 'theirs', 'site', 55, 40, 'ingestor')", [SITES]);
+      const site = { source_id: "theirs", role: "site", rank: 55, twin: 40, stale: null, statement: null, frozen: null, points_from: null, writer: "ingestor" };
+      await register(c, but(SITES));
+      expect(await row(c, SITES)).toEqual(site);
+      await register(c, but(SITES, { charging: { role: "site" } }));
+      expect(await row(c, SITES)).toEqual(site);
+      await register(c, but(SITES, { charging: { role: "site", site_rank: 80 } }));
+      expect(await row(c, SITES)).toEqual({ ...site, rank: 80 });
+      const place = (): Promise<unknown[]> => q(c, "select ctid from public.charging_feed_register where feed_key = $1", [SITES]);
+      const before = await place();
+      await register(c, but(SITES, { charging: { role: "site", site_rank: 80 } }));
+      expect(await place()).toEqual(before);
+
+      const status = (charging: Record<string, Json>): Promise<void> => register(c, but(STATUS, { charging: { role: "status", ...charging } }));
+      await status({ points_from: "vf0428_later_stat", stale_after_s: 600, statement_max_age_s: 300, frozen_after_s: null });
+      const held = { source_id: STATUS, role: "status", rank: null, twin: null, stale: 600, statement: 300, frozen: null, points_from: null, writer: "ingestor" };
+      expect(await row(c, STATUS)).toEqual(held);
+      await register(c, but("vf0428_later_stat", { charging: { role: "site" } }));
+      await status({ points_from: "vf0428_later_stat" });
+      expect(await row(c, STATUS)).toEqual({ ...held, points_from: "vf0428_later_stat" });
+      await status({ frozen_after_s: 60 });
+      expect(await row(c, STATUS)).toEqual({ ...held, frozen: 60, points_from: "vf0428_later_stat" });
+      await status({ points_from: null });
+      expect(await row(c, STATUS)).toEqual({ ...held, frozen: 60 });
+      // a status feed speaks for a site feed, never for another status feed
+      await status({ points_from: STATUS });
+      expect(await row(c, STATUS)).toEqual({ ...held, frozen: 60 });
+    });
+  });
+
+  it("refuses a feed the platform writes and a feed of the other role", async () => {
+    await t.planted(async (c) => {
+      const before = await row(c, "bnetza_lsr");
+      await expect(register(c, but("bnetza_lsr", { charging: { role: "site", site_rank: 1 } }))).rejects.toMatchObject({ code: "42501", message: expect.stringContaining("is written by app") as string });
+      expect(await row(c, "bnetza_lsr")).toEqual(before);
+      await register(c, but(SITES, { charging: { role: "site" } }));
+      await expect(register(c, but(SITES, { charging: { role: "status" } }))).rejects.toMatchObject({ code: "22023", message: expect.stringContaining("is a site feed") as string });
+    });
+  });
+
+  it("the ingestor calls the new function alone, and no role calls the helpers", async () => {
+    const run = await t.pool.query(
+      `select r.rolname r, f from pg_roles r cross join unnest(array['register_source', 'register_source_facts', 'facts_fault']) f
+        where not r.rolsuper and r.rolname !~ '^pg_' and has_function_privilege(r.oid, format('ingestor.%s(jsonb)', f), 'execute') order by 1, 2`,
+    );
+    expect(run.rows).toEqual([{ r: "viafrei_ingestor", f: "register_source" }]);
+  });
+
+  it("applied again, changes nothing", async () => {
+    await t.planted(async (c) => {
+      const state = (): Promise<unknown[]> => q(c, "select proname, prosrc, proacl::text, prosecdef, obj_description(oid, 'pg_proc') d from pg_proc where pronamespace = 'ingestor'::regnamespace order by 1, 2");
+      const before = await state();
+      await c.query(FILE);
+      expect(await state()).toEqual(before);
+    });
+  });
+});

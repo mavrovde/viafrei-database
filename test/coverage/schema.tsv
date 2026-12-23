@@ -4308,3 +4308,30 @@ grant	api_reader@domains.transit_trip_updates_odbl	test/api-reader-city-traffic-
 grant	api_reader@domains.transit_trip_updates_odbl	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
 grant	api_reader@domains.transit_trips_odbl	test/api-reader-city-traffic-coaches-0424.db.test.ts > api_reader reads the rows of each city traffic and coach table, as itself, whatever their source
 grant	api_reader@domains.transit_trips_odbl	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
+table	ingestor.target_tables	test/ingestor-target-tables-0427.db.test.ts > each row names a table, columns and a unique key the catalogue has, and the history it copies into
+grant	viafrei_ingestor@ingestor.target_tables	test/ingestor-target-tables-0427.db.test.ts > the ingestor reads the rows and writes none
+check	ingestor.target_tables.target_tables_history_check	test/checks.db.test.ts > every check of schema ingestor refuses its plant with its own name
+check	ingestor.target_tables.target_tables_rights_check	test/checks.db.test.ts > every check of schema ingestor refuses its plant with its own name
+check	ingestor.target_tables.target_tables_table_name_check	test/checks.db.test.ts > every check of schema ingestor refuses its plant with its own name
+check	ingestor.target_tables.target_tables_writer_check	test/checks.db.test.ts > every check of schema ingestor refuses its plant with its own name
+grant	viafrei_ingestor@public.road_events	test/ingestor-target-tables-0427.db.test.ts > each row's rights are held, the table's own exactly, and the guard of its owner stands
+grant	viafrei_ingestor@public.road_event_record_types	test/ingestor-target-tables-0427.db.test.ts > each row's rights are held, the table's own exactly, and the guard of its owner stands
+grant	viafrei_ingestor@public.road_event_locations	test/ingestor-target-tables-0427.db.test.ts > each row's rights are held, the table's own exactly, and the guard of its owner stands
+grant	viafrei_ingestor@public.road_event_ticks	test/ingestor-target-tables-0427.db.test.ts > each row's rights are held, the table's own exactly, and the guard of its owner stands
+grant	viafrei_ingestor@public.connect_transit_delays	test/ingestor-target-tables-0427.db.test.ts > each row's rights are held, the table's own exactly, and the guard of its owner stands
+grant	viafrei_ingestor@public.vbb_transit_delays	test/ingestor-target-tables-0427.db.test.ts > each row's rights are held, the table's own exactly, and the guard of its owner stands
+grant	viafrei_ingestor@public.vrn_transit_delays	test/ingestor-target-tables-0427.db.test.ts > each row's rights are held, the table's own exactly, and the guard of its owner stands
+trigger	public.road_events.road_events_ingestor_owner	test/ingestor-target-tables-0427.db.test.ts > the ingestor writes a road event with its stretches, tick and record type under its own source, and an event of another feed not at all
+trigger	public.road_event_record_types.road_event_record_types_ingestor_owner	test/ingestor-target-tables-0427.db.test.ts > the ingestor writes a road event with its stretches, tick and record type under its own source, and an event of another feed not at all
+trigger	public.road_event_locations.road_event_locations_ingestor_owner	test/ingestor-target-tables-0427.db.test.ts > the ingestor writes a road event with its stretches, tick and record type under its own source, and an event of another feed not at all
+trigger	public.road_event_ticks.road_event_ticks_ingestor_owner	test/ingestor-target-tables-0427.db.test.ts > the ingestor writes a road event with its stretches, tick and record type under its own source, and an event of another feed not at all
+trigger	public.road_events.road_events_ingestor_feed	test/ingestor-target-tables-0427.db.test.ts > the ingestor writes a road event with its stretches, tick and record type under its own source, and an event of another feed not at all
+trigger	public.road_events.road_events_shown	test/ingestor-target-tables-0427.db.test.ts > a new source shows a road event or a place only with facts that allow it, and loses its open rows when held back
+trigger	public.road_context_features.road_context_features_shown	test/ingestor-target-tables-0427.db.test.ts > a new source shows a road event or a place only with facts that allow it, and loses its open rows when held back
+trigger	public.connect_transit_delays.connect_transit_delays_ingestor_feed	test/ingestor-target-tables-0427.db.test.ts > the three other delay tables take a row of a feed handed over, and no other
+trigger	public.vbb_transit_delays.vbb_transit_delays_ingestor_feed	test/ingestor-target-tables-0427.db.test.ts > the three other delay tables take a row of a feed handed over, and no other
+trigger	public.vrn_transit_delays.vrn_transit_delays_ingestor_feed	test/ingestor-target-tables-0427.db.test.ts > the three other delay tables take a row of a feed handed over, and no other
+function	ingestor.guard_event_location()	test/ingestor-target-tables-0427.db.test.ts > the ingestor writes a road event with its stretches, tick and record type under its own source, and an event of another feed not at all
+function	ingestor.clear_event_locations(p_events bigint[])	test/ingestor-target-tables-0427.db.test.ts > stretches are deleted through the function alone, of the source's own events alone
+function	ingestor.register_source_facts(facts jsonb)	test/facts-kinds-charging-0428.db.test.ts > refuses each fault by its name and writes nothing
+function	ingestor.facts_fault(facts jsonb)	test/facts-kinds-charging-0428.db.test.ts > refuses each fault by its name and writes nothing

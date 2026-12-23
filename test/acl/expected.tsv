@@ -298,6 +298,7 @@ viafrei_ingestor	column	public.feed_runs.status	INSERT
 viafrei_ingestor	column	public.feed_runs.wire_bytes	INSERT
 viafrei_ingestor	column	public.feed_runs.worker_version	INSERT
 viafrei_ingestor	function	control.family_holdings_refresh(p_tables text[])	EXECUTE
+viafrei_ingestor	function	ingestor.clear_event_locations(p_events bigint[])	EXECUTE
 viafrei_ingestor	function	ingestor.owns_feed(p_feed_key text)	EXECUTE
 viafrei_ingestor	function	ingestor.project_run(p_run_id bigint)	EXECUTE
 viafrei_ingestor	function	ingestor.register_feed(p_feed_key text, p_display_name text, p_provider text, p_licence_id text, p_licence_label text, p_attribution text, p_cadence_s integer, p_min_interval_s integer, p_enabled boolean, p_registry_version text)	EXECUTE
@@ -368,6 +369,7 @@ viafrei_ingestor	relation	ingestor.run_errors	DELETE,INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	ingestor.runs	DELETE,SELECT
 viafrei_ingestor	relation	ingestor.source_state	DELETE,INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	ingestor.sources	DELETE,INSERT,SELECT,UPDATE
+viafrei_ingestor	relation	ingestor.target_tables	SELECT
 viafrei_ingestor	relation	ingestor.units	DELETE,INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.bfrk_stops	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.bw_detours	INSERT,SELECT,UPDATE
@@ -377,6 +379,7 @@ viafrei_ingestor	relation	public.charging_points	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.charging_sites	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.city_traffic_pulls	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.city_traffic_segments	INSERT,SELECT,UPDATE
+viafrei_ingestor	relation	public.connect_transit_delays	INSERT,SELECT
 viafrei_ingestor	relation	public.gazetteer_places	SELECT
 viafrei_ingestor	relation	public.gbfs_stations	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.gtfs_untimed_trips	SELECT
@@ -401,6 +404,10 @@ viafrei_ingestor	relation	public.parking_forecast_profiles	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.parking_occupancy	INSERT,SELECT
 viafrei_ingestor	relation	public.road_context_feature_versions	INSERT,SELECT
 viafrei_ingestor	relation	public.road_context_features	INSERT,SELECT,UPDATE
+viafrei_ingestor	relation	public.road_event_locations	INSERT,SELECT
+viafrei_ingestor	relation	public.road_event_record_types	INSERT,SELECT,UPDATE
+viafrei_ingestor	relation	public.road_event_ticks	INSERT,SELECT
+viafrei_ingestor	relation	public.road_events	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.source_facts	SELECT
 viafrei_ingestor	relation	public.speed_enforcement	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.station_accessibility	INSERT,SELECT,UPDATE
@@ -410,6 +417,8 @@ viafrei_ingestor	relation	public.street_bay_ticks	INSERT,SELECT
 viafrei_ingestor	relation	public.street_bays	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.traffic_count_sites	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.transit_delays	INSERT,SELECT
+viafrei_ingestor	relation	public.vbb_transit_delays	INSERT,SELECT
+viafrei_ingestor	relation	public.vrn_transit_delays	INSERT,SELECT
 viafrei_ingestor	schema	control	USAGE
 viafrei_ingestor	schema	domains	USAGE
 viafrei_ingestor	schema	ingestor	USAGE

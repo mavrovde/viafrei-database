@@ -41,10 +41,14 @@ const esc = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
  * the earlier definition: it replaces, renames, moves or drops it (a view, a
  * materialized view or a function), or drops with cascade an object the
  * definition reads. An alter that sets an attribute (security definer, a
- * setting, the owner) keeps the body, and the mutant in it (0390).
+ * setting, the owner) keeps the body, and the mutant in it (0390); so does a
+ * rename when the function that takes the name calls the old body (0428).
  */
 function redefines(sql: string, name: string, block: string): boolean {
   const kind = "(?:materialized )?(?:view|function)";
+  // 0428: renamed, and the function that takes its name calls it.
+  const kept = new RegExp(`^\\s*alter function ${esc(name)}\\([^;]*\\) rename to (\\w+);`, "im").exec(sql)?.[1];
+  if (kept !== undefined && new RegExp(`^create or replace function ${esc(name)}\\([^]*?\\$\\$[^]*?\\bperform \\w+\\.${kept}\\([^]*?\\$\\$;`, "im").test(sql)) return false;
   if (new RegExp(`^create or replace ${kind} ${esc(name)}\\b`, "im").test(sql)) return true;
   if (new RegExp(`^alter ${kind} ${esc(name)}\\b[^;]*\\b(?:rename|set schema)\\b`, "im").test(sql)) return true;
   if (new RegExp(`^drop ${kind}(?: if exists)? ${esc(name)}\\b`, "im").test(sql)) return true;
@@ -160,6 +164,8 @@ describe("the mutant set", () => {
     expect(again("alter view public.v rename to w;")).toBe(true);
     expect(again("alter materialized view public.v rename to w;")).toBe(true);
     expect(again("alter function public.v(int) rename to w;")).toBe(true);
+    expect(again("  alter function public.v(int) rename to w;\ncreate or replace function public.v(int) returns void language plpgsql as $$ begin perform public.w(1); end $$;")).toBe(false);
+    expect(again("  alter function public.v(int) rename to w;\ncreate or replace function public.v(int) returns void language plpgsql as $$ begin end $$;")).toBe(true);
     expect(again("drop table public.t cascade;")).toBe(true);
     expect(again("drop table public.t;")).toBe(false);
     expect(again("drop table public.t2 cascade;")).toBe(false);
