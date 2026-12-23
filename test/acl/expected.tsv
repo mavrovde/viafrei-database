@@ -33,6 +33,11 @@ api_reader	column	public.ingest_runs.note	SELECT
 api_reader	column	public.ingest_runs.provider	SELECT
 api_reader	column	public.ingest_runs.started_at	SELECT
 api_reader	column	public.ingest_runs.status	SELECT
+api_reader	column	public.source_facts.config_commit	SELECT
+api_reader	column	public.source_facts.config_sha256	SELECT
+api_reader	column	public.source_facts.facts	SELECT
+api_reader	column	public.source_facts.source_id	SELECT
+api_reader	column	public.source_facts.updated_at	SELECT
 api_reader	function	public.charging_point_status_held_since()	EXECUTE
 api_reader	function	public.contract_stop_place_of(ref text)	EXECUTE
 api_reader	function	public.weather_warning_english(german_id bigint)	EXECUTE
@@ -232,6 +237,7 @@ api_reader	schema	ingestor	USAGE
 viafrei_ingestor	column	ingestor.runs.attempt	INSERT
 viafrei_ingestor	column	ingestor.runs.bytes	UPDATE
 viafrei_ingestor	column	ingestor.runs.closed	UPDATE
+viafrei_ingestor	column	ingestor.runs.config_commit	INSERT
 viafrei_ingestor	column	ingestor.runs.config_sha256	INSERT
 viafrei_ingestor	column	ingestor.runs.duration_ms	UPDATE
 viafrei_ingestor	column	ingestor.runs.error_class	UPDATE
@@ -284,6 +290,7 @@ viafrei_ingestor	function	control.family_holdings_refresh(p_tables text[])	EXECU
 viafrei_ingestor	function	ingestor.owns_feed(p_feed_key text)	EXECUTE
 viafrei_ingestor	function	ingestor.project_run(p_run_id bigint)	EXECUTE
 viafrei_ingestor	function	ingestor.register_feed(p_feed_key text, p_display_name text, p_provider text, p_licence_id text, p_licence_label text, p_attribution text, p_cadence_s integer, p_min_interval_s integer, p_enabled boolean, p_registry_version text)	EXECUTE
+viafrei_ingestor	function	ingestor.register_source(facts jsonb)	EXECUTE
 viafrei_ingestor	function	ingestor.taken_feed_keys(p_ids text[])	EXECUTE
 viafrei_ingestor	function	public.analyze_after_load(VARIADIC p_tables text[])	EXECUTE
 viafrei_ingestor	function	public.gtfs_derived_refresh(p_view text)	EXECUTE
@@ -373,6 +380,7 @@ viafrei_ingestor	relation	public.parking_forecast_profiles	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.parking_occupancy	INSERT,SELECT
 viafrei_ingestor	relation	public.road_context_feature_versions	INSERT,SELECT
 viafrei_ingestor	relation	public.road_context_features	INSERT,SELECT,UPDATE
+viafrei_ingestor	relation	public.source_facts	SELECT
 viafrei_ingestor	relation	public.speed_enforcement	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.street_bay_state	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.street_bay_ticks	INSERT,SELECT

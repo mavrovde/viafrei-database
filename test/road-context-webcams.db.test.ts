@@ -323,11 +323,13 @@ describe.skipIf(url === undefined)("the road context and webcam domains", () => 
     });
   });
 
-  it("leaves the old tables and their live views as the baseline made them", async () => {
+  it("leaves the old tables and their live views as the baseline made them, but for the cameras' check of their feed's name, which 0422 drops", async () => {
+    const named = (d: string): boolean => d.startsWith("hh_cameras_source_known ");
     for (const table of ["road_context_features", "road_context_feature_versions", "hh_cameras"]) {
       const a = await t.baselineAgreement(table);
       expect(a.baseline.columns.length, table).toBeGreaterThan(5);
-      expect(a.catalogue, table).toEqual(a.baseline);
+      expect(a.baseline.constraints.filter(named), table).toHaveLength(table === "hh_cameras" ? 1 : 0);
+      expect(a.catalogue, table).toEqual({ ...a.baseline, constraints: a.baseline.constraints.filter((d) => !named(d)) });
     }
     const g = await t.pool.query<{ ok: boolean }>(
       "select to_regclass('public.road_context_live') is not null and to_regclass('public.hh_cameras_live') is not null as ok",

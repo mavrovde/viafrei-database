@@ -13,7 +13,6 @@
  *  - a second takeover starts the source afresh: last_success_at, the validators, the cursor and the failure count are
  *    cleared, the provider's limits, the next due time and the last run's record are kept, another source's row is not touched;
  *  - only the functions' owner runs take_feed and give_feed: no other role has EXECUTE;
- *  - street_bays_source_registered takes the four new bay sources;
  *  - the trigger takes under a quarter of the platform's write of 20 000 rows, as EXPLAIN ANALYZE times it (measured: 13.5 %).
  *
  *   TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/empty npm run test:db
@@ -106,8 +105,8 @@ describe.skipIf(url === undefined)("0416 ingestor existing tables", () => {
     const bay = (feed: string, key: string): string =>
       `insert into public.street_bays (source_feed, source_publisher, bay_id, external_id, kind, geom, first_seen_at, last_seen_at)
        values ('${feed}', 'test', split_part('${feed}', '_', 1) || ':${key}', '${key}', 'disabled', ST_SetSRID(ST_MakePoint(7.46, 51.51), 4326)::geography, now(), now())`;
-    // the check names the bay feeds: it is away while the test's two feeds are in the table, and comes back after
-    await t.pool.query("alter table public.street_bays drop constraint street_bays_source_registered");
+    // the test's two feeds have no facts, so the trigger that asks for them (0422) is away meanwhile
+    await t.pool.query("alter table public.street_bays disable trigger street_bays_shown");
     try {
       await t.pool.query(bay(OTHER, "o1"));
       await as("viafrei_ingestor", FEED, async (run) => {
@@ -123,9 +122,7 @@ describe.skipIf(url === undefined)("0416 ingestor existing tables", () => {
       await as("api_reader", null, async (run) => run("select count(*) from public.street_bays"));
     } finally {
       await t.pool.query(`delete from public.street_bays where source_feed in ('${FEED}', '${OTHER}')`);
-      await t.pool.query(
-        "alter table public.street_bays add constraint street_bays_source_registered check (source_feed in ('dortmund_parksensoren_bays', 'frankfurt_behindertenparkplaetze', 'hh-behindertenstellplaetze', 'koeln-behindertenparkplaetze', 'neuss-behindertenparkplaetze', 'ulm-behindertenparkplaetze'))",
-      );
+      await t.pool.query("alter table public.street_bays enable trigger street_bays_shown");
     }
   });
 
@@ -294,14 +291,6 @@ describe.skipIf(url === undefined)("0416 ingestor existing tables", () => {
       }
       expect((await q("select has_function_privilege($1, 'ingestor.owns_feed(text)', 'execute') ok", [r]))[0], r).toEqual({ ok: r === "viafrei_ingestor" });
     }
-  });
-
-  it("street_bays_source_registered takes the six bay sources and refuses another", async () => {
-    expect(await q("select pg_get_constraintdef(oid) d from pg_constraint where conname = 'street_bays_source_registered'")).toEqual([
-      {
-        d: "CHECK ((source_feed = ANY (ARRAY['dortmund_parksensoren_bays'::text, 'frankfurt_behindertenparkplaetze'::text, 'hh-behindertenstellplaetze'::text, 'koeln-behindertenparkplaetze'::text, 'neuss-behindertenparkplaetze'::text, 'ulm-behindertenparkplaetze'::text])))",
-      },
-    ]);
   });
 
   it("the trigger takes under a quarter of the platform's write of a big table", async () => {
