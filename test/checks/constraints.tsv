@@ -575,7 +575,6 @@ public.gbfs_station_status	gbfs_station_status_counts	CHECK (((vehicles_availabl
 public.gbfs_systems	gbfs_systems_admitted_licence	CHECK (((NOT admitted) OR COALESCE((license_id = 'CC0-1.0'::text), false) OR ((license_id IS NULL) AND (licence_basis = 'gbfs_3_default'::text) AND COALESCE((gbfs_version ~ '^3\\.[0-9]{1,2}$'::text), false))))	{"admitted":"true"}
 public.gbfs_systems	gbfs_systems_basis_iff_admitted	CHECK ((admitted = (licence_basis IS NOT NULL)))	{"admitted":"true"}
 public.gbfs_systems	gbfs_systems_licence_basis_known	CHECK ((licence_basis = ANY (ARRAY['stated'::text, 'gbfs_3_default'::text])))	{"licence_basis":""}
-public.gbfs_systems	gbfs_systems_publisher_known	CHECK ((publisher = ANY (ARRAY['gbfs_nextbike'::text, 'gbfs_donkey'::text])))	{"publisher":""}
 public.gbfs_systems	gbfs_systems_refusal_reasoned	CHECK ((admitted OR (refused_reason IS NOT NULL)))	{"admitted":"false"}
 public.gbfs_systems	gbfs_systems_source_is_publisher	CHECK ((source_feed = publisher))	{"source_feed":"a","publisher":"b"}
 public.gbfs_vehicles	gbfs_vehicles_source_known	CHECK ((source_feed = ANY (ARRAY['gbfs_nextbike'::text, 'gbfs_donkey'::text])))	{"source_feed":""}

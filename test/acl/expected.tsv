@@ -381,7 +381,9 @@ viafrei_ingestor	relation	public.city_traffic_pulls	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.city_traffic_segments	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.connect_transit_delays	INSERT,SELECT
 viafrei_ingestor	relation	public.gazetteer_places	SELECT
+viafrei_ingestor	relation	public.gbfs_station_status	INSERT,SELECT
 viafrei_ingestor	relation	public.gbfs_stations	INSERT,SELECT,UPDATE
+viafrei_ingestor	relation	public.gbfs_systems	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.gtfs_untimed_trips	SELECT
 viafrei_ingestor	relation	public.hh_cameras	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.hh_roadwork_versions	INSERT,SELECT
