@@ -58,8 +58,23 @@ type Target = {
   not_mapped: string[];
   withdrawn_column: string | null;
   rights: Record<string, string[]>;
+  writer: string;
+  licence_id: string | null;
   history: History | null;
 };
+
+/** Facts that allow less than the feed a delay table holds, one at a time. */
+const STRICTER: readonly Record<string, Json>[] = [
+  { "licence.id": "test_register_row" },
+  { "display.shown": false, "display.hold_reason": "held" },
+  { "display.audience": "own" },
+  { "display.class": "withhold" },
+  { "display.class": "consumer_only" },
+  { "display.terms_gate": "terms-1" },
+  { "display.origin_restriction": "x" },
+  { "licence.no_redistribution": true },
+  { "licence.consumer_answers_only": true },
+];
 
 const EVENT = (feed: string, publication: string, id = 1): string =>
   `insert into public.road_events (id, feed_key, source_feed, source_id, publication_id, version, payload, geom) overriding system value
@@ -261,7 +276,7 @@ describe.skipIf(url === undefined)("0427 ingestor target tables", () => {
     const all = await q<{ g: string; w: string | null }>(
       t.pool,
       `select g.tgname g, pg_get_expr(g.tgqual, g.tgrelid) w from pg_trigger g where g.tgparentid = 0
-          and (g.tgname ~ '^(road_event\\w*|(connect|vbb|vrn)_transit_delays)_ingestor_(owner|feed)$' or g.tgname in ('road_events_shown', 'road_context_features_shown')) order by 1`,
+          and (g.tgname ~ '^(road_event\\w*|(\\w+_)?transit_delays)_ingestor_(owner|feed)$' or g.tgname in ('road_events_shown', 'road_context_features_shown')) order by 1`,
     );
     expect(all.map((x) => x.g)).toEqual([
       "connect_transit_delays_ingestor_feed",
@@ -272,31 +287,46 @@ describe.skipIf(url === undefined)("0427 ingestor target tables", () => {
       "road_events_ingestor_feed",
       "road_events_ingestor_owner",
       "road_events_shown",
+      "transit_delays_ingestor_feed",
       "vbb_transit_delays_ingestor_feed",
       "vrn_transit_delays_ingestor_feed",
     ]);
     for (const x of all) expect(x.w, x.g).toMatch(/CURRENT_USER = 'viafrei_ingestor'/);
   });
 
-  it("the three other delay tables take a row of the one feed they hold, or of a source of its licence, once it is handed over and not held back", async () => {
+  it("a delay table takes its one feed once it is handed over, or a source of its licence whose facts allow no less than readers give, and none without facts", async () => {
+    const held = (await targets()).filter((x) => x.writer === "delays").map((x) => [x.table_name, x.licence_id ?? ""] as const);
+    expect(held.map(([table]) => table)).toEqual(["public.connect_transit_delays", "public.transit_delays", "public.vbb_transit_delays", "public.vrn_transit_delays"]);
     await planted(async (c) => {
-      const checks = (await c.query<{ t: string; source: string }>(
-        `select conrelid::regclass::text t, substring(pg_get_constraintdef(oid) from $$source = '([^']+)'$$) source from pg_constraint
-          where conname in ('connect_transit_delays_licence', 'vbb_transit_delays_licence', 'vrn_transit_delays_licence') and not (select relispartition from pg_class where oid = conrelid) order by 1`,
-      )).rows;
-      expect(checks.map((x) => x.t.replace("public.", ""))).toEqual(["connect_transit_delays", "vbb_transit_delays", "vrn_transit_delays"]);
-      for (const { t: table, source } of checks) {
-        const row = `insert into ${table} (observed_at, feed_ts, trip_id, schedule_relationship, source) values (now(), now(), 't', 'SCHEDULED', '${source}')`;
-        // a source of the ingestor's under another licence
-        await expect(mine(c, row), table).rejects.toMatchObject(refused("guard_delay_feed"));
-        await register(c, changed(factsOf(OTHER), { "licence.id": source }));
-        await as(c, "viafrei_ingestor", OTHER, row);
-        await register(c, changed(factsOf(OTHER), { "licence.id": source, "display.shown": false, "display.hold_reason": "held" }));
+      for (const [table, feed] of held) {
+        const row = `insert into ${table} (observed_at, feed_ts, trip_id, schedule_relationship, source) values (now(), now(), 't', 'SCHEDULED', '${feed}')`;
+        const classes = (await q<{ u: string[] }>(c, "select use_classes u from public.source_register where source_id = $1", [feed]))[0]!.u;
+        const with_ = (changes: Record<string, Json>): Facts => changed(factsOf(OTHER), { "licence.id": feed, "licence.use_classes": classes, ...changes });
+        const write = async (changes: Record<string, Json>): Promise<unknown> => {
+          await register(c, with_(changes));
+          return as(c, "viafrei_ingestor", OTHER, row);
+        };
+        // share-alike is the licence's own, and the table credits it
+        await write({ "licence.share_alike": true });
+        for (const changes of STRICTER) await expect(write(changes), `${table} ${JSON.stringify(changes)}`).rejects.toMatchObject(refused("guard_delay_feed"));
+        for (const u of classes) await expect(write({ "licence.use_classes": classes.filter((x) => x !== u) }), `${table} without ${u}`).rejects.toMatchObject(refused("guard_delay_feed"));
+        await write({});
+        await c.query("delete from public.source_facts where source_id = $1", [OTHER]);
         await expect(as(c, "viafrei_ingestor", OTHER, row), table).rejects.toMatchObject(refused("guard_delay_feed"));
-        // the feed itself, first the platform's, then handed over
-        await expect(as(c, "viafrei_ingestor", source, row), table).rejects.toMatchObject(refused("is not the ingestor's"));
-        await c.query("insert into public.feed_catalog (feed_key, provider, display_name, licence_id, published_by) values ($1, 't', 'T', 'x', 'ingestor')", [source]);
-        await as(c, "viafrei_ingestor", source, row);
+
+        // what the feed's own ruling and row say, the source may say too
+        await c.query("update public.source_register set no_redistribution = true, consumer_answers_only = true where source_id = $1", [feed]);
+        await c.query("insert into public.source_rules (priority, pattern, excluded, audience, display_class, terms_gate, origin_restriction) values (0, '^' || $1 || '$', false, 'own', 'gated', 'terms-1', 'x')", [feed]);
+        await write({ "licence.no_redistribution": true, "licence.consumer_answers_only": true, "display.audience": "own", "display.class": "gated", "display.terms_gate": "terms-1", "display.origin_restriction": "x" });
+        await c.query("delete from public.source_rules where priority = 0");
+
+        // the feed itself, first the platform's, then handed over: its readers ask its own rule
+        await expect(as(c, "viafrei_ingestor", feed, row), table).rejects.toMatchObject(refused("is not the ingestor's"));
+        await registeredSource(c, feed);
+        await c.query("insert into public.feed_catalog (feed_key, provider, display_name, licence_id, published_by) values ($1, 't', 'T', 'x', 'ingestor')", [feed]);
+        await as(c, "viafrei_ingestor", feed, row);
+        await register(c, changed(factsOf(feed), { "display.shown": false, "display.hold_reason": "held" }));
+        await expect(as(c, "viafrei_ingestor", feed, row), table).rejects.toMatchObject(refused("is held back"));
       }
     });
   });

@@ -42,9 +42,9 @@
 -- that took 0402's weaker lock first and this one later would stop each other (40P01), and a
 -- source just held back would stay shown.
 --
--- Locks: SHARE ROW EXCLUSIVE on source_facts, source_rules, source_register,
--- feed_source_links, feed_catalog and ingestor.sources for their triggers, until the
--- commit; no reader waits. The rule of
+-- Locks: SHARE ROW EXCLUSIVE on ingestor.sources, source_rules, feed_catalog, source_facts,
+-- source_register and feed_source_links for their triggers, until the commit; no reader
+-- waits. All six are taken first, in the order a registration takes them. The rule of
 -- every source with facts is computed once, some 0.1 ms each. On 2026-12-23 no source's
 -- facts allowed less than its rulings, so this file writes no rule there.
 -- Run again, the file changes nothing.
@@ -61,6 +61,7 @@
 --   drop trigger source_rules_locked on public.feed_catalog;
 --   drop trigger source_rules_locked on ingestor.sources;
 --   drop function ingestor.lock_source_rules();
+--   comment on function ingestor.give_feed(text, text) is null;
 --   drop function ingestor.rule_changed_source(), ingestor.rule_all_sources();
 --   drop function ingestor.register_source(jsonb);
 --   drop function ingestor.rule_sources(text[]);
@@ -73,6 +74,8 @@
 -- stay too, and keep their feeds hidden; delete one by hand once the feed may be shown.
 
 set local lock_timeout = '5s';
+
+lock table ingestor.sources, public.source_rules, public.feed_catalog, public.source_facts, public.source_register, public.feed_source_links in share row exclusive mode;
 
 do $$
 begin
@@ -253,6 +256,8 @@ create or replace trigger source_rules_locked before insert or delete or update 
   for each statement execute function ingestor.lock_source_rules();
 create or replace trigger source_rules_locked before insert or delete or update of id on ingestor.sources
   for each statement execute function ingestor.lock_source_rules();
+
+comment on function ingestor.give_feed(text, text) is 'Gives a feed of the ingestor back to the publisher named (0416). It takes the feed''s catalogue row before the lock on source_rules, a registration the other way round: stopped by one of the same feed (40P01) it has changed nothing, run it again.';
 
 create or replace function ingestor.register_source(facts jsonb) returns void
  language plpgsql security definer set search_path to 'pg_catalog', 'public', 'pg_temp'

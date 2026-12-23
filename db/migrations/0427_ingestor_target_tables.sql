@@ -23,9 +23,11 @@
 --    (source_id, publication_id) and two feeds may carry one event: an upsert has to
 --    leave the other feed's row alone (where road_events.feed_key = excluded.feed_key).
 -- 3. connect_transit_delays, vbb_transit_delays, vrn_transit_delays: SELECT and INSERT.
---    Each keeps the check that names the one feed whose licence it holds, and its guard takes
---    rows of that feed alone, or of a source whose facts name it as their licence, and none
---    of a source held back. A new source writes transit_delays.
+--    These and transit_delays each hold one feed, and readers go by that feed's rules, never
+--    by the source of a row. ingestor.guard_delay_feed takes that feed, or a source whose
+--    facts name it as their licence and allow no less than its ruling and register row do;
+--    without facts none. On transit_delays it takes the place of 0420's guard, which asked
+--    no facts.
 -- 4. road_events and road_context_features name no feed in a check, and a reader that
 --    does not ask the facts may show a new source there. The trigger <table>_shown, 0422's
 --    ingestor.guard_shown, asks the facts of a row the ingestor writes. The feeds with a
@@ -36,7 +38,7 @@
 -- The new triggers on the road events and delays and <table>_shown are made with WHEN (current_user =
 -- 'viafrei_ingestor'): the platform's writers never run them.
 --
--- Locks: SHARE ROW EXCLUSIVE on the eight tables, and on the partitions of the four that
+-- Locks: SHARE ROW EXCLUSIVE on the nine tables, and on the partitions of the five that
 -- have them, until the commit, so a write to them waits that long; no reader waits. The
 -- feeds of the two tables of 4 are read before the first of these locks. lock_timeout ends the wait behind an open
 -- write after 5 s, and the migrator tries the file again.
@@ -55,6 +57,7 @@
 --   drop trigger connect_transit_delays_ingestor_feed on public.connect_transit_delays;
 --   drop trigger vbb_transit_delays_ingestor_feed on public.vbb_transit_delays;
 --   drop trigger vrn_transit_delays_ingestor_feed on public.vrn_transit_delays;
+--   create or replace trigger transit_delays_ingestor_feed before insert on public.transit_delays for each statement execute function ingestor.guard_feed();
 --   revoke all on public.road_events, public.road_event_locations, public.road_event_ticks, public.road_event_record_types, public.connect_transit_delays, public.vbb_transit_delays, public.vrn_transit_delays from viafrei_ingestor;
 --   drop function ingestor.guard_event_location();
 --   drop function ingestor.guard_event_tick();
@@ -228,20 +231,41 @@ comment on function ingestor.clear_event_locations(bigint[]) is 'Deletes the str
 revoke all on function ingestor.clear_event_locations(bigint[]) from public;
 grant execute on function ingestor.clear_event_locations(bigint[]) to viafrei_ingestor;
 
--- One feed's licence covers the table, its argument: the source is that feed, or its facts name it as their licence, and nothing holds it back.
+-- The readers of a delay table go by the one feed it holds, its argument, and never ask the row's own source. So another
+-- source may write there only while its facts name that feed as their licence and hold back nothing readers would give:
+-- each fact is compared with the feed's own ruling and register row. A fact that is missing refuses.
 create or replace function ingestor.guard_delay_feed() returns trigger
  language plpgsql security definer set search_path to 'pg_catalog', 'public', 'pg_temp'
 as $$
 declare
   v_source text := current_setting('viafrei.source_id', true);
+  v_feed constant text := tg_argv[0];
   v_facts jsonb;
+  v_ruling public.source_rules;
+  v_row public.source_register;
 begin
   if not ingestor.owns_feed(v_source) then
     raise exception 'ingestor.guard_delay_feed: feed_key % is not the ingestor''s', v_source using errcode = '42501';
   end if;
   select f.facts into v_facts from public.source_facts f where f.source_id = v_source;
-  if tg_argv[0] is distinct from v_source and v_facts #>> '{licence,id}' is distinct from tg_argv[0] or ingestor.held_back(v_facts) then
-    raise exception 'ingestor.guard_delay_feed: %.% holds % alone, and % is not it or is held back', tg_table_schema, tg_table_name, tg_argv[0], v_source using errcode = '42501';
+  if ingestor.held_back(v_facts) and v_source = v_feed then
+    raise exception 'ingestor.guard_delay_feed: % is held back', v_source using errcode = '42501';
+  end if;
+  if v_source = v_feed then return null; end if;
+
+  select * into v_ruling from public.source_rules k where v_feed ~ k.pattern order by k.priority limit 1;
+  select * into v_row from public.source_register g where g.source_id = coalesce((select l.source_id from public.feed_source_links l where l.feed_key = v_feed), v_feed);
+  if not coalesce(
+           v_facts #>> '{licence,id}' = v_feed
+       and v_facts #> '{display,shown}' = 'true'
+       and v_facts #>> '{display,audience}' in ('public', v_ruling.audience)
+       and (v_facts #> '{display,class}' = 'null' or v_facts #>> '{display,class}' = v_ruling.display_class)
+       and (v_facts #> '{display,terms_gate}' = 'null' or v_facts #>> '{display,terms_gate}' = v_ruling.terms_gate)
+       and (v_facts #> '{display,origin_restriction}' = 'null' or v_facts #>> '{display,origin_restriction}' = v_ruling.origin_restriction)
+       and (v_facts #> '{licence,no_redistribution}' = 'false' or v_row.no_redistribution)
+       and (v_facts #> '{licence,consumer_answers_only}' = 'false' or v_row.consumer_answers_only)
+       and v_facts #> '{licence,use_classes}' @> to_jsonb(v_row.use_classes), false) then
+    raise exception 'ingestor.guard_delay_feed: %.% is read by the rules of %, and the facts of % allow less or name another licence', tg_table_schema, tg_table_name, v_feed, v_source using errcode = '42501';
   end if;
   return null;
 end $$;
@@ -250,10 +274,7 @@ revoke all on function ingestor.guard_delay_feed() from public;
 do $$
 declare v_table text; v_feed text;
 begin
-  foreach v_table in array array['connect_transit_delays', 'vbb_transit_delays', 'vrn_transit_delays'] loop
-    select substring(pg_get_constraintdef(k.oid) from 'source = ''([^'']+)''') into v_feed
-      from pg_constraint k where k.conrelid = format('public.%I', v_table)::regclass and k.conname = v_table || '_licence';
-    if v_feed is null then raise exception '0427: the check %_licence names no feed', v_table; end if;
+  for v_table, v_feed in select split_part(x.table_name, '.', 2), x.licence_id from ingestor.target_tables x where x.writer = 'delays' order by 1 loop
     execute format('create or replace trigger %I before insert on public.%I for each statement when (current_user = ''viafrei_ingestor'') execute function ingestor.guard_delay_feed(%L)', v_table || '_ingestor_feed', v_table, v_feed);
   end loop;
   -- made once: a second run would let the feeds that came since pass without facts
