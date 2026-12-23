@@ -289,7 +289,10 @@ describe.skipIf(url === undefined)("domains.hydrogen_stations and the domains ti
     for (const table of ["charging_point_status", "charging_status_runs", "hydrogen_stations"]) {
       const a = await t.baselineAgreement(table);
       expect(a.baseline.columns.length, table).toBeGreaterThan(5);
-      expect(a.catalogue, table).toEqual(a.baseline);
+      // 0433 drops the check of the hydrogen stations' credit
+      const named = (d: string): boolean => d.startsWith("hydrogen_stations_licence ");
+      expect(a.baseline.constraints.filter(named), table).toHaveLength(table === "hydrogen_stations" ? 1 : 0);
+      expect(a.catalogue, table).toEqual({ ...a.baseline, constraints: a.baseline.constraints.filter((d) => !named(d)) });
     }
     // The old tick table is still on the daily schedule of its own schema.
     const kids = await t.pool.query<{ n: number }>("select count(*)::int as n from pg_inherits where inhparent = 'public.charging_point_status'::regclass");

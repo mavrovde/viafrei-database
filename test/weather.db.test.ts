@@ -1,6 +1,6 @@
 /**
  * The weather domains against a real catalogue: the warnings and their English
- * text as two domains, the road-weather stations and the forecast series, each
+ * text as two domains and the road-weather forecast series, each
  * compared with domains.speed_cameras; the keys held equal to their parts; the
  * content join the old function makes, made over the new tables; the forecast's
  * day partitions and retention row; and the old tables and their readers left as
@@ -74,19 +74,6 @@ const EN: Cols = {
   source_publisher: "text",
   provider_updated_at: TZ,
 };
-const STATIONS: Cols = {
-  name: "text",
-  segment_type: "integer",
-  surface: "integer",
-  position_source: "text",
-  height_m: "integer",
-  flag_raw: "text",
-  inactive: "boolean",
-  inactive_raw: "text",
-  source_publisher: "text",
-  provider_updated_at: TZ,
-  last_seen_at: TZ,
-};
 const FORECAST: Cols = {
   station_id: "text",
   valid_at: TZ,
@@ -155,17 +142,6 @@ const TABLES: readonly Table[] = [
       "c T_language CHECK ((language <> ''::text))",
       "c T_warncell_ids_array CHECK ((jsonb_typeof(warncell_ids) = 'array'::text))",
       "c T_window CHECK (((valid_to IS NULL) OR (valid_from IS NULL) OR (valid_to >= valid_from)))",
-    ],
-  },
-  {
-    name: "road_weather_stations",
-    cols: STATIONS,
-    kind: "state",
-    required: ["name"],
-    own: [
-      "c T_geom_point CHECK (((geom IS NULL) OR (geometrytype(geom) = 'POINT'::text)))",
-      "c T_segment CHECK (((segment_type IS NULL) OR (segment_type = ANY (ARRAY[1, 2]))))",
-      "c T_surface CHECK (((surface IS NULL) OR (surface = ANY (ARRAY[1, 2]))))",
     ],
   },
   {
@@ -253,21 +229,6 @@ describe.skipIf(url === undefined)("the weather domains", () => {
     source_publisher: "Ein Wetterdienst",
     provider_updated_at: "2026-11-15T16:00:00Z",
   };
-  const STATION: Row = {
-    external_id: "S-1",
-    geom_wkt: "POINT(9.2 48.7)",
-    name: "Brücke am Musterberg",
-    segment_type: 2,
-    surface: 1,
-    position_source: "catalogue",
-    height_m: 412,
-    flag_raw: "B",
-    inactive: false,
-    inactive_raw: null,
-    source_publisher: "Ein Wetterdienst",
-    provider_updated_at: "2026-11-15T00:00:00Z",
-    last_seen_at: "2026-11-15T00:05:00Z",
-  };
   const POINT = (valid: string, run: string, observed: string): Row => ({
     external_id: `S-1:${valid}`,
     observed_at: observed,
@@ -339,7 +300,6 @@ describe.skipIf(url === undefined)("the weather domains", () => {
     for (const [name, row] of [
       ["weather_warnings", WARNING],
       ["weather_warnings_en", ENGLISH],
-      ["road_weather_stations", STATION],
     ] as const) {
       await t.asSource(src(name), async (c) => {
         expect((await upsert(c, byName(name), [row])).rows, name).toEqual([{ inserted: true }]);
@@ -440,10 +400,6 @@ describe.skipIf(url === undefined)("the weather domains", () => {
       ["weather_warnings_en", { ...ENGLISH, warncell_ids: "808111000" }, "23514", "weather_warnings_en_warncell_ids_array"],
       ["weather_warnings_en", { ...ENGLISH, geom_wkt: "POINT(9 48)" }, "23514", "weather_warnings_en_geom_none"],
       ["weather_warnings_en", { ...ENGLISH, valid_to: "2026-11-15T17:00:00Z" }, "23514", "weather_warnings_en_window"],
-      ["road_weather_stations", { ...STATION, segment_type: 3 }, "23514", "road_weather_stations_segment"],
-      ["road_weather_stations", { ...STATION, surface: 0 }, "23514", "road_weather_stations_surface"],
-      ["road_weather_stations", { ...STATION, name: null }, "23502", "name"],
-      ["road_weather_stations", { ...STATION, geom_wkt: "LINESTRING(9 48, 9.1 48.1)" }, "23514", "road_weather_stations_geom_point"],
     ];
     for (const [name, row, code, word] of cases) {
       await t.asSource(src(name), async (c) => {
@@ -469,11 +425,14 @@ describe.skipIf(url === undefined)("the weather domains", () => {
     });
   });
 
-  it("leaves the old tables, the English join and the readers' area view as the baseline made them", async () => {
+  it("leaves the old tables, the English join and the readers' area view as the baseline made them, but for the stations' checks of their source, which 0433 drops or opens", async () => {
     for (const table of ["weather_warnings", "weather_warnings_en", "road_weather_stations", "road_weather_forecast"]) {
       const a = await t.baselineAgreement(table);
       expect(a.baseline.columns.length, table).toBeGreaterThan(5);
-      expect(a.catalogue, table).toEqual(a.baseline);
+      const named = (d: string): boolean => /^road_weather_stations_(source|position_source) /.test(d);
+      expect(a.baseline.constraints.filter(named), table).toHaveLength(table === "road_weather_stations" ? 2 : 0);
+      const rest = (x: typeof a.baseline): typeof a.baseline => ({ ...x, constraints: x.constraints.filter((d) => !named(d)) });
+      expect(rest(a.catalogue), table).toEqual(rest(a.baseline));
     }
     const g = await t.pool.query<{ r: string; ok: boolean }>(
       `select 'area' as r, to_regclass('public.weather_warnings_area_live') is not null and to_regprocedure('public.weather_warning_english(bigint)') is not null as ok`,
