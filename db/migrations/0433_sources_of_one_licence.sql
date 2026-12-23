@@ -38,9 +38,18 @@
 --    UPDATE (SELECT and INSERT for the two tables of readings) and the trigger
 --    <table>_ingestor_owner. No feed changes hands here.
 -- 8. A state names its bay or lift by the id alone, and the two come from different feeds.
---    The ingestor writes a state only for a place of the same provider (feed_catalog.provider),
---    or for one no source has registered (trigger <table>_place on station_equipment_state and
---    street_bay_state): a source cannot give a state to another publisher's place.
+--    A source of the ingestor cannot speak for another provider's place (feed_catalog.provider),
+--    whichever of the two comes first:
+--      - it writes a state only for a place of its provider, or for one nobody has registered
+--        yet, as today's writers do (trigger <table>_place on station_equipment_state and
+--        street_bay_state);
+--      - it registers a place, or takes one over, only if no other provider's state is there:
+--        the row is refused and the state stays (trigger <table>_state_refused on
+--        station_equipment and street_bays). When any other role writes the place, the owner
+--        or the platform, the other provider's state goes (trigger <table>_state_dropped).
+--    Readings of a car park have no such guard: their statement looks the number up by the
+--    feed of the car parks, which the configuration names, and that feed may be another
+--    provider's on purpose, as today for the city of Dortmund's car parks.
 --
 -- Not here, for a source of the ingestor could not be written there yet: gbfs_vehicles is
 -- replaced whole and needs DELETE; city_traffic_state, traffic_count_latest and
@@ -51,7 +60,8 @@
 -- Nothing a reader sees changes.
 --
 -- Locks: per table, ACCESS EXCLUSIVE to its commit, for parking_occupancy_sid with its
--- partitions; readers and writers wait. No row is read or rewritten. A lock not given within
+-- partitions; readers and writers wait. With a state table goes the table of its places,
+-- SHARE ROW EXCLUSIVE: its writers wait, its readers do not. No row is read or rewritten. A lock not given within
 -- 5 s ends the run at that table: those before it are done, it and those after it are as
 -- they were, and the migrator tries again.
 --
@@ -68,7 +78,11 @@
 --   revoke usage on sequence public.parking_facilities_odbl_id_seq, public.parking_facilities_bysa_id_seq from viafrei_ingestor;
 --   drop trigger source_facts_licence on public.source_facts;
 --   drop function ingestor.close_unfit();
+--   drop trigger station_equipment_state_refused on public.station_equipment;  -- and _dropped
+--   drop trigger street_bays_state_refused on public.street_bays;             -- and _dropped
+--   drop function ingestor.settle_state();
 --   drop function ingestor.guard_place();
+--   drop function ingestor.of_one_provider(text, text);
 --   drop function ingestor.guard_licence();
 --   drop function ingestor.fits_licence(text, text, text[]);
 --   drop function ingestor.read_alike(text, text);
@@ -204,26 +218,59 @@ end $$;
 comment on function ingestor.close_unfit() is 'Closes the open rows of a source whose new facts do not fit the licence a table is read under (0433).';
 revoke all on function ingestor.close_unfit() from public;
 
+-- Whether two feeds are one, or of one provider. A feed the catalogue does not name is of none.
+create or replace function ingestor.of_one_provider(p_feed text, p_other text) returns boolean
+ language sql stable set search_path to 'pg_catalog', 'public', 'pg_temp'
+as $$
+  select p_feed = p_other or exists (select 1 from public.feed_catalog a join public.feed_catalog b on b.provider = a.provider
+                                      where a.feed_key = p_feed and b.feed_key = p_other)
+$$;
+revoke all on function ingestor.of_one_provider(text, text) from public;
+
 create or replace function ingestor.guard_place() returns trigger
  language plpgsql security definer set search_path to 'pg_catalog', 'public', 'pg_temp'
 as $$
 declare
   v_feed text;
 begin
+  -- a state and its place that arrive at once wait for each other: ingestor.settle_state holds the other side
+  perform pg_advisory_xact_lock_shared(hashtext('ingestor.guard_place'), hashtext(tg_table_name));
   if tg_table_name = 'street_bay_state' then select b.source_feed into v_feed from public.street_bays b where b.bay_id = new.bay_id;
   else select e.source_feed into v_feed from public.station_equipment e where e.equipment_id = new.equipment_id; end if;
-  if v_feed <> new.source_feed
-     and (select c.provider from public.feed_catalog c where c.feed_key = v_feed) is distinct from (select c.provider from public.feed_catalog c where c.feed_key = new.source_feed) then
+  if v_feed is not null and not ingestor.of_one_provider(v_feed, new.source_feed) then
     raise exception 'ingestor.guard_place: %.%: the place belongs to %, which is not of the provider of %', tg_table_schema, tg_table_name, v_feed, new.source_feed
-      using errcode = '42501';
+      using errcode = '42501', hint = 'both feeds name the same provider in their configuration when they are of one';
   end if;
   return new;
 end $$;
 comment on function ingestor.guard_place() is 'Refuses the ingestor a state for a place that a source of another provider registered (0433).';
 revoke all on function ingestor.guard_place() from public;
 
+-- tg_argv: the state table, the column of the id, and what becomes of another provider's state: "refuse" the place or "drop" the state.
+create or replace function ingestor.settle_state() returns trigger
+ language plpgsql security definer set search_path to 'pg_catalog', 'public', 'pg_temp'
+as $$
+declare
+  v_id text := to_jsonb(new) ->> tg_argv[1];
+  v_feed text;
+begin
+  if tg_op = 'UPDATE' and to_jsonb(old) ->> tg_argv[1] = v_id and old.source_feed = new.source_feed then return null; end if;
+  perform pg_advisory_xact_lock(hashtext('ingestor.guard_place'), hashtext(tg_argv[0]));
+  execute format('select s.source_feed from public.%I s where s.%I = $1 and not ingestor.of_one_provider($2, s.source_feed)', tg_argv[0], tg_argv[1])
+    into v_feed using v_id, new.source_feed;
+  if v_feed is null then return null; end if;
+  if tg_argv[2] = 'refuse' then
+    raise exception 'ingestor.settle_state: %.%: % has a state from %, which is not of the provider of %', tg_table_schema, tg_table_name, v_id, v_feed, new.source_feed
+      using errcode = '42501', hint = 'both feeds name the same provider in their configuration when they are of one';
+  end if;
+  execute format('delete from public.%I s where s.%I = $1', tg_argv[0], tg_argv[1]) using v_id;
+  return null;
+end $$;
+comment on function ingestor.settle_state() is 'A place is registered, or changes its feed or id, while a source of another provider has written its state: refused to the ingestor, and for every other writer the state goes (0433).';
+revoke all on function ingestor.settle_state() from public;
+
 do $$
-declare v_table text; v_check text; v_column text; v_mode text; v_sources text;
+declare v_part text; v_table text; v_check text; v_column text; v_mode text; v_sources text;
 begin
   for v_table, v_check, v_column, v_mode in values
     ('delfi_service_alerts', 'delfi_service_alerts_licence', 'source_id', 'alike'),
@@ -256,6 +303,14 @@ begin
     execute format('alter table public.%I drop constraint %I', v_table, v_check);
     if v_table in ('station_equipment_state', 'street_bay_state') then
       execute format('create or replace trigger %I before insert or update on public.%I for each row when (current_user = ''viafrei_ingestor'') execute function ingestor.guard_place()', v_table || '_place', v_table);
+      foreach v_part in array array['refuse', 'drop'] loop
+        execute format('create or replace trigger %I after insert or update of %I, source_feed on public.%I for each row when (current_user %s ''viafrei_ingestor'') execute function ingestor.settle_state(%L, %L, %L)',
+          case v_table when 'street_bay_state' then 'street_bays' else 'station_equipment' end || '_state_' || case v_part when 'refuse' then 'refused' else 'dropped' end,
+          case v_table when 'street_bay_state' then 'bay_id' else 'equipment_id' end,
+          case v_table when 'street_bay_state' then 'street_bays' else 'station_equipment' end,
+          case v_part when 'refuse' then '=' else '<>' end,
+          v_table, case v_table when 'street_bay_state' then 'bay_id' else 'equipment_id' end, v_part);
+      end loop;
     end if;
     if v_table = 'lorry_ivm' then
       alter table public.lorry_ivm drop constraint lorry_ivm_layer, add constraint lorry_ivm_layer check (layer in ('restriction', 'priority_route')) not valid;

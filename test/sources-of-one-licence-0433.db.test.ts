@@ -318,28 +318,143 @@ describe.skipIf(url === undefined)("0433 sources of one licence", () => {
     });
   });
 
-  it("the ingestor writes the state of a place of its own provider and of one nobody registered, not of another provider's", async () => {
-    const places: Readonly<Record<string, string>> = {
-      station_equipment_state: "insert into public.station_equipment (equipment_id, kind, first_seen_at, last_seen_at, source_feed, source_publisher) values ('vf-1', 'elevator', now(), now(), 'kvb_aufzuege', 'test')",
-      street_bay_state:
-        "insert into public.street_bays (source_feed, source_publisher, bay_id, external_id, kind, geom, first_seen_at, last_seen_at) values ('dortmund_parksensoren_bays', 'test', 'dortmund:b1', 'b1', 'disabled', 'SRID=4326;POINT(9 50)', now(), now())",
-    };
+  /** The place of each state: its table, its id's column and a row of `feed`. */
+  const PLACES: Readonly<Record<string, { readonly table: string; readonly id: string; readonly insert: (feed: string) => string }>> = {
+    station_equipment_state: {
+      table: "station_equipment",
+      id: "equipment_id",
+      insert: (f) => `insert into public.station_equipment (equipment_id, kind, first_seen_at, last_seen_at, source_feed, source_publisher) values ('vf-1', 'elevator', now(), now(), '${f}', 'test')`,
+    },
+    street_bay_state: {
+      table: "street_bays",
+      id: "bay_id",
+      insert: (f) =>
+        `insert into public.street_bays (source_feed, source_publisher, bay_id, external_id, kind, geom, first_seen_at, last_seen_at) values ('${f}', 'test', 'dortmund:b1', 'b1', 'disabled', 'SRID=4326;POINT(9 50)', now(), now())`,
+    },
+  };
+  const eachState = async (body: (c: pg.PoolClient, x: Table, place: { table: string; id: string; insert: (feed: string) => string }, states: () => Promise<string[]>) => Promise<void>): Promise<void> => {
+    const seen: string[] = [];
     await eachTable(async (c, x) => {
-      const place = places[x.name];
+      const place = PLACES[x.name];
       if (place === undefined) return;
-      const write = (): Promise<void> => as(c, "viafrei_ingestor", ID, insert(x, ID, CREDIT));
+      seen.push(x.name);
+      // the places stand under feeds of the test's own: the check that spells a bay's id by its feed is not asked here
+      await c.query("alter table public.street_bays drop constraint street_bays_id_shape");
       await register(c, alike(x));
+      await body(c, x, place, async () => (await q<{ f: string }>(c, `select source_feed f from public.${x.name} order by 1`)).map((r) => r.f));
+    });
+    expect(seen.sort()).toEqual(Object.keys(PLACES).sort());
+  };
+  const [MINE, THEIRS] = ["vf0433_place", "vf0433_their_place"];
+  const open_ = (id: string, provider: string): Facts => changed(factsOf(id), { "licence.id": CREDIT, provider });
+
+  it("a state is of the place's own provider, whichever comes first and whoever takes the place over", async () => {
+    await eachState(async (c, x, place, states) => {
+      const mine = (await q<{ p: string }>(c, "select provider p from public.feed_catalog where feed_key = $1", [ID]))[0]?.p ?? "";
+      await registeredSource(c, MINE);
+      await register(c, open_(MINE, mine));
+      await registeredSource(c, THEIRS);
+      await register(c, open_(THEIRS, "somebody"));
+      const write = (): Promise<void> => as(c, "viafrei_ingestor", ID, insert(x, ID, CREDIT));
+      const empty = async (): Promise<void> => {
+        await c.query(`delete from public.${x.name}`);
+        await c.query(`delete from public.${place.table}`);
+      };
+      const NONE = "vf0433_in_no_catalogue";
+      await c.query(`alter table public.${place.table} disable trigger ${place.table}_shown`);
+      // the place first
+      for (const feed of [THEIRS, NONE]) {
+        await empty();
+        await c.query(place.insert(feed));
+        await expect(write(), `${x.name} ${feed}`).rejects.toMatchObject(refusedBy("guard_place"));
+      }
+      for (const feed of [MINE, ID]) {
+        await empty();
+        await c.query(place.insert(feed));
+        await write();
+        expect(await states(), `${x.name} ${feed}`).toEqual([ID]);
+      }
+      // the state first, and the platform or the owner writes the place
+      for (const [feed, left] of [
+        [THEIRS, []],
+        [NONE, []],
+        [MINE, [ID]],
+        [ID, [ID]],
+      ] as const) {
+        await empty();
+        await write();
+        await c.query(place.insert(feed));
+        expect(await states(), `${x.name} ${feed}`).toEqual(left);
+      }
+      // the state first, and the ingestor writes the place: refused, and the state stays
+      await empty();
       await write();
-      await c.query(`delete from public.${x.name}`);
-      await c.query(place);
-      const feed = /'(kvb_aufzuege|dortmund_parksensoren_bays)'/.exec(place)?.[1];
-      await c.query("delete from public.feed_catalog where feed_key = $1", [feed]);
-      await expect(write(), x.name).rejects.toMatchObject(refusedBy("guard_place"));
-      await c.query("insert into public.feed_catalog (feed_key, provider, display_name, licence_id, published_by) select $1, 'somebody', 'T', 'x', 'platform'", [feed]);
-      await expect(write(), x.name).rejects.toMatchObject(refusedBy("guard_place"));
-      await c.query("update public.feed_catalog set provider = (select provider from public.feed_catalog where feed_key = $2) where feed_key = $1", [feed, ID]);
+      await expect(as(c, "viafrei_ingestor", THEIRS, place.insert(THEIRS)), x.name).rejects.toMatchObject(refusedBy("settle_state"));
+      expect(await states(), x.name).toEqual([ID]);
+      expect(await q(c, `select 1 from public.${place.table}`), x.name).toEqual([]);
+      await as(c, "viafrei_ingestor", MINE, place.insert(MINE));
+      expect(await states(), x.name).toEqual([ID]);
+      // the place changes hands: within the provider the state stays, and it stays when nothing of it changes
+      await c.query(`update public.${place.table} set source_feed = $1`, [ID]);
+      await c.query(`update public.${place.table} set last_seen_at = now(), source_feed = source_feed`);
+      expect(await states(), x.name).toEqual([ID]);
+      await c.query(`update public.${place.table} set source_feed = $1`, [THEIRS]);
+      expect(await states(), x.name).toEqual([]);
+      // a place of another provider takes the id of one with a state
+      const move = (to: string): string => `update public.${place.table} set ${place.id} = '${to}'`;
+      const [was] = await q<{ id: string }>(c, `select ${place.id} id from public.${place.table}`);
+      await c.query(move("vf-elsewhere"));
       await write();
-      expect(await open(c, x, ID), x.name).toBe(1);
+      await expect(as(c, "viafrei_ingestor", THEIRS, move(was!.id)), x.name).rejects.toMatchObject(refusedBy("settle_state"));
+      expect(await states(), x.name).toEqual([ID]);
+      await c.query(move(was!.id));
+      expect(await states(), x.name).toEqual([]);
+    });
+  });
+
+  it("a place passes from the platform to the ingestor and back with its state", async () => {
+    await eachState(async (c, x, place, states) => {
+      // a pair of today's feeds, which the platform writes as the owner
+      const PLACE_FEED = x.name === "street_bay_state" ? "dortmund_parksensoren_bays" : "kvb_aufzuege";
+      const STATE_FEED = x.today[0] ?? "";
+      for (const feed of [PLACE_FEED, STATE_FEED]) {
+        await registeredSource(c, feed);
+        await c.query(
+          `insert into public.feed_catalog (feed_key, provider, display_name, licence_id, published_by) values ($1, 'vf0433_city', 'T', 'x', 'platform')
+           on conflict (feed_key) do update set provider = excluded.provider, published_by = excluded.published_by`,
+          [feed],
+        );
+      }
+      const again = (statement: string): string => `${statement} on conflict (${place.id}) do update set last_seen_at = clock_timestamp(), source_feed = excluded.source_feed`;
+      const both: Readonly<Record<string, string>> = { [PLACE_FEED]: again(place.insert(PLACE_FEED)), [STATE_FEED]: again(insert(x, STATE_FEED, CREDIT)) };
+      const cycle = async (when: string): Promise<void> => {
+        for (const [feed, statement] of Object.entries(both)) {
+          const [owner] = await q<{ w: string }>(c, "select published_by w from public.feed_catalog where feed_key = $1", [feed]);
+          await as(c, owner!.w === "ingestor" ? "viafrei_ingestor" : "none", feed, statement);
+        }
+        expect(await states(), `${x.name}, ${when}`).toEqual([STATE_FEED]);
+      };
+      await cycle("both the platform's");
+      for (const feed of [PLACE_FEED, STATE_FEED]) {
+        await c.query("select ingestor.take_feed($1, $2)", [feed, feed]);
+        await cycle(`${feed} taken`);
+      }
+      for (const feed of [PLACE_FEED, STATE_FEED]) {
+        await c.query("select ingestor.give_feed($1, 'platform')", [feed]);
+        await cycle(`${feed} given back`);
+      }
+    });
+  });
+
+  it("a state and its place that arrive at once wait for each other", async () => {
+    const lock = (table: string): string => `select 1 from pg_locks where locktype = 'advisory' and pid = pg_backend_pid() and classid = (hashtext('ingestor.guard_place')::bigint & 4294967295)::oid and objid = (hashtext('${table}')::bigint & 4294967295)::oid and mode = $1`;
+    await eachTable(async (c, x) => {
+      if (x.name !== "station_equipment_state") return;
+      await register(c, alike(x));
+      await as(c, "viafrei_ingestor", ID, insert(x, ID, CREDIT));
+      expect(await q(c, lock(x.name), ["ShareLock"])).toHaveLength(1);
+      await c.query("insert into public.station_equipment (equipment_id, kind, first_seen_at, last_seen_at, source_feed, source_publisher) values ('vf-2', 'elevator', now(), now(), 'kvb_aufzuege', 'test')");
+      expect(await q(c, lock(x.name), ["ExclusiveLock"])).toHaveLength(1);
     });
   });
 

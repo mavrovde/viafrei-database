@@ -167,6 +167,8 @@ licence is of the family of a source the table already had (the label without it
 and both share-alike values) and its facts allow no less than that source's ruling and
 register row. Where a row names its licence in a column (`attribution_id`, `source_id`), it
 is the `licence.id` of the facts.
+The ingestor writes the state of a lift or a bay only for a place of its own provider, and
+registers no place that has another provider's state; where the platform does, that state goes.
 
 `source_register.answers` and `source_register.may_translate` (0432) say how a source
 without such facts is answered. Migrations write no value there; `answers` is null and
