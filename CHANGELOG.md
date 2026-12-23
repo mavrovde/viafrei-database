@@ -11,6 +11,13 @@ own format (a version heading linking the comparison, entries linking their
 commits) under the Keep a Changelog section names; a released section is not
 edited by hand.
 
+## [0.33.0](https://github.com/mavrovde/viafrei-database/compare/v0.32.0...v0.33.0) (2026-12-23)
+
+
+### Added
+
+* **db:** a source's facts come from its config, not from the schema (0422) ([#241](https://github.com/mavrovde/viafrei-database/issues/241)) ([ba9f583](https://github.com/mavrovde/viafrei-database/commit/ba9f583b9ff7acf3745a6d807d089601a0e841e4))
+
 ## [0.32.0](https://github.com/mavrovde/viafrei-database/compare/v0.31.0...v0.32.0) (2026-12-22)
 
 
