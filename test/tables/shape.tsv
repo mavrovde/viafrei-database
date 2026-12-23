@@ -4336,6 +4336,7 @@ public.site_visits_search_engines	constraint	site_visits_search_engines_pkey	p P
 public.site_visits_search_engines	index	site_visits_search_engines_pkey	CREATE UNIQUE INDEX site_visits_search_engines_pkey ON public.site_visits_search_engines USING btree (day, engine)
 public.source_facts	column	source_id	text not null
 public.source_facts	column	facts	jsonb not null
+public.source_facts	column	ruling	jsonb not null
 public.source_facts	column	config_sha256	text not null
 public.source_facts	column	config_commit	text
 public.source_facts	column	updated_at	timestamp with time zone not null default clock_timestamp()

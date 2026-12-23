@@ -33,6 +33,11 @@ api_reader	column	public.ingest_runs.note	SELECT
 api_reader	column	public.ingest_runs.provider	SELECT
 api_reader	column	public.ingest_runs.started_at	SELECT
 api_reader	column	public.ingest_runs.status	SELECT
+api_reader	column	public.source_facts.config_commit	SELECT
+api_reader	column	public.source_facts.config_sha256	SELECT
+api_reader	column	public.source_facts.facts	SELECT
+api_reader	column	public.source_facts.source_id	SELECT
+api_reader	column	public.source_facts.updated_at	SELECT
 api_reader	function	public.charging_point_status_held_since()	EXECUTE
 api_reader	function	public.contract_stop_place_of(ref text)	EXECUTE
 api_reader	function	public.weather_warning_english(german_id bigint)	EXECUTE
@@ -192,7 +197,6 @@ api_reader	relation	public.road_events	SELECT
 api_reader	relation	public.road_weather_forecast	SELECT
 api_reader	relation	public.road_weather_stations	SELECT
 api_reader	relation	public.routes	SELECT
-api_reader	relation	public.source_facts	SELECT
 api_reader	relation	public.source_family_rules	SELECT
 api_reader	relation	public.source_register	SELECT
 api_reader	relation	public.source_register_notes	SELECT

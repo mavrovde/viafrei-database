@@ -8,7 +8,7 @@
  *    results must carry the same licence;
  *  - only the transaction's own source, registered and not another publisher's, is taken (42501);
  *  - register_feed and give_feed delete the facts row, so an ingestor that sends none is read by the register;
- *  - the ingestor executes and reads, the API's role reads, nobody writes the table;
+ *  - the ingestor executes and reads, the API's role reads all but the ruling, nobody writes the table;
  *  - ingestor.runs takes the config's commit;
  *  - street_bays, hh_cameras and hh_roadworks take a feed nobody named in a migration, once its facts let everybody see it.
  *
@@ -134,16 +134,21 @@ const TAKEN: readonly [what: string, facts: Facts][] = [
   ["one note of each kind and language", but({ notes: [NOTE, { ...NOTE, lang: "de" }, { ...NOTE, kind: "condition" }] })],
 ];
 
-/** Facts that are taken and keep a feed from somebody, each by one value. */
-const RESTRICTED: readonly [what: string, facts: Facts][] = [
-  ["held", but({ "display.shown": false, "display.hold_reason": "held" })],
-  ["own keys only", but({ "display.audience": "own" })],
-  ["a class", but({ "display.class": "consumer_only" })],
-  ["terms", but({ "display.terms_gate": "terms-1" })],
-  ["a rule on where it goes", but({ "display.origin_restriction": "rule" })],
-  ["a use not allowed", but({ "licence.use_classes": ["consumer", "non_commercial"] })],
-  ["answers to a person only", but({ "licence.consumer_answers_only": true })],
-  ["not passed on", but({ "licence.no_redistribution": true })],
+/** Changes that hold a feed back from the public. */
+const HELD: readonly [what: string, changes: Record<string, Json>][] = [
+  ["held", { "display.shown": false, "display.hold_reason": "held" }],
+  ["own keys only", { "display.audience": "own" }],
+];
+
+/** Changes that let not everybody use a feed, or say too little, and hold it back from nobody. */
+const NARROWER: readonly [what: string, changes: Record<string, Json>][] = [
+  ["a class", { "display.class": "consumer_only" }],
+  ["terms", { "display.terms_gate": "terms-1" }],
+  ["a rule on where it goes", { "display.origin_restriction": "rule" }],
+  ["a use not allowed", { "licence.use_classes": ["consumer", "non_commercial"] }],
+  ["answers to a person only", { "licence.consumer_answers_only": true }],
+  ["not passed on", { "licence.no_redistribution": true }],
+  ["no use reviewed", { "licence.use_classes": [] }],
 ];
 
 const POINT = "ST_SetSRID(ST_MakePoint(9.17, 47.66), 4326)";
@@ -211,7 +216,7 @@ describe.skipIf(url === undefined)("0422 source facts", () => {
     as(c, "viafrei_ingestor", "", "select ingestor.register_feed($1, 'Test source', 'stadt_teststadt', 'test_register_row', 'CC BY 4.0', 'Stadt Teststadt, CC BY 4.0, {Jahr}, bearbeitet', 604800, 30, true, '0123456789ab')", [ID]);
   const catalogue = (q: Query): Promise<Facts[]> => q<Facts>("select to_jsonb(c) - 'updated_at' - 'listed_at' as r from public.feed_catalog c where feed_key = $1", [ID]).then((x) => x.map((y) => y["r"] as Facts));
   const held = (q: Query): Promise<{ facts: Facts; config_sha256: string; config_commit: string | null; at: string }[]> =>
-    q("select facts, config_sha256, config_commit, updated_at::text as at from public.source_facts where source_id = $1", [ID]);
+    q("select facts || jsonb_build_object('ruling', ruling) facts, config_sha256, config_commit, updated_at::text as at from public.source_facts where source_id = $1", [ID]);
 
   it("alone, shows nobody anything new: the table is empty and no view reads it", async () => {
     await planted(async (q) => {
@@ -305,20 +310,27 @@ describe.skipIf(url === undefined)("0422 source facts", () => {
     });
   });
 
-  it("the ingestor registers and reads, api_reader reads, and no other role does either; no role writes the table itself", async () => {
-    await planted(async (q) => {
+  it("the ingestor registers and reads, api_reader reads all but the ruling, and no other role does either; no role writes the table itself", async () => {
+    await planted(async (q, c) => {
       expect(
         await q(
-          `select r.rolname role, has_function_privilege(r.oid, 'ingestor.register_source(jsonb)', 'execute') run, has_table_privilege(r.oid, 'public.source_facts', 'select') read,
-                  has_table_privilege(r.oid, 'public.source_facts', 'insert, update, delete, truncate') write
+          `select r.rolname role, has_function_privilege(r.oid, 'ingestor.register_source(jsonb)', 'execute') run,
+                  (select string_agg(a.attname, ' ' order by a.attnum) from pg_attribute a where a.attrelid = 'public.source_facts'::regclass and a.attnum > 0
+                      and has_column_privilege(r.oid, a.attrelid, a.attnum, 'select')) read,
+                  has_table_privilege(r.oid, 'public.source_facts', 'delete, truncate') or has_any_column_privilege(r.oid, 'public.source_facts', 'insert, update') write
              from pg_roles r where (r.rolname like 'viafrei\\_%' or r.rolname in ('api_reader', 'api_access')) and not r.rolsuper
-              and (has_function_privilege(r.oid, 'ingestor.register_source(jsonb)', 'execute')
-                   or has_table_privilege(r.oid, 'public.source_facts', 'select, insert, update, delete, truncate')) order by 1`,
+              and (has_function_privilege(r.oid, 'ingestor.register_source(jsonb)', 'execute') or has_table_privilege(r.oid, 'public.source_facts', 'delete, truncate')
+                   or has_any_column_privilege(r.oid, 'public.source_facts', 'select, insert, update')) order by 1`,
         ),
       ).toEqual([
-        { role: "api_reader", run: false, read: true, write: false },
-        { role: "viafrei_ingestor", run: true, read: true, write: false },
+        { role: "api_reader", run: false, read: "source_id facts config_sha256 config_commit updated_at", write: false },
+        { role: "viafrei_ingestor", run: true, read: "source_id facts ruling config_sha256 config_commit updated_at", write: false },
       ]);
+      await register(c, FACTS);
+      expect(await q("select facts ? 'ruling' within, ruling from public.source_facts")).toEqual([{ within: false, ruling: FACTS["ruling"] }]);
+      const [first] = await held(q);
+      await register(c, but({ "ruling.ref": "another" }));
+      expect((await held(q))[0]!.at > first!.at).toBe(true);
     });
   });
 
@@ -353,8 +365,8 @@ describe.skipIf(url === undefined)("0422 source facts", () => {
         await registerFeed(c);
         await expect(as(c, "viafrei_ingestor", ID, insert(ID)), table).rejects.toMatchObject(refused);
         await expect(as(c, "none", ID, insert(ID)), `${table}, the platform's writer`).rejects.toMatchObject(refused);
-        for (const [what, facts] of RESTRICTED) {
-          await register(c, facts);
+        for (const [what, changes] of [...HELD, ...NARROWER]) {
+          await register(c, but(changes));
           await expect(as(c, "viafrei_ingestor", ID, insert(ID)), `${table}, ${what}`).rejects.toMatchObject(refused);
         }
         await register(c, FACTS);
@@ -364,7 +376,7 @@ describe.skipIf(url === undefined)("0422 source facts", () => {
     });
   });
 
-  it("facts that take a feed from anybody close its open rows and no other feed's; the first read after facts that show it opens them again; facts that go missing close nothing", async () => {
+  it("facts that hold a feed back close its open rows and no other feed's; the first read after facts that no longer do opens them again; a narrower licence and facts that go missing close nothing", async () => {
     await planted(async (q, c) => {
       const open = async (feed: string): Promise<string[]> => {
         const out: string[] = [];
@@ -379,9 +391,13 @@ describe.skipIf(url === undefined)("0422 source facts", () => {
       await register(c, { ...FACTS, id: OTHER }, OTHER);
       for (const { insert } of OPEN) await as(c, "viafrei_ingestor", ID, insert(ID));
       await as(c, "viafrei_ingestor", OTHER, OPEN[0]?.insert(OTHER).replaceAll("b1", "b2") ?? "");
-      for (const [what, facts] of RESTRICTED) {
+      for (const [what, changes] of NARROWER) {
+        await register(c, but(changes));
         expect(await open(ID), what).toEqual(all);
-        await register(c, facts);
+      }
+      for (const [what, changes] of HELD) {
+        expect(await open(ID), what).toEqual(all);
+        await register(c, but(changes));
         expect(await open(ID), what).toEqual([]);
         await expect(read(), what).rejects.toMatchObject({ code: "42501", message: expect.stringContaining("ingestor.guard_shown") as string });
         await register(c, FACTS);
@@ -397,20 +413,35 @@ describe.skipIf(url === undefined)("0422 source facts", () => {
     });
   });
 
-  it("the feeds the old checks named are taken without facts, as before, and by their facts once they have some", async () => {
+  it("nothing changes for the feeds the old checks named when they first send facts, however narrow or incomplete, unless these hold them back", async () => {
     await planted(async (q, c) => {
       for (const { table, insert, feeds } of OPEN) {
         for (const feed of feeds) {
           await c.query("savepoint feed");
-          await c.query(insert(feed));
-          await c.query("rollback to savepoint feed");
           await c.query(
             `insert into ingestor.sources (id, name, domain, provider, config_sha256, status, publisher, country, added_in, licence_id, attribution, schedule, registered_by)
              values ($1, $1, 'test', 'test', repeat('0', 64), 'enabled', 'test', 'DE', '0.1.0', 'x', 'x', '{}', 'test') on conflict (id) do nothing`,
             [feed],
           );
-          await c.query("insert into public.source_facts (source_id, facts, config_sha256) values ($1, $2, repeat('0', 64))", [feed, JSON.stringify(but({ "display.class": "withhold" }))]);
-          await expect(c.query(insert(feed)), `${table}, ${feed}`).rejects.toMatchObject({ code: "42501" });
+          // a row the platform wrote before the ingestor took the feed
+          await c.query(insert(feed));
+          const row = (): Promise<unknown[]> => q(`select * from public.${table} where source_feed = $1`, [feed]);
+          const before = await row();
+          const send = (changes: Readonly<Record<string, Json>>): Promise<void> => register(c, but({ ...changes, id: feed }), feed);
+          const read = (): Promise<void> => as(c, "viafrei_ingestor", feed, `update public.${table} set closed_at = null, last_seen_at = now() where source_feed = '${feed}'`);
+          for (const [what, changes] of [["complete", {}] as const, ...NARROWER]) {
+            await send(changes);
+            expect(await row(), `${feed}, ${what}`).toEqual(before);
+            await read();
+          }
+          // facts that say nothing about display or use, as an older registration may have left them
+          await c.query("update public.source_facts set facts = '{}' where source_id = $1", [feed]);
+          await read();
+          for (const [what, changes] of HELD) {
+            await send(changes);
+            expect(await q(`select 1 from public.${table} where source_feed = $1 and closed_at is null`, [feed]), `${feed}, ${what}`).toEqual([]);
+            await expect(read(), `${feed}, ${what}`).rejects.toMatchObject({ code: "42501", message: expect.stringContaining("ingestor.guard_shown") as string });
+          }
           await c.query("rollback to savepoint feed");
         }
       }
