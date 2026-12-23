@@ -22,29 +22,38 @@
 --    What the facts leave out stays as it is in a row that exists. A row of the platform
 --    is refused (42501): ingestor.take_feed alone hands a feed over. Facts without
 --    charging leave the row alone.
--- 3. A charging feed is stored whatever its facts say, and readers that do not ask the
---    facts go by public.source_rules, where a key no pattern matches is open to all. So
---    the same call keeps one rule for the feed there, ahead of the rulings (priority
---    below 0), while its facts allow less than these rulings and its register row do:
---    excluded when the facts hold it back or open it to nobody, else narrowed. The rule
---    goes when the facts allow as much again, or when the feed is given back. It is
---    written for every charging feed of the ingestor, with facts.charging or without.
+-- 3. A source is stored whatever its facts say, and readers that do not ask the facts go
+--    by public.source_rules, where a key no pattern matches is open to all. So a source of
+--    the ingestor has a rule of its own there, ahead of the rulings (priority below 0),
+--    while its facts allow less than the rulings and its register row do. The rule is
+--    always the stricter of the two, computed by ingestor.rule_source alone, in the
+--    transaction that changes the facts, a ruling, a register row or a link to one. Where
+--    they allow the same there is no rule. A source without facts keeps the rule it has;
+--    a feed given back loses it.
+--    What a rule cannot say hides the source: an origin restriction or a terms gate the
+--    ruling does not have, use classes without consumer among them.
 --
 -- 0422's function keeps its body under the name ingestor.register_source_facts, which the
 -- ingestor may not call; ingestor.register_source is new, checks the two keys, calls it
 -- and writes the register row.
 --
--- Locks: SHARE ROW EXCLUSIVE on charging_feed_register for one trigger; no reader waits.
+-- Locks: SHARE ROW EXCLUSIVE on source_facts, source_rules, source_register and
+-- feed_source_links for a trigger each, until the commit; no reader waits. The rule of
+-- every source with facts is computed once, some 0.1 ms each. On 2026-12-23 no source's
+-- facts allowed less than its rulings, so this file writes no rule there.
 -- A registration that changes a rule of 3 locks public.source_rules against writers until
 -- it ends; of two that do so at once PostgreSQL may stop one (40P01), which then has
 -- registered nothing and is tried again. Run again, the file changes nothing.
 --
 -- rollback: in one transaction:
 --   set local lock_timeout = '5s';
---   drop trigger charging_feed_register_rule on public.charging_feed_register;
---   drop function ingestor.drop_charging_rule();
+--   drop trigger source_facts_rule on public.source_facts;
+--   drop trigger source_rules_facts on public.source_rules;
+--   drop trigger source_register_facts on public.source_register;
+--   drop trigger feed_source_links_facts on public.feed_source_links;
+--   drop function ingestor.rule_changed_source(), ingestor.rule_all_sources();
 --   drop function ingestor.register_source(jsonb);
---   drop function ingestor.rule_charging_feed(text);
+--   drop function ingestor.rule_source(text);
 --   drop function ingestor.facts_fault(jsonb);
 --   alter function ingestor.register_source_facts(jsonb) rename to register_source;
 --   comment on function ingestor.register_source(jsonb) as 0422 writes it, and grant execute on it to viafrei_ingestor;
@@ -103,78 +112,100 @@ as $$
 $$;
 revoke all on function ingestor.facts_fault(jsonb) from public;
 
--- The rule of 3 for one feed: written, changed or deleted, as its facts and the rulings now say.
-create or replace function ingestor.rule_charging_feed(p_feed text) returns void
+-- The rule of 3 for one source: the stricter of the first ruling its key matches and its facts, or none when that is the ruling itself.
+create or replace function ingestor.rule_source(p_source text) returns void
  language plpgsql security definer set search_path to 'pg_catalog', 'public', 'pg_temp'
 as $$
 declare
-  v_pattern constant text := '^' || p_feed || '$';
+  v_pattern constant text := '^' || p_source || '$';
+  v_owned constant boolean := ingestor.owns_feed(p_source);
   v_facts jsonb;
   v_ruling public.source_rules;
-  v_held public.source_rules;
   v_new public.source_rules;
-  v_given text[];
   v_allowed text[];
+  v_more boolean;
   v_class text;
-  v_gate text;
 begin
-  select f.facts into v_facts from public.source_facts f where f.source_id = p_feed;
-  v_allowed := array(select jsonb_array_elements_text(v_facts #> '{licence,use_classes}'));
-  v_class := coalesce(v_facts #>> '{display,class}', 'open');
-  v_gate := v_facts #>> '{display,terms_gate}';
-  select * into v_ruling from public.source_rules k where k.priority >= 0 and p_feed ~ k.pattern order by k.priority limit 1;
-  select * into v_held from public.source_rules k where k.priority < 0 and k.pattern = v_pattern;
-  -- what a reader gives by the rulings: the register row's use classes, only consumer when the ruling is not open
-  select array(select u from unnest(g.use_classes) u where coalesce(v_ruling.display_class, 'open') = 'open' or u = 'consumer') into v_given
-    from public.feed_catalog c
-    left join public.feed_source_links l on l.feed_key = c.feed_key
-    join public.source_register g on g.source_id = coalesce(l.source_id, c.licence_id)
-   where c.feed_key = p_feed;
+  select f.facts into v_facts from public.source_facts f where f.source_id = p_source;
+  if v_facts is null and v_owned then return; end if;
 
+  select * into v_ruling from public.source_rules k where k.priority >= 0 and p_source ~ k.pattern order by k.priority limit 1;
+  v_ruling.excluded := coalesce(v_ruling.excluded, false);
+  v_ruling.audience := coalesce(v_ruling.audience, 'public');
+  v_ruling.display_class := coalesce(v_ruling.display_class, 'open');
   v_new := v_ruling;
-  v_new.pattern := v_pattern;
-  v_new.excluded := coalesce(v_ruling.excluded, false);
-  if v_facts #>> '{display,audience}' <> 'public' then v_new.audience := 'own'; end if;
-  if v_class <> 'open' and coalesce(v_ruling.display_class, 'open') = 'open' then
-    v_new.display_class := v_class;
-  elsif not coalesce(v_given, '{}') <@ v_allowed then
-    v_new.display_class := 'consumer_only';
-  end if;
-  if v_facts #> '{display,shown}' = 'false' or v_class = 'withhold' or v_allowed = '{}'
-     or (v_class = 'gated' or v_gate is not null) and v_ruling.terms_gate is distinct from v_gate
-     or not coalesce(v_given, '{}') <@ v_allowed and not 'consumer' = any (v_allowed) then
-    v_new.excluded := true;
-    v_new.display_class := 'withhold';
-    v_new.hold_reason := 'config_facts';
+
+  if v_owned and not v_ruling.excluded and v_ruling.display_class <> 'withhold' then
+    v_allowed := array(select jsonb_array_elements_text(v_facts #> '{licence,use_classes}'));
+    -- whether the rulings give the source to a use class its facts leave out: a reader takes the classes of the register row, and of these consumer alone when the ruling is not open
+    v_more := exists (select 1 from public.source_register g cross join unnest(g.use_classes) u
+                       where g.source_id = coalesce((select l.source_id from public.feed_source_links l where l.feed_key = p_source), v_facts #>> '{licence,id}')
+                         and (v_ruling.display_class = 'open' or u = 'consumer') and u <> all (v_allowed));
+    v_class := case when (v_facts #> '{licence,no_redistribution}')::boolean then 'no_redistribution'
+                    when (v_facts #> '{licence,consumer_answers_only}')::boolean then 'consumer_only'
+                    when v_more then 'consumer_only' end;
+    v_class := coalesce(v_facts #>> '{display,class}', v_class, 'open');
+    if v_ruling.display_class = 'open' then v_new.display_class := v_class; end if;
+    if v_facts #>> '{display,audience}' <> 'public' then v_new.audience := 'own'; end if;
+    if v_facts #> '{display,shown}' = 'false' or v_class = 'withhold' or v_allowed = '{}'
+       or v_more and 'consumer' <> all (v_allowed)
+       or v_facts #>> '{display,terms_gate}' <> coalesce(v_ruling.terms_gate, '')
+       or v_facts #>> '{display,origin_restriction}' <> coalesce(v_ruling.origin_restriction, '') then
+      v_new.excluded := true;
+      v_new.display_class := 'withhold';
+      v_new.hold_reason := 'config_facts';
+    end if;
   end if;
 
-  v_new.priority := v_held.priority;
-  if coalesce(v_ruling.excluded, false) or v_ruling.display_class = 'withhold'
-     or (v_new.excluded, v_new.audience, v_new.display_class) is not distinct from (coalesce(v_ruling.excluded, false), v_ruling.audience, v_ruling.display_class) then
-    v_new := null;
+  if v_new is not distinct from v_ruling then
+    delete from public.source_rules k where k.priority < 0 and k.pattern = v_pattern;
+    return;
   end if;
-  if v_new.pattern is null and v_held.pattern is null or v_new is not distinct from v_held then return; end if;
+  if exists (select 1 from public.source_rules k where k.priority < 0 and k.pattern = v_pattern
+                and (k.excluded, k.audience, k.display_class, k.terms_gate, k.hold_reason, k.origin_restriction)
+                    is not distinct from (v_new.excluded, v_new.audience, v_new.display_class, v_new.terms_gate, v_new.hold_reason, v_new.origin_restriction)) then
+    return;
+  end if;
   lock table public.source_rules in share row exclusive mode;
-  delete from public.source_rules k where k.priority < 0 and k.pattern = v_pattern;
-  if v_new.pattern is not null then
-    v_new.priority := (select least(min(k.priority), 0) - 1 from public.source_rules k);
-    insert into public.source_rules select v_new.*;
+  update public.source_rules k
+     set (excluded, audience, display_class, terms_gate, hold_reason, origin_restriction) =
+         (select v_new.excluded, v_new.audience, v_new.display_class, v_new.terms_gate, v_new.hold_reason, v_new.origin_restriction)
+   where k.priority < 0 and k.pattern = v_pattern;
+  if not found then
+    insert into public.source_rules (priority, pattern, excluded, audience, display_class, terms_gate, hold_reason, origin_restriction)
+    select least(min(k.priority), 0) - 1, v_pattern, v_new.excluded, v_new.audience, v_new.display_class, v_new.terms_gate, v_new.hold_reason, v_new.origin_restriction
+      from public.source_rules k;
   end if;
 end $$;
-comment on function ingestor.rule_charging_feed(text) is 'Keeps the rule of public.source_rules (priority below 0) that lets a charging feed be shown to no more readers than its facts do (0428).';
-revoke all on function ingestor.rule_charging_feed(text) from public;
+comment on function ingestor.rule_source(text) is 'Keeps the source''s own rule in public.source_rules (priority below 0): the stricter of the rulings and its facts, for a source of the ingestor (0428).';
+revoke all on function ingestor.rule_source(text) from public;
 
--- A feed given back is ruled by the rulings alone.
-create or replace function ingestor.drop_charging_rule() returns trigger
+create or replace function ingestor.rule_changed_source() returns trigger
  language plpgsql security definer set search_path to 'pg_catalog', 'public', 'pg_temp'
 as $$
 begin
-  delete from public.source_rules k where k.priority < 0 and k.pattern = '^' || new.feed_key || '$';
+  perform ingestor.rule_source(case tg_op when 'DELETE' then old.source_id else new.source_id end);
   return null;
 end $$;
-revoke all on function ingestor.drop_charging_rule() from public;
-create or replace trigger charging_feed_register_rule after update of writer on public.charging_feed_register
-  for each row when (old.writer = 'ingestor' and new.writer <> 'ingestor') execute function ingestor.drop_charging_rule();
+revoke all on function ingestor.rule_changed_source() from public;
+create or replace trigger source_facts_rule after insert or update or delete on public.source_facts
+  for each row execute function ingestor.rule_changed_source();
+
+-- A ruling, a register row or a link changed: every source again. rule_source writes only what differs, so the call its own write makes ends there.
+create or replace function ingestor.rule_all_sources() returns trigger
+ language plpgsql security definer set search_path to 'pg_catalog', 'public', 'pg_temp'
+as $$
+begin
+  perform ingestor.rule_source(f.source_id) from public.source_facts f order by f.source_id;
+  return null;
+end $$;
+revoke all on function ingestor.rule_all_sources() from public;
+create or replace trigger source_rules_facts after insert or update or delete on public.source_rules
+  for each statement execute function ingestor.rule_all_sources();
+create or replace trigger source_register_facts after insert or update or delete on public.source_register
+  for each statement execute function ingestor.rule_all_sources();
+create or replace trigger feed_source_links_facts after insert or update or delete on public.feed_source_links
+  for each statement execute function ingestor.rule_all_sources();
 
 create or replace function ingestor.register_source(facts jsonb) returns void
  language plpgsql security definer set search_path to 'pg_catalog', 'public', 'pg_temp'
@@ -190,10 +221,7 @@ begin
     raise exception 'ingestor.register_source: %: %', coalesce(v_id, 'a source without an id'), v_fault using errcode = '22023';
   end if;
   perform ingestor.register_source_facts(facts);
-  if v_charging is null then
-    if exists (select 1 from public.charging_feed_register r where r.feed_key = v_id) then perform ingestor.rule_charging_feed(v_id); end if;
-    return;
-  end if;
+  if v_charging is null then return; end if;
 
   select * into v_row from public.charging_feed_register r where r.feed_key = v_id for update;
   if not found then
@@ -226,8 +254,9 @@ begin
      set site_rank = excluded.site_rank, stale_after_s = excluded.stale_after_s, statement_max_age_s = excluded.statement_max_age_s,
          frozen_after_s = excluded.frozen_after_s, points_from = excluded.points_from
    where r is distinct from excluded;
-  perform ingestor.rule_charging_feed(v_id);
 end $$;
 comment on function ingestor.register_source(jsonb) is 'Writes the feed_catalog row and the facts of the transaction''s source from one jsonb, the config''s; with facts.charging its row of charging_feed_register too (0422, 0428).';
 revoke all on function ingestor.register_source(jsonb) from public;
 grant execute on function ingestor.register_source(jsonb) to viafrei_ingestor;
+
+do $$ begin perform ingestor.rule_source(f.source_id) from public.source_facts f order by f.source_id; end $$;

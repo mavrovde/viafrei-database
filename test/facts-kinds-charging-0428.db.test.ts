@@ -4,7 +4,7 @@
  *  - facts.kinds and facts.charging are checked by their form and stored; a source that sends neither is registered as before;
  *  - the charging row is the source's own; a row of the platform, or of the other role, is refused;
  *  - what the facts leave out stays as it is; a status feed finds its site feed at the next registration;
- *  - a charging feed is stored whatever its facts say, and a reader that goes by the rules shows it to nobody its facts leave out;
+ *  - a source is stored whatever its facts say, and a reader that goes by the rules shows it to nobody its facts leave out: the stricter of both wins;
  *  - the old function is called by the new one alone; the file applied again changes nothing.
  *
  *   TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/empty npm run test:db
@@ -243,44 +243,124 @@ describe.skipIf(url === undefined)("0428 kinds and charging in the facts", () =>
   const OPEN_ROW = "insert into public.source_register (source_id, attribution_text, source_url, licence_label, share_alike, share_alike_database, use_classes, consumer_answers_only, no_redistribution, register_version) values ('test_register_row', 't', 'https://example.org', 'CC BY 4.0', false, false, '{consumer,non_commercial,commercial}', false, false, '2026-12-23')";
   const ALL = "consumer,non_commercial,commercial";
 
-  it("a new charging feed no ruling names is stored and shown to nobody its facts leave out, from its first registration on", async () => {
-    const cases: [seen: string, changes: Record<string, Json>][] = [
-      ...HELD.map(([what, changes]): [string, Record<string, Json>] => [what === "own keys only" ? `own keys: ${ALL}` : "nobody", changes]),
-      ["nobody", { "licence.use_classes": [] }],
-      ["nobody", { "licence.use_classes": ["non_commercial"] }],
-      ["consumer", { "licence.use_classes": ["consumer"] }],
-      ["consumer", { "display.class": "consumer_only" }],
-      [ALL, {}],
-    ];
-    for (const [seen, changes] of cases) {
+  /** A row of `feed` for each family of tables whose readers go by the rules; the others the ingestor writes have the trigger <table>_shown. */
+  const FAMILIES: Readonly<Record<string, (feed: string) => string>> = {
+    charging_sites: (f) => `(source_feed, site_id, name, geom) values ('${f}', 's1', 'x', 'SRID=4326;POINT(9 50)')`,
+    parking_facilities: (f) => `(source_feed, external_id, kind, geom, attribution_id) values ('${f}', 's1', 'car_park', 'SRID=4326;POINT(9 50)', 'x')`,
+    speed_enforcement: (f) => `(source_feed, source_publisher, external_id, attribution_id, kind, ags) values ('${f}', 'x', 's1', 'x', 'fixed', '06413000')`,
+    hydrogen_stations: (f) => `(source_feed, external_id, geom, refill, attribution_id) values ('${f}', 's1', 'SRID=4326;POINT(9 50)', '[{}]', 'mobilithek_h2_stations')`,
+    opendata_roadworks: (f) =>
+      `(source_feed, source_publisher, site_id, kind, title, props, geom, anchor, content_hash, first_seen_at, last_seen_at)
+       values ('${f}', 'x', 's1', 'roadworks', 'x', '{}', 'SRID=4326;POINT(9 50)', 'SRID=4326;POINT(9 50)', 'h', now(), now())`,
+  };
+  /** Facts that allow less than an open register row, and who sees the source then. */
+  const LESS: readonly [seen: string, changes: Record<string, Json>][] = [
+    ...HELD.map(([what, changes]): [string, Record<string, Json>] => [what === "own keys only" ? `own keys: ${ALL}` : "nobody", changes]),
+    ["nobody", { "licence.use_classes": [] }],
+    ["nobody", { "licence.use_classes": ["non_commercial"] }],
+    ["nobody", { "display.origin_restriction": "a_code_no_reader_knows" }],
+    ["consumer", { "licence.use_classes": ["consumer"] }],
+    ["consumer", { "licence.consumer_answers_only": true }],
+    ["consumer", { "licence.no_redistribution": true }],
+    ["consumer", { "display.class": "consumer_only" }],
+  ];
+
+  it("a source no ruling names is stored and shown to nobody its facts leave out, from its first registration on, whichever table it writes", async () => {
+    for (const [seen, changes] of [...LESS, [ALL, {}] as const]) {
       await t.planted(async (c) => {
         await c.query(OPEN_ROW);
-        await register(c, but("vf0428_charging", { charging: { role: "site" }, ...changes }));
-        expect(await seenBy(c, "vf0428_charging"), JSON.stringify(changes)).toBe(seen);
+        await register(c, but("vf0428_source", changes));
+        expect(await seenBy(c, "vf0428_source"), JSON.stringify(changes)).toBe(seen);
         expect(await rules(c), JSON.stringify(changes)).toHaveLength(seen === ALL ? 0 : 1);
-        await as(c, "viafrei_ingestor", "vf0428_charging", "insert into public.charging_sites (source_feed, site_id, name, geom) values ('vf0428_charging', 's1', 'x', st_setsrid(st_makepoint(9, 49), 4326)::geography)");
+      });
+    }
+    for (const [table, row] of Object.entries(FAMILIES)) {
+      await t.planted(async (c) => {
+        const facts = (changes: Record<string, Json> = {}): Facts => but("vf0428_source", { ...(table === "charging_sites" ? { charging: { role: "site" } } : {}), ...changes });
+        // a table's rows as viafrei-api 2.22.0 takes them (ruledFamilies)
+        const read = (): Promise<{ n: number }[]> =>
+          as(
+            c,
+            "api_reader",
+            "",
+            `select count(*)::int n from public.${table} x where x.source_feed = 'vf0428_source'
+                and coalesce((select not coalesce(k.excluded, false) and coalesce(k.display_class, 'open') <> 'withhold' and coalesce(k.audience, 'public') = 'public'
+                                from public.contract_source_rules k where x.source_feed ~ k.pattern order by k.priority limit 1), true)`,
+          );
+        await register(c, facts({ "display.shown": false, "display.hold_reason": "held" }));
+        await as(c, "viafrei_ingestor", "vf0428_source", `insert into public.${table} ${row("vf0428_source")}`);
+        expect(await read(), table).toEqual([{ n: 0 }]);
+        await register(c, facts());
+        expect(await read(), table).toEqual([{ n: 1 }]);
       });
     }
   });
 
-  it("a charging feed a ruling opens is hidden once its facts hold it back, and shown again when they do not or it is given back", async () => {
+  it("a source a ruling opens is hidden once its facts hold it back, and shown again when they do not or it is given back", async () => {
     await t.planted(async (c) => {
       const feed = "afir_ahbet_stat";
       const facts = (changes: Record<string, Json> = {}): Facts => but(feed, { "licence.id": feed, "licence.use_classes": ["consumer"], ...changes });
       const held = { "display.shown": false, "display.hold_reason": "held" };
       await register(c, facts());
       expect([await seenBy(c, feed), await rules(c)]).toEqual(["consumer", []]);
+      // facts lost while the feed is the ingestor's change nothing: an open source stays open, a held one held
+      const lost = async (): Promise<string> => {
+        await c.query("savepoint lost");
+        await c.query("delete from public.source_facts");
+        const seen = await seenBy(c, feed);
+        await c.query("rollback to savepoint lost");
+        return seen;
+      };
+      expect(await lost()).toBe("consumer");
       await register(c, facts(held));
       expect([await seenBy(c, feed), await rules(c)]).toEqual(["nobody", [{ pattern: `^${feed}$` }]]);
       const same = (): Promise<unknown[]> => q(c, "select ctid, * from public.source_rules where priority < 0");
       const before = await same();
-      await register(c, facts(held));
+      await register(c, { ...facts(held), config_sha256: "f".repeat(64) });
       expect(await same()).toEqual(before);
+      expect(await lost()).toBe("nobody");
       await register(c, facts());
       expect([await seenBy(c, feed), await rules(c)]).toEqual(["consumer", []]);
       await register(c, facts(held));
       await c.query("select ingestor.give_feed($1, 'platform')", [feed]);
       expect([await seenBy(c, feed), await rules(c)]).toEqual(["consumer", []]);
+    });
+  });
+
+  it("the stricter of ruling and facts wins, also when a ruling or a register row changes later", async () => {
+    await t.planted(async (c) => {
+      await c.query(OPEN_ROW);
+      await register(c, but("vf0428_source", { "licence.use_classes": ["consumer"] }));
+      await register(c, but("vf0428_open"));
+      const seen = async (): Promise<string[]> => [await seenBy(c, "vf0428_source"), await seenBy(c, "vf0428_open")];
+      expect(await seen()).toEqual(["consumer", ALL]);
+      const ruling = (values: string): Promise<unknown> => c.query(`insert into public.source_rules (priority, pattern, excluded, audience, display_class) values (0, '^vf0428_', ${values})`);
+      const unruled = (): Promise<unknown> => c.query("delete from public.source_rules where priority = 0");
+      await ruling("true, 'public', 'withhold'");
+      expect([await seen(), await rules(c)]).toEqual([["nobody", "nobody"], []]);
+      await unruled();
+      expect(await seen()).toEqual(["consumer", ALL]);
+      await ruling("false, 'own', null");
+      expect(await seen()).toEqual(["own keys: consumer", `own keys: ${ALL}`]);
+      await unruled();
+      // the register row gives consumer alone: no rule is needed; then it gives every class again
+      await c.query("update public.source_register set use_classes = '{consumer}' where source_id = 'test_register_row'");
+      expect([await seen(), await rules(c)]).toEqual([["consumer", "consumer"], []]);
+      await c.query("update public.source_register set use_classes = '{consumer,non_commercial,commercial}' where source_id = 'test_register_row'");
+      expect(await seen()).toEqual(["consumer", ALL]);
+      // a link to another register row
+      await c.query("insert into public.feed_source_links (feed_key, source_id) values ('vf0428_source', 'afir_ahbet_stat')");
+      expect([await seen(), await rules(c)]).toEqual([["consumer", ALL], []]);
+    });
+  });
+
+  it("a feed of the platform gets no rule, whatever facts lie beside it", async () => {
+    await t.planted(async (c) => {
+      await c.query(OPEN_ROW);
+      await register(c, but("vf0428_source", { charging: { role: "site" } }));
+      await c.query("update public.feed_catalog set published_by = 'platform' where feed_key = 'vf0428_source'");
+      await c.query("update public.source_facts set facts = jsonb_set(facts, '{display,shown}', 'false')");
+      expect([await seenBy(c, "vf0428_source"), await rules(c)]).toEqual([ALL, []]);
     });
   });
 
@@ -296,7 +376,7 @@ describe.skipIf(url === undefined)("0428 kinds and charging in the facts", () =>
 
   it("the ingestor calls the new function alone, and no role calls the helpers", async () => {
     const run = await t.pool.query(
-      `select r.rolname r, f from pg_roles r cross join unnest(array['register_source(jsonb)', 'register_source_facts(jsonb)', 'facts_fault(jsonb)', 'rule_charging_feed(text)', 'drop_charging_rule()']) f
+      `select r.rolname r, f from pg_roles r cross join unnest(array['register_source(jsonb)', 'register_source_facts(jsonb)', 'facts_fault(jsonb)', 'rule_source(text)', 'rule_changed_source()', 'rule_all_sources()']) f
         where not r.rolsuper and r.rolname !~ '^pg_' and has_function_privilege(r.oid, 'ingestor.' || f, 'execute') order by 1, 2`,
     );
     expect(run.rows).toEqual([{ r: "viafrei_ingestor", f: "register_source(jsonb)" }]);

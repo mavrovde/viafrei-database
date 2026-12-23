@@ -4335,6 +4335,10 @@ function	ingestor.guard_event_location()	test/ingestor-target-tables-0427.db.tes
 function	ingestor.clear_event_locations(p_events bigint[])	test/ingestor-target-tables-0427.db.test.ts > stretches are deleted through the function alone, of the source's own events alone
 function	ingestor.register_source_facts(facts jsonb)	test/facts-kinds-charging-0428.db.test.ts > refuses each fault by its name and writes nothing
 function	ingestor.facts_fault(facts jsonb)	test/facts-kinds-charging-0428.db.test.ts > refuses each fault by its name and writes nothing
-function	ingestor.rule_charging_feed(p_feed text)	test/facts-kinds-charging-0428.db.test.ts > a new charging feed no ruling names is stored and shown to nobody its facts leave out, from its first registration on
-function	ingestor.drop_charging_rule()	test/facts-kinds-charging-0428.db.test.ts > a charging feed a ruling opens is hidden once its facts hold it back, and shown again when they do not or it is given back
-trigger	public.charging_feed_register.charging_feed_register_rule	test/facts-kinds-charging-0428.db.test.ts > a charging feed a ruling opens is hidden once its facts hold it back, and shown again when they do not or it is given back
+function	ingestor.rule_source(p_source text)	test/facts-kinds-charging-0428.db.test.ts > a source no ruling names is stored and shown to nobody its facts leave out, from its first registration on, whichever table it writes
+function	ingestor.rule_changed_source()	test/facts-kinds-charging-0428.db.test.ts > a source no ruling names is stored and shown to nobody its facts leave out, from its first registration on, whichever table it writes
+function	ingestor.rule_all_sources()	test/facts-kinds-charging-0428.db.test.ts > the stricter of ruling and facts wins, also when a ruling or a register row changes later
+trigger	public.source_facts.source_facts_rule	test/facts-kinds-charging-0428.db.test.ts > a source no ruling names is stored and shown to nobody its facts leave out, from its first registration on, whichever table it writes
+trigger	public.source_rules.source_rules_facts	test/facts-kinds-charging-0428.db.test.ts > the stricter of ruling and facts wins, also when a ruling or a register row changes later
+trigger	public.source_register.source_register_facts	test/facts-kinds-charging-0428.db.test.ts > the stricter of ruling and facts wins, also when a ruling or a register row changes later
+trigger	public.feed_source_links.feed_source_links_facts	test/facts-kinds-charging-0428.db.test.ts > the stricter of ruling and facts wins, also when a ruling or a register row changes later
