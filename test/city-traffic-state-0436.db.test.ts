@@ -122,7 +122,7 @@ describe.skipIf(url === undefined)("0436 city traffic state", () => {
       // a feed of today is refused only once its facts hold it back
       const [feed] = TODAY;
       await registeredSource(c, feed);
-      await c.query("insert into public.source_facts (source_id, facts, config_sha256) values ($1, $2::jsonb, repeat('0', 64))", [feed, JSON.stringify(changed(factsOf(feed), HELD[0]?.[1] ?? {}))]);
+      await c.query("insert into public.source_facts (source_id, facts, ruling, config_sha256) values ($1, $2::jsonb, '{}', repeat('0', 64))", [feed, JSON.stringify(changed(factsOf(feed), HELD[0]?.[1] ?? {}))]);
       await expect(as(c, "none", feed, state(feed))).rejects.toMatchObject(shown);
     });
   });

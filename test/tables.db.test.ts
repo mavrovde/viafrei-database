@@ -175,7 +175,7 @@ describe("every table refuses a null, a duplicate key and a dangling reference b
   it("every table of schema live refuses each null, duplicate key and dangling reference by name", async () => {
     const r = await unrefused("live");
     expect(r.wrong).toEqual([]);
-    expect(r.counts).toEqual({ tables: 2, notnull: 7, p: 2, u: 0, f: 2 });
+    expect(r.counts).toEqual({ tables: 3, notnull: 11, p: 3, u: 0, f: 2 });
   });
 
   it("every table of schema public refuses each null, duplicate key and dangling reference by name", { timeout: 900_000 }, async () => {

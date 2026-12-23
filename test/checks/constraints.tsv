@@ -332,6 +332,9 @@ ingestor.units	units_config_sha256_check	CHECK ((config_sha256 ~ '^[0-9a-f]{64}$
 ingestor.units	units_members_check	CHECK ((cardinality(members) >= 1))	{"members":"{}"}
 ingestor.units	units_mode_check	CHECK ((mode = ANY (ARRAY['cron'::text, 'service'::text, 'stream'::text])))	{"mode":""}
 ingestor.units	units_name_check	CHECK ((name ~ '^[a-z][a-z0-9-]{1,40}$'::text))	{"name":""}
+live.kept_answers	kept_answers_answer_check	CHECK (((octet_length(answer) >= 1) AND (octet_length(answer) <= 4194304)))	{"answer":""}
+live.kept_answers	kept_answers_key_check	CHECK ((key ~ '^[0-9a-f]{64}$'::text))	{"key":""}
+live.kept_answers	kept_answers_read_name_check	CHECK (((length(read_name) >= 1) AND (length(read_name) <= 60)))	{"read_name":""}
 live.refresh_requests	refresh_requests_fuel_subject	CHECK (((source <> 'fuel-prices-de'::text) OR ((subject = jsonb_build_object('at', (subject ->> 'at'::text))) AND ((subject ->> 'at'::text) ~ '^(ags:[0-9]{8}|anchor:[0-9]{1,6})$'::text) AND (subject_key = (subject ->> 'at'::text)))))	{"source":"fuel-prices-de","subject":"{\"at\":\"pt:48.1,11.5\"}","subject_key":"pt:48.1,11.5"}
 live.refresh_requests	refresh_requests_order	CHECK (((claimed_at >= created_at) AND (settled_at >= created_at)))	{"claimed_at":"2026-01-01 00:30:17.5+00"}
 live.refresh_requests	refresh_requests_reason_check	CHECK (((length(reason) >= 1) AND (length(reason) <= 200)))	{"reason":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}

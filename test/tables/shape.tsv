@@ -1502,6 +1502,13 @@ ingestor.target_tables	column	history	jsonb
 ingestor.target_tables	constraint	target_tables_pkey	p PRIMARY KEY (table_name)
 ingestor.target_tables	constraint	target_tables_written_with_fkey	f FOREIGN KEY (written_with) REFERENCES ingestor.target_tables(table_name)
 ingestor.target_tables	index	target_tables_pkey	CREATE UNIQUE INDEX target_tables_pkey ON ingestor.target_tables USING btree (table_name)
+live.kept_answers	column	key	text not null
+live.kept_answers	column	read_name	text not null
+live.kept_answers	column	read_at	timestamp with time zone not null
+live.kept_answers	column	stored_at	timestamp with time zone not null default clock_timestamp()
+live.kept_answers	column	answer	bytea not null
+live.kept_answers	constraint	kept_answers_pkey	p PRIMARY KEY (key)
+live.kept_answers	index	kept_answers_pkey	CREATE UNIQUE INDEX kept_answers_pkey ON live.kept_answers USING btree (key)
 live.refresh_askers	column	request_id	bigint not null
 live.refresh_askers	column	key_id	text not null
 live.refresh_askers	column	asked_at	timestamp with time zone not null
