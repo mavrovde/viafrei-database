@@ -93,7 +93,7 @@ const REFUSED: readonly [named: string, facts: Json][] = [
   ["name", but({ name: " " })],
   ["name", but({ name: null })],
   ["country", but({ country: "de" })],
-  ["topic", but({ topic: "road" })],
+  ["topic", but({ topic: "Road works" })],
   ["enabled", but({ enabled: "true" })],
   ["cadence_s", but({ cadence_s: 0 })],
   ["cadence_s", but({ cadence_s: 1.5 })],
@@ -109,7 +109,7 @@ const REFUSED: readonly [named: string, facts: Json][] = [
   ["display.class", but({ "display.class": "open" })],
   ["notes holds one", but({ notes: ["A sentence."] })],
   ["notes holds one", but({ notes: [{ ...NOTE, kind: "hint" }] })],
-  ["notes holds one", but({ notes: [{ ...NOTE, lang: "fr" }] })],
+  ["notes holds one", but({ notes: [{ ...NOTE, lang: "fra" }] })],
   ["notes holds one", but({ notes: [{ ...NOTE, body: " " }] })],
   ["notes holds one", but({ notes: [{ kind: "purpose", lang: "en" }] })],
   ["notes holds two", but({ notes: [NOTE, { ...NOTE, body: "Another." }] })],
@@ -131,6 +131,7 @@ const TAKEN: readonly [what: string, facts: Facts][] = [
   ["nobody may be shown it yet", but({ "licence.use_classes": [] })],
   ["held", but({ "display.shown": false, "display.hold_reason": "held", "display.class": "withhold" })],
   ["behind terms, for own keys, with a rule on where it goes", but({ "display.class": "gated", "display.terms_gate": "terms-1", "display.audience": "own", "display.origin_restriction": "rule" })],
+  ["a topic and a language no migration names", but({ topic: "cycling", notes: [{ ...NOTE, lang: "fr" }] })],
   ["one note of each kind and language", but({ notes: [NOTE, { ...NOTE, lang: "de" }, { ...NOTE, kind: "condition" }] })],
 ];
 
@@ -249,8 +250,13 @@ describe.skipIf(url === undefined)("0422 source facts", () => {
     await planted(async (q, c) => {
       await register(c, FACTS);
       const [first] = await held(q);
+      const place = (): Promise<unknown[]> => q("select ctid from public.source_facts where source_id = $1", [ID]);
+      const before = await place();
       await register(c, FACTS);
-      expect(await held(q)).toEqual([first]);
+      expect([await held(q), await place()]).toEqual([[first], before]);
+      const config = { config_sha256: "9".repeat(64), config_commit: "c".repeat(40) };
+      await register(c, but(config));
+      expect(await held(q)).toEqual([{ ...first, ...config, facts: but(config) }]);
       await register(c, but({ page: "https://example.org/moved", config_commit: "b".repeat(40) }));
       expect(await catalogue(q)).toMatchObject([{ offer_url: "https://example.org/moved" }]);
       const [second] = await held(q);

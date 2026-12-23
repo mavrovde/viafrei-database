@@ -17,7 +17,10 @@
 --        (share_alike without share_alike_database) (22023).
 --    A page of null empties offer_url: the config is the only source of it. A
 --    spacing of 0 is stored as none, for the catalogue takes no 0. Facts equal to
---    the stored ones leave the row untouched, so updated_at is their last change.
+--    the stored ones leave the row untouched; a new commit or hash of the config
+--    alone is stored and leaves updated_at, the last change of what the facts say.
+--    A topic and a note's language are checked by their form alone, so a new one
+--    needs no migration. display.class is a list, for its meaning is code.
 -- 3. ingestor.register_feed keeps its ten arguments and what it does, and deletes
 --    the facts row: an ingestor that sends no facts, one rolled back too, is read
 --    by the register again and not by facts nobody keeps. offer_url stays as it
@@ -56,6 +59,16 @@
 -- them waits behind a long statement, later ones queue behind it; lock_timeout
 -- ends that after 5 s, nothing is changed, and the migrator tries the file again.
 --
+-- Back to an ingestor that calls register_feed, with or without this file: that call
+-- deletes the facts, and a feed is judged without them. Two kinds of feed need a step:
+--   a feed the old checks named and its facts hold back: its next write opens its rows
+--     again. Disable it in the older ingestor's config before that runs, then close
+--     what is open: update public.<table> set closed_at = now(), updated_at = now()
+--     where source_feed = '<feed>' and closed_at is null;
+--   a feed they did not name: its writes are refused (42501), and its open rows stay
+--     open and grow old. Disable it before the older ingestor runs, and close its
+--     rows in the same way.
+--
 -- rollback: first run an ingestor that calls register_feed, then
 --   begin;
 --   set local lock_timeout = '5s';
@@ -90,7 +103,7 @@ create table public.source_facts (
 comment on table public.source_facts is 'What the config of an ingestor source says about it: name, publisher, page, licence, display, notes (0422). Written by ingestor.register_source alone, at each registration; a source without a row is described by the register.';
 comment on column public.source_facts.facts is 'The facts as sent, unknown keys too, without the ruling.';
 comment on column public.source_facts.ruling is 'Where the licence decision is written. Internal, never served: api_reader has no right to it.';
-comment on column public.source_facts.updated_at is 'When the facts last changed; a registration with the same facts does not move it.';
+comment on column public.source_facts.updated_at is 'When the facts last changed; a registration with the same facts, or with another commit or hash of the config alone, does not move it.';
 grant select on public.source_facts to viafrei_ingestor;
 grant select (source_id, facts, config_sha256, config_commit, updated_at) on public.source_facts to api_reader;
 
@@ -115,6 +128,7 @@ declare
   v_id text := facts ->> 'id';
   v_fault text;
   v_table regclass;
+  v_config constant text[] := array['config_sha256', 'config_commit'];
 begin
   -- each key: the types it may have, and what its text must match (every value, where null)
   select string_agg(k.path, ', ' order by k.path) into v_fault
@@ -124,7 +138,7 @@ begin
       ('name', 'string', '\S'),
       ('publisher', 'string', '\S'),
       ('country', 'string', '^[A-Z]{2}$'),
-      ('topic', 'string', '^(rules|service|weather|energy|parking|places|accessibility|transit|roads)$'),
+      ('topic', 'string', '^[a-z][a-z0-9_]{1,62}$'),
       ('provider', 'string', '\S'),
       ('unit', 'string', '\S'),
       ('enabled', 'boolean', null),
@@ -170,10 +184,10 @@ begin
       then 'licence.use_classes holds an unknown class, or one twice'
     when exists (select 1 from jsonb_array_elements(facts -> 'notes') n
                   where coalesce(n.value ->> 'kind', '') not in ('condition', 'purpose')
-                     or coalesce(n.value ->> 'lang', '') not in ('de', 'en')
+                     or coalesce(n.value ->> 'lang', '') !~ '^[a-z]{2}$'
                      or coalesce(jsonb_typeof(n.value -> 'body'), 'missing') <> 'string'
                      or n.value ->> 'body' !~ '\S')
-      then 'notes holds one without a known kind, a known lang or a body'
+      then 'notes holds one without a known kind, a two-letter lang or a body'
     when (select count(*) <> count(distinct (n.value ->> 'kind', n.value ->> 'lang')) from jsonb_array_elements(facts -> 'notes') n)
       then 'notes holds two of one kind and lang'
     when (facts #> '{licence,share_alike_database}')::boolean and not (facts #> '{licence,share_alike}')::boolean
@@ -215,7 +229,8 @@ begin
   insert into public.source_facts as f (source_id, facts, ruling, config_sha256, config_commit)
   values (v_id, facts - 'ruling', facts -> 'ruling', facts ->> 'config_sha256', facts ->> 'config_commit')
   on conflict (source_id) do update
-     set facts = excluded.facts, ruling = excluded.ruling, config_sha256 = excluded.config_sha256, config_commit = excluded.config_commit, updated_at = clock_timestamp()
+     set facts = excluded.facts, ruling = excluded.ruling, config_sha256 = excluded.config_sha256, config_commit = excluded.config_commit,
+         updated_at = case when (f.facts - v_config, f.ruling) is distinct from (excluded.facts - v_config, excluded.ruling) then clock_timestamp() else f.updated_at end
    where (f.facts, f.ruling) is distinct from (excluded.facts, excluded.ruling);
 
   if ingestor.held_back(facts) then
