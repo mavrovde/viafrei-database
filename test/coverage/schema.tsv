@@ -4335,3 +4335,6 @@ function	ingestor.guard_event_location()	test/ingestor-target-tables-0427.db.tes
 function	ingestor.clear_event_locations(p_events bigint[])	test/ingestor-target-tables-0427.db.test.ts > stretches are deleted through the function alone, of the source's own events alone
 function	ingestor.register_source_facts(facts jsonb)	test/facts-kinds-charging-0428.db.test.ts > refuses each fault by its name and writes nothing
 function	ingestor.facts_fault(facts jsonb)	test/facts-kinds-charging-0428.db.test.ts > refuses each fault by its name and writes nothing
+function	ingestor.rule_charging_feed(p_feed text)	test/facts-kinds-charging-0428.db.test.ts > a new charging feed no ruling names is stored and shown to nobody its facts leave out, from its first registration on
+function	ingestor.drop_charging_rule()	test/facts-kinds-charging-0428.db.test.ts > a charging feed a ruling opens is hidden once its facts hold it back, and shown again when they do not or it is given back
+trigger	public.charging_feed_register.charging_feed_register_rule	test/facts-kinds-charging-0428.db.test.ts > a charging feed a ruling opens is hidden once its facts hold it back, and shown again when they do not or it is given back

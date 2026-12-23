@@ -163,7 +163,7 @@ writes no more there, and its last pull is too old to be answered after 30 minut
 | What is new | What it takes |
 |---|---|
 | A kind of place in `road_context_features` | `kinds` in the source's facts: the kind and its name in each language, `[{"kind": "bike_pump", "names": {"de": "…", "en": "…"}}]`. The table takes any kind of the right form (0425); the ten kinds it knew keep their lists of variants. A reader shows a kind it does not know by the name in its own language, and leaves it out without one |
-| A charging feed | `charging` in the source's facts: `{"role": "site"}`, or `{"role": "status", "points_from": "<site feed>"}`. `register_source` writes the source's own row of `charging_feed_register` (0428). Without a `site_rank` a new feed gets 89, just before the national register; a reader orders copies of a point by `(site_rank, feed_key)` |
+| A charging feed | `charging` in the source's facts: `{"role": "site"}`, or `{"role": "status", "points_from": "<site feed>"}`. `register_source` writes the source's own row of `charging_feed_register` (0428). Without a `site_rank` a new feed gets 89, just before the national register; a reader orders copies of a point by `(site_rank, feed_key)`. A feed its facts hold back is stored all the same; `register_source` then keeps a rule for it in `source_rules` (priority below 0), so that a reader that goes by the rules does not show it |
 | A table of schema `public` the ingestor may write | A migration: the grant, the guard and a row of `ingestor.target_tables` (0427), which says what names a row, which columns a source may not map and how the history is written |
 
 The ingestor writes road events (0427) of a feed handed over by `ingestor.take_feed`. It

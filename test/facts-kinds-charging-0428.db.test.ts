@@ -4,6 +4,7 @@
  *  - facts.kinds and facts.charging are checked by their form and stored; a source that sends neither is registered as before;
  *  - the charging row is the source's own; a row of the platform, or of the other role, is refused;
  *  - what the facts leave out stays as it is; a status feed finds its site feed at the next registration;
+ *  - a charging feed is stored whatever its facts say, and a reader that goes by the rules shows it to nobody its facts leave out;
  *  - the old function is called by the new one alone; the file applied again changes nothing.
  *
  *   TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/empty npm run test:db
@@ -16,7 +17,7 @@ import type pg from "pg";
 import { describe, expect, it } from "vitest";
 import { REPO } from "./helpers.js";
 import { migratedSuite } from "./no-transaction-index.js";
-import { changed, factsOf, type Facts, type Json } from "./source-facts-fixture.js";
+import { changed, factsOf, HELD, type Facts, type Json } from "./source-facts-fixture.js";
 
 const url = process.env["TEST_DATABASE_URL"];
 
@@ -219,12 +220,86 @@ describe.skipIf(url === undefined)("0428 kinds and charging in the facts", () =>
     });
   });
 
+  /** Who sees a feed by the rules, as viafrei-api 2.22.0 asks them (sourceRuled and sourceCTE): the use classes, or why nobody does. */
+  const seenBy = async (c: pg.PoolClient, feed: string): Promise<string> => {
+    const [r] = await as<{ ruled: boolean; own: boolean; classes: string[] }>(
+      c,
+      "api_reader",
+      "",
+      `select coalesce(not coalesce(k.excluded, false) and coalesce(k.display_class, 'open') <> 'withhold', true) ruled, coalesce(k.audience, 'public') <> 'public' own,
+              case when coalesce(k.display_class, 'open') = 'open' then coalesce(g.use_classes, '{}')
+                   else array(select u.u from unnest(coalesce(g.use_classes, '{}')) u(u) where u.u = 'consumer') end classes
+         from public.contract_sources s
+         left join public.source_register g on g.source_id = s.register_id
+         left join lateral (select * from public.contract_source_rules k where s.source_ref ~ k.pattern order by k.priority limit 1) k on true
+        where s.source_ref = $1`,
+      [feed],
+    );
+    if (r === undefined || !r.ruled) return "nobody";
+    return `${r.own ? "own keys: " : ""}${r.classes.join()}`;
+  };
+  const rules = (c: pg.PoolClient): Promise<unknown[]> => q(c, "select pattern from public.source_rules where priority < 0 order by priority");
+  /** A register row every use class may have, that a config names as its credit. */
+  const OPEN_ROW = "insert into public.source_register (source_id, attribution_text, source_url, licence_label, share_alike, share_alike_database, use_classes, consumer_answers_only, no_redistribution, register_version) values ('test_register_row', 't', 'https://example.org', 'CC BY 4.0', false, false, '{consumer,non_commercial,commercial}', false, false, '2026-12-23')";
+  const ALL = "consumer,non_commercial,commercial";
+
+  it("a new charging feed no ruling names is stored and shown to nobody its facts leave out, from its first registration on", async () => {
+    const cases: [seen: string, changes: Record<string, Json>][] = [
+      ...HELD.map(([what, changes]): [string, Record<string, Json>] => [what === "own keys only" ? `own keys: ${ALL}` : "nobody", changes]),
+      ["nobody", { "licence.use_classes": [] }],
+      ["nobody", { "licence.use_classes": ["non_commercial"] }],
+      ["consumer", { "licence.use_classes": ["consumer"] }],
+      ["consumer", { "display.class": "consumer_only" }],
+      [ALL, {}],
+    ];
+    for (const [seen, changes] of cases) {
+      await t.planted(async (c) => {
+        await c.query(OPEN_ROW);
+        await register(c, but("vf0428_charging", { charging: { role: "site" }, ...changes }));
+        expect(await seenBy(c, "vf0428_charging"), JSON.stringify(changes)).toBe(seen);
+        expect(await rules(c), JSON.stringify(changes)).toHaveLength(seen === ALL ? 0 : 1);
+        await as(c, "viafrei_ingestor", "vf0428_charging", "insert into public.charging_sites (source_feed, site_id, name, geom) values ('vf0428_charging', 's1', 'x', st_setsrid(st_makepoint(9, 49), 4326)::geography)");
+      });
+    }
+  });
+
+  it("a charging feed a ruling opens is hidden once its facts hold it back, and shown again when they do not or it is given back", async () => {
+    await t.planted(async (c) => {
+      const feed = "afir_ahbet_stat";
+      const facts = (changes: Record<string, Json> = {}): Facts => but(feed, { "licence.id": feed, "licence.use_classes": ["consumer"], ...changes });
+      const held = { "display.shown": false, "display.hold_reason": "held" };
+      await register(c, facts());
+      expect([await seenBy(c, feed), await rules(c)]).toEqual(["consumer", []]);
+      await register(c, facts(held));
+      expect([await seenBy(c, feed), await rules(c)]).toEqual(["nobody", [{ pattern: `^${feed}$` }]]);
+      const same = (): Promise<unknown[]> => q(c, "select ctid, * from public.source_rules where priority < 0");
+      const before = await same();
+      await register(c, facts(held));
+      expect(await same()).toEqual(before);
+      await register(c, facts());
+      expect([await seenBy(c, feed), await rules(c)]).toEqual(["consumer", []]);
+      await register(c, facts(held));
+      await c.query("select ingestor.give_feed($1, 'platform')", [feed]);
+      expect([await seenBy(c, feed), await rules(c)]).toEqual(["consumer", []]);
+    });
+  });
+
+  it("a feed the rulings hide already gets no rule of its own, and its facts do not open it", async () => {
+    await t.planted(async (c) => {
+      await c.query(OPEN_ROW);
+      for (const changes of [{}, { "display.shown": false, "display.hold_reason": "held" }]) {
+        await register(c, but("afir_vf0428_stat", { charging: { role: "site" }, ...changes }));
+        expect([await seenBy(c, "afir_vf0428_stat"), await rules(c)]).toEqual(["nobody", []]);
+      }
+    });
+  });
+
   it("the ingestor calls the new function alone, and no role calls the helpers", async () => {
     const run = await t.pool.query(
-      `select r.rolname r, f from pg_roles r cross join unnest(array['register_source', 'register_source_facts', 'facts_fault']) f
-        where not r.rolsuper and r.rolname !~ '^pg_' and has_function_privilege(r.oid, format('ingestor.%s(jsonb)', f), 'execute') order by 1, 2`,
+      `select r.rolname r, f from pg_roles r cross join unnest(array['register_source(jsonb)', 'register_source_facts(jsonb)', 'facts_fault(jsonb)', 'rule_charging_feed(text)', 'drop_charging_rule()']) f
+        where not r.rolsuper and r.rolname !~ '^pg_' and has_function_privilege(r.oid, 'ingestor.' || f, 'execute') order by 1, 2`,
     );
-    expect(run.rows).toEqual([{ r: "viafrei_ingestor", f: "register_source" }]);
+    expect(run.rows).toEqual([{ r: "viafrei_ingestor", f: "register_source(jsonb)" }]);
   });
 
   it("applied again, changes nothing", async () => {
