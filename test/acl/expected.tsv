@@ -375,10 +375,7 @@ viafrei_ingestor	relation	public.hh_roadworks	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.hydrogen_stations	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.lez_zone_versions	INSERT,SELECT
 viafrei_ingestor	relation	public.lorry_city	INSERT,SELECT,UPDATE
-viafrei_ingestor	relation	public.lorry_hb	INSERT,SELECT,UPDATE
-viafrei_ingestor	relation	public.lorry_ivm	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.lorry_long_network	INSERT,SELECT,UPDATE
-viafrei_ingestor	relation	public.lorry_sevas	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.los_lane_sites	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.los_sites	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.mvv_bus_load	INSERT,SELECT,UPDATE

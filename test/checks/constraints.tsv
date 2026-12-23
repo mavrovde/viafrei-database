@@ -635,10 +635,13 @@ public.lorry_city	lorry_city_layer	CHECK ((layer = ANY (ARRAY['priority_route'::
 public.lorry_city	lorry_city_value_unit	CHECK (((value IS NULL) = (unit IS NULL)))	{"value":"-1"}
 public.lorry_city	lorry_city_zone_dated	CHECK (((layer <> 'zone'::text) OR (version_date IS NOT NULL)))	{"layer":"zone"}
 public.lorry_hb	lorry_hb_layer	CHECK ((layer = 'restriction'::text))	{"layer":""}
+public.lorry_hb	lorry_hb_source	CHECK ((source_feed = ANY (ARRAY['lorry_hb_durchfahrtshoehen'::text, 'lorry_hb_fuehrungshoehen'::text])))	{"source_feed":""}
 public.lorry_hb	lorry_hb_value_unparsed	CHECK (((value IS NULL) AND (unit IS NULL) AND (published_text IS NOT NULL) AND (publisher_id IS NOT NULL)))	{"publisher_id":""}
-public.lorry_ivm	lorry_ivm_layer	CHECK ((layer = ANY (ARRAY['restriction'::text, 'priority_route'::text])))	{"layer":""}
+public.lorry_ivm	lorry_ivm_layer	CHECK ((((source_feed = 'lorry_ivm_vorrangnetz'::text) AND (layer = 'priority_route'::text)) OR ((source_feed = 'lorry_ivm_beschilderung'::text) AND (layer = 'restriction'::text))))	{"source_feed":""}
+public.lorry_ivm	lorry_ivm_source	CHECK ((source_feed = ANY (ARRAY['lorry_ivm_vorrangnetz'::text, 'lorry_ivm_beschilderung'::text])))	{"source_feed":""}
 public.lorry_long_network	lorry_long_network_layer	CHECK ((layer = 'long_lorry'::text))	{"layer":""}
 public.lorry_sevas	lorry_sevas_layer	CHECK ((layer = ANY (ARRAY['restriction'::text, 'priority_route'::text])))	{"layer":""}
+public.lorry_sevas	lorry_sevas_source	CHECK ((source_feed = 'lorry_sevas_nrw'::text))	{"source_feed":""}
 public.los_lane_sites	los_lane_sites_lane_range	CHECK (((lane >= 1) AND (lane <= 99)))	{"lane":"0"}
 public.los_lane_sites	los_lane_sites_site_shape	CHECK ((site_id ~ '^mq\\.'::text))	{"site_id":""}
 public.los_lane_state	los_lane_state_source_registered	CHECK ((source_feed = 'los_nrw_lanes'::text))	{"source_feed":""}

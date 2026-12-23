@@ -1,11 +1,11 @@
 /**
- * 0423: sixteen more tables take a source no migration names (#240).
+ * 0423: thirteen more tables take a source no migration names (#240).
  *
  *  - the check of the feeds' names is gone from each, and <table>_shown stands in its place with the names the check had;
  *  - the ingestor may select, insert and update, never delete, and writes its own transaction's source alone, once the feed is its own;
  *  - a feed the check did not name needs facts that let everybody see and use it; the named ones pass until their facts hold them back;
  *  - a source held back has its open rows closed where the table has a closed_at; the two city traffic tables have none, and keep theirs, which the age of the last pull hides;
- *  - lorry_ivm keeps its two layers, for any feed; a run of the file again changes nothing.
+ *  - a new feed under share-alike is refused, on the results or on the database; a run of the file again changes nothing.
  *
  *   TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/empty npm run test:db
  *
@@ -38,10 +38,7 @@ const TABLES: readonly Table[] = [
   { name: "city_traffic_segments", columns: "segment_key, geom, first_seen_at, last_seen_at", values: "'s1', 'SRID=4326;LINESTRING(9 50, 9 51)'::geography, now(), now()", feeds: ["bonn_verkehrslage", "hh_verkehrslage"], kept: true },
   { name: "gbfs_stations", columns: "system_id, station_id, geom, first_seen_at, last_seen_at", values: `'vf', 's1', ${POINT}, now(), now()`, feeds: ["gbfs_donkey", "gbfs_nextbike"] },
   { name: "lorry_city", columns: `${LORRY[0]}, kind`, values: `${LORRY[1]}, 'weight'`, feeds: ["lorry_dresden_verbotszonen", "lorry_dresden_vorrangrouten", "lorry_hh_gst_netz", "lorry_koeln_beschraenkungen", "lorry_koeln_verbindungen"] },
-  { name: "lorry_hb", columns: `${LORRY[0]}, published_text, publisher_id`, values: `${LORRY[1]}, '4,0 m', 'p1'`, feeds: ["lorry_hb_durchfahrtshoehen", "lorry_hb_fuehrungshoehen"] },
-  { name: "lorry_ivm", columns: LORRY[0], values: LORRY[1], feeds: ["lorry_ivm_beschilderung", "lorry_ivm_vorrangnetz"] },
   { name: "lorry_long_network", columns: LORRY[0], values: LORRY[1].replace("restriction", "long_lorry"), feeds: ["lorry_bast_langlkw", "lorry_hh_langlkw"] },
-  { name: "lorry_sevas", columns: LORRY[0], values: LORRY[1], feeds: ["lorry_sevas_nrw"] },
   { name: "los_lane_sites", columns: "lane_id, site_id, lane, first_seen_at, last_seen_at", values: "'vf.1', 'mq.vf', 1, now(), now()", feeds: ["los_nrw_lane_sites"] },
   { name: "los_sites", columns: "site_id, carriageway, first_seen_at, last_seen_at", values: "'mq.vf', 'hfb', now(), now()", feeds: ["los_nrw_sites"] },
   { name: "mvv_bus_load", columns: "day_type, dhid, line, direction, dep_time, load_class, file_rows, first_seen_at, last_seen_at", values: "'MFS', 'de:1:1', '1', 1, '08:00', 1, 1, now(), now()", feeds: ["mvv_bus_load"] },
@@ -89,7 +86,7 @@ describe.skipIf(url === undefined)("0423 source facts tables", () => {
     expect(s.rows).toEqual([{ ok: true }, { ok: true }]);
   });
 
-  it("no check of the sixteen names a feed any more, and each trigger holds the names its check had", async () => {
+  it("no check of the thirteen names a feed any more, and each trigger holds the names its check had", async () => {
     const names = TABLES.map((x) => x.name);
     const checks = await t.pool.query(
       `select conname from pg_constraint where contype = 'c' and conrelid = any (select ('public.' || x)::regclass from unnest($1::text[]) x) and pg_get_constraintdef(oid) ~ '(source_feed|feed_key) = '`,
@@ -101,7 +98,6 @@ describe.skipIf(url === undefined)("0423 source facts tables", () => {
       [names],
     );
     expect(triggers.rows.map((x) => ({ n: x.n, feeds: [...x.d.matchAll(/'([^']+)'/g)].map((m) => m[1]).sort() }))).toEqual(TABLES.map((x) => ({ n: x.name, feeds: [...x.feeds].sort() })));
-    expect((await t.pool.query("select convalidated v from pg_constraint where conname = 'lorry_ivm_layer'")).rows).toEqual([{ v: true }]);
   });
 
   it("the ingestor writes a feed whose facts are open under its own source alone, and no feed of the platform", async () => {
@@ -113,8 +109,10 @@ describe.skipIf(url === undefined)("0423 source facts tables", () => {
         // a feed with no facts, from the platform's writer too
         await c.query("delete from public.source_facts where source_id = $1", [ID]);
         await expect(as(c, "none", ID, insert(x, ID)), x.name).rejects.toMatchObject(shown);
-        await register(c, but({ "licence.use_classes": [] }));
-        await expect(as(c, "viafrei_ingestor", ID, insert(x, ID)), x.name).rejects.toMatchObject(shown);
+        for (const changes of [{ "licence.use_classes": [] }, { "licence.share_alike": true, "licence.share_alike_database": true }]) {
+          await register(c, but(changes));
+          await expect(as(c, "viafrei_ingestor", ID, insert(x, ID)), `${x.name}, ${Object.keys(changes).join()}`).rejects.toMatchObject(shown);
+        }
         await register(c, FACTS);
         await expect(as(c, "viafrei_ingestor", OTHER, insert(x, ID)), x.name).rejects.toMatchObject(owner);
         await as(c, "viafrei_ingestor", ID, insert(x, ID));
@@ -137,7 +135,7 @@ describe.skipIf(url === undefined)("0423 source facts tables", () => {
           await c.query("delete from public.feed_catalog where feed_key = $1", [feed]);
           await c.query(insert(x, feed));
           const open = (): Promise<unknown[]> => q(c, `select 1 from public.${x.name} where ${keyOf(x)} = $1 ${x.kept === true ? "" : "and closed_at is null"}`, [feed]);
-          await register(c, but({ id: feed, "licence.use_classes": [], "display.class": "consumer_only" }));
+          await register(c, but({ id: feed, "licence.share_alike": true, "licence.share_alike_database": true, "display.class": "consumer_only" }));
           expect(await open(), `${x.name}, ${feed}`).toHaveLength(1);
           await as(c, "viafrei_ingestor", feed, touch(x, feed));
           for (const [what, changes] of HELD) {
@@ -148,17 +146,6 @@ describe.skipIf(url === undefined)("0423 source facts tables", () => {
           await c.query("rollback to savepoint feed");
         }
       }
-    });
-  });
-
-  it("lorry_ivm takes either layer from any feed, and no third", async () => {
-    await t.planted(async (c) => {
-      const ivm = TABLES.find((x) => x.name === "lorry_ivm");
-      if (ivm === undefined) throw new Error("no lorry_ivm");
-      const layer = (l: string, k: string): string => insert({ ...ivm, values: ivm.values.replace("restriction", l).replace("k1", k) }, "lorry_ivm_vorrangnetz");
-      await c.query(layer("restriction", "k1"));
-      await c.query(layer("priority_route", "k2"));
-      await expect(c.query(layer("zone", "k3"))).rejects.toMatchObject({ code: "23514", constraint: "lorry_ivm_layer" });
     });
   });
 

@@ -100,6 +100,7 @@ const NARROWER: readonly [what: string, changes: Record<string, Json>][] = [
   ["answers to a person only", { "licence.consumer_answers_only": true }],
   ["not passed on", { "licence.no_redistribution": true }],
   ["no use reviewed", { "licence.use_classes": [] }],
+  ["share-alike on the database (0423)", { "licence.share_alike": true, "licence.share_alike_database": true }],
 ];
 
 const POINT = "ST_SetSRID(ST_MakePoint(9.17, 47.66), 4326)";
@@ -360,6 +361,13 @@ describe.skipIf(url === undefined)("0422 source facts", () => {
       await register(c, FACTS);
       await c.query("select ingestor.give_feed($1, 'platform')", [ID]);
       expect([await held(q), await open(ID)]).toEqual([[], all]);
+    });
+  });
+
+  it("a licence with share-alike of either kind does not let everybody use a source (0423)", async () => {
+    await planted(async (q) => {
+      const open = async (changes: Readonly<Record<string, Json>>): Promise<unknown> => (await q<{ o: unknown }>("select ingestor.shown_to_all($1::jsonb) o", [JSON.stringify(but(changes))]))[0]?.o;
+      expect([await open({}), await open({ "licence.share_alike": true }), await open({ "licence.share_alike_database": true })]).toEqual([true, false, false]);
     });
   });
 

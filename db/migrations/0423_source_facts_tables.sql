@@ -1,17 +1,17 @@
--- no-transaction: takes sixteen tables one after another and commits after each, so
+-- no-transaction: takes thirteen tables one after another and commits after each, so
 -- no lock is held while the next one is waited for. Idempotent: a table whose check
 -- is gone is passed over, so a run that stopped starts again where it stopped.
 --
--- Sixteen more tables take a source no migration names (#240). As in 0422, the check
+-- Thirteen more tables take a source no migration names (#240). As in 0422, the check
 -- that lists a table's feeds gives way to a trigger that asks the source's facts, and
 -- as in 0416 the ingestor may write the table, for its own feed alone.
 --
--- 1. bfrk_stops, bw_detours, gbfs_stations, lorry_city, lorry_hb, lorry_ivm,
---    lorry_long_network, lorry_sevas, los_lane_sites, los_sites, mvv_bus_load,
---    station_accessibility, station_equipment and traffic_count_sites get 0422's
---    ingestor.guard_shown: the feeds the check named pass as before unless their
---    facts hold them back, every other feed needs facts that let everybody see and
---    use it, and register_source closes the open rows of a source held back.
+-- 1. bfrk_stops, bw_detours, gbfs_stations, lorry_city, lorry_long_network,
+--    los_lane_sites, los_sites, mvv_bus_load, station_accessibility,
+--    station_equipment and traffic_count_sites get 0422's ingestor.guard_shown: the
+--    feeds the check named pass as before unless their facts hold them back, every
+--    other feed needs facts that let everybody see and use it, and register_source
+--    closes the open rows of a source held back.
 -- 2. city_traffic_segments and city_traffic_pulls have no closed_at. They get
 --    ingestor.guard_shown_kept, the same judgement of a written row. Nothing closes the
 --    rows of a feed held back, and none needs to: its writes are refused, so
@@ -25,38 +25,51 @@
 --    publishes (42501 otherwise). city_traffic_pulls names its feed in feed_key, so
 --    its trigger runs ingestor.guard_owner_key. No feed changes hands here: that is
 --    ingestor.take_feed alone, and the platform's writers go on as they are.
--- 4. Two more checks name feeds. station_equipment_stop_place_known goes, as in 0406:
---    whether a source states a stop place is its config's to say. lorry_ivm_layer
---    keeps the two layers and no longer ties each to a feed.
+-- 4. station_equipment_stop_place_known named two feeds and goes, as in 0406: whether
+--    a source states a stop place is its config's to say.
+-- 5. ingestor.shown_to_all, 0422's question whether everybody may see and use a
+--    source, also asks for a licence without share-alike, on the results or on the
+--    database: these tables, 0422's three too, are credited row by row and published
+--    under no licence of their own. The feeds a check named do not need it.
 --
 -- Not here: the states and readings of another table's rows (city_traffic_state,
 -- gbfs_vehicles, los_lane_state, los_state, station_equipment_state, street_bay_state,
 -- traffic_count_latest, traffic_count_profiles): a source must not write to the rows
 -- of another, and version 1 of the facts pairs no two sources. Nor the tables whose
--- check keeps a licence apart or belongs to one dataset.
+-- check keeps a licence apart or belongs to one dataset: lorry_ivm and lorry_sevas are
+-- ODbL databases published whole, and lorry_hb's readers put one condition on all of it.
 --
 -- Locks: per table, ACCESS EXCLUSIVE from the first statement on it to its commit; its
--- readers and writers wait. No row is read or rewritten, but for lorry_ivm, whose new
--- check is validated in a transaction of its own under SHARE UPDATE EXCLUSIVE, which
--- blocks neither. A test database, 2026-12-23: at most 6 ms per table, 27 ms for
--- lorry_ivm's 100 000 rows. A lock not given within 5 s ends the run at that table: those before
--- it are done, it and those after it are as they were, and the migrator tries again.
+-- readers and writers wait. No row is read or rewritten: at most 6 ms per table on a test
+-- database, 2026-12-23. A lock not given within 5 s ends the run at that table: those
+-- before it are done, it and those after it are as they were, and the migrator tries
+-- again.
 --
 -- rollback: first give back each feed of these tables the ingestor took
 -- (ingestor.give_feed), then for each table T of 1 and 2, in a transaction of its own:
+--   set local lock_timeout = '5s';
 --   drop trigger T_shown on public.T;
 --   drop trigger T_ingestor_owner on public.T;
 --   revoke select, insert, update on public.T from viafrei_ingestor;
---   add its check as db/baseline/0293_baseline.sql writes it (for station_equipment and lorry_ivm both checks);
+--   add its check as db/baseline/0293_baseline.sql writes it (for station_equipment both checks);
 -- and at the end:
 --   revoke usage on sequence public.city_traffic_segments_id_seq, public.traffic_count_sites_id_seq from viafrei_ingestor;
 --   drop function ingestor.guard_shown_kept();
 --   drop function ingestor.guard_owner_key();
+--   create or replace ingestor.shown_to_all as 0422 writes it;
+--   comment on city_traffic_pulls and city_traffic_segments as 0303 writes it;
 --   delete from schema_migrations where version = 423;
 -- A check refuses to come back while a feed it does not name has rows in its table:
 -- delete those rows first, or leave the check out.
 
 set lock_timeout = '5s';
+
+-- 0422's, and no share-alike. Null without facts.
+create or replace function ingestor.shown_to_all(p_facts jsonb) returns boolean
+ language sql immutable set search_path to 'pg_catalog', 'pg_temp'
+as $$ select p_facts @> '{"display": {"shown": true, "audience": "public", "class": null, "terms_gate": null, "origin_restriction": null},
+                          "licence": {"use_classes": ["consumer", "non_commercial", "commercial"], "consumer_answers_only": false, "no_redistribution": false,
+                                      "share_alike": false, "share_alike_database": false}}' $$;
 
 -- 0422's guard_shown for a table without closed_at. Its arguments are the feeds the dropped check took.
 create or replace function ingestor.guard_shown_kept() returns trigger
@@ -102,10 +115,7 @@ begin
     ('city_traffic_segments', 'city_traffic_segments_feed_registered', 'guard_shown_kept', 'guard_owner'),
     ('gbfs_stations', 'gbfs_stations_source_known', 'guard_shown', 'guard_owner'),
     ('lorry_city', 'lorry_city_source', 'guard_shown', 'guard_owner'),
-    ('lorry_hb', 'lorry_hb_source', 'guard_shown', 'guard_owner'),
-    ('lorry_ivm', 'lorry_ivm_source', 'guard_shown', 'guard_owner'),
     ('lorry_long_network', 'lorry_long_network_source', 'guard_shown', 'guard_owner'),
-    ('lorry_sevas', 'lorry_sevas_source', 'guard_shown', 'guard_owner'),
     ('los_lane_sites', 'los_lane_sites_source_registered', 'guard_shown', 'guard_owner'),
     ('los_sites', 'los_sites_source_registered', 'guard_shown', 'guard_owner'),
     ('mvv_bus_load', 'mvv_bus_load_feed', 'guard_shown', 'guard_owner'),
@@ -128,15 +138,10 @@ begin
     execute format('alter table public.%I drop constraint %I', v_table, v_check);
     if v_table = 'station_equipment' then
       alter table public.station_equipment drop constraint station_equipment_stop_place_known;
-    elsif v_table = 'lorry_ivm' then
-      alter table public.lorry_ivm drop constraint lorry_ivm_layer,
-        add constraint lorry_ivm_layer check (layer in ('restriction', 'priority_route')) not valid;
     end if;
     commit;
   end loop;
 end $$;
-
-alter table public.lorry_ivm validate constraint lorry_ivm_layer;
 
 grant usage on sequence public.city_traffic_segments_id_seq, public.traffic_count_sites_id_seq to viafrei_ingestor;
 comment on table public.city_traffic_pulls is 'The newest pull of each city traffic-state feed: the freshness clock of every answer. A reading is fresh while measured_at is younger than the read rule''s limit. A feed its facts hold back writes no more, so its measured_at stands still and CITY_TRAFFIC_NEAR_SQL answers nothing for it after 1800 s (0423).';

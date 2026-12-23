@@ -1605,10 +1605,13 @@ check	public.lorry_city.lorry_city_layer	test/checks.db.test.ts > every check of
 check	public.lorry_city.lorry_city_value_unit	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.lorry_city.lorry_city_zone_dated	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.lorry_hb.lorry_hb_layer	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
+check	public.lorry_hb.lorry_hb_source	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.lorry_hb.lorry_hb_value_unparsed	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.lorry_ivm.lorry_ivm_layer	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
+check	public.lorry_ivm.lorry_ivm_source	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.lorry_long_network.lorry_long_network_layer	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.lorry_sevas.lorry_sevas_layer	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
+check	public.lorry_sevas.lorry_sevas_source	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.los_lane_sites.los_lane_sites_lane_range	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.los_lane_sites.los_lane_sites_site_shape	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.los_lane_state.los_lane_state_source_registered	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
@@ -4260,18 +4263,9 @@ trigger	public.gbfs_stations.gbfs_stations_shown	test/source-facts-tables-0423.d
 grant	viafrei_ingestor@public.lorry_city	test/source-facts-tables-0423.db.test.ts > grants the ingestor SELECT, INSERT and UPDATE on each table and no DELETE, and USAGE on the two id sequences
 trigger	public.lorry_city.lorry_city_ingestor_owner	test/source-facts-tables-0423.db.test.ts > the ingestor writes a feed whose facts are open under its own source alone, and no feed of the platform
 trigger	public.lorry_city.lorry_city_shown	test/source-facts-tables-0423.db.test.ts > the ingestor writes a feed whose facts are open under its own source alone, and no feed of the platform
-grant	viafrei_ingestor@public.lorry_hb	test/source-facts-tables-0423.db.test.ts > grants the ingestor SELECT, INSERT and UPDATE on each table and no DELETE, and USAGE on the two id sequences
-trigger	public.lorry_hb.lorry_hb_ingestor_owner	test/source-facts-tables-0423.db.test.ts > the ingestor writes a feed whose facts are open under its own source alone, and no feed of the platform
-trigger	public.lorry_hb.lorry_hb_shown	test/source-facts-tables-0423.db.test.ts > the ingestor writes a feed whose facts are open under its own source alone, and no feed of the platform
-grant	viafrei_ingestor@public.lorry_ivm	test/source-facts-tables-0423.db.test.ts > grants the ingestor SELECT, INSERT and UPDATE on each table and no DELETE, and USAGE on the two id sequences
-trigger	public.lorry_ivm.lorry_ivm_ingestor_owner	test/source-facts-tables-0423.db.test.ts > the ingestor writes a feed whose facts are open under its own source alone, and no feed of the platform
-trigger	public.lorry_ivm.lorry_ivm_shown	test/source-facts-tables-0423.db.test.ts > the ingestor writes a feed whose facts are open under its own source alone, and no feed of the platform
 grant	viafrei_ingestor@public.lorry_long_network	test/source-facts-tables-0423.db.test.ts > grants the ingestor SELECT, INSERT and UPDATE on each table and no DELETE, and USAGE on the two id sequences
 trigger	public.lorry_long_network.lorry_long_network_ingestor_owner	test/source-facts-tables-0423.db.test.ts > the ingestor writes a feed whose facts are open under its own source alone, and no feed of the platform
 trigger	public.lorry_long_network.lorry_long_network_shown	test/source-facts-tables-0423.db.test.ts > the ingestor writes a feed whose facts are open under its own source alone, and no feed of the platform
-grant	viafrei_ingestor@public.lorry_sevas	test/source-facts-tables-0423.db.test.ts > grants the ingestor SELECT, INSERT and UPDATE on each table and no DELETE, and USAGE on the two id sequences
-trigger	public.lorry_sevas.lorry_sevas_ingestor_owner	test/source-facts-tables-0423.db.test.ts > the ingestor writes a feed whose facts are open under its own source alone, and no feed of the platform
-trigger	public.lorry_sevas.lorry_sevas_shown	test/source-facts-tables-0423.db.test.ts > the ingestor writes a feed whose facts are open under its own source alone, and no feed of the platform
 grant	viafrei_ingestor@public.los_lane_sites	test/source-facts-tables-0423.db.test.ts > grants the ingestor SELECT, INSERT and UPDATE on each table and no DELETE, and USAGE on the two id sequences
 trigger	public.los_lane_sites.los_lane_sites_ingestor_owner	test/source-facts-tables-0423.db.test.ts > the ingestor writes a feed whose facts are open under its own source alone, and no feed of the platform
 trigger	public.los_lane_sites.los_lane_sites_shown	test/source-facts-tables-0423.db.test.ts > the ingestor writes a feed whose facts are open under its own source alone, and no feed of the platform

@@ -32,7 +32,7 @@ export type RefusalCase = readonly [table: string, row: Row, code: string, word:
 export const TZ = "timestamp with time zone";
 export const ARRAY_DEFAULT = "'[]'::jsonb";
 
-/** The checks of the feeds' names that 0423 drops; lorry_ivm_layer comes back without them. */
+/** The checks of the feeds' names that 0423 drops. */
 const GONE_0423 = new Set([
   "bfrk_stops_feed",
   "bw_detours_source_registered",
@@ -40,11 +40,7 @@ const GONE_0423 = new Set([
   "city_traffic_segments_feed_registered",
   "gbfs_stations_source_known",
   "lorry_city_source",
-  "lorry_hb_source",
-  "lorry_ivm_layer",
-  "lorry_ivm_source",
   "lorry_long_network_source",
-  "lorry_sevas_source",
   "los_lane_sites_source_registered",
   "los_sites_source_registered",
   "mvv_bus_load_feed",
@@ -53,10 +49,7 @@ const GONE_0423 = new Set([
   "station_equipment_stop_place_known",
   "traffic_count_sites_feed_registered",
 ]);
-const since0423 = (table: string, baseline: readonly string[]): string[] => [
-  ...baseline.filter((d) => !GONE_0423.has(d.split(" ")[0] ?? "")),
-  ...(table === "lorry_ivm" ? ["lorry_ivm_layer CHECK ((layer = ANY (ARRAY['restriction'::text, 'priority_route'::text])))"] : []),
-].sort((a, b) => (a < b ? -1 : 1));
+const since0423 = (baseline: readonly string[]): string[] => baseline.filter((d) => !GONE_0423.has(d.split(" ")[0] ?? ""));
 
 /** The suite; `extra` adds the file's own tests inside the same describe, with the database. */
 export function domainSuite(o: {
@@ -217,7 +210,7 @@ export function domainSuite(o: {
       for (const table of o.old) {
         const a = await t.baselineAgreement(table);
         expect(a.baseline.columns.length, table).toBeGreaterThan(3);
-        expect(a.catalogue, table).toEqual({ columns: [...a.baseline.columns, ...(o.oldAdded?.[table] ?? [])], constraints: since0423(table, a.baseline.constraints) });
+        expect(a.catalogue, table).toEqual({ columns: [...a.baseline.columns, ...(o.oldAdded?.[table] ?? [])], constraints: since0423(a.baseline.constraints) });
       }
     });
 
