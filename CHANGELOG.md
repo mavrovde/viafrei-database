@@ -11,6 +11,13 @@ own format (a version heading linking the comparison, entries linking their
 commits) under the Keep a Changelog section names; a released section is not
 edited by hand.
 
+## [0.36.0](https://github.com/mavrovde/viafrei-database/compare/v0.35.0...v0.36.0) (2026-12-23)
+
+
+### Added
+
+* **db:** sources of one licence need no migration, answers facts, unused tables gone, kept answers (0431 to 0437) ([#247](https://github.com/mavrovde/viafrei-database/issues/247)) ([c48b972](https://github.com/mavrovde/viafrei-database/commit/c48b972327a0bce9922e10cc0b517ec80e4163de))
+
 ## [0.35.0](https://github.com/mavrovde/viafrei-database/compare/v0.34.0...v0.35.0) (2026-12-23)
 
 
