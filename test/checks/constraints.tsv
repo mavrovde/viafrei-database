@@ -382,7 +382,6 @@ public.charging_status_runs	charging_status_runs_ticks_check	CHECK ((ticks > 0))
 public.city_traffic_pulls	city_traffic_pulls_listing	CHECK ((listing = ANY (ARRAY['all'::text, 'not_free'::text])))	{"listing":""}
 public.city_traffic_pulls	city_traffic_pulls_segments	CHECK ((segments >= 0))	{"segments":"-1"}
 public.city_traffic_segments	city_traffic_segments_line	CHECK ((public.geometrytype((geom)::public.geometry) = ANY (ARRAY['LINESTRING'::text, 'MULTILINESTRING'::text])))	{"geom":"SRID=4326;POINT(0 0)"}
-public.city_traffic_state	city_traffic_state_feed_registered	CHECK ((source_feed = ANY (ARRAY['hh_verkehrslage'::text, 'bonn_verkehrslage'::text])))	{"source_feed":""}
 public.city_traffic_state	city_traffic_state_level_has_status	CHECK (((level IS NULL) OR (status IS NOT NULL)))	{"level":""}
 public.city_traffic_state	city_traffic_state_level_known	CHECK (((level IS NULL) OR (level = ANY (ARRAY['freeFlow'::text, 'heavy'::text, 'congested'::text, 'impossible'::text]))))	{"level":""}
 public.connect_transit_delays	connect_transit_delays_licence	CHECK ((source = 'mobilithek_connect_gtfs_rt'::text))	{"source":""}

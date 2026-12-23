@@ -375,6 +375,7 @@ viafrei_ingestor	relation	public.charging_points	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.charging_sites	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.city_traffic_pulls	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.city_traffic_segments	INSERT,SELECT,UPDATE
+viafrei_ingestor	relation	public.city_traffic_state	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.connect_transit_delays	INSERT,SELECT
 viafrei_ingestor	relation	public.delfi_service_alerts	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.gazetteer_places	SELECT

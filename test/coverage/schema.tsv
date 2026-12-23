@@ -1348,7 +1348,6 @@ check	public.charging_status_runs.charging_status_runs_ticks_check	test/checks.d
 check	public.city_traffic_pulls.city_traffic_pulls_listing	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.city_traffic_pulls.city_traffic_pulls_segments	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.city_traffic_segments.city_traffic_segments_line	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
-check	public.city_traffic_state.city_traffic_state_feed_registered	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.city_traffic_state.city_traffic_state_level_has_status	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.city_traffic_state.city_traffic_state_level_known	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.connect_transit_delays.connect_transit_delays_licence	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
@@ -4208,3 +4207,8 @@ trigger	public.station_equipment.station_equipment_state_dropped	test/sources-of
 trigger	public.street_bays.street_bays_state_refused	test/sources-of-one-licence-0433.db.test.ts > a state is of the place's own provider, whichever comes first and whoever takes the place over
 trigger	public.street_bays.street_bays_state_dropped	test/sources-of-one-licence-0433.db.test.ts > a state is of the place's own provider, whichever comes first and whoever takes the place over
 check	ingestor.sources.sources_private_person_id	test/checks.db.test.ts > every check of schema ingestor refuses its plant with its own name
+trigger	public.city_traffic_state.city_traffic_state_shown	test/city-traffic-state-0436.db.test.ts > refuses a source without facts, and one its facts hold back or whose licence is share-alike
+trigger	public.city_traffic_state.city_traffic_state_ingestor_owner	test/city-traffic-state-0436.db.test.ts > the ingestor writes its own rows on its own segments alone
+trigger	public.city_traffic_state.city_traffic_state_segment	test/city-traffic-state-0436.db.test.ts > the ingestor writes its own rows on its own segments alone
+function	ingestor.guard_segment()	test/city-traffic-state-0436.db.test.ts > the ingestor writes its own rows on its own segments alone
+grant	viafrei_ingestor@public.city_traffic_state	test/city-traffic-state-0436.db.test.ts > the ingestor has the rights its row of ingestor.target_tables says

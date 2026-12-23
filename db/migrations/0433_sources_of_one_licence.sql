@@ -52,8 +52,8 @@
 --    provider's on purpose, as today for the city of Dortmund's car parks.
 --
 -- Not here, for a source of the ingestor could not be written there yet: gbfs_vehicles is
--- replaced whole and needs DELETE; city_traffic_state, traffic_count_latest and
--- traffic_count_profiles name a row of another table by its number; road_weather_forecast
+-- replaced whole and needs DELETE; traffic_count_latest and traffic_count_profiles
+-- name a row of another table by its number; road_weather_forecast
 -- has no column for the feed. db_facilities takes station and equipment numbers of one
 -- publisher by their form, and the real-time call tables hold one feed each.
 --
