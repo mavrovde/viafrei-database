@@ -4286,3 +4286,25 @@ trigger	public.traffic_count_sites.traffic_count_sites_ingestor_owner	test/sourc
 trigger	public.traffic_count_sites.traffic_count_sites_shown	test/source-facts-tables-0423.db.test.ts > the ingestor writes a feed whose facts are open under its own source alone, and no feed of the platform
 function	ingestor.guard_shown_kept()	test/source-facts-tables-0423.db.test.ts > the ingestor writes a feed whose facts are open under its own source alone, and no feed of the platform
 function	ingestor.guard_owner_key()	test/source-facts-tables-0423.db.test.ts > the ingestor writes a feed whose facts are open under its own source alone, and no feed of the platform
+grant	api_reader@public.city_traffic_pulls	test/api-reader-city-traffic-coaches-0424.db.test.ts > api_reader reads the rows of each city traffic and coach table, as itself, whatever their source
+grant	api_reader@public.city_traffic_pulls	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
+grant	api_reader@public.city_traffic_segments	test/api-reader-city-traffic-coaches-0424.db.test.ts > api_reader reads the rows of each city traffic and coach table, as itself, whatever their source
+grant	api_reader@public.city_traffic_segments	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
+grant	api_reader@public.city_traffic_state	test/api-reader-city-traffic-coaches-0424.db.test.ts > api_reader reads the rows of each city traffic and coach table, as itself, whatever their source
+grant	api_reader@public.city_traffic_state	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
+grant	api_reader@public.traffic_count_ticks	test/api-reader-city-traffic-coaches-0424.db.test.ts > a day of traffic_count_ticks made after the grant is read through the parent, and not by its own name
+grant	api_reader@public.traffic_count_ticks	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
+grant	api_reader@domains.transit_agencies_odbl	test/api-reader-city-traffic-coaches-0424.db.test.ts > api_reader reads the rows of each city traffic and coach table, as itself, whatever their source
+grant	api_reader@domains.transit_agencies_odbl	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
+grant	api_reader@domains.transit_routes_odbl	test/api-reader-city-traffic-coaches-0424.db.test.ts > api_reader reads the rows of each city traffic and coach table, as itself, whatever their source
+grant	api_reader@domains.transit_routes_odbl	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
+grant	api_reader@domains.transit_service_dates_odbl	test/api-reader-city-traffic-coaches-0424.db.test.ts > api_reader reads the rows of each city traffic and coach table, as itself, whatever their source
+grant	api_reader@domains.transit_service_dates_odbl	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
+grant	api_reader@domains.transit_stop_times_odbl	test/api-reader-city-traffic-coaches-0424.db.test.ts > api_reader reads the rows of each city traffic and coach table, as itself, whatever their source
+grant	api_reader@domains.transit_stop_times_odbl	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
+grant	api_reader@domains.transit_stops_odbl	test/api-reader-city-traffic-coaches-0424.db.test.ts > api_reader reads the rows of each city traffic and coach table, as itself, whatever their source
+grant	api_reader@domains.transit_stops_odbl	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
+grant	api_reader@domains.transit_trip_updates_odbl	test/api-reader-city-traffic-coaches-0424.db.test.ts > api_reader reads the rows of each city traffic and coach table, as itself, whatever their source
+grant	api_reader@domains.transit_trip_updates_odbl	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
+grant	api_reader@domains.transit_trips_odbl	test/api-reader-city-traffic-coaches-0424.db.test.ts > api_reader reads the rows of each city traffic and coach table, as itself, whatever their source
+grant	api_reader@domains.transit_trips_odbl	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held

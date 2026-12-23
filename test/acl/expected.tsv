@@ -95,7 +95,14 @@ api_reader	relation	control.data_status	SELECT
 api_reader	relation	control.family_holdings	SELECT
 api_reader	relation	domains.road_works	SELECT
 api_reader	relation	domains.train_board_departures	SELECT
+api_reader	relation	domains.transit_agencies_odbl	SELECT
 api_reader	relation	domains.transit_punctuality	SELECT
+api_reader	relation	domains.transit_routes_odbl	SELECT
+api_reader	relation	domains.transit_service_dates_odbl	SELECT
+api_reader	relation	domains.transit_stop_times_odbl	SELECT
+api_reader	relation	domains.transit_stops_odbl	SELECT
+api_reader	relation	domains.transit_trip_updates_odbl	SELECT
+api_reader	relation	domains.transit_trips_odbl	SELECT
 api_reader	relation	domains.weather_warnings	SELECT
 api_reader	relation	domains.weather_warnings_en	SELECT
 api_reader	relation	public.ags_regions	SELECT
@@ -114,6 +121,9 @@ api_reader	relation	public.charging_site_twin_claims	SELECT
 api_reader	relation	public.charging_site_twin_pairs	SELECT
 api_reader	relation	public.charging_sites	SELECT
 api_reader	relation	public.charging_status_runs	SELECT
+api_reader	relation	public.city_traffic_pulls	SELECT
+api_reader	relation	public.city_traffic_segments	SELECT
+api_reader	relation	public.city_traffic_state	SELECT
 api_reader	relation	public.connect_transit_delays	SELECT
 api_reader	relation	public.contract_source_domains	SELECT
 api_reader	relation	public.contract_source_rules	SELECT
@@ -219,6 +229,7 @@ api_reader	relation	public.tmc_locations	SELECT
 api_reader	relation	public.traffic_count_latest	SELECT
 api_reader	relation	public.traffic_count_profiles	SELECT
 api_reader	relation	public.traffic_count_sites	SELECT
+api_reader	relation	public.traffic_count_ticks	SELECT
 api_reader	relation	public.transit_delays	SELECT
 api_reader	relation	public.transit_delays_live	SELECT
 api_reader	relation	public.transit_punctuality_area_live	SELECT
