@@ -69,6 +69,7 @@ describe("zap-verdict", () => {
     afterAll(() => rmSync(dir, { recursive: true, force: true }));
     const cli = (...args: string[]): number | null => spawnSync(process.execPath, [join(REPO, "scripts", "zap-verdict.ts"), ...args], { encoding: "utf8" }).status;
     const rules = join(REPO, "scripts", "zap-rules.tsv");
+    // Its own limit: it starts a process for each exit code, which takes over 2 s on a loaded machine.
     it("exits 0, 1 and 2", () => {
       const ok = join(dir, "ok.json");
       const bad = join(dir, "bad.json");
@@ -80,7 +81,7 @@ describe("zap-verdict", () => {
       expect(cli(bad, rules)).toBe(1);
       expect(cli(broken, rules)).toBe(2);
       expect(cli(ok)).toBe(2);
-    });
+    }, 30_000);
   });
 
   it("is what zap-scan.sh runs, with ZAP's FAIL and a missed READY not swallowed", () => {
