@@ -25,20 +25,22 @@
 -- 4. ingestor.give_feed deletes the facts row too: a feed that is the platform's
 --    again has no facts of the ingestor's.
 -- 5. ingestor.runs.config_commit: the commit of the config a run used.
--- 6. public.street_bays no longer names its feeds in a check
---    (street_bays_source_registered), so a new bay source needs no migration. The
---    ingestor's rows are judged by the trigger street_bays_ingestor_owner (0416).
---    The platform's own writes are judged by nobody then, as in every table
---    without such a check.
+-- 6. Four tables no longer name their feeds in a check, so a new source for one
+--    needs no migration: street_bays, street_bay_state, hh_cameras and
+--    hh_roadworks. The ingestor's rows are judged by the trigger
+--    <table>_ingestor_owner (0416, 0420). The platform's own writes are judged by
+--    nobody then, as in every table without such a check. The other tables that
+--    name their feeds have no such trigger, and keep the check.
 --
 -- Rights: viafrei_ingestor may execute register_source and read the facts, and
 -- writes the table through the functions alone. api_reader reads the facts.
--- facts -> 'ruling' is internal: a reader must not serve it.
+-- facts -> 'ruling' is internal: a reader must not serve it (said on the table).
 --
--- Locks, all held until the commit, a few milliseconds, no row read or rewritten:
+-- Locks, all held until the commit, no row read or rewritten. A test database with
+-- 1 000 000 runs, 2026-12-23: 0.1 s for the first, 31 ms for the others:
 -- SHARE ROW EXCLUSIVE on ingestor.sources (a registration waits, no reader does),
 -- then ACCESS EXCLUSIVE on ingestor.runs (the new column has no default, so no
--- rewrite), and last on public.street_bays (its readers wait too). While one of
+-- rewrite), and last on the four tables of 6 (their readers wait too). While one of
 -- them waits behind a long statement, later ones queue behind it; lock_timeout
 -- ends that after 5 s, nothing is changed, and the migrator tries the file again.
 --
@@ -49,11 +51,12 @@
 --   drop function ingestor.register_source(jsonb);
 --   drop table public.source_facts;
 --   alter table ingestor.runs drop column config_commit;
---   run the last statement of 0416 again (the check of street_bays);
+--   run the last statement of 0416 again (the check of street_bays), and add street_bay_state_source_registered,
+--     hh_cameras_source_known and hh_roadworks_source_known as db/baseline/0293_baseline.sql writes them;
 --   delete from schema_migrations where version = 422;
 --   commit;
--- The check refuses to come back while a feed it does not name has rows in
--- street_bays: delete those rows first, or leave the check out. An offer_url
+-- A check refuses to come back while a feed it does not name has rows in its
+-- table: delete those rows first, or leave the check out. An offer_url
 -- register_source wrote stays.
 
 set local lock_timeout = '5s';
@@ -65,8 +68,8 @@ create table public.source_facts (
   config_commit text,
   updated_at timestamptz not null default clock_timestamp()
 );
-comment on table public.source_facts is 'What the config of an ingestor source says about it: name, publisher, page, licence, display, notes (0422). Written by ingestor.register_source alone, at each registration; a source without a row is described by the register.';
-comment on column public.source_facts.facts is 'The facts as sent, unknown keys too. facts -> ''ruling'' is internal and never served.';
+comment on table public.source_facts is 'What the config of an ingestor source says about it: name, publisher, page, licence, display, notes (0422). Written by ingestor.register_source alone, at each registration; a source without a row is described by the register. facts -> ''ruling'' (where the licence decision is written) is internal: a role that may read this table must never serve it.';
+comment on column public.source_facts.facts is 'The facts as sent, unknown keys too.';
 comment on column public.source_facts.updated_at is 'When the facts last changed; a registration with the same facts does not move it.';
 grant select on public.source_facts to viafrei_ingestor, api_reader;
 
@@ -238,11 +241,16 @@ alter table ingestor.runs add column config_commit text;
 comment on column ingestor.runs.config_commit is 'The commit of the config the run used; null when unknown (0422).';
 grant insert (config_commit) on ingestor.runs to viafrei_ingestor;
 
--- The trigger that takes the check's place must be there.
+-- The check of the feeds' names goes where the owner trigger takes its place, and only there.
 do $$
+declare v_table text; v_check text;
 begin
-  if not exists (select 1 from pg_trigger t where t.tgrelid = 'public.street_bays'::regclass and t.tgname = 'street_bays_ingestor_owner' and t.tgenabled in ('O', 'A')) then
-    raise exception '0422: public.street_bays has no owner trigger, so its check of the feed names stays';
-  end if;
+  for v_table, v_check in values ('street_bays', 'street_bays_source_registered'), ('street_bay_state', 'street_bay_state_source_registered'),
+                                 ('hh_cameras', 'hh_cameras_source_known'), ('hh_roadworks', 'hh_roadworks_source_known') loop
+    if not exists (select 1 from pg_trigger t where t.tgrelid = format('public.%I', v_table)::regclass
+                      and t.tgname = v_table || '_ingestor_owner' and t.tgenabled in ('O', 'A')) then
+      raise exception '0422: public.% has no owner trigger, so its check of the feeds'' names stays', v_table;
+    end if;
+    execute format('alter table public.%I drop constraint %I', v_table, v_check);
+  end loop;
 end $$;
-alter table public.street_bays drop constraint street_bays_source_registered;

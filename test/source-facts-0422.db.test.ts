@@ -9,7 +9,7 @@
  *  - only the transaction's own source, registered and not another publisher's, is taken (42501);
  *  - register_feed and give_feed delete the facts row, so an ingestor that sends none is read by the register;
  *  - the ingestor executes and reads, the API's role reads, nobody writes the table;
- *  - ingestor.runs takes the config's commit; street_bays takes a feed nobody named in a migration.
+ *  - ingestor.runs takes the config's commit; the four tables the owner trigger guards take a feed nobody named in a migration.
  *
  *   TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/empty npm run test:db
  *
@@ -294,13 +294,29 @@ describe.skipIf(url === undefined)("0422 source facts", () => {
     });
   });
 
-  it("street_bays takes a bay of a feed no migration names, from the source it is registered for alone", async () => {
-    await planted(async (_q, c) => {
+  it("the tables the owner trigger guards take a feed no migration names, from its own source alone, and none of them has a check of the names left", async () => {
+    await planted(async (q, c) => {
       await register(c, FACTS);
-      const bay = `insert into public.street_bays (source_feed, source_publisher, bay_id, external_id, kind, geom, first_seen_at, last_seen_at)
-        values ('${ID}', 'test', 'vf0422:b1', 'b1', 'disabled', ST_SetSRID(ST_MakePoint(9.17, 47.66), 4326)::geography, now(), now())`;
-      await expect(as(c, "viafrei_ingestor", OTHER, bay)).rejects.toMatchObject({ code: "42501" });
-      await as(c, "viafrei_ingestor", ID, bay);
+      const point = "ST_SetSRID(ST_MakePoint(9.17, 47.66), 4326)";
+      const rows = [
+        `insert into public.street_bays (source_feed, source_publisher, bay_id, external_id, kind, geom, first_seen_at, last_seen_at)
+         values ('${ID}', 'test', 'vf0422:b1', 'b1', 'disabled', ${point}::geography, now(), now())`,
+        `insert into public.street_bay_state (bay_id, state, message_at, last_seen_at, source_feed, source_publisher) values ('vf0422:b1', 'free', now(), now(), '${ID}', 'test')`,
+        `insert into public.hh_roadworks (site_id, title, released, props, geom, content_hash, first_seen_at, last_seen_at, source_feed, source_publisher)
+         values ('vf0422-site', 'Baustelle', true, '{}', ${point}, 'h1', now(), now(), '${ID}', 'test')`,
+        `insert into public.hh_cameras (camera_id, location_label, geom, first_seen_at, last_seen_at, source_feed, source_publisher) values ('vf0422-cam', 'Kamera', ${point}, now(), now(), '${ID}', 'test')`,
+      ];
+      for (const row of rows) {
+        await expect(as(c, "viafrei_ingestor", OTHER, row), row).rejects.toMatchObject({ code: "42501" });
+        await as(c, "viafrei_ingestor", ID, row);
+      }
+      // every table with the trigger, not the four alone: a check that names feeds would need a migration for the next one
+      expect(
+        await q(
+          `select k.conrelid::regclass::text t, k.conname from pg_constraint k where k.contype = 'c' and pg_get_constraintdef(k.oid) ~ 'source_feed = (ANY|'''')'
+            and k.conrelid in (select tgrelid from pg_trigger where tgfoid = 'ingestor.guard_owner()'::regprocedure and tgparentid = 0)`,
+        ),
+      ).toEqual([]);
     });
   });
 });

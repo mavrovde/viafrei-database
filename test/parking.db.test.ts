@@ -403,8 +403,8 @@ describe.skipIf(url === undefined)("the parking domains", () => {
     expect(r.rows).toEqual([{ a: ["x", "y"], b: [], c: null }]);
   });
 
-  it("leaves the old tables as the baseline made them: the same columns and constraints, but for the bays' check of their feeds' names, which 0422 drops", async () => {
-    const names = (d: string): boolean => d.startsWith("street_bays_source_registered ");
+  it("leaves the old tables as the baseline made them: the same columns and constraints, but for the check of the feeds' names on the bays and their state, which 0422 drops", async () => {
+    const names = (d: string): boolean => /^street_bay(s|_state)_source_registered /.test(d);
     for (const table of [
       "parking_facilities",
       "parking_facilities_bysa",
@@ -419,7 +419,7 @@ describe.skipIf(url === undefined)("the parking domains", () => {
     ]) {
       const a = await t.baselineAgreement(table);
       expect(a.baseline.columns.length, table).toBeGreaterThan(5);
-      expect(a.baseline.constraints.filter(names), table).toHaveLength(table === "street_bays" ? 1 : 0);
+      expect(a.baseline.constraints.filter(names), table).toHaveLength(["street_bays", "street_bay_state"].includes(table) ? 1 : 0);
       expect(a.catalogue, table).toEqual({ ...a.baseline, constraints: a.baseline.constraints.filter((d) => !names(d)) });
     }
   });

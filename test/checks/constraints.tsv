@@ -588,9 +588,7 @@ public.growth_weekly	growth_weekly_search_state_check	CHECK ((search_state = ANY
 public.growth_weekly	growth_weekly_site_days_check	CHECK (((site_days >= 0) AND (site_days <= 7)))	{"site_days":"-1"}
 public.growth_weekly	growth_weekly_site_state_check	CHECK ((site_state = ANY (ARRAY['read'::text, 'partial'::text, 'unread'::text])))	{"site_state":""}
 public.growth_weekly	growth_weekly_week_check	CHECK ((EXTRACT(isodow FROM week) = (1)::numeric))	{"week":"2026-01-01 00:30:17.5+00"}
-public.hh_cameras	hh_cameras_source_known	CHECK ((source_feed = 'hh_verkehrskameras'::text))	{"source_feed":""}
 public.hh_roadworks	hh_roadworks_dates_ordered	CHECK (((starts_on IS NULL) OR (ends_on IS NULL) OR (starts_on <= ends_on)))	{"starts_on":"2026-01-02","ends_on":"2026-01-01"}
-public.hh_roadworks	hh_roadworks_source_known	CHECK ((source_feed = 'hh_bauweiser'::text))	{"source_feed":""}
 public.host_samples	host_samples_containers_check	CHECK ((jsonb_typeof(containers) = 'array'::text))	{"containers":"\"x\""}
 public.host_samples	host_samples_db_size_b_check	CHECK ((db_size_b >= 0))	{"db_size_b":"-1"}
 public.host_samples	host_samples_disk_avail_b_check	CHECK ((disk_avail_b >= 0))	{"disk_avail_b":"-1"}
@@ -957,7 +955,6 @@ public.station_slugs	station_slugs_slug_check	CHECK (((slug ~ '^[a-z0-9]+(-[a-z0
 public.stop_access_odbl	stop_access_odbl_counts	CHECK (((quays >= 0) AND ((quays_rail >= 0) AND (quays_rail <= quays)) AND ((quays_height_known >= 0) AND (quays_height_known <= quays)) AND ((quays_high_kerb >= 0) AND (quays_high_kerb <= quays)) AND ((quays_tactile >= 0) AND (quays_tactile <= quays)) AND ((quays_portable_ramp >= 0) AND (quays_portable_ramp <= quays)) AND ((quays_platform_lift >= 0) AND (quays_platform_lift <= quays)) AND (lifts >= 0) AND (ramps >= 0) AND (stairs >= 0) AND (escalators >= 0)))	{"quays":"-1"}
 public.stop_access_odbl	stop_access_odbl_licence	CHECK ((source_feed = 'tuc_vdv462'::text))	{"source_feed":""}
 public.street_bay_state	street_bay_state_known	CHECK ((state = ANY (ARRAY['free'::text, 'occupied'::text])))	{"state":""}
-public.street_bay_state	street_bay_state_source_registered	CHECK ((source_feed = 'dortmund_parksensoren'::text))	{"source_feed":""}
 public.street_bays	street_bays_id_shape	CHECK ((bay_id = ((split_part(source_feed, '_'::text, 1) || ':'::text) || external_id)))	{"bay_id":"x","source_feed":"a_b","external_id":"c"}
 public.street_bays	street_bays_kind_known	CHECK ((kind = ANY (ARRAY['disabled'::text, 'ev_charging'::text, 'loading'::text, 'regular'::text, 'unspecified'::text])))	{"kind":""}
 public.street_bays	street_bays_postcode_five_digits	CHECK ((postcode ~ '^[0-9]{5}$'::text))	{"postcode":""}

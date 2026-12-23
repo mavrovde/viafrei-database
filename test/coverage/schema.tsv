@@ -1574,9 +1574,7 @@ check	public.growth_weekly.growth_weekly_search_state_check	test/checks.db.test.
 check	public.growth_weekly.growth_weekly_site_days_check	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.growth_weekly.growth_weekly_site_state_check	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.growth_weekly.growth_weekly_week_check	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
-check	public.hh_cameras.hh_cameras_source_known	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.hh_roadworks.hh_roadworks_dates_ordered	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
-check	public.hh_roadworks.hh_roadworks_source_known	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.host_samples.host_samples_containers_check	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.host_samples.host_samples_db_size_b_check	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.host_samples.host_samples_disk_avail_b_check	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
@@ -1904,7 +1902,6 @@ check	public.station_slugs.station_slugs_slug_check	test/checks.db.test.ts > eve
 check	public.stop_access_odbl.stop_access_odbl_counts	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.stop_access_odbl.stop_access_odbl_licence	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.street_bay_state.street_bay_state_known	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
-check	public.street_bay_state.street_bay_state_source_registered	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.street_bays.street_bays_id_shape	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.street_bays.street_bays_kind_known	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.street_bays.street_bays_postcode_five_digits	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
