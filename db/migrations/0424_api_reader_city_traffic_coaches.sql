@@ -11,7 +11,9 @@
 -- 3. domains.transit_stops_odbl, transit_stop_times_odbl, transit_trips_odbl,
 --    transit_service_dates_odbl, transit_routes_odbl, transit_agencies_odbl and
 --    transit_trip_updates_odbl: the coach timetable and its live updates, an ODbL
---    database. What the API says of the licence with these rows is the API's to say.
+--    database. A reader has to state that licence with the rows. It also has to name
+--    the sources it answers or ask their facts: nothing here closes the rows of a
+--    source its facts hold back, as 0422's and 0423's triggers do for their tables.
 --
 -- No policy is added. The seven tables of 3 are row-level secured, and the policy
 -- <table>_read each has shows every row to every role that may select it. The four of
