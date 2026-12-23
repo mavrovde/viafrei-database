@@ -374,9 +374,65 @@ describe.skipIf(url === undefined)("0428 kinds and charging in the facts", () =>
     });
   });
 
+  it("registrations that start together run one after the other, and each held source is hidden", async () => {
+    const ids = ["vf0428_first", "vf0428_second"] as const;
+    const clients = [await t.pool.connect(), await t.pool.connect()] as const;
+    const source = (id: string): string =>
+      `insert into ingestor.sources (id, name, domain, provider, config_sha256, status, publisher, country, added_in, licence_id, attribution, schedule, registered_by)
+       values ('${id}', '${id}', 'test', 'test', repeat('0', 64), 'enabled', 'test', 'DE', '0.1.0', 'x', 'x', '{}', 'test')`;
+    try {
+      for (const c of clients) await c.query("begin; set local lock_timeout = '10s'");
+      await clients[0].query(source(ids[0]));
+      let second = "waits";
+      const started = clients[1].query(source(ids[1])).then(() => {
+        second = "went on";
+      });
+      await new Promise((r) => setTimeout(r, 500));
+      expect(second).toBe("waits");
+      for (const i of [0, 1] as const) {
+        if (i === 1) await started;
+        await register(clients[i], but(ids[i], { "display.shown": false, "display.hold_reason": "held" }));
+        await clients[i].query("commit");
+      }
+      const held = await clients[0].query("select pattern, excluded from public.source_rules where priority < 0 order by priority desc");
+      expect(held.rows).toEqual(ids.map((id) => ({ pattern: `^${id}$`, excluded: true })));
+    } finally {
+      for (const c of clients) await c.query("rollback");
+      await clients[0].query("delete from public.source_facts where source_id = any ($1)", [ids]);
+      await clients[0].query("delete from public.source_rules where priority < 0");
+      await clients[0].query("delete from public.feed_catalog where feed_key = any ($1)", [ids]);
+      await clients[0].query("delete from ingestor.sources where id = any ($1)", [ids]);
+      for (const c of clients) c.release();
+    }
+  });
+
+  it("a ruling that changes the rules of two hundred sources writes them all, one level deep", async () => {
+    await t.planted(async (c) => {
+      const n = 200;
+      await c.query(OPEN_ROW);
+      await register(c, but("vf0428_many", { "licence.use_classes": ["consumer"] }));
+      // planted beside the trigger that would write each one's rule, for the ruling below to write them all
+      await c.query("alter table public.source_facts disable trigger source_facts_rule");
+      for (const [table, key] of [["ingestor.sources", "id"], ["public.feed_catalog", "feed_key"], ["public.source_facts", "source_id"]] as const) {
+        await c.query(
+          `insert into ${table} select r.* from ${table} f cross join generate_series(2, $1::int) i cross join lateral jsonb_populate_record(f, jsonb_build_object('${key}', 'vf0428_many_' || i)) r where f.${key} = 'vf0428_many'`,
+          [n],
+        );
+      }
+      await c.query("alter table public.source_facts enable trigger source_facts_rule");
+      expect(await rules(c)).toHaveLength(1);
+      const hide = "insert into public.source_rules (priority, pattern, excluded, audience, display_class) values (0, '^vf0428_', true, 'public', 'withhold')";
+      const show = "delete from public.source_rules where priority = 0";
+      for (const [sql, left] of [[hide, 0], [show, n], [hide, 0]] as const) {
+        await c.query(sql);
+        expect(await rules(c)).toHaveLength(left);
+      }
+    });
+  });
+
   it("the ingestor calls the new function alone, and no role calls the helpers", async () => {
     const run = await t.pool.query(
-      `select r.rolname r, f from pg_roles r cross join unnest(array['register_source(jsonb)', 'register_source_facts(jsonb)', 'facts_fault(jsonb)', 'rule_source(text)', 'rule_changed_source()', 'rule_all_sources()']) f
+      `select r.rolname r, f from pg_roles r cross join unnest(array['register_source(jsonb)', 'register_source_facts(jsonb)', 'facts_fault(jsonb)', 'rule_of(text)', 'rule_sources(text[])', 'rule_changed_source()', 'rule_all_sources()', 'lock_source_rules()']) f
         where not r.rolsuper and r.rolname !~ '^pg_' and has_function_privilege(r.oid, 'ingestor.' || f, 'execute') order by 1, 2`,
     );
     expect(run.rows).toEqual([{ r: "viafrei_ingestor", f: "register_source(jsonb)" }]);

@@ -21,7 +21,7 @@
 -- Nothing a reader sees changes.
 --
 -- Locks: ACCESS EXCLUSIVE on gbfs_systems (about a hundred rows, none read), SHARE ROW
--- EXCLUSIVE on gbfs_station_status and its partitions, both until the commit. lock_timeout ends a wait after
+-- EXCLUSIVE on gbfs_station_status and its partitions, taken first, both until the commit. lock_timeout ends a wait after
 -- 5 s and the migrator tries again.
 --
 -- rollback: give back each feed the ingestor writes there, then in one transaction:
@@ -38,6 +38,8 @@
 
 set local lock_timeout = '5s';
 
+-- the many partitions first, so that readers of gbfs_systems do not wait for them
+lock table public.gbfs_station_status in share row exclusive mode;
 lock table public.gbfs_systems in access exclusive mode;
 
 do $$

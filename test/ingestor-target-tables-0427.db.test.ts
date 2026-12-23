@@ -185,6 +185,9 @@ describe.skipIf(url === undefined)("0427 ingestor target tables", () => {
       await expect(mine(c, STRETCH(OTHER).replace(", 0,", ", 1,"))).rejects.toMatchObject(refused("guard_event_location"));
       await expect(mine(c, "update public.road_events set version = 2 where id = 2")).rejects.toMatchObject({ code: "42501" });
       await expect(mine(c, EVENT(ID, "p3", 3).replace(`'${ID}', '${ID}'`, `'${ID}', '${OTHER}'`))).rejects.toMatchObject(refused("guard_owner"));
+      // the tick is read by its event: another feed's event, or none, takes no tick, whatever the row names
+      for (const p of ["p2", "p-unknown"]) await expect(mine(c, TICK(ID).replace("'p1'", `'${p}'`)), p).rejects.toMatchObject(refused("guard_event_tick"));
+      await expect(mine(c, TICK(OTHER).replace("now()", "now() + interval '1 s'"))).rejects.toMatchObject(refused("guard_event_tick"));
       await expect(mine(c, "update public.road_event_ticks set version = 2")).rejects.toMatchObject({ code: "42501" });
       // an event two feeds carry: the upsert leaves the other feed's row alone
       const upsert = (p: string, id: number): string => `${EVENT(ID, p, id)} on conflict (source_id, publication_id) do update set version = 2 where road_events.feed_key = excluded.feed_key returning version`;
@@ -258,9 +261,10 @@ describe.skipIf(url === undefined)("0427 ingestor target tables", () => {
     const all = await q<{ g: string; w: string | null }>(
       t.pool,
       `select g.tgname g, pg_get_expr(g.tgqual, g.tgrelid) w from pg_trigger g where g.tgparentid = 0
-          and (g.tgname ~ '^road_event\\w*_ingestor_(owner|feed)$' or g.tgname in ('road_events_shown', 'road_context_features_shown')) order by 1`,
+          and (g.tgname ~ '^(road_event\\w*|(connect|vbb|vrn)_transit_delays)_ingestor_(owner|feed)$' or g.tgname in ('road_events_shown', 'road_context_features_shown')) order by 1`,
     );
     expect(all.map((x) => x.g)).toEqual([
+      "connect_transit_delays_ingestor_feed",
       "road_context_features_shown",
       "road_event_locations_ingestor_owner",
       "road_event_record_types_ingestor_owner",
@@ -268,11 +272,13 @@ describe.skipIf(url === undefined)("0427 ingestor target tables", () => {
       "road_events_ingestor_feed",
       "road_events_ingestor_owner",
       "road_events_shown",
+      "vbb_transit_delays_ingestor_feed",
+      "vrn_transit_delays_ingestor_feed",
     ]);
     for (const x of all) expect(x.w, x.g).toMatch(/CURRENT_USER = 'viafrei_ingestor'/);
   });
 
-  it("the three other delay tables take a row of a feed handed over, and no other", async () => {
+  it("the three other delay tables take a row of the one feed they hold, or of a source of its licence, once it is handed over and not held back", async () => {
     await planted(async (c) => {
       const checks = (await c.query<{ t: string; source: string }>(
         `select conrelid::regclass::text t, substring(pg_get_constraintdef(oid) from $$source = '([^']+)'$$) source from pg_constraint
@@ -281,8 +287,16 @@ describe.skipIf(url === undefined)("0427 ingestor target tables", () => {
       expect(checks.map((x) => x.t.replace("public.", ""))).toEqual(["connect_transit_delays", "vbb_transit_delays", "vrn_transit_delays"]);
       for (const { t: table, source } of checks) {
         const row = `insert into ${table} (observed_at, feed_ts, trip_id, schedule_relationship, source) values (now(), now(), 't', 'SCHEDULED', '${source}')`;
-        await mine(c, row);
-        await expect(as(c, "viafrei_ingestor", "vf_platform", row), table).rejects.toMatchObject(refused("guard_feed"));
+        // a source of the ingestor's under another licence
+        await expect(mine(c, row), table).rejects.toMatchObject(refused("guard_delay_feed"));
+        await register(c, changed(factsOf(OTHER), { "licence.id": source }));
+        await as(c, "viafrei_ingestor", OTHER, row);
+        await register(c, changed(factsOf(OTHER), { "licence.id": source, "display.shown": false, "display.hold_reason": "held" }));
+        await expect(as(c, "viafrei_ingestor", OTHER, row), table).rejects.toMatchObject(refused("guard_delay_feed"));
+        // the feed itself, first the platform's, then handed over
+        await expect(as(c, "viafrei_ingestor", source, row), table).rejects.toMatchObject(refused("is not the ingestor's"));
+        await c.query("insert into public.feed_catalog (feed_key, provider, display_name, licence_id, published_by) values ($1, 't', 'T', 'x', 'ingestor')", [source]);
+        await as(c, "viafrei_ingestor", source, row);
       }
     });
   });

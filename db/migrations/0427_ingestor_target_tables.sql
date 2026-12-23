@@ -11,7 +11,9 @@
 --    rights to write them as the platform's own loader does, for a feed handed over by
 --    ingestor.take_feed.
 --      road_events, road_event_record_types: SELECT, INSERT, UPDATE;
---      road_event_ticks: SELECT, INSERT, for a tick is never changed;
+--      road_event_ticks: SELECT, INSERT, for a tick is never changed. A tick is of an event,
+--      by (source_id, publication_id), and that has to be the source's: the event is
+--      written before its tick;
 --      road_event_locations: SELECT, INSERT. The loader deletes an event's stretches and
 --      writes them again when its version moves; the ingestor gets no DELETE and calls
 --      ingestor.clear_event_locations(ids) instead, which deletes those of its own
@@ -20,9 +22,10 @@
 --    transaction's source or whose feed was not handed over. road_events is unique by
 --    (source_id, publication_id) and two feeds may carry one event: an upsert has to
 --    leave the other feed's row alone (where road_events.feed_key = excluded.feed_key).
--- 3. connect_transit_delays, vbb_transit_delays, vrn_transit_delays: SELECT and INSERT,
---    with 0420's guard, as transit_delays has them. Each keeps the check that names its one
---    feed: a new source writes transit_delays.
+-- 3. connect_transit_delays, vbb_transit_delays, vrn_transit_delays: SELECT and INSERT.
+--    Each keeps the check that names the one feed whose licence it holds, and its guard takes
+--    rows of that feed alone, or of a source whose facts name it as their licence, and none
+--    of a source held back. A new source writes transit_delays.
 -- 4. road_events and road_context_features name no feed in a check, and a reader that
 --    does not ask the facts may show a new source there. The trigger <table>_shown, 0422's
 --    ingestor.guard_shown, asks the facts of a row the ingestor writes. The feeds with a
@@ -30,16 +33,17 @@
 --    every other one needs facts that let everybody see and use it, without share-alike.
 --    register_source closes the open rows of a source held back.
 --
--- The new triggers on the road events and <table>_shown are made with WHEN (current_user =
+-- The new triggers on the road events and delays and <table>_shown are made with WHEN (current_user =
 -- 'viafrei_ingestor'): the platform's writers never run them.
 --
 -- Locks: SHARE ROW EXCLUSIVE on the eight tables, and on the partitions of the four that
 -- have them, until the commit, so a write to them waits that long; no reader waits. The
--- feeds of the two tables of 4 are read once. lock_timeout ends the wait behind an open
+-- feeds of the two tables of 4 are read before the first of these locks. lock_timeout ends the wait behind an open
 -- write after 5 s, and the migrator tries the file again.
 --
--- rollback: give back each road event and delay feed the ingestor took
--- (ingestor.give_feed), then in one transaction:
+-- rollback: first put an ingestor that reads ingestor.target_tables back to a release that
+-- does not, and give back each road event and delay feed it took (ingestor.give_feed), then
+-- in one transaction:
 --   set local lock_timeout = '5s';
 --   drop trigger road_events_shown on public.road_events;
 --   drop trigger road_context_features_shown on public.road_context_features;
@@ -53,6 +57,8 @@
 --   drop trigger vrn_transit_delays_ingestor_feed on public.vrn_transit_delays;
 --   revoke all on public.road_events, public.road_event_locations, public.road_event_ticks, public.road_event_record_types, public.connect_transit_delays, public.vbb_transit_delays, public.vrn_transit_delays from viafrei_ingestor;
 --   drop function ingestor.guard_event_location();
+--   drop function ingestor.guard_event_tick();
+--   drop function ingestor.guard_delay_feed();
 --   drop function ingestor.clear_event_locations(bigint[]);
 --   drop table ingestor.target_tables;
 --   delete from schema_migrations where version = 427;
@@ -130,6 +136,16 @@ on conflict (table_name) do nothing;
 
 grant select on ingestor.target_tables to viafrei_ingestor;
 
+-- The feeds of 4, read before anything is locked; the triggers at the end name them.
+do $$
+declare v_table text; v_feeds text;
+begin
+  foreach v_table in array array['road_events', 'road_context_features'] loop
+    execute format('select string_agg(quote_literal(f.feed), '', '' order by f.feed) from (select distinct source_feed as feed from public.%I where source_feed is not null) f', v_table) into v_feeds;
+    perform set_config('vf0427.' || v_table, coalesce(v_feeds, ''), true);
+  end loop;
+end $$;
+
 grant select, insert, update on public.road_events, public.road_event_record_types to viafrei_ingestor;
 grant select, insert on public.road_event_locations, public.road_event_ticks to viafrei_ingestor;
 grant select, insert on public.connect_transit_delays, public.vbb_transit_delays, public.vrn_transit_delays to viafrei_ingestor;
@@ -139,8 +155,6 @@ create or replace trigger road_events_ingestor_owner before insert or update on 
 -- the facts are asked by source_feed, so it has to be the same feed
 create or replace trigger road_events_ingestor_feed before insert or update on public.road_events
   for each row when (current_user = 'viafrei_ingestor') execute function ingestor.guard_owner();
-create or replace trigger road_event_ticks_ingestor_owner before insert or update on public.road_event_ticks
-  for each row when (current_user = 'viafrei_ingestor') execute function ingestor.guard_owner_key();
 create or replace trigger road_event_record_types_ingestor_owner before insert or update on public.road_event_record_types
   for each row when (current_user = 'viafrei_ingestor') execute function ingestor.guard_owner_key();
 
@@ -163,6 +177,29 @@ begin
   return new;
 end $$;
 revoke all on function ingestor.guard_event_location() from public;
+
+-- A tick is read by its event, whatever feed it names: the event has to be the transaction's source's too. SECURITY INVOKER, as guard_owner.
+create or replace function ingestor.guard_event_tick() returns trigger
+ language plpgsql set search_path to 'pg_catalog', 'pg_temp'
+as $$
+declare
+  v_source text := current_setting('viafrei.source_id', true);
+  v_owner text;
+begin
+  if current_user <> 'viafrei_ingestor' then return new; end if;
+  select e.feed_key into v_owner from public.road_events e where e.source_id = new.source_id and e.publication_id = new.publication_id;
+  if v_owner is distinct from v_source or new.feed_key is distinct from v_source then
+    raise exception 'ingestor.guard_event_tick: event %/% is of %, not of this transaction''s source', new.source_id, new.publication_id, coalesce(v_owner, 'nobody') using errcode = '42501';
+  end if;
+  if not ingestor.owns_feed(v_source) then
+    raise exception 'ingestor.guard_event_tick: feed_key % is not the ingestor''s', v_source using errcode = '42501';
+  end if;
+  return new;
+end $$;
+revoke all on function ingestor.guard_event_tick() from public;
+
+create or replace trigger road_event_ticks_ingestor_owner before insert or update on public.road_event_ticks
+  for each row when (current_user = 'viafrei_ingestor') execute function ingestor.guard_event_tick();
 
 create or replace trigger road_event_locations_ingestor_owner before insert or update on public.road_event_locations
   for each row when (current_user = 'viafrei_ingestor') execute function ingestor.guard_event_location();
@@ -191,16 +228,37 @@ comment on function ingestor.clear_event_locations(bigint[]) is 'Deletes the str
 revoke all on function ingestor.clear_event_locations(bigint[]) from public;
 grant execute on function ingestor.clear_event_locations(bigint[]) to viafrei_ingestor;
 
+-- One feed's licence covers the table, its argument: the source is that feed, or its facts name it as their licence, and nothing holds it back.
+create or replace function ingestor.guard_delay_feed() returns trigger
+ language plpgsql security definer set search_path to 'pg_catalog', 'public', 'pg_temp'
+as $$
+declare
+  v_source text := current_setting('viafrei.source_id', true);
+  v_facts jsonb;
+begin
+  if not ingestor.owns_feed(v_source) then
+    raise exception 'ingestor.guard_delay_feed: feed_key % is not the ingestor''s', v_source using errcode = '42501';
+  end if;
+  select f.facts into v_facts from public.source_facts f where f.source_id = v_source;
+  if tg_argv[0] is distinct from v_source and v_facts #>> '{licence,id}' is distinct from tg_argv[0] or ingestor.held_back(v_facts) then
+    raise exception 'ingestor.guard_delay_feed: %.% holds % alone, and % is not it or is held back', tg_table_schema, tg_table_name, tg_argv[0], v_source using errcode = '42501';
+  end if;
+  return null;
+end $$;
+revoke all on function ingestor.guard_delay_feed() from public;
+
 do $$
-declare v_table text; v_feeds text;
+declare v_table text; v_feed text;
 begin
   foreach v_table in array array['connect_transit_delays', 'vbb_transit_delays', 'vrn_transit_delays'] loop
-    execute format('create or replace trigger %I before insert on public.%I for each statement execute function ingestor.guard_feed()', v_table || '_ingestor_feed', v_table);
+    select substring(pg_get_constraintdef(k.oid) from 'source = ''([^'']+)''') into v_feed
+      from pg_constraint k where k.conrelid = format('public.%I', v_table)::regclass and k.conname = v_table || '_licence';
+    if v_feed is null then raise exception '0427: the check %_licence names no feed', v_table; end if;
+    execute format('create or replace trigger %I before insert on public.%I for each statement when (current_user = ''viafrei_ingestor'') execute function ingestor.guard_delay_feed(%L)', v_table || '_ingestor_feed', v_table, v_feed);
   end loop;
   -- made once: a second run would let the feeds that came since pass without facts
   foreach v_table in array array['road_context_features', 'road_events'] loop
     if exists (select 1 from pg_trigger t where t.tgrelid = format('public.%I', v_table)::regclass and t.tgname = v_table || '_shown') then continue; end if;
-    execute format('select string_agg(quote_literal(f.feed), '', '' order by f.feed) from (select distinct source_feed as feed from public.%I where source_feed is not null) f', v_table) into v_feeds;
-    execute format('create trigger %I before insert or update on public.%I for each row when (current_user = ''viafrei_ingestor'') execute function ingestor.guard_shown(%s)', v_table || '_shown', v_table, coalesce(v_feeds, ''));
+    execute format('create trigger %I before insert or update on public.%I for each row when (current_user = ''viafrei_ingestor'') execute function ingestor.guard_shown(%s)', v_table || '_shown', v_table, current_setting('vf0427.' || v_table));
   end loop;
 end $$;

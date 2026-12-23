@@ -26,7 +26,7 @@
 --    by public.source_rules, where a key no pattern matches is open to all. So a source of
 --    the ingestor has a rule of its own there, ahead of the rulings (priority below 0),
 --    while its facts allow less than the rulings and its register row do. The rule is
---    always the stricter of the two, computed by ingestor.rule_source alone, in the
+--    always the stricter of the two, computed by ingestor.rule_of alone, in the
 --    transaction that changes the facts, a ruling, a register row or a link to one. Where
 --    they allow the same there is no rule. A source without facts keeps the rule it has;
 --    a feed given back loses it.
@@ -37,13 +37,17 @@
 -- ingestor may not call; ingestor.register_source is new, checks the two keys, calls it
 -- and writes the register row.
 --
--- Locks: SHARE ROW EXCLUSIVE on source_facts, source_rules, source_register and
--- feed_source_links for a trigger each, until the commit; no reader waits. The rule of
+-- Registrations run one after the other: whatever makes 0402 or 3 write a rule locks
+-- public.source_rules (SHARE ROW EXCLUSIVE) before its first row, until it commits. Two
+-- that took 0402's weaker lock first and this one later would stop each other (40P01), and a
+-- source just held back would stay shown.
+--
+-- Locks: SHARE ROW EXCLUSIVE on source_facts, source_rules, source_register,
+-- feed_source_links, feed_catalog and ingestor.sources for their triggers, until the
+-- commit; no reader waits. The rule of
 -- every source with facts is computed once, some 0.1 ms each. On 2026-12-23 no source's
 -- facts allowed less than its rulings, so this file writes no rule there.
--- A registration that changes a rule of 3 locks public.source_rules against writers until
--- it ends; of two that do so at once PostgreSQL may stop one (40P01), which then has
--- registered nothing and is tried again. Run again, the file changes nothing.
+-- Run again, the file changes nothing.
 --
 -- rollback: in one transaction:
 --   set local lock_timeout = '5s';
@@ -51,9 +55,16 @@
 --   drop trigger source_rules_facts on public.source_rules;
 --   drop trigger source_register_facts on public.source_register;
 --   drop trigger feed_source_links_facts on public.feed_source_links;
+--   drop trigger source_rules_locked on public.source_facts;
+--   drop trigger source_rules_locked on public.source_register;
+--   drop trigger source_rules_locked on public.feed_source_links;
+--   drop trigger source_rules_locked on public.feed_catalog;
+--   drop trigger source_rules_locked on ingestor.sources;
+--   drop function ingestor.lock_source_rules();
 --   drop function ingestor.rule_changed_source(), ingestor.rule_all_sources();
 --   drop function ingestor.register_source(jsonb);
---   drop function ingestor.rule_source(text);
+--   drop function ingestor.rule_sources(text[]);
+--   drop function ingestor.rule_of(text);
 --   drop function ingestor.facts_fault(jsonb);
 --   alter function ingestor.register_source_facts(jsonb) rename to register_source;
 --   comment on function ingestor.register_source(jsonb) as 0422 writes it, and grant execute on it to viafrei_ingestor;
@@ -112,12 +123,11 @@ as $$
 $$;
 revoke all on function ingestor.facts_fault(jsonb) from public;
 
--- The rule of 3 for one source: the stricter of the first ruling its key matches and its facts, or none when that is the ruling itself.
-create or replace function ingestor.rule_source(p_source text) returns void
- language plpgsql security definer set search_path to 'pg_catalog', 'public', 'pg_temp'
+-- The rule of 3 for one source: the stricter of the first ruling its key matches and its facts; excluded is null when that is the ruling itself.
+create or replace function ingestor.rule_of(p_source text) returns public.source_rules
+ language plpgsql stable set search_path to 'pg_catalog', 'public', 'pg_temp'
 as $$
 declare
-  v_pattern constant text := '^' || p_source || '$';
   v_owned constant boolean := ingestor.owns_feed(p_source);
   v_facts jsonb;
   v_ruling public.source_rules;
@@ -127,8 +137,6 @@ declare
   v_class text;
 begin
   select f.facts into v_facts from public.source_facts f where f.source_id = p_source;
-  if v_facts is null and v_owned then return; end if;
-
   select * into v_ruling from public.source_rules k where k.priority >= 0 and p_source ~ k.pattern order by k.priority limit 1;
   v_ruling.excluded := coalesce(v_ruling.excluded, false);
   v_ruling.audience := coalesce(v_ruling.audience, 'public');
@@ -157,59 +165,94 @@ begin
     end if;
   end if;
 
-  if v_new is not distinct from v_ruling then
-    -- asked first: a delete that finds nothing would still fire source_rules_facts, and that this function, without end
-    if exists (select 1 from public.source_rules k where k.priority < 0 and k.pattern = v_pattern) then
-      delete from public.source_rules k where k.priority < 0 and k.pattern = v_pattern;
-    end if;
-    return;
+  if v_new is not distinct from v_ruling then v_new := null; end if;
+  v_new.pattern := '^' || p_source || '$';
+  return v_new;
+end $$;
+revoke all on function ingestor.rule_of(text) from public;
+
+-- Brings the sources' own rules in step with rule_of: one statement for all that go, one for all that change, one for
+-- all that come, for each makes 0402 match every family again. Each is asked for first: a statement that finds no row
+-- would still fire that. A source of the ingestor without facts is left as it is.
+create or replace function ingestor.rule_sources(p_sources text[]) returns void
+ language plpgsql security definer set search_path to 'pg_catalog', 'public', 'pg_temp'
+as $$
+declare
+  v_want public.source_rules[] := array(select ingestor.rule_of(s) from unnest(p_sources) s
+                                         where not ingestor.owns_feed(s) or exists (select 1 from public.source_facts f where f.source_id = s));
+begin
+  if exists (select 1 from unnest(v_want) w join public.source_rules k on k.priority < 0 and k.pattern = w.pattern where w.excluded is null) then
+    lock table public.source_rules in share row exclusive mode;
+    delete from public.source_rules k using unnest(v_want) w where k.priority < 0 and k.pattern = w.pattern and w.excluded is null;
   end if;
-  if exists (select 1 from public.source_rules k where k.priority < 0 and k.pattern = v_pattern
-                and (k.excluded, k.audience, k.display_class, k.terms_gate, k.hold_reason, k.origin_restriction)
-                    is not distinct from (v_new.excluded, v_new.audience, v_new.display_class, v_new.terms_gate, v_new.hold_reason, v_new.origin_restriction)) then
-    return;
-  end if;
-  lock table public.source_rules in share row exclusive mode;
-  if exists (select 1 from public.source_rules k where k.priority < 0 and k.pattern = v_pattern) then
+  if exists (select 1 from unnest(v_want) w join public.source_rules k on k.priority < 0 and k.pattern = w.pattern
+              where w.excluded is not null and (k.excluded, k.audience, k.display_class, k.terms_gate, k.hold_reason, k.origin_restriction)
+                    is distinct from (w.excluded, w.audience, w.display_class, w.terms_gate, w.hold_reason, w.origin_restriction)) then
+    lock table public.source_rules in share row exclusive mode;
     update public.source_rules k
-       set (excluded, audience, display_class, terms_gate, hold_reason, origin_restriction) =
-           (select v_new.excluded, v_new.audience, v_new.display_class, v_new.terms_gate, v_new.hold_reason, v_new.origin_restriction)
-     where k.priority < 0 and k.pattern = v_pattern;
-  else
+       set excluded = w.excluded, audience = w.audience, display_class = w.display_class, terms_gate = w.terms_gate,
+           hold_reason = w.hold_reason, origin_restriction = w.origin_restriction
+      from unnest(v_want) w
+     where k.priority < 0 and k.pattern = w.pattern and w.excluded is not null;
+  end if;
+  if exists (select 1 from unnest(v_want) w where w.excluded is not null and not exists (select 1 from public.source_rules k where k.priority < 0 and k.pattern = w.pattern)) then
+    lock table public.source_rules in share row exclusive mode;
     insert into public.source_rules (priority, pattern, excluded, audience, display_class, terms_gate, hold_reason, origin_restriction)
-    select least(min(k.priority), 0) - 1, v_pattern, v_new.excluded, v_new.audience, v_new.display_class, v_new.terms_gate, v_new.hold_reason, v_new.origin_restriction
-      from public.source_rules k;
+    select (select least(min(k.priority), 0) from public.source_rules k) - row_number() over (order by w.pattern),
+           w.pattern, w.excluded, w.audience, w.display_class, w.terms_gate, w.hold_reason, w.origin_restriction
+      from unnest(v_want) w
+     where w.excluded is not null and not exists (select 1 from public.source_rules k where k.priority < 0 and k.pattern = w.pattern);
   end if;
 end $$;
-comment on function ingestor.rule_source(text) is 'Keeps the source''s own rule in public.source_rules (priority below 0): the stricter of the rulings and its facts, for a source of the ingestor (0428).';
-revoke all on function ingestor.rule_source(text) from public;
+comment on function ingestor.rule_sources(text[]) is 'Keeps the sources'' own rules in public.source_rules (priority below 0): the stricter of the rulings and their facts, for sources of the ingestor (0428).';
+revoke all on function ingestor.rule_sources(text[]) from public;
 
 create or replace function ingestor.rule_changed_source() returns trigger
  language plpgsql security definer set search_path to 'pg_catalog', 'public', 'pg_temp'
 as $$
 begin
-  perform ingestor.rule_source(case tg_op when 'DELETE' then old.source_id else new.source_id end);
+  perform ingestor.rule_sources(array[case tg_op when 'DELETE' then old.source_id else new.source_id end]);
   return null;
 end $$;
 revoke all on function ingestor.rule_changed_source() from public;
 create or replace trigger source_facts_rule after insert or update or delete on public.source_facts
   for each row execute function ingestor.rule_changed_source();
 
--- A ruling, a register row or a link changed: every source again. rule_source writes only what differs, so the call its own write makes ends there.
+-- A ruling, a register row or a link changed: every source again. What rule_sources writes from a trigger changes no other source's rule, so it does not come back here.
 create or replace function ingestor.rule_all_sources() returns trigger
  language plpgsql security definer set search_path to 'pg_catalog', 'public', 'pg_temp'
 as $$
 begin
-  perform ingestor.rule_source(f.source_id) from public.source_facts f order by f.source_id;
+  perform ingestor.rule_sources(array(select f.source_id from public.source_facts f));
   return null;
 end $$;
 revoke all on function ingestor.rule_all_sources() from public;
 create or replace trigger source_rules_facts after insert or update or delete on public.source_rules
-  for each statement execute function ingestor.rule_all_sources();
+  for each statement when (pg_trigger_depth() = 0) execute function ingestor.rule_all_sources();
 create or replace trigger source_register_facts after insert or update or delete on public.source_register
   for each statement execute function ingestor.rule_all_sources();
 create or replace trigger feed_source_links_facts after insert or update or delete on public.feed_source_links
   for each statement execute function ingestor.rule_all_sources();
+
+-- Before the first row, and before 0402's sync takes its weaker lock.
+create or replace function ingestor.lock_source_rules() returns trigger
+ language plpgsql security definer set search_path to 'pg_catalog', 'public', 'pg_temp'
+as $$
+begin
+  lock table public.source_rules in share row exclusive mode;
+  return null;
+end $$;
+revoke all on function ingestor.lock_source_rules() from public;
+create or replace trigger source_rules_locked before insert or update or delete on public.source_facts
+  for each statement execute function ingestor.lock_source_rules();
+create or replace trigger source_rules_locked before insert or update or delete on public.source_register
+  for each statement execute function ingestor.lock_source_rules();
+create or replace trigger source_rules_locked before insert or update or delete on public.feed_source_links
+  for each statement execute function ingestor.lock_source_rules();
+create or replace trigger source_rules_locked before insert or delete or update of feed_key on public.feed_catalog
+  for each statement execute function ingestor.lock_source_rules();
+create or replace trigger source_rules_locked before insert or delete or update of id on ingestor.sources
+  for each statement execute function ingestor.lock_source_rules();
 
 create or replace function ingestor.register_source(facts jsonb) returns void
  language plpgsql security definer set search_path to 'pg_catalog', 'public', 'pg_temp'
@@ -263,4 +306,4 @@ comment on function ingestor.register_source(jsonb) is 'Writes the feed_catalog 
 revoke all on function ingestor.register_source(jsonb) from public;
 grant execute on function ingestor.register_source(jsonb) to viafrei_ingestor;
 
-do $$ begin perform ingestor.rule_source(f.source_id) from public.source_facts f order by f.source_id; end $$;
+do $$ begin perform ingestor.rule_sources(array(select f.source_id from public.source_facts f)); end $$;

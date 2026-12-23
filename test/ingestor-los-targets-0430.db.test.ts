@@ -2,7 +2,8 @@
  * 0430: the ingestor writes the measured level of service, and what a publisher marks confidential stays hidden.
  *
  *  - a new source with open facts writes a state and its tick, for sites and for lanes; api_reader reads the state as viafrei-api joins it;
- *  - no source writes another one's state or a tick for it, a held one writes none, and a tick is never changed;
+ *  - no source writes another one's state or a tick for it, nor a state under the id of its site or lane; a held one
+ *    writes none, and a tick is never changed;
  *  - a row marked confidential is stored and read by nobody: level of service, car parks and their readings;
  *  - the feeds of today are written as before, and no unknown one; the file applied again changes nothing.
  * The rows of ingestor.target_tables are held against the catalogue by the suite of 0427.
@@ -105,6 +106,9 @@ describe.skipIf(url === undefined)("0430 ingestor level of service", () => {
         await expect(mine(c, sql), sql).rejects.toMatchObject(refused("ingestor.guard_owner"));
       }
       for (const id of ["mq.2", "fs.2", "mq.unknown"]) await expect(mine(c, TICK(id).replace("now()", "now() + interval '1 s'")), id).rejects.toMatchObject(refused("ingestor.guard_los_tick"));
+      // a site is no lane of somebody else, and a lane no site: they share los_ticks
+      await expect(mine(c, STATE(ID, "fs.2"))).rejects.toMatchObject(refused("ingestor.guard_los_id"));
+      await expect(mine(c, LANE_STATE(ID, "mq.2", "mq.1"))).rejects.toMatchObject(refused("ingestor.guard_los_id"));
       await c.query(STATE("los_nrw", "mq.4"));
       await expect(as(c, "viafrei_ingestor", "los_nrw", TICK("mq.4"))).rejects.toMatchObject(refused("los_nrw is not the ingestor's"));
       for (const [what, changes] of HELD) {

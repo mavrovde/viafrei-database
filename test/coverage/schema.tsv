@@ -4325,17 +4325,26 @@ trigger	public.road_event_ticks.road_event_ticks_ingestor_owner	test/ingestor-ta
 trigger	public.road_events.road_events_ingestor_feed	test/ingestor-target-tables-0427.db.test.ts > the ingestor writes a road event with its stretches, tick and record type under its own source, and an event of another feed not at all
 trigger	public.road_events.road_events_shown	test/ingestor-target-tables-0427.db.test.ts > a new source shows a road event or a place only with facts that allow it, and loses its open rows when held back
 trigger	public.road_context_features.road_context_features_shown	test/ingestor-target-tables-0427.db.test.ts > a new source shows a road event or a place only with facts that allow it, and loses its open rows when held back
-trigger	public.connect_transit_delays.connect_transit_delays_ingestor_feed	test/ingestor-target-tables-0427.db.test.ts > the three other delay tables take a row of a feed handed over, and no other
-trigger	public.vbb_transit_delays.vbb_transit_delays_ingestor_feed	test/ingestor-target-tables-0427.db.test.ts > the three other delay tables take a row of a feed handed over, and no other
-trigger	public.vrn_transit_delays.vrn_transit_delays_ingestor_feed	test/ingestor-target-tables-0427.db.test.ts > the three other delay tables take a row of a feed handed over, and no other
+trigger	public.connect_transit_delays.connect_transit_delays_ingestor_feed	test/ingestor-target-tables-0427.db.test.ts > the three other delay tables take a row of the one feed they hold, or of a source of its licence, once it is handed over and not held back
+trigger	public.vbb_transit_delays.vbb_transit_delays_ingestor_feed	test/ingestor-target-tables-0427.db.test.ts > the three other delay tables take a row of the one feed they hold, or of a source of its licence, once it is handed over and not held back
+trigger	public.vrn_transit_delays.vrn_transit_delays_ingestor_feed	test/ingestor-target-tables-0427.db.test.ts > the three other delay tables take a row of the one feed they hold, or of a source of its licence, once it is handed over and not held back
 function	ingestor.guard_event_location()	test/ingestor-target-tables-0427.db.test.ts > the ingestor writes a road event with its stretches, tick and record type under its own source, and an event of another feed not at all
+function	ingestor.guard_event_tick()	test/ingestor-target-tables-0427.db.test.ts > the ingestor writes a road event with its stretches, tick and record type under its own source, and an event of another feed not at all
+function	ingestor.guard_delay_feed()	test/ingestor-target-tables-0427.db.test.ts > the three other delay tables take a row of the one feed they hold, or of a source of its licence, once it is handed over and not held back
 function	ingestor.clear_event_locations(p_events bigint[])	test/ingestor-target-tables-0427.db.test.ts > stretches are deleted through the function alone, of the source's own events alone
 function	ingestor.register_source_facts(facts jsonb)	test/facts-kinds-charging-0428.db.test.ts > refuses each fault by its name and writes nothing
 function	ingestor.facts_fault(facts jsonb)	test/facts-kinds-charging-0428.db.test.ts > refuses each fault by its name and writes nothing
-function	ingestor.rule_source(p_source text)	test/facts-kinds-charging-0428.db.test.ts > a source no ruling names is stored and shown to nobody its facts leave out, from its first registration on, whichever table it writes
+function	ingestor.rule_of(p_source text)	test/facts-kinds-charging-0428.db.test.ts > a source no ruling names is stored and shown to nobody its facts leave out, from its first registration on, whichever table it writes
+function	ingestor.rule_sources(p_sources text[])	test/facts-kinds-charging-0428.db.test.ts > a ruling that changes the rules of two hundred sources writes them all, one level deep
 function	ingestor.rule_changed_source()	test/facts-kinds-charging-0428.db.test.ts > a source no ruling names is stored and shown to nobody its facts leave out, from its first registration on, whichever table it writes
 function	ingestor.rule_all_sources()	test/facts-kinds-charging-0428.db.test.ts > the stricter of ruling and facts wins, also when a ruling or a register row changes later
 trigger	public.source_facts.source_facts_rule	test/facts-kinds-charging-0428.db.test.ts > a source no ruling names is stored and shown to nobody its facts leave out, from its first registration on, whichever table it writes
+function	ingestor.lock_source_rules()	test/facts-kinds-charging-0428.db.test.ts > registrations that start together run one after the other, and each held source is hidden
+trigger	public.source_facts.source_rules_locked	test/facts-kinds-charging-0428.db.test.ts > registrations that start together run one after the other, and each held source is hidden
+trigger	public.source_register.source_rules_locked	test/facts-kinds-charging-0428.db.test.ts > registrations that start together run one after the other, and each held source is hidden
+trigger	public.feed_source_links.source_rules_locked	test/facts-kinds-charging-0428.db.test.ts > registrations that start together run one after the other, and each held source is hidden
+trigger	public.feed_catalog.source_rules_locked	test/facts-kinds-charging-0428.db.test.ts > registrations that start together run one after the other, and each held source is hidden
+trigger	ingestor.sources.source_rules_locked	test/facts-kinds-charging-0428.db.test.ts > registrations that start together run one after the other, and each held source is hidden
 trigger	public.source_rules.source_rules_facts	test/facts-kinds-charging-0428.db.test.ts > the stricter of ruling and facts wins, also when a ruling or a register row changes later
 trigger	public.source_register.source_register_facts	test/facts-kinds-charging-0428.db.test.ts > the stricter of ruling and facts wins, also when a ruling or a register row changes later
 trigger	public.feed_source_links.feed_source_links_facts	test/facts-kinds-charging-0428.db.test.ts > the stricter of ruling and facts wins, also when a ruling or a register row changes later
@@ -4354,3 +4363,6 @@ trigger	public.los_lane_state.los_lane_state_ingestor_owner	test/ingestor-los-ta
 trigger	public.los_lane_state.los_lane_state_shown	test/ingestor-los-targets-0430.db.test.ts > no source writes another one's state or a tick for it, and a held one writes none
 trigger	public.los_ticks.los_ticks_ingestor_feed	test/ingestor-los-targets-0430.db.test.ts > no source writes another one's state or a tick for it, and a held one writes none
 function	ingestor.guard_los_tick()	test/ingestor-los-targets-0430.db.test.ts > no source writes another one's state or a tick for it, and a held one writes none
+function	ingestor.guard_los_id()	test/ingestor-los-targets-0430.db.test.ts > no source writes another one's state or a tick for it, and a held one writes none
+trigger	public.los_state.los_state_id	test/ingestor-los-targets-0430.db.test.ts > no source writes another one's state or a tick for it, and a held one writes none
+trigger	public.los_lane_state.los_lane_state_id	test/ingestor-los-targets-0430.db.test.ts > no source writes another one's state or a tick for it, and a held one writes none

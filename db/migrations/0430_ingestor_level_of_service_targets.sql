@@ -7,7 +7,8 @@
 --   held back later writes no more, and readers drop a state by the age of last_seen_at.
 -- los_ticks: SELECT and INSERT. It names no feed and holds sites and lanes under one
 --   column, so its guard asks whose the state row of that id is: a source writes the state
---   before the tick.
+--   before the tick. An id is a site's or a lane's: a state is refused under the id of
+--   another source's state in the other table (los_state_id, los_lane_state_id).
 -- The state and the sites come from different feeds, so no guard asks for the site's owner.
 -- Each table gets a row in ingestor.target_tables.
 --
@@ -16,7 +17,7 @@
 -- Nothing a reader sees changes.
 --
 -- Locks: ACCESS EXCLUSIVE on the two state tables, no row read, and SHARE ROW EXCLUSIVE on
--- los_ticks and its partitions, until the commit. lock_timeout ends a wait after 5 s and
+-- los_ticks and its partitions, taken first, until the commit. lock_timeout ends a wait after 5 s and
 -- the migrator tries again.
 --
 -- rollback: give back each feed the ingestor writes there, then in one transaction:
@@ -24,6 +25,9 @@
 --   delete from ingestor.target_tables where table_name in ('public.los_state', 'public.los_lane_state', 'public.los_ticks');
 --   drop trigger los_ticks_ingestor_feed on public.los_ticks;
 --   drop function ingestor.guard_los_tick();
+--   drop trigger los_state_id on public.los_state;
+--   drop trigger los_lane_state_id on public.los_lane_state;
+--   drop function ingestor.guard_los_id();
 --   drop trigger los_state_ingestor_owner on public.los_state;
 --   drop trigger los_state_shown on public.los_state;
 --   drop trigger los_lane_state_ingestor_owner on public.los_lane_state;
@@ -35,6 +39,8 @@
 
 set local lock_timeout = '5s';
 
+-- the many partitions first, so that readers of the states do not wait for them
+lock table public.los_ticks in share row exclusive mode;
 lock table public.los_state, public.los_lane_state in access exclusive mode;
 
 do $$
@@ -64,11 +70,13 @@ create or replace function ingestor.guard_los_tick() returns trigger
 as $$
 declare
   v_source text := current_setting('viafrei.source_id', true);
+  v_owners text[];
 begin
   if current_user <> 'viafrei_ingestor' then return new; end if;
-  if not exists (select 1 from public.los_state s where s.site_id = new.site_id and s.source_feed = v_source)
-     and not exists (select 1 from public.los_lane_state l where l.lane_id = new.site_id and l.source_feed = v_source) then
-    raise exception 'ingestor.guard_los_tick: % has no state of this transaction''s source', new.site_id using errcode = '42501';
+  v_owners := array(select s.source_feed from public.los_state s where s.site_id = new.site_id
+                    union select l.source_feed from public.los_lane_state l where l.lane_id = new.site_id);
+  if v_owners is distinct from array[v_source] then
+    raise exception 'ingestor.guard_los_tick: the state of % is not of this transaction''s source alone', new.site_id using errcode = '42501';
   end if;
   if not ingestor.owns_feed(v_source) then
     raise exception 'ingestor.guard_los_tick: feed_key % is not the ingestor''s', v_source using errcode = '42501';
@@ -79,6 +87,30 @@ revoke all on function ingestor.guard_los_tick() from public;
 
 create or replace trigger los_ticks_ingestor_feed before insert or update on public.los_ticks
   for each row when (current_user = 'viafrei_ingestor') execute function ingestor.guard_los_tick();
+
+-- los_ticks holds sites and lanes under one column, so an id another source has in the other table is taken.
+create or replace function ingestor.guard_los_id() returns trigger
+ language plpgsql set search_path to 'pg_catalog', 'pg_temp'
+as $$
+declare v_id text; v_owner text;
+begin
+  if tg_table_name = 'los_state' then
+    v_id := new.site_id;
+    select l.source_feed into v_owner from public.los_lane_state l where l.lane_id = v_id;
+  else
+    v_id := new.lane_id;
+    select s.source_feed into v_owner from public.los_state s where s.site_id = v_id;
+  end if;
+  if v_owner <> new.source_feed then
+    raise exception 'ingestor.guard_los_id: % is an id of %', v_id, v_owner using errcode = '42501';
+  end if;
+  return new;
+end $$;
+revoke all on function ingestor.guard_los_id() from public;
+create or replace trigger los_state_id before insert or update on public.los_state
+  for each row when (current_user = 'viafrei_ingestor') execute function ingestor.guard_los_id();
+create or replace trigger los_lane_state_id before insert or update on public.los_lane_state
+  for each row when (current_user = 'viafrei_ingestor') execute function ingestor.guard_los_id();
 
 grant select, insert, update on public.los_state, public.los_lane_state to viafrei_ingestor;
 grant select, insert on public.los_ticks to viafrei_ingestor;
