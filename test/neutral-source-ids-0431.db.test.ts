@@ -7,6 +7,7 @@
  *  - the offer with a status feed gets the first number, the others follow in the order of their ids;
  *  - no text, list or json column of any table holds an old id afterwards, and every table is as it was before the
  *    old ids were put in; found by the whole row (small tables) or by the columns that name the source (large ones);
+ *  - a source that only the register knows, not the ingestor, gets its number too;
  *  - no trigger runs, run again the file changes nothing;
  *  - any other set of private persons' sources, a number that is taken and a row under both ids stop the file;
  *  - every column that names a source is one the file looks at in a large table;
@@ -162,6 +163,22 @@ describe.skipIf(url === undefined)("0431 neutral source ids", () => {
       const again = await state(c);
       await c.query(file(large));
       expect(await state(c)).toEqual(again);
+    });
+  });
+
+  it.each([
+    ["one of the four", ["afir_nobody_stat"]],
+    ["none of the four", Object.keys(OLD)],
+  ])("finds a source by the register alone: the ingestor has not registered %s", async (what, gone) => {
+    await t.planted(async (c) => {
+      const before = await plant(c);
+      await c.query("delete from ingestor.sources where id = any ($1)", [gone]);
+      await c.query(file());
+      for (const old of Object.keys(OLD)) expect(await holding(c, old), old).toEqual({});
+      const after = await state(c);
+      for (const m of [before, after]) Reflect.deleteProperty(m, "ingestor.sources");
+      expect(after, what).toEqual(before);
+      expect(await q(c, "select id from ingestor.sources where id = any ($1) order by 1", [Object.values(OLD)])).toHaveLength(4 - gone.length);
     });
   });
 
