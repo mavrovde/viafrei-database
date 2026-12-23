@@ -213,7 +213,11 @@ function carried(): { keyword: string; identity: string; text: string }[] {
  * now. 0360 turned control.data_status into a fold of the ledgers and the families; 0303's text, which describes
  * the ledgers alone, moved in substance to control.ledger_status. 0417 set the fold's text anew.
  */
-const SUPERSEDED: Readonly<Record<string, string>> = { "VIEW control.data_status": "0417_dwd_warnings_follow_ingestor.sql" };
+const SUPERSEDED: Readonly<Record<string, string>> = {
+  "VIEW control.data_status": "0417_dwd_warnings_follow_ingestor.sql",
+  "TABLE public.city_traffic_pulls": "0423_source_facts_tables.sql",
+  "TABLE public.city_traffic_segments": "0423_source_facts_tables.sql",
+};
 
 /**
  * The 0303 statements whose object a later migration dropped on purpose, with that migration: 0385 dropped indexes no
