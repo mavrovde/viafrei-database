@@ -77,7 +77,7 @@ comment on column live.kept_answers.stored_at is 'When the row was last written;
 comment on column live.kept_answers.answer is 'The answer, compressed by the API; 4 MiB at most.';
 
 create or replace function live.kept_answers_limit() returns trigger
-    language plpgsql set search_path = pg_catalog, live as $$
+    language plpgsql set search_path = pg_catalog, live, pg_temp as $$
 declare
   v_rows  bigint;
   v_bytes bigint;
