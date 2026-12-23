@@ -630,6 +630,9 @@ const follow0417: SchemaMutant[] = [
  * holds `CREATE OR REPLACE FUNCTION <its name>(`.
  */
 const M0339 = join(ROOT, "db", "migrations", "0339_pinned_search_path.sql");
+/** 0422 defines ingestor.register_feed once more, so its mutants are planted there. */
+const M0422 = join(ROOT, "db", "migrations", "0422_source_facts.sql");
+const REDEFINED_BY_0422: readonly string[] = ["ingestor.register_feed"];
 const carried = (m: SchemaMutant): SchemaMutant => {
   if (m.file !== BASELINE) return m;
   const base = readFileSync(BASELINE, "utf8");
@@ -639,6 +642,7 @@ const carried = (m: SchemaMutant): SchemaMutant => {
   if (at < 0 || fn < 0 || head === null) return m;
   const end = base.indexOf("$$;\n", base.indexOf("AS $$", fn) + 5);
   if (end < 0 || at > end) return m;
+  if (REDEFINED_BY_0422.includes(head[1] ?? "")) return { ...m, file: M0422 };
   return readFileSync(M0339, "utf8").includes(`CREATE OR REPLACE FUNCTION ${head[1] ?? ""}(`) ? { ...m, file: M0339 } : m;
 };
 

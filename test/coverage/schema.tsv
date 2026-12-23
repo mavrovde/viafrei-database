@@ -1908,7 +1908,6 @@ check	public.street_bay_state.street_bay_state_source_registered	test/checks.db.
 check	public.street_bays.street_bays_id_shape	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.street_bays.street_bays_kind_known	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.street_bays.street_bays_postcode_five_digits	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
-check	public.street_bays.street_bays_source_registered	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.street_bays.street_bays_spaces_counted	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.tick_storage_days.tick_storage_days_bytes_check	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.tmc_locations.tmc_locations_point	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
@@ -4253,3 +4252,7 @@ trigger	public.hh_roadwork_versions.hh_roadwork_versions_ingestor_owner	test/ing
 trigger	public.road_context_feature_versions.road_context_feature_versions_ingestor_owner	test/ingestor-history-0421.db.test.ts > has the trigger <table>_ingestor_owner on each of the four, for each row
 trigger	public.lez_zone_versions.lez_zone_versions_ingestor_owner	test/ingestor-history-0421.db.test.ts > has the trigger <table>_ingestor_owner on each of the four, for each row
 function	ingestor.guard_version_owner()	test/ingestor-history-0421.db.test.ts > a version of a Hamburg site is judged by the site's row: its feed's own source appends, after the site, and nobody else
+table	public.source_facts	test/source-facts-0422.db.test.ts > writes the catalogue row and the facts of the transaction's source, unknown keys too
+function	ingestor.register_source(facts jsonb)	test/source-facts-0422.db.test.ts > writes the catalogue row and the facts of the transaction's source, unknown keys too
+grant	api_reader@public.source_facts	test/source-facts-0422.db.test.ts > the ingestor registers and reads, api_reader reads, and no other role does either; no role writes the table itself
+grant	viafrei_ingestor@public.source_facts	test/source-facts-0422.db.test.ts > the ingestor registers and reads, api_reader reads, and no other role does either; no role writes the table itself

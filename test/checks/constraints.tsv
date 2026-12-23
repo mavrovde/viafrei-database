@@ -961,7 +961,6 @@ public.street_bay_state	street_bay_state_source_registered	CHECK ((source_feed =
 public.street_bays	street_bays_id_shape	CHECK ((bay_id = ((split_part(source_feed, '_'::text, 1) || ':'::text) || external_id)))	{"bay_id":"x","source_feed":"a_b","external_id":"c"}
 public.street_bays	street_bays_kind_known	CHECK ((kind = ANY (ARRAY['disabled'::text, 'ev_charging'::text, 'loading'::text, 'regular'::text, 'unspecified'::text])))	{"kind":""}
 public.street_bays	street_bays_postcode_five_digits	CHECK ((postcode ~ '^[0-9]{5}$'::text))	{"postcode":""}
-public.street_bays	street_bays_source_registered	CHECK ((source_feed = ANY (ARRAY['dortmund_parksensoren_bays'::text, 'frankfurt_behindertenparkplaetze'::text, 'hh-behindertenstellplaetze'::text, 'koeln-behindertenparkplaetze'::text, 'neuss-behindertenparkplaetze'::text, 'ulm-behindertenparkplaetze'::text])))	{"source_feed":""}
 public.street_bays	street_bays_spaces_counted	CHECK (((spaces IS NULL) OR ((spaces >= 1) AND (spaces <= 99))))	{"spaces":"0"}
 public.tick_storage_days	tick_storage_days_bytes_check	CHECK ((bytes >= 0))	{"bytes":"-1"}
 public.tmc_locations	tmc_locations_point	CHECK ((class = 'P'::text))	{"class":""}

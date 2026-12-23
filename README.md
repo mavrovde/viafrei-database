@@ -47,6 +47,7 @@ current by the loaders and stamped with when it was first and last seen.
 | Station lifts and escalators | current records of the DB facilities, plus append-only state-change ticks (day-partitioned); the facilities within a distance of a point are read by a GiST index on their position (0317) |
 | Places, the gazetteer and addresses | reference data |
 | The attribution and licence register | reference data: every source with its licence, attribution and limits |
+| The facts of the ingestor's sources (`source_facts`) | one row per source, as its config states them: name, publisher, page, licence, display and notes (0422); see [The facts of a source](#the-facts-of-a-source) |
 | The API's read contract (`contract`) | views in the shape viafrei-api reads, contract version 0.3 (`contract_info` states it), read by `api_reader` alone. Every view reads the tables above (0312; `departure` is the live board, each scheduled call with the newest DELFI SIRI ET or Trip Updates figure, as the platform's departure tools read it) and appends a licence envelope to each row (`source_ref`, `source_refs`, `display_class`, `audience`, confidentiality, terms gate, hold) from `public.contract_source_rules`, which the API enforces per key. The source register (0309), the curated driving rules and low-emission zones (0310) (0372: each zone entry carries our own description of the zone, the closed-licence sentence and the to-verify note, in German and English, as the site renders them) and the message coverage (0311) are tables of their own, so `source_note`, `rule_topic`, `rule_statement` and `message_coverage` publish rows too; 0313 adds the indexes the API's reads need to stay index scans, and 0316 makes the stop place lookup of `station_facility` an index range and spares a read of `road` that asks for no shape the shape's cost |
 | Train boards (`domains.train_board_departures`) | append-only real-time ticks (day-partitioned, kept 14 days): the DB Timetables departure boards fetched for a person, one row per departure per fetch, appended by the live ingestor alone; `contract.train_board` publishes each station's newest fetch (0314, 0315) |
 | The API's access store (`access`) | plans, keys (stored as MACs, never secrets), terms acceptances, hourly usage, an append-only audit and the owner console's passkeys, written by `api_access` alone |
@@ -129,6 +130,22 @@ The maintenance the applications ran after their bulk loads is part of the schem
 `energy_page_keys` is vacuumed and analysed by autovacuum after every refresh of a
 kind (fixed thresholds of 5 000 changed or inserted rows, no scale factor, no cost
 delay), so its writer runs no `VACUUM` of its own.
+
+### The facts of a source
+
+What a source is called, who publishes it, where its page is, what its licence allows and
+whether it is shown is stated in the ingestor's config and nowhere else. The ingestor hands
+it over at every registration, so a change of a source needs no migration and no release
+of this repository (0422):
+
+| Call | What it does |
+|---|---|
+| `select ingestor.register_source(facts)` | Writes the source's `feed_catalog` row and its `public.source_facts` row from one jsonb. Only for the transaction's own source (`viafrei.source_id`), never for another publisher's feed (42501). Keys it knows are checked, and a missing or wrong one is refused (22023); a key it does not know is stored as it comes. A licence that puts share-alike on the results (`share_alike` without `share_alike_database`) may not list `commercial` |
+| `select ingestor.register_feed(…)` | The older call with ten arguments. It works as before and deletes the source's facts row, so a source registered by it is described by `source_register` again |
+
+A reader takes a source's facts first and `source_register` for a source without a row.
+`facts -> 'ruling'` says where the licence decision is written; it is internal and must not
+be served. `ingestor.runs.config_commit` names the commit of the config a run used.
 
 ### Partition index names
 
@@ -257,7 +274,7 @@ merge of the release pull request into main
   -> a draft GitHub release, then the annotated tag vX.Y.Z on that commit
      (CI and Security checked again first; an existing tag is refused)
   -> the release workflow, started on that tag:
-     gate, every mutant (npm run mutate, in sixty-three parallel shards), build,
+     gate, every mutant (npm run mutate, in sixty-four parallel shards), build,
      push by digest, sign,
      attest, verify, tag the image
   -> the draft release is published with the image digest and how to verify it
@@ -277,7 +294,7 @@ A release is published only from an annotated `vX.Y.Z` tag (no pre-release
 suffix: an `rc` tag publishes nothing) whose version equals `package.json`,
 whose commit is on `main` and whose CI and Security workflows concluded
 successfully on that commit (the newest run of each, a push to `main`).
-Every mutant of `npm run mutate` must then be killed on that commit (sixty-three
+Every mutant of `npm run mutate` must then be killed on that commit (sixty-four
 Mutation shard jobs in parallel, gathered by the Mutation check job); a
 survivor stops the release before anything is built.
 Each image is built for `linux/amd64` and `linux/arm64`, carries the OCI
@@ -338,7 +355,7 @@ When each one runs, scheduled scans included: [SECURITY.md](SECURITY.md).
 | Snyk | Snyk (dependencies) | Snyk Open Source over the npm dependencies (high or critical fails); another exception, it runs weekly on `main` only, never on a pull request or a push; skipped while the repository variable `SNYK_DISABLED` is `true` |
 | Snyk | Snyk switched off (SNYK_DISABLED) | runs instead of the scan on a weekly or dispatched run while the repository variable `SNYK_DISABLED` is `true` (Snyk itself cannot run, e.g. an expired token), and says so in a warning; unset, it is skipped |
 | Release | Release gate | a tag publishes an image only when it is an annotated `vX.Y.Z` on `main`, equals `package.json`, names the commit the run was started for, and its CI and Security workflows concluded successfully on that commit |
-| Release | Mutation shard | one of sixty-three parallel jobs (`npm run mutate -- --shard k/63`, the mutants cut by their cost in `scripts/mutant-costs.tsv` so no shard plans more than 8 of its 15 minutes), each against an empty PostGIS of its own, with its own unmutated control runs first and a 15-minute limit, uploading the seconds each mutant took: one surviving mutant, a mutant whose pattern no longer matches or matches more than one place, a unit or database run that fails before any mutant is planted, or a shard that selects no mutant fails the shard. Together the sixty-three are the only run of the full set; no pull request or push runs it |
+| Release | Mutation shard | one of sixty-four parallel jobs (`npm run mutate -- --shard k/64`, the mutants cut by their cost in `scripts/mutant-costs.tsv` so no shard plans more than 8 of its 15 minutes), each against an empty PostGIS of its own, with its own unmutated control runs first and a 15-minute limit, uploading the seconds each mutant took: one surviving mutant, a mutant whose pattern no longer matches or matches more than one place, a unit or database run that fails before any mutant is planted, or a shard that selects no mutant fails the shard. Together the sixty-three are the only run of the full set; no pull request or push runs it |
 | Release | Mutation check | the fan-in the build waits for: green only when every Mutation shard finished green, so a survivor in any shard, or a shard that failed, timed out or never started, stops the release before anything is built; it joins the shards' measured seconds into the artifact `mutant-costs`, the next `scripts/mutant-costs.tsv` |
 | Release | Snyk (dependencies) | the same Snyk scan, called on that commit before anything is built: a high or critical advisory stops the release. While `SNYK_DISABLED` is `true` it is skipped, the build accepts that skip (never a failed scan), and the run and the release page say the release was published without Snyk |
 
@@ -411,12 +428,12 @@ TEST_DATABASE_URL=postgresql://… npm run test:db     # empty PostGIS → head
 TEST_DATABASE_URL=postgresql://… npm run coverage    # both, with the coverage gate
 scripts/image-smoke.sh                               # build + harden + serve + probe
 TEST_DATABASE_URL=postgresql://… npm run mutate -- --only <text>   # the mutants whose name contains <text>; the full set is run by the release (below)
-TEST_DATABASE_URL=postgresql://… npm run mutate -- --shard 2/63    # one shard of the set, as one release job runs it
+TEST_DATABASE_URL=postgresql://… npm run mutate -- --shard 2/64    # one shard of the set, as one release job runs it
 TEST_DATABASE_URL=postgresql://… npm run coverage:schema   # every catalogue object has its test (or a gap row)
 npm run coverage:schema -- --gap                     # the uncovered objects, as gap.tsv rows
 ```
 
-The mutation tally is proved by the release workflow: its sixty-three Mutation shard
+The mutation tally is proved by the release workflow: its sixty-four Mutation shard
 jobs run every mutant on the tagged commit in parallel before the image is
 built, the Mutation check job gathers them, and the release stops on a
 survivor in any shard. There is no separate local run of the full set to

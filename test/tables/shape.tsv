@@ -1744,6 +1744,7 @@ ingestor.runs	column	attempt	smallint not null default 1
 ingestor.runs	column	mem_peak_bytes	bigint
 ingestor.runs	column	raw_path	text
 ingestor.runs	column	projected_at	timestamp with time zone
+ingestor.runs	column	config_commit	text
 ingestor.runs	constraint	runs_pkey	p PRIMARY KEY (id)
 ingestor.runs	constraint	runs_source_id_fkey	f FOREIGN KEY (source_id) REFERENCES ingestor.sources(id) ON UPDATE CASCADE
 ingestor.runs	index	runs_pkey	CREATE UNIQUE INDEX runs_pkey ON ingestor.runs USING btree (id)
@@ -4333,6 +4334,14 @@ public.site_visits_search_engines	column	visits	integer not null
 public.site_visits_search_engines	constraint	site_visits_search_engines_day_fkey	f FOREIGN KEY (day) REFERENCES public.site_visits_daily(day) ON DELETE CASCADE
 public.site_visits_search_engines	constraint	site_visits_search_engines_pkey	p PRIMARY KEY (day, engine)
 public.site_visits_search_engines	index	site_visits_search_engines_pkey	CREATE UNIQUE INDEX site_visits_search_engines_pkey ON public.site_visits_search_engines USING btree (day, engine)
+public.source_facts	column	source_id	text not null
+public.source_facts	column	facts	jsonb not null
+public.source_facts	column	config_sha256	text not null
+public.source_facts	column	config_commit	text
+public.source_facts	column	updated_at	timestamp with time zone not null default clock_timestamp()
+public.source_facts	constraint	source_facts_pkey	p PRIMARY KEY (source_id)
+public.source_facts	constraint	source_facts_source_id_fkey	f FOREIGN KEY (source_id) REFERENCES ingestor.sources(id) ON UPDATE CASCADE ON DELETE CASCADE
+public.source_facts	index	source_facts_pkey	CREATE UNIQUE INDEX source_facts_pkey ON public.source_facts USING btree (source_id)
 public.source_family_rules	column	family	text not null
 public.source_family_rules	column	priority	integer
 public.source_family_rules	column	excluded	boolean

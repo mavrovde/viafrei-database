@@ -192,6 +192,7 @@ api_reader	relation	public.road_events	SELECT
 api_reader	relation	public.road_weather_forecast	SELECT
 api_reader	relation	public.road_weather_stations	SELECT
 api_reader	relation	public.routes	SELECT
+api_reader	relation	public.source_facts	SELECT
 api_reader	relation	public.source_family_rules	SELECT
 api_reader	relation	public.source_register	SELECT
 api_reader	relation	public.source_register_notes	SELECT
@@ -232,6 +233,7 @@ api_reader	schema	ingestor	USAGE
 viafrei_ingestor	column	ingestor.runs.attempt	INSERT
 viafrei_ingestor	column	ingestor.runs.bytes	UPDATE
 viafrei_ingestor	column	ingestor.runs.closed	UPDATE
+viafrei_ingestor	column	ingestor.runs.config_commit	INSERT
 viafrei_ingestor	column	ingestor.runs.config_sha256	INSERT
 viafrei_ingestor	column	ingestor.runs.duration_ms	UPDATE
 viafrei_ingestor	column	ingestor.runs.error_class	UPDATE
@@ -284,6 +286,7 @@ viafrei_ingestor	function	control.family_holdings_refresh(p_tables text[])	EXECU
 viafrei_ingestor	function	ingestor.owns_feed(p_feed_key text)	EXECUTE
 viafrei_ingestor	function	ingestor.project_run(p_run_id bigint)	EXECUTE
 viafrei_ingestor	function	ingestor.register_feed(p_feed_key text, p_display_name text, p_provider text, p_licence_id text, p_licence_label text, p_attribution text, p_cadence_s integer, p_min_interval_s integer, p_enabled boolean, p_registry_version text)	EXECUTE
+viafrei_ingestor	function	ingestor.register_source(facts jsonb)	EXECUTE
 viafrei_ingestor	function	ingestor.taken_feed_keys(p_ids text[])	EXECUTE
 viafrei_ingestor	function	public.analyze_after_load(VARIADIC p_tables text[])	EXECUTE
 viafrei_ingestor	function	public.gtfs_derived_refresh(p_view text)	EXECUTE
@@ -373,6 +376,7 @@ viafrei_ingestor	relation	public.parking_forecast_profiles	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.parking_occupancy	INSERT,SELECT
 viafrei_ingestor	relation	public.road_context_feature_versions	INSERT,SELECT
 viafrei_ingestor	relation	public.road_context_features	INSERT,SELECT,UPDATE
+viafrei_ingestor	relation	public.source_facts	SELECT
 viafrei_ingestor	relation	public.speed_enforcement	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.street_bay_state	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.street_bay_ticks	INSERT,SELECT
