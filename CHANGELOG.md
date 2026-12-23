@@ -11,6 +11,13 @@ own format (a version heading linking the comparison, entries linking their
 commits) under the Keep a Changelog section names; a released section is not
 edited by hand.
 
+## [0.36.1](https://github.com/mavrovde/viafrei-database/compare/v0.36.0...v0.36.1) (2026-12-23)
+
+
+### Fixed
+
+* **db:** the test of 0431 covers a source that only the register names ([#249](https://github.com/mavrovde/viafrei-database/issues/249)) ([11140a3](https://github.com/mavrovde/viafrei-database/commit/11140a36bce9c4d86f68ef576a1976aed43d2fea))
+
 ## [0.36.0](https://github.com/mavrovde/viafrei-database/compare/v0.35.0...v0.36.0) (2026-12-23)
 
 
