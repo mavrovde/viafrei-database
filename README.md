@@ -150,7 +150,7 @@ be served. `ingestor.runs.config_commit` names the commit of the config a run us
 The readers of `street_bays`, `hh_cameras` and `hh_roadworks` show every open row, so the
 trigger `<table>_shown` takes a row only if the feed's facts let everybody see and use it
 (42501 otherwise). A feed without facts passes only if the check the trigger replaced
-named it.
+named it. Facts that no longer allow it close the feed's open rows in the same call.
 
 ### Partition index names
 

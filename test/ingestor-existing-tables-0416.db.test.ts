@@ -105,6 +105,8 @@ describe.skipIf(url === undefined)("0416 ingestor existing tables", () => {
     const bay = (feed: string, key: string): string =>
       `insert into public.street_bays (source_feed, source_publisher, bay_id, external_id, kind, geom, first_seen_at, last_seen_at)
        values ('${feed}', 'test', split_part('${feed}', '_', 1) || ':${key}', '${key}', 'disabled', ST_SetSRID(ST_MakePoint(7.46, 51.51), 4326)::geography, now(), now())`;
+    // the test's two feeds have no facts, so the trigger that asks for them (0422) is away meanwhile
+    await t.pool.query("alter table public.street_bays disable trigger street_bays_shown");
     try {
       await t.pool.query(bay(OTHER, "o1"));
       await as("viafrei_ingestor", FEED, async (run) => {
@@ -120,6 +122,7 @@ describe.skipIf(url === undefined)("0416 ingestor existing tables", () => {
       await as("api_reader", null, async (run) => run("select count(*) from public.street_bays"));
     } finally {
       await t.pool.query(`delete from public.street_bays where source_feed in ('${FEED}', '${OTHER}')`);
+      await t.pool.query("alter table public.street_bays enable trigger street_bays_shown");
     }
   });
 

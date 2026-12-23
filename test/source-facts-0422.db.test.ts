@@ -360,15 +360,40 @@ describe.skipIf(url === undefined)("0422 source facts", () => {
         await register(c, FACTS);
         await expect(as(c, "viafrei_ingestor", OTHER, insert(ID)), table).rejects.toMatchObject({ code: "42501", message: expect.stringContaining("ingestor.guard_owner") as string });
         await as(c, "viafrei_ingestor", ID, insert(ID));
-        // held later: its open row takes no change but the one that hides it, and does not open again
-        const set = (what: string): Promise<void> => as(c, "viafrei_ingestor", ID, `update public.${table} set ${what} where source_feed = '${ID}'`);
-        await set("last_seen_at = now()");
-        await register(c, but({ "display.shown": false, "display.hold_reason": "held" }));
-        await expect(set("last_seen_at = now()"), table).rejects.toMatchObject(refused);
-        await set("closed_at = now()");
-        expect(await q(`select count(*)::int n from public.${table} where source_feed = $1 and closed_at is not null`, [ID]), table).toEqual([{ n: 1 }]);
-        await expect(set("closed_at = null"), table).rejects.toMatchObject(refused);
       }
+    });
+  });
+
+  it("facts that take a feed from anybody close its open rows and no other feed's; the first read after facts that show it opens them again; facts that go missing close nothing", async () => {
+    await planted(async (q, c) => {
+      const open = async (feed: string): Promise<string[]> => {
+        const out: string[] = [];
+        for (const { table } of OPEN) if ((await q(`select 1 from public.${table} where source_feed = $1 and closed_at is null`, [feed])).length > 0) out.push(table);
+        return out;
+      };
+      const all = OPEN.map((x) => x.table);
+      const read = async (): Promise<void> => {
+        for (const table of all) await as(c, "viafrei_ingestor", ID, `update public.${table} set closed_at = null, last_seen_at = now() where source_feed = '${ID}'`);
+      };
+      await register(c, FACTS);
+      await register(c, { ...FACTS, id: OTHER }, OTHER);
+      for (const { insert } of OPEN) await as(c, "viafrei_ingestor", ID, insert(ID));
+      await as(c, "viafrei_ingestor", OTHER, OPEN[0]?.insert(OTHER).replaceAll("b1", "b2") ?? "");
+      for (const [what, facts] of RESTRICTED) {
+        expect(await open(ID), what).toEqual(all);
+        await register(c, facts);
+        expect(await open(ID), what).toEqual([]);
+        await expect(read(), what).rejects.toMatchObject({ code: "42501", message: expect.stringContaining("ingestor.guard_shown") as string });
+        await register(c, FACTS);
+        expect(await open(ID), what).toEqual([]);
+        await read();
+      }
+      expect(await open(OTHER)).toEqual(["street_bays"]);
+      await registerFeed(c);
+      expect(await open(ID)).toEqual(all);
+      await register(c, FACTS);
+      await c.query("select ingestor.give_feed($1, 'platform')", [ID]);
+      expect([await held(q), await open(ID)]).toEqual([[], all]);
     });
   });
 

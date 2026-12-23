@@ -30,7 +30,10 @@
 --    a feed they do not know to everybody, so the trigger <table>_shown takes the
 --    check's place, for every writer: with facts, only a feed whose facts let
 --    everybody see and use it; without, only the feeds the check took, read from it
---    when this file runs. Closing a row is always allowed: it hides it.
+--    when this file runs. Closing a row is always allowed: it hides it. Facts that
+--    take a feed from anybody close its open rows as register_source stores them, and
+--    the first read after facts that show it again opens those it still finds.
+--    Facts that go missing (register_feed, give_feed) close nothing.
 --    street_bay_state keeps its check: a state names its bay alone, the owner trigger
 --    does not ask whose bay it is, and version 1 of the facts pairs no two sources.
 --
@@ -39,7 +42,7 @@
 -- facts -> 'ruling' is internal: a reader must not serve it (said on the table).
 --
 -- Locks, all held until the commit, no row read or rewritten. A test database with
--- 1 000 000 runs, 2026-12-23: 0.1 s for the first, 31 ms for the others:
+-- 1 000 000 runs, 2026-12-23: 0.1 s for the first, 41 ms for the others:
 -- SHARE ROW EXCLUSIVE on ingestor.sources (a registration waits, no reader does),
 -- then ACCESS EXCLUSIVE on ingestor.runs (the new column has no default, so no
 -- rewrite), and last on the three tables of 6 (their readers wait too). While one of
@@ -57,6 +60,7 @@
 --   drop trigger hh_cameras_shown on public.hh_cameras;
 --   drop trigger hh_roadworks_shown on public.hh_roadworks;
 --   drop function ingestor.guard_shown();
+--   drop function ingestor.shown_to_all(jsonb);
 --   add the check street_bays_source_registered as the last statement of 0416 writes it, and
 --     hh_cameras_source_known and hh_roadworks_source_known as db/baseline/0293_baseline.sql does;
 --   delete from schema_migrations where version = 422;
@@ -79,12 +83,20 @@ comment on column public.source_facts.facts is 'The facts as sent, unknown keys 
 comment on column public.source_facts.updated_at is 'When the facts last changed; a registration with the same facts does not move it.';
 grant select on public.source_facts to viafrei_ingestor, api_reader;
 
+-- Whether a source's facts let everybody see and use its rows; null without facts. Asked by guard_shown and register_source.
+create or replace function ingestor.shown_to_all(p_facts jsonb) returns boolean
+ language sql immutable set search_path to 'pg_catalog', 'pg_temp'
+as $$ select p_facts @> '{"display": {"shown": true, "audience": "public", "class": null, "terms_gate": null, "origin_restriction": null},
+                          "licence": {"use_classes": ["consumer", "non_commercial", "commercial"], "consumer_answers_only": false, "no_redistribution": false}}' $$;
+revoke all on function ingestor.shown_to_all(jsonb) from public;
+
 create or replace function ingestor.register_source(facts jsonb) returns void
  language plpgsql security definer set search_path to 'pg_catalog', 'public', 'pg_temp'
 as $$
 declare
   v_id text := facts ->> 'id';
   v_fault text;
+  v_table regclass;
 begin
   -- each key: the types it may have, and what its text must match (every value, where null)
   select string_agg(k.path, ', ' order by k.path) into v_fault
@@ -187,6 +199,12 @@ begin
   on conflict (source_id) do update
      set facts = excluded.facts, config_sha256 = excluded.config_sha256, config_commit = excluded.config_commit, updated_at = clock_timestamp()
    where f.facts is distinct from excluded.facts;
+
+  if not ingestor.shown_to_all(facts) then
+    for v_table in select t.tgrelid from pg_trigger t where t.tgfoid = 'ingestor.guard_shown()'::regprocedure order by 1 loop
+      execute format('update %s set closed_at = clock_timestamp(), updated_at = clock_timestamp() where source_feed = $1 and closed_at is null', v_table) using v_id;
+    end loop;
+  end if;
 end $$;
 comment on function ingestor.register_source(jsonb) is 'Registers the transaction''s source with the facts of its config: its feed_catalog row and its public.source_facts row (0422).';
 revoke all on function ingestor.register_source(jsonb) from public;
@@ -256,10 +274,7 @@ begin
   if tg_op = 'UPDATE' and new.closed_at is not null then return new; end if;
   select f.facts into v_facts from public.source_facts f where f.source_id = new.source_feed;
   if v_facts is null and new.source_feed = any (tg_argv) then return new; end if;
-  if v_facts @> '{"display": {"shown": true, "audience": "public", "class": null, "terms_gate": null, "origin_restriction": null},
-                  "licence": {"use_classes": ["consumer", "non_commercial", "commercial"], "consumer_answers_only": false, "no_redistribution": false}}' then
-    return new;
-  end if;
+  if ingestor.shown_to_all(v_facts) then return new; end if;
   raise exception 'ingestor.guard_shown: %.% is shown to everybody, and % has no facts that allow it', tg_table_schema, tg_table_name, new.source_feed
     using errcode = '42501';
 end $$;
