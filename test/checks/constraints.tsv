@@ -409,11 +409,9 @@ public.autobahn_roads	autobahn_roads_seen_order	CHECK ((last_seen_at >= first_se
 public.bfrk_stops	bfrk_stops_boarding	CHECK (((platforms_level_boarding >= 0) AND (platforms_ramp_boarding >= 0) AND (platforms_limited_boarding >= 0) AND (platforms_no_step_free >= 0) AND ((((platforms_level_boarding + platforms_ramp_boarding) + platforms_limited_boarding) + platforms_no_step_free) <= platforms)))	{"platforms":"-1"}
 public.bfrk_stops	bfrk_stops_counts	CHECK (((platforms >= 0) AND ((platforms_height_known >= 0) AND (platforms_height_known <= platforms)) AND ((platforms_guidance >= 0) AND (platforms_guidance <= platforms)) AND (lifts >= 0) AND (ramps >= 0) AND (stairs >= 0) AND (escalators >= 0)))	{"platforms":"-1"}
 public.bfrk_stops	bfrk_stops_entrances	CHECK (((entrances >= 0) AND (entrances_lift >= 0) AND (entrances_lift <= entrances)))	{"entrances":"-1"}
-public.bfrk_stops	bfrk_stops_feed	CHECK ((source_feed = ANY (ARRAY['bfrk_spnv'::text, 'bfrk_oepnv'::text, 'dresden_bf_haltestellen'::text, 'muenster_bf_haltestellen'::text, 'vbb_haltestellenzugaenge'::text])))	{"source_feed":""}
 public.bfrk_stops	bfrk_stops_step_free	CHECK (((step_free IS NULL) OR (step_free = ANY (ARRAY['yes'::text, 'partial'::text]))))	{"step_free":""}
 public.bw_detours	bw_detours_autobahn_shape	CHECK ((autobahn ~ '^A[0-9]{1,3}$'::text))	{"autobahn":""}
 public.bw_detours	bw_detours_sheet_row_body	CHECK ((sheet_row >= 2))	{"sheet_row":"1"}
-public.bw_detours	bw_detours_source_registered	CHECK ((source_feed = 'bw_bedarfsumleitungen'::text))	{"source_feed":""}
 public.charging_feed_register	charging_feed_register_attribution_url_check	CHECK ((attribution_url ~ '^https://[^[:space:]]+$'::text))	{"attribution_url":""}
 public.charging_feed_register	charging_feed_register_feed_key_check	CHECK ((btrim(feed_key) <> ''::text))	{"feed_key":""}
 public.charging_feed_register	charging_feed_register_frozen_after_s_check	CHECK ((frozen_after_s > 0))	{"frozen_after_s":"-1"}
@@ -430,10 +428,8 @@ public.charging_points	charging_points_price_per_session_check	CHECK ((price_per
 public.charging_sites	charging_sites_point_count	CHECK ((COALESCE(point_count, 0) >= 0))	{"point_count":"-1"}
 public.charging_sites	charging_sites_postcode_five_digits	CHECK ((postcode ~ '^[0-9]{5}$'::text))	{"postcode":""}
 public.charging_status_runs	charging_status_runs_ticks_check	CHECK ((ticks > 0))	{"ticks":"-1"}
-public.city_traffic_pulls	city_traffic_pulls_feed_registered	CHECK ((feed_key = ANY (ARRAY['hh_verkehrslage'::text, 'bonn_verkehrslage'::text])))	{"feed_key":""}
 public.city_traffic_pulls	city_traffic_pulls_listing	CHECK ((listing = ANY (ARRAY['all'::text, 'not_free'::text])))	{"listing":""}
 public.city_traffic_pulls	city_traffic_pulls_segments	CHECK ((segments >= 0))	{"segments":"-1"}
-public.city_traffic_segments	city_traffic_segments_feed_registered	CHECK ((source_feed = ANY (ARRAY['hh_verkehrslage'::text, 'bonn_verkehrslage'::text])))	{"source_feed":""}
 public.city_traffic_segments	city_traffic_segments_line	CHECK ((public.geometrytype((geom)::public.geometry) = ANY (ARRAY['LINESTRING'::text, 'MULTILINESTRING'::text])))	{"geom":"SRID=4326;POINT(0 0)"}
 public.city_traffic_state	city_traffic_state_feed_registered	CHECK ((source_feed = ANY (ARRAY['hh_verkehrslage'::text, 'bonn_verkehrslage'::text])))	{"source_feed":""}
 public.city_traffic_state	city_traffic_state_level_has_status	CHECK (((level IS NULL) OR (status IS NOT NULL)))	{"level":""}
@@ -572,7 +568,6 @@ public.gazetteer_places	gazetteer_places_part_pair	CHECK (((part_of IS NULL) = (
 public.gazetteer_places	gazetteer_places_part_type	CHECK (((part_type IS NULL) OR (part_type = ANY (ARRAY['stadtteil'::text, 'ortsteil'::text]))))	{"part_type":""}
 public.gazetteer_places	gazetteer_places_source_registered	CHECK ((source_id = ANY (ARRAY['geonames'::text, 'bkg_gvisys'::text, 'db_stada'::text, 'delfi_zhv'::text, 'autobahn'::text])))	{"source_id":""}
 public.gbfs_station_status	gbfs_station_status_counts	CHECK (((vehicles_available >= 0) AND ((electric_available IS NULL) OR ((electric_available >= 0) AND (electric_available <= vehicles_available))) AND ((docks_available IS NULL) OR (docks_available >= 0))))	{"vehicles_available":"-1"}
-public.gbfs_stations	gbfs_stations_source_known	CHECK ((source_feed = ANY (ARRAY['gbfs_nextbike'::text, 'gbfs_donkey'::text])))	{"source_feed":""}
 public.gbfs_systems	gbfs_systems_admitted_licence	CHECK (((NOT admitted) OR COALESCE((license_id = 'CC0-1.0'::text), false) OR ((license_id IS NULL) AND (licence_basis = 'gbfs_3_default'::text) AND COALESCE((gbfs_version ~ '^3\\.[0-9]{1,2}$'::text), false))))	{"admitted":"true"}
 public.gbfs_systems	gbfs_systems_basis_iff_admitted	CHECK ((admitted = (licence_basis IS NOT NULL)))	{"admitted":"true"}
 public.gbfs_systems	gbfs_systems_licence_basis_known	CHECK ((licence_basis = ANY (ARRAY['stated'::text, 'gbfs_3_default'::text])))	{"licence_basis":""}
@@ -637,26 +632,19 @@ public.lorry_city	lorry_city_category	CHECK ((category = ANY (ARRAY['connection_
 public.lorry_city	lorry_city_class_on_network	CHECK (((layer = 'priority_route'::text) = (category IS NOT NULL)))	{"layer":"priority_route"}
 public.lorry_city	lorry_city_kind	CHECK (((layer = 'priority_route'::text) OR (kind IS NOT NULL)))	{"layer":""}
 public.lorry_city	lorry_city_layer	CHECK ((layer = ANY (ARRAY['priority_route'::text, 'restriction'::text, 'zone'::text])))	{"layer":""}
-public.lorry_city	lorry_city_source	CHECK ((source_feed = ANY (ARRAY['lorry_koeln_verbindungen'::text, 'lorry_koeln_beschraenkungen'::text, 'lorry_dresden_verbotszonen'::text, 'lorry_dresden_vorrangrouten'::text, 'lorry_hh_gst_netz'::text])))	{"source_feed":""}
 public.lorry_city	lorry_city_value_unit	CHECK (((value IS NULL) = (unit IS NULL)))	{"value":"-1"}
 public.lorry_city	lorry_city_zone_dated	CHECK (((layer <> 'zone'::text) OR (version_date IS NOT NULL)))	{"layer":"zone"}
 public.lorry_hb	lorry_hb_layer	CHECK ((layer = 'restriction'::text))	{"layer":""}
-public.lorry_hb	lorry_hb_source	CHECK ((source_feed = ANY (ARRAY['lorry_hb_durchfahrtshoehen'::text, 'lorry_hb_fuehrungshoehen'::text])))	{"source_feed":""}
 public.lorry_hb	lorry_hb_value_unparsed	CHECK (((value IS NULL) AND (unit IS NULL) AND (published_text IS NOT NULL) AND (publisher_id IS NOT NULL)))	{"publisher_id":""}
-public.lorry_ivm	lorry_ivm_layer	CHECK ((((source_feed = 'lorry_ivm_vorrangnetz'::text) AND (layer = 'priority_route'::text)) OR ((source_feed = 'lorry_ivm_beschilderung'::text) AND (layer = 'restriction'::text))))	{"source_feed":""}
-public.lorry_ivm	lorry_ivm_source	CHECK ((source_feed = ANY (ARRAY['lorry_ivm_vorrangnetz'::text, 'lorry_ivm_beschilderung'::text])))	{"source_feed":""}
+public.lorry_ivm	lorry_ivm_layer	CHECK ((layer = ANY (ARRAY['restriction'::text, 'priority_route'::text])))	{"layer":""}
 public.lorry_long_network	lorry_long_network_layer	CHECK ((layer = 'long_lorry'::text))	{"layer":""}
-public.lorry_long_network	lorry_long_network_source	CHECK ((source_feed = ANY (ARRAY['lorry_bast_langlkw'::text, 'lorry_hh_langlkw'::text])))	{"source_feed":""}
 public.lorry_sevas	lorry_sevas_layer	CHECK ((layer = ANY (ARRAY['restriction'::text, 'priority_route'::text])))	{"layer":""}
-public.lorry_sevas	lorry_sevas_source	CHECK ((source_feed = 'lorry_sevas_nrw'::text))	{"source_feed":""}
 public.los_lane_sites	los_lane_sites_lane_range	CHECK (((lane >= 1) AND (lane <= 99)))	{"lane":"0"}
 public.los_lane_sites	los_lane_sites_site_shape	CHECK ((site_id ~ '^mq\\.'::text))	{"site_id":""}
-public.los_lane_sites	los_lane_sites_source_registered	CHECK ((source_feed = 'los_nrw_lane_sites'::text))	{"source_feed":""}
 public.los_lane_state	los_lane_state_source_registered	CHECK ((source_feed = 'los_nrw_lanes'::text))	{"source_feed":""}
 public.los_sites	los_sites_carriageway_known	CHECK ((carriageway = ANY (ARRAY['hfb'::text, 'entry'::text, 'exit'::text, 'other'::text])))	{"carriageway":""}
 public.los_sites	los_sites_road_shape	CHECK (((road IS NULL) OR (road ~ '^A[1-9][0-9]{0,2}$'::text)))	{"road":""}
 public.los_sites	los_sites_rule_known	CHECK (((road_rule IS NULL) OR (road_rule = ANY (ARRAY['single'::text, 'id'::text, 'nearest'::text, 'none'::text, 'unplaced'::text]))))	{"road_rule":""}
-public.los_sites	los_sites_source_registered	CHECK ((source_feed = 'los_nrw_sites'::text))	{"source_feed":""}
 public.los_state	los_state_source_registered	CHECK ((source_feed = 'los_nrw'::text))	{"source_feed":""}
 public.mcp_usage	mcp_usage_client_check	CHECK ((client ~ '^[a-z0-9][a-z0-9._-]{0,39}$'::text))	{"client":""}
 public.mcp_usage	mcp_usage_door_check	CHECK ((door = ANY (ARRAY['streamable'::text, 'sse'::text])))	{"door":""}
@@ -697,7 +685,6 @@ public.motorway_summary	motorway_summary_roadworks_check	CHECK ((roadworks >= 0)
 public.motorway_summary	motorway_summary_warnings_check	CHECK ((warnings >= 0))	{"warnings":"-1"}
 public.mvv_bus_load	mvv_bus_load_class	CHECK (((load_class >= 1) AND (load_class <= 4)))	{"load_class":"0"}
 public.mvv_bus_load	mvv_bus_load_day	CHECK ((day_type = ANY (ARRAY['MFS'::text, 'MFF'::text, 'Sa'::text, 'So'::text])))	{"day_type":""}
-public.mvv_bus_load	mvv_bus_load_feed	CHECK ((source_feed = 'mvv_bus_load'::text))	{"source_feed":""}
 public.mvv_bus_load	mvv_bus_load_rows	CHECK ((file_rows >= 1))	{"file_rows":"0"}
 public.mvv_bus_load	mvv_bus_load_time	CHECK ((dep_time ~ '^[0-2][0-9]:[0-5][0-9]$'::text))	{"dep_time":""}
 public.oom_kills	oom_kills_anon_rss_kb_check	CHECK ((anon_rss_kb >= 0))	{"anon_rss_kb":"-1"}
@@ -937,11 +924,8 @@ public.station_accessibility	station_accessibility_eva_digits	CHECK (((eva_no IS
 public.station_accessibility	station_accessibility_height_credible	CHECK (((platform_height_cm IS NULL) OR ((platform_height_cm >= 1) AND (platform_height_cm <= 200))))	{"platform_height_cm":"0"}
 public.station_accessibility	station_accessibility_kind_known	CHECK ((element_kind = ANY (ARRAY['stop_place'::text, 'quay'::text])))	{"element_kind":""}
 public.station_accessibility	station_accessibility_quay_fields	CHECK (((element_kind = 'quay'::text) OR ((quay_type IS NULL) AND (plate_code IS NULL) AND (parent_quay_id IS NULL) AND (platform_height_raw IS NULL))))	{"element_kind":"stop_place","quay_type":"x"}
-public.station_accessibility	station_accessibility_source_registered	CHECK ((source_feed = 'openstation_netex'::text))	{"source_feed":""}
 public.station_equipment	station_equipment_eva_digits	CHECK (((eva_no IS NULL) OR (eva_no ~ '^[0-9]{6,8}$'::text)))	{"eva_no":""}
 public.station_equipment	station_equipment_kind_known	CHECK ((kind = ANY (ARRAY['elevator'::text, 'escalator'::text, 'travelator'::text])))	{"kind":""}
-public.station_equipment	station_equipment_source_registered	CHECK ((source_feed = ANY (ARRAY['openstation_netex'::text, 'kvb_aufzuege'::text, 'kvb_fahrtreppen'::text])))	{"source_feed":""}
-public.station_equipment	station_equipment_stop_place_known	CHECK (((stop_place_id IS NOT NULL) OR (source_feed = ANY (ARRAY['kvb_aufzuege'::text, 'kvb_fahrtreppen'::text]))))	{"source_feed":""}
 public.station_equipment_state	station_equipment_state_known	CHECK ((state = ANY (ARRAY['active'::text, 'inactive'::text, 'unknown'::text])))	{"state":""}
 public.station_equipment_state	station_equipment_state_source_registered	CHECK ((source_feed = ANY (ARRAY['openstation_siri_fm'::text, 'kvb_aufzugsstoerung'::text, 'kvb_fahrtreppenstoerung'::text])))	{"source_feed":""}
 public.station_equipment_ticks	station_equipment_ticks_previous_known	CHECK (((previous_state IS NULL) OR (previous_state = ANY (ARRAY['active'::text, 'inactive'::text, 'unknown'::text]))))	{"previous_state":""}
@@ -974,7 +958,6 @@ public.traffic_count_profiles	traffic_count_profiles_feed_registered	CHECK ((sou
 public.traffic_count_profiles	traffic_count_profiles_hour	CHECK (((hour >= 0) AND (hour <= 23)))	{"hour":"-1"}
 public.traffic_count_profiles	traffic_count_profiles_month	CHECK ((EXTRACT(day FROM month) = (1)::numeric))	{"month":"2026-01-02 00:00:00+00"}
 public.traffic_count_sites	traffic_count_sites_a_stream	CHECK (((vehicles_stream IS NOT NULL) OR (heavy_stream IS NOT NULL)))	{"name":"x"}
-public.traffic_count_sites	traffic_count_sites_feed_registered	CHECK ((source_feed = ANY (ARRAY['hh_verkehrszaehlstellen'::text, 'berlin_verkehrsdetektion'::text])))	{"source_feed":""}
 public.traffic_count_sites	traffic_count_sites_scope	CHECK ((scope = ANY (ARRAY['both'::text, 'one'::text])))	{"scope":""}
 public.translation_cache	translation_cache_check	CHECK ((last_used_at >= created_at))	{"created_at":"2999-01-01 00:00:00+00"}
 public.translation_cache	translation_cache_key_check	CHECK ((key ~ '^[0-9a-f]{64}$'::text))	{"key":""}

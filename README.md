@@ -148,12 +148,14 @@ The column `ruling` says where the licence decision is written; it is internal, 
 `api_reader` has no right to it. `ingestor.runs.config_commit` names the commit of the
 config a run used.
 
-The readers of `street_bays`, `hh_cameras` and `hh_roadworks` show every open row, so the
-trigger `<table>_shown` takes a row only if the feed's facts let everybody see and use it
+The readers of `street_bays`, `hh_cameras`, `hh_roadworks` (0422) and sixteen more tables
+(0423: stops, stations, lorry rules, counting sites, city traffic) show every open row, so
+the trigger `<table>_shown` takes a row only if the feed's facts let everybody see and use it
 (42501 otherwise). The feeds the check it replaced named pass unless their facts hold them
 back: `shown` is false, the `audience` is not `public`, the `class` is `withhold` or
 `gated`, or there is a `terms_gate`. Facts that hold a source back close its open rows in
-the same call; nothing else does.
+the same call; nothing else does. `city_traffic_segments` and `city_traffic_pulls` have no
+`closed_at`: there a source held back writes no more, and its rows stay.
 
 ### Partition index names
 
