@@ -5,7 +5,8 @@
  *  - the writer stores an answer under its advisory lock, the reader takes it when it is newer than the one it has;
  *  - an older read, or one of the same instant, never takes the place of the stored one;
  *  - the writer deletes by the time of storing, not by the time of reading;
- *  - a new key is refused when the table is full, by rows or by bytes; a key that is there is still updated;
+ *  - a new key is refused when the table is full, by rows or by bytes; a key that is there is still updated, but an
+ *    answer that grows past the bytes is not stored: no row changed, no error, and the transaction goes on;
  *  - the reader writes nothing, the writer reads and writes nothing but this table, no other role reads it;
  *  - the table is unlogged, its answers are stored as they come, and vacuum follows fixed numbers of dead rows;
  *  - a run of the file again keeps the rows and changes nothing.
@@ -122,14 +123,31 @@ describe.skipIf(url === undefined)("0437 kept answers", () => {
       expect(await store(c, 2001, 10, "one more")).toBe(1);
     }));
 
-  it("refuses a new key when the answers would hold more than 512 MiB, and updates one that is there", () =>
+  it("refuses a new key when the answers would hold more than 512 MiB, and updates one that is there with an answer no larger", () =>
     t.planted(async (c) => {
       await fill(c, 127, 4_194_304);
       // 4 MiB are left: an answer of one byte fits, and after it one of 4 MiB no longer does.
       expect(await store(c, 200, 10, "x")).toBe(1);
       await expect(store(c, 201, 10, "x".repeat(4_194_304))).rejects.toMatchObject({ code: "54000" });
       expect(await store(c, 201, 10, "x".repeat(4_194_303))).toBe(1);
-      expect(await store(c, 200, 11, "newer")).toBe(1);
+      expect(await store(c, 200, 11, "y")).toBe(1);
+      expect(await take(c, 200, 10)).toEqual(["y"]);
+    }), 120_000);
+
+  it("leaves the old row, without an error, when a larger answer would take the answers over 512 MiB", () =>
+    t.planted(async (c) => {
+      await fill(c, 127, 4_194_304);
+      await store(c, 200, 10, "old");
+      await store(c, 201, 10, "x".repeat(4_194_300));
+      // One byte is left. An answer that grows by two is not stored, one that grows by one is.
+      expect(await store(c, 200, 11, "newer")).toBe(0);
+      expect(await take(c, 200, 9)).toEqual(["old"]);
+      expect(await take(c, 200, 10)).toEqual([]);
+      expect(await store(c, 200, 11, "four")).toBe(1);
+      // At the limit an answer of the same size or a smaller one still takes the place of the old one.
+      expect(await store(c, 200, 12, "same")).toBe(1);
+      expect(await store(c, 201, 12, "small")).toBe(1);
+      expect(await store(c, 200, 13, "larger again")).toBe(1);
     }), 120_000);
 
   it("refuses a key that is no SHA-256, a read without a name, and an answer that is empty or over 4 MiB, each by its check", () =>

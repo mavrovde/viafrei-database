@@ -3,22 +3,25 @@
 --
 -- 1. The table is UNLOGGED: storing an answer writes no WAL, and after a crash of the server
 --    the table is empty. That is right: a reader that finds no row reads for itself. A row
---    holds nothing that is not in the other tables.
+--    holds nothing that is not in the other tables. A clean restart and a restore from a dump
+--    keep the rows, however old they are by then: a reader checks the age of read_at itself.
 -- 2. The key is a SHA-256 over everything the answer depends on, the release of the API among
 --    it, so that two releases never read each other's answers. read_name says in plain words
 --    which read it was, for people.
--- 3. Size: an answer holds 4 MiB at most. A NEW key is refused (54000) at 2,000 rows, or when
---    the stored answers would hold more than 512 MiB (kept_answers_limit). The refusal harms
---    nobody, its process keeps its own answer; a row that is there is always updated. Writers
---    at the same moment do not see each other's rows, so a few rows more are possible.
+-- 3. Size (kept_answers_limit): an answer holds 4 MiB at most, the table 2,000 rows and
+--    512 MiB of answers. A NEW key beyond that is refused (54000). An update that makes an
+--    answer larger and would pass the 512 MiB is not stored: the old row stays and the
+--    statement ends without an error, with 0 rows; every other update passes. Either way the
+--    process keeps its own answer. Writers at the same moment do not see each other's rows:
+--    with 8 connections up to 7 rows and 28 MiB more are possible.
 -- 4. Cleaning: the writer deletes what was stored too long ago, by stored_at; the age is a
 --    setting of the API. No job of this schema cleans the table.
 -- 5. viafrei_kept is a login role of its own: it reads and writes this table and nothing
 --    else. Its connection limit is 4 at first and a setting from then on
 --    (VF_DB_ROLE_CONNLIMIT_KEPT, applied by the role step after every migrate), so an existing
---    role is not asked for its limit here. idle_in_transaction_session_timeout is 15 s because
+--    role is not asked for its limit here. idle_in_transaction_session_timeout is 75 s because
 --    a transaction holds an advisory lock while its process reads the answer on a connection
---    of api_reader. The password comes from the deployment, as every role's.
+--    of api_reader, for up to 60 s. The password comes from the deployment, as every role's.
 -- 6. api_reader reads the table (SELECT) and gets USAGE on schema live for it; it gets no
 --    right on the other tables of that schema.
 --
@@ -51,7 +54,7 @@ END $$;
 
 DO $$ BEGIN EXECUTE format('ALTER ROLE viafrei_kept IN DATABASE %I SET statement_timeout TO ''5s''', current_database()); END $$;
 DO $$ BEGIN EXECUTE format('ALTER ROLE viafrei_kept IN DATABASE %I SET lock_timeout TO ''1s''', current_database()); END $$;
-DO $$ BEGIN EXECUTE format('ALTER ROLE viafrei_kept IN DATABASE %I SET idle_in_transaction_session_timeout TO ''15s''', current_database()); END $$;
+DO $$ BEGIN EXECUTE format('ALTER ROLE viafrei_kept IN DATABASE %I SET idle_in_transaction_session_timeout TO ''75s''', current_database()); END $$;
 
 create unlogged table if not exists live.kept_answers (
     key       text primary key check (key ~ '^[0-9a-f]{64}$'),
@@ -79,19 +82,25 @@ declare
   v_rows  bigint;
   v_bytes bigint;
 begin
-  -- An insert that ends as the update of an existing row passes here too.
-  if exists (select 1 from live.kept_answers k where k.key = new.key) then return new; end if;
+  -- An insert that ends as the update of an existing row passes here too; the update is judged below.
+  if tg_op = 'INSERT' and exists (select 1 from live.kept_answers k where k.key = new.key) then return new; end if;
   select count(*), coalesce(sum(octet_length(k.answer)), 0) into v_rows, v_bytes from live.kept_answers k;
+  if tg_op = 'UPDATE' then
+    if v_bytes - octet_length(old.answer) + octet_length(new.answer) > 536870912 then return null; end if;
+    return new;
+  end if;
   if v_rows >= 2000 or v_bytes + octet_length(new.answer) > 536870912 then
     raise exception 'live.kept_answers is full: % rows, % bytes', v_rows, v_bytes using errcode = '54000';
   end if;
   return new;
 end $$;
-comment on function live.kept_answers_limit() is 'Refuses a new key when live.kept_answers holds 2,000 rows or 512 MiB; the update of an existing key passes (0437).';
+comment on function live.kept_answers_limit() is 'Refuses a new key when live.kept_answers holds 2,000 rows or 512 MiB, and leaves the old row, without an error, when a larger answer would pass the 512 MiB (0437).';
 revoke all on function live.kept_answers_limit() from public;
 
 create or replace trigger kept_answers_limit before insert on live.kept_answers
     for each row execute function live.kept_answers_limit();
+create or replace trigger kept_answers_growth before update on live.kept_answers
+    for each row when (octet_length(new.answer) > octet_length(old.answer)) execute function live.kept_answers_limit();
 
 grant usage on schema live to viafrei_kept, api_reader;
 grant select, insert, update, delete on live.kept_answers to viafrei_kept;

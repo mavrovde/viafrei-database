@@ -4218,7 +4218,7 @@ check	live.kept_answers.kept_answers_answer_check	test/kept-answers-0437.db.test
 table	live.kept_answers	test/kept-answers-0437.db.test.ts > the writer stores an answer, and the reader and the writer take it only when it is newer than what they have
 table	live.kept_answers	test/kept-answers-0437.db.test.ts > is unlogged with its index and its TOAST table, keeps an answer as it comes, and is vacuumed after 200 dead rows
 function	live.kept_answers_limit()	test/kept-answers-0437.db.test.ts > refuses a new key at 2,000 rows, and updates one that is there
-function	live.kept_answers_limit()	test/kept-answers-0437.db.test.ts > refuses a new key when the answers would hold more than 512 MiB, and updates one that is there
+function	live.kept_answers_limit()	test/kept-answers-0437.db.test.ts > refuses a new key when the answers would hold more than 512 MiB, and updates one that is there with an answer no larger
 trigger	live.kept_answers.kept_answers_limit	test/kept-answers-0437.db.test.ts > refuses a new key at 2,000 rows, and updates one that is there
 grant	api_reader@live.kept_answers	test/kept-answers-0437.db.test.ts > api_reader reads the table and writes nothing in it, and reads no other table of the schema
 grant	viafrei_kept@live.kept_answers	test/kept-answers-0437.db.test.ts > viafrei_kept holds a right on this table alone, cannot empty it with TRUNCATE, and no other service role reads it
@@ -4227,3 +4227,4 @@ grant	api_reader@live.kept_answers	test/roles-grants.db.test.ts > api_reader: ev
 grant	viafrei_kept@live.kept_answers	test/roles-grants.db.test.ts > viafrei_kept: every privilege it holds is a row, every row is held
 role	viafrei_kept	test/roles-grants.db.test.ts > viafrei_kept: as 0437 creates it
 role	viafrei_kept	test/roles-grants.db.test.ts > viafrei_kept: every relation, column, schema and function of ours
+trigger	live.kept_answers.kept_answers_growth	test/kept-answers-0437.db.test.ts > leaves the old row, without an error, when a larger answer would take the answers over 512 MiB
