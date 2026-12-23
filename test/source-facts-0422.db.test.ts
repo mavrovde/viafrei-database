@@ -138,12 +138,15 @@ const TAKEN: readonly [what: string, facts: Facts][] = [
 const HELD: readonly [what: string, changes: Record<string, Json>][] = [
   ["held", { "display.shown": false, "display.hold_reason": "held" }],
   ["own keys only", { "display.audience": "own" }],
+  ["withheld", { "display.class": "withhold" }],
+  ["gated", { "display.class": "gated", "display.terms_gate": "terms-1" }],
+  ["terms without a class", { "display.terms_gate": "terms-1" }],
 ];
 
 /** Changes that let not everybody use a feed, or say too little, and hold it back from nobody. */
 const NARROWER: readonly [what: string, changes: Record<string, Json>][] = [
-  ["a class", { "display.class": "consumer_only" }],
-  ["terms", { "display.terms_gate": "terms-1" }],
+  ["the class consumer_only", { "display.class": "consumer_only" }],
+  ["the class no_redistribution", { "display.class": "no_redistribution" }],
   ["a rule on where it goes", { "display.origin_restriction": "rule" }],
   ["a use not allowed", { "licence.use_classes": ["consumer", "non_commercial"] }],
   ["answers to a person only", { "licence.consumer_answers_only": true }],
@@ -410,6 +413,19 @@ describe.skipIf(url === undefined)("0422 source facts", () => {
       await register(c, FACTS);
       await c.query("select ingestor.give_feed($1, 'platform')", [ID]);
       expect([await held(q), await open(ID)]).toEqual([[], all]);
+    });
+  });
+
+  it("each value that holds a feed back does so alone, and a detail that is missing does not", async () => {
+    await planted(async (q) => {
+      const heldBack = async (display: Json): Promise<unknown> => (await q<{ h: unknown }>("select ingestor.held_back($1::jsonb) h", [JSON.stringify({ display })]))[0]?.h;
+      for (const display of [{ shown: false }, { audience: "own" }, { class: "withhold" }, { class: "gated" }, { terms_gate: "terms-1" }]) {
+        expect(await heldBack(display), JSON.stringify(display)).toBe(true);
+      }
+      for (const display of [null, {}, { shown: true }, { shown: null }, { audience: "public" }, { class: null }, { class: "consumer_only" }, { class: "no_redistribution" }, { terms_gate: null }, { origin_restriction: "rule" }]) {
+        expect(await heldBack(display), JSON.stringify(display)).toBe(false);
+      }
+      expect(await q("select ingestor.held_back(null) h")).toEqual([{ h: false }]);
     });
   });
 

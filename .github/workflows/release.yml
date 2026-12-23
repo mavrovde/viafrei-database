@@ -205,7 +205,7 @@ jobs:
   # at most 7.94.
   # 0.30.0 (0413 to 0417, twenty new mutants, five of them the DWD warnings'
   # file) took sixty-two to 8.04 with setup; sixty-three plan at most 7.93.
-  # 0422 (30 new mutants) took sixty-three over 8; sixty-five plan at most 7.98.
+  # 0422 (31 new mutants) took sixty-three over 8; sixty-five plan at most 7.96.
   # Four round-robin shards ran 26 to 45 minutes in v0.4.0. Each shard migrates its
   # own databases, makes its own unmutated control runs first and uploads the
   # seconds it measured; the fan-in joins them into the artifact mutant-costs,

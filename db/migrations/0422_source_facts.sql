@@ -30,12 +30,16 @@
 --    a feed they do not know to everybody, so the trigger <table>_shown takes the
 --    check's place, for every writer. The feeds the check took, read from it when
 --    this file runs, pass as before unless their facts hold them back: shown is false,
---    or the audience is not the public. Every other feed needs facts that let
---    everybody see and use it. Closing a row is always allowed: it hides it.
+--    the audience is not the public, the class is withhold or gated, or there is a
+--    terms_gate (no reader of these three tables asks for terms). Every other feed
+--    needs facts that let everybody see and use it. Closing a row is always allowed:
+--    it hides it.
 --    register_source closes the open rows of a source its facts hold back, and the
 --    first read after facts that no longer do opens those it still finds. Nothing else
---    closes a row: not a narrower licence, not a class, not facts that go missing
---    (register_feed, give_feed).
+--    closes a row: not a missing detail, not a limit on use or redistribution, not
+--    facts that go missing (register_feed, give_feed). A row written under the old
+--    facts while the new ones are stored may stay open: each run registers its source
+--    again, and that closes it.
 --    street_bay_state keeps its check: a state names its bay alone, the owner trigger
 --    does not ask whose bay it is, and version 1 of the facts pairs no two sources.
 --    Version 2 is to name the pair; until then a new source of states needs a migration.
@@ -97,10 +101,11 @@ as $$ select p_facts @> '{"display": {"shown": true, "audience": "public", "clas
                           "licence": {"use_classes": ["consumer", "non_commercial", "commercial"], "consumer_answers_only": false, "no_redistribution": false}}' $$;
 revoke all on function ingestor.shown_to_all(jsonb) from public;
 
--- Whether a source's facts say that the public is not shown it; false where they say nothing. Asked by guard_shown and register_source.
+-- Whether a source's facts say that not everybody is shown it as it is; false where they say nothing. Asked by guard_shown and register_source.
 create or replace function ingestor.held_back(p_facts jsonb) returns boolean
  language sql immutable set search_path to 'pg_catalog', 'pg_temp'
-as $$ select coalesce(p_facts #> '{display,shown}' = 'false', false) or coalesce(p_facts #>> '{display,audience}' <> 'public', false) $$;
+as $$ select coalesce(p_facts #> '{display,shown}' = 'false', false) or coalesce(p_facts #>> '{display,audience}' <> 'public', false)
+          or coalesce(p_facts #>> '{display,class}' in ('withhold', 'gated'), false) or p_facts #>> '{display,terms_gate}' is not null $$;
 revoke all on function ingestor.held_back(jsonb) from public;
 
 create or replace function ingestor.register_source(facts jsonb) returns void
