@@ -140,7 +140,11 @@ describe.skipIf(url === undefined)("0430 ingestor level of service", () => {
       await c.query(STATE("los_nrw", "mq.1"));
       await c.query(LANE_STATE("los_nrw_lanes", "fs.1", "mq.1"));
       await c.query(TICK("mq.1"));
-      for (const sql of [STATE("los_nrw_lanes", "mq.2"), LANE_STATE("los_nrw", "fs.2", "mq.2")]) await expect(c.query(sql), sql).rejects.toMatchObject(refused("ingestor.guard_shown_kept"));
+      for (const sql of [STATE("los_nrw_lanes", "mq.2"), LANE_STATE("los_nrw", "fs.2", "mq.2")]) {
+        await c.query("savepoint today");
+        await expect(c.query(sql), sql).rejects.toMatchObject(refused("ingestor.guard_shown_kept"));
+        await c.query("rollback to savepoint today");
+      }
     });
   });
 

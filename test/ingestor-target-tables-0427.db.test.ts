@@ -274,8 +274,13 @@ describe.skipIf(url === undefined)("0427 ingestor target tables", () => {
 
   it("the three other delay tables take a row of a feed handed over, and no other", async () => {
     await planted(async (c) => {
-      for (const table of ["connect_transit_delays", "vbb_transit_delays", "vrn_transit_delays"]) {
-        const row = `insert into public.${table} (observed_at, feed_ts, trip_id, schedule_relationship, source) values (now(), now(), 't', 'SCHEDULED', 'x')`;
+      const checks = (await c.query<{ t: string; source: string }>(
+        `select conrelid::regclass::text t, substring(pg_get_constraintdef(oid) from $$source = '([^']+)'$$) source from pg_constraint
+          where conname in ('connect_transit_delays_licence', 'vbb_transit_delays_licence', 'vrn_transit_delays_licence') and not (select relispartition from pg_class where oid = conrelid) order by 1`,
+      )).rows;
+      expect(checks.map((x) => x.t.replace("public.", ""))).toEqual(["connect_transit_delays", "vbb_transit_delays", "vrn_transit_delays"]);
+      for (const { t: table, source } of checks) {
+        const row = `insert into ${table} (observed_at, feed_ts, trip_id, schedule_relationship, source) values (now(), now(), 't', 'SCHEDULED', '${source}')`;
         await mine(c, row);
         await expect(as(c, "viafrei_ingestor", "vf_platform", row), table).rejects.toMatchObject(refused("guard_feed"));
       }

@@ -21,7 +21,8 @@
 --    (source_id, publication_id) and two feeds may carry one event: an upsert has to
 --    leave the other feed's row alone (where road_events.feed_key = excluded.feed_key).
 -- 3. connect_transit_delays, vbb_transit_delays, vrn_transit_delays: SELECT and INSERT,
---    with 0420's guard, as transit_delays has them.
+--    with 0420's guard, as transit_delays has them. Each keeps the check that names its one
+--    feed: a new source writes transit_delays.
 -- 4. road_events and road_context_features name no feed in a check, and a reader that
 --    does not ask the facts may show a new source there. The trigger <table>_shown, 0422's
 --    ingestor.guard_shown, asks the facts of a row the ingestor writes. The feeds with a

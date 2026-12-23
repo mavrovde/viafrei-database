@@ -33,7 +33,7 @@
 #
 # Then, in this order, so a failure at any step leaves no tag behind:
 #   0. mutants: the full mutation check (npm run mutate) on the gate's commit,
-#      in sixty-eight parallel shards cut by cost (mutant-shards, npm run mutate --
+#      in seventy parallel shards cut by cost (mutant-shards, npm run mutate --
 #      --shard k/70, scripts/mutant-costs.tsv),
 #      each against an empty PostGIS of its own and with its own controls;
 #      one surviving mutant, a mutant whose pattern no longer matches or
@@ -185,7 +185,7 @@ jobs:
           echo "head=$head" >> "$GITHUB_OUTPUT"
 
   # Every mutant of scripts/mutants.ts, the only run of the full set (no pull
-  # request or push runs it), cut into sixty-eight shards that run in parallel
+  # request or push runs it), cut into seventy shards that run in parallel
   # (npm run mutate -- --shard k/70, scripts/mutate-run.ts shardOf). The cut
   # is by cost: scripts/mutant-costs.tsv holds each mutant's
   # seconds in a release, and the planner deals them so no shard plans more

@@ -158,7 +158,10 @@ begin
   end if;
 
   if v_new is not distinct from v_ruling then
-    delete from public.source_rules k where k.priority < 0 and k.pattern = v_pattern;
+    -- asked first: a delete that finds nothing would still fire source_rules_facts, and that this function, without end
+    if exists (select 1 from public.source_rules k where k.priority < 0 and k.pattern = v_pattern) then
+      delete from public.source_rules k where k.priority < 0 and k.pattern = v_pattern;
+    end if;
     return;
   end if;
   if exists (select 1 from public.source_rules k where k.priority < 0 and k.pattern = v_pattern
@@ -167,11 +170,12 @@ begin
     return;
   end if;
   lock table public.source_rules in share row exclusive mode;
-  update public.source_rules k
-     set (excluded, audience, display_class, terms_gate, hold_reason, origin_restriction) =
-         (select v_new.excluded, v_new.audience, v_new.display_class, v_new.terms_gate, v_new.hold_reason, v_new.origin_restriction)
-   where k.priority < 0 and k.pattern = v_pattern;
-  if not found then
+  if exists (select 1 from public.source_rules k where k.priority < 0 and k.pattern = v_pattern) then
+    update public.source_rules k
+       set (excluded, audience, display_class, terms_gate, hold_reason, origin_restriction) =
+           (select v_new.excluded, v_new.audience, v_new.display_class, v_new.terms_gate, v_new.hold_reason, v_new.origin_restriction)
+     where k.priority < 0 and k.pattern = v_pattern;
+  else
     insert into public.source_rules (priority, pattern, excluded, audience, display_class, terms_gate, hold_reason, origin_restriction)
     select least(min(k.priority), 0) - 1, v_pattern, v_new.excluded, v_new.audience, v_new.display_class, v_new.terms_gate, v_new.hold_reason, v_new.origin_restriction
       from public.source_rules k;
