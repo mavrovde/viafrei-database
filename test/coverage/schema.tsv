@@ -4207,3 +4207,4 @@ trigger	public.station_equipment.station_equipment_state_refused	test/sources-of
 trigger	public.station_equipment.station_equipment_state_dropped	test/sources-of-one-licence-0433.db.test.ts > a state is of the place's own provider, whichever comes first and whoever takes the place over
 trigger	public.street_bays.street_bays_state_refused	test/sources-of-one-licence-0433.db.test.ts > a state is of the place's own provider, whichever comes first and whoever takes the place over
 trigger	public.street_bays.street_bays_state_dropped	test/sources-of-one-licence-0433.db.test.ts > a state is of the place's own provider, whichever comes first and whoever takes the place over
+check	ingestor.sources.sources_private_person_id	test/checks.db.test.ts > every check of schema ingestor refuses its plant with its own name

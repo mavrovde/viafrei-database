@@ -38,6 +38,7 @@ const NAMED_FEEDS_GONE = new Set([
   "bw_detours_source_registered",
   "city_traffic_pulls_feed_registered",
   "city_traffic_segments_feed_registered",
+  "delfi_service_alerts_licence",
   "gbfs_stations_source_known",
   "lorry_city_source",
   "lorry_long_network_source",
