@@ -1613,11 +1613,9 @@ check	public.lorry_sevas.lorry_sevas_layer	test/checks.db.test.ts > every check 
 check	public.lorry_sevas.lorry_sevas_source	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.los_lane_sites.los_lane_sites_lane_range	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.los_lane_sites.los_lane_sites_site_shape	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
-check	public.los_lane_state.los_lane_state_source_registered	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.los_sites.los_sites_carriageway_known	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.los_sites.los_sites_road_shape	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.los_sites.los_sites_rule_known	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
-check	public.los_state.los_state_source_registered	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.mcp_usage.mcp_usage_client_check	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.mcp_usage.mcp_usage_door_check	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.mcp_usage.mcp_usage_errors_check	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
@@ -4347,3 +4345,12 @@ trigger	public.gbfs_systems.gbfs_systems_ingestor_owner	test/ingestor-sharing-ta
 trigger	public.gbfs_systems.gbfs_systems_shown	test/ingestor-sharing-targets-0429.db.test.ts > no source writes another one's system or a count for it, a held one admits none, and a count needs a feed handed over
 trigger	public.gbfs_station_status.gbfs_station_status_ingestor_feed	test/ingestor-sharing-targets-0429.db.test.ts > no source writes another one's system or a count for it, a held one admits none, and a count needs a feed handed over
 function	ingestor.guard_station_status()	test/ingestor-sharing-targets-0429.db.test.ts > no source writes another one's system or a count for it, a held one admits none, and a count needs a feed handed over
+grant	viafrei_ingestor@public.los_state	test/ingestor-los-targets-0430.db.test.ts > a new source writes a state and its tick, for a site and for a lane, and api_reader reads the states joined
+grant	viafrei_ingestor@public.los_lane_state	test/ingestor-los-targets-0430.db.test.ts > a new source writes a state and its tick, for a site and for a lane, and api_reader reads the states joined
+grant	viafrei_ingestor@public.los_ticks	test/ingestor-los-targets-0430.db.test.ts > a new source writes a state and its tick, for a site and for a lane, and api_reader reads the states joined
+trigger	public.los_state.los_state_ingestor_owner	test/ingestor-los-targets-0430.db.test.ts > no source writes another one's state or a tick for it, and a held one writes none
+trigger	public.los_state.los_state_shown	test/ingestor-los-targets-0430.db.test.ts > no source writes another one's state or a tick for it, and a held one writes none
+trigger	public.los_lane_state.los_lane_state_ingestor_owner	test/ingestor-los-targets-0430.db.test.ts > no source writes another one's state or a tick for it, and a held one writes none
+trigger	public.los_lane_state.los_lane_state_shown	test/ingestor-los-targets-0430.db.test.ts > no source writes another one's state or a tick for it, and a held one writes none
+trigger	public.los_ticks.los_ticks_ingestor_feed	test/ingestor-los-targets-0430.db.test.ts > no source writes another one's state or a tick for it, and a held one writes none
+function	ingestor.guard_los_tick()	test/ingestor-los-targets-0430.db.test.ts > no source writes another one's state or a tick for it, and a held one writes none

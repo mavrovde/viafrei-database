@@ -393,7 +393,10 @@ viafrei_ingestor	relation	public.lez_zone_versions	INSERT,SELECT
 viafrei_ingestor	relation	public.lorry_city	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.lorry_long_network	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.los_lane_sites	INSERT,SELECT,UPDATE
+viafrei_ingestor	relation	public.los_lane_state	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.los_sites	INSERT,SELECT,UPDATE
+viafrei_ingestor	relation	public.los_state	INSERT,SELECT,UPDATE
+viafrei_ingestor	relation	public.los_ticks	INSERT,SELECT
 viafrei_ingestor	relation	public.mvv_bus_load	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.opendata_roadwork_versions	INSERT,SELECT
 viafrei_ingestor	relation	public.opendata_roadworks	INSERT,SELECT,UPDATE

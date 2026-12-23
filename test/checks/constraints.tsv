@@ -647,11 +647,9 @@ public.lorry_sevas	lorry_sevas_layer	CHECK ((layer = ANY (ARRAY['restriction'::t
 public.lorry_sevas	lorry_sevas_source	CHECK ((source_feed = 'lorry_sevas_nrw'::text))	{"source_feed":""}
 public.los_lane_sites	los_lane_sites_lane_range	CHECK (((lane >= 1) AND (lane <= 99)))	{"lane":"0"}
 public.los_lane_sites	los_lane_sites_site_shape	CHECK ((site_id ~ '^mq\\.'::text))	{"site_id":""}
-public.los_lane_state	los_lane_state_source_registered	CHECK ((source_feed = 'los_nrw_lanes'::text))	{"source_feed":""}
 public.los_sites	los_sites_carriageway_known	CHECK ((carriageway = ANY (ARRAY['hfb'::text, 'entry'::text, 'exit'::text, 'other'::text])))	{"carriageway":""}
 public.los_sites	los_sites_road_shape	CHECK (((road IS NULL) OR (road ~ '^A[1-9][0-9]{0,2}$'::text)))	{"road":""}
 public.los_sites	los_sites_rule_known	CHECK (((road_rule IS NULL) OR (road_rule = ANY (ARRAY['single'::text, 'id'::text, 'nearest'::text, 'none'::text, 'unplaced'::text]))))	{"road_rule":""}
-public.los_state	los_state_source_registered	CHECK ((source_feed = 'los_nrw'::text))	{"source_feed":""}
 public.mcp_usage	mcp_usage_client_check	CHECK ((client ~ '^[a-z0-9][a-z0-9._-]{0,39}$'::text))	{"client":""}
 public.mcp_usage	mcp_usage_door_check	CHECK ((door = ANY (ARRAY['streamable'::text, 'sse'::text])))	{"door":""}
 public.mcp_usage	mcp_usage_errors_check	CHECK ((errors >= 0))	{"errors":"-1"}
