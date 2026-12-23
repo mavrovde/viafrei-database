@@ -4343,6 +4343,7 @@ trigger	public.source_register.source_register_facts	test/facts-kinds-charging-0
 trigger	public.feed_source_links.feed_source_links_facts	test/facts-kinds-charging-0428.db.test.ts > the stricter of ruling and facts wins, also when a ruling or a register row changes later
 grant	viafrei_ingestor@public.gbfs_systems	test/ingestor-sharing-targets-0429.db.test.ts > a new source writes its system, its stations and their counts, and api_reader reads them joined
 grant	viafrei_ingestor@public.gbfs_station_status	test/ingestor-sharing-targets-0429.db.test.ts > a new source writes its system, its stations and their counts, and api_reader reads them joined
-trigger	public.gbfs_systems.gbfs_systems_ingestor_owner	test/ingestor-sharing-targets-0429.db.test.ts > no source writes another one's system, a held one writes none, and a count needs a feed handed over
-trigger	public.gbfs_systems.gbfs_systems_shown	test/ingestor-sharing-targets-0429.db.test.ts > no source writes another one's system, a held one writes none, and a count needs a feed handed over
-trigger	public.gbfs_station_status.gbfs_station_status_ingestor_feed	test/ingestor-sharing-targets-0429.db.test.ts > no source writes another one's system, a held one writes none, and a count needs a feed handed over
+trigger	public.gbfs_systems.gbfs_systems_ingestor_owner	test/ingestor-sharing-targets-0429.db.test.ts > no source writes another one's system or a count for it, a held one admits none, and a count needs a feed handed over
+trigger	public.gbfs_systems.gbfs_systems_shown	test/ingestor-sharing-targets-0429.db.test.ts > no source writes another one's system or a count for it, a held one admits none, and a count needs a feed handed over
+trigger	public.gbfs_station_status.gbfs_station_status_ingestor_feed	test/ingestor-sharing-targets-0429.db.test.ts > no source writes another one's system or a count for it, a held one admits none, and a count needs a feed handed over
+function	ingestor.guard_station_status()	test/ingestor-sharing-targets-0429.db.test.ts > no source writes another one's system or a count for it, a held one admits none, and a count needs a feed handed over

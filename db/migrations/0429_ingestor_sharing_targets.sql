@@ -4,10 +4,12 @@
 -- gbfs_systems: SELECT, INSERT, UPDATE, with 0416's guard on its owner. The check that named
 --   the two publishers goes, as 0423 let go the one of gbfs_stations: the trigger
 --   gbfs_systems_shown takes these two and any feed whose facts let everybody see and use
---   it. The licence checks stay: only a system under CC0 1.0, stated or by GBFS 3.x, is
+--   it. It asks for an admitted row alone, so a source held back later can still withdraw
+--   its system; its stations are closed by register_source at once (0422) and its rule
+--   hides it (0428), withdrawn or not. The licence checks stay: only a system under CC0 1.0, stated or by GBFS 3.x, is
 --   admitted; any other is stored with admitted = false and shown by nobody.
 -- gbfs_station_status: SELECT and INSERT, for a count is never changed. It names no feed,
---   so 0420's guard asks whether the transaction's source is a feed handed over.
+--   so its guard asks whose the system is: the source writes the system first.
 -- Both get a row in ingestor.target_tables; a source of gbfs_stations writes them with it.
 --
 -- The readers call every station here a bike station. A system of cars has to stay
@@ -19,13 +21,14 @@
 -- Nothing a reader sees changes.
 --
 -- Locks: ACCESS EXCLUSIVE on gbfs_systems (about a hundred rows, none read), SHARE ROW
--- EXCLUSIVE on gbfs_station_status, both until the commit. lock_timeout ends a wait after
+-- EXCLUSIVE on gbfs_station_status and its partitions, both until the commit. lock_timeout ends a wait after
 -- 5 s and the migrator tries again.
 --
 -- rollback: give back each feed the ingestor writes there, then in one transaction:
 --   set local lock_timeout = '5s';
 --   delete from ingestor.target_tables where table_name in ('public.gbfs_systems', 'public.gbfs_station_status');
 --   drop trigger gbfs_station_status_ingestor_feed on public.gbfs_station_status;
+--   drop function ingestor.guard_station_status();
 --   drop trigger gbfs_systems_ingestor_owner on public.gbfs_systems;
 --   drop trigger gbfs_systems_shown on public.gbfs_systems;
 --   revoke all on public.gbfs_systems, public.gbfs_station_status from viafrei_ingestor;
@@ -47,14 +50,35 @@ begin
     if exists (select 1 from pg_trigger t where t.tgrelid = 'public.gbfs_systems'::regclass and t.tgname = 'gbfs_systems_shown') then return; end if;
     raise exception '0429: public.gbfs_systems has neither the check gbfs_systems_publisher_known nor the trigger that takes its place';
   end if;
-  execute format('create trigger gbfs_systems_shown before insert or update on public.gbfs_systems for each row execute function ingestor.guard_shown_kept(%s)', v_feeds);
+  execute format('create trigger gbfs_systems_shown before insert or update on public.gbfs_systems for each row when (new.admitted) execute function ingestor.guard_shown_kept(%s)', v_feeds);
   alter table public.gbfs_systems drop constraint gbfs_systems_publisher_known;
 end $$;
 
 create or replace trigger gbfs_systems_ingestor_owner before insert or update on public.gbfs_systems
   for each row execute function ingestor.guard_owner();
-create or replace trigger gbfs_station_status_ingestor_feed before insert on public.gbfs_station_status
-  for each statement execute function ingestor.guard_feed();
+
+-- A count belongs to its system, and that has to be the transaction's source's. SECURITY INVOKER, as guard_owner.
+create or replace function ingestor.guard_station_status() returns trigger
+ language plpgsql set search_path to 'pg_catalog', 'pg_temp'
+as $$
+declare
+  v_source text := current_setting('viafrei.source_id', true);
+  v_owner text;
+begin
+  if current_user <> 'viafrei_ingestor' then return new; end if;
+  select y.source_feed into v_owner from public.gbfs_systems y where y.system_id = new.system_id;
+  if v_owner is distinct from v_source or v_owner is null then
+    raise exception 'ingestor.guard_station_status: system % is of %, not of this transaction''s source', new.system_id, coalesce(v_owner, 'nobody') using errcode = '42501';
+  end if;
+  if not ingestor.owns_feed(v_source) then
+    raise exception 'ingestor.guard_station_status: feed_key % is not the ingestor''s', v_source using errcode = '42501';
+  end if;
+  return new;
+end $$;
+revoke all on function ingestor.guard_station_status() from public;
+
+create or replace trigger gbfs_station_status_ingestor_feed before insert or update on public.gbfs_station_status
+  for each row when (current_user = 'viafrei_ingestor') execute function ingestor.guard_station_status();
 
 grant select, insert, update on public.gbfs_systems to viafrei_ingestor;
 grant select, insert on public.gbfs_station_status to viafrei_ingestor;

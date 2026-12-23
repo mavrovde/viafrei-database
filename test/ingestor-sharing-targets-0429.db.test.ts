@@ -2,7 +2,8 @@
  * 0429: the ingestor writes a sharing system whole.
  *
  *  - a new source with open facts writes its system, stations and counts, and api_reader reads them as viafrei-api joins them;
- *  - no source writes another one's system, a held one writes none, and a count needs a feed handed over;
+ *  - no source writes another one's system or a count for it, a held one admits none, and a count needs a feed handed over;
+ *  - a source held back later is read by nobody at once and can withdraw its system;
  *  - a system without an admitted licence is stored and joined by no reader; the two publishers of today are written as before;
  *  - the file applied again changes nothing.
  * The rows of ingestor.target_tables are held against the catalogue by the suite of 0427.
@@ -81,19 +82,38 @@ describe.skipIf(url === undefined)("0429 ingestor sharing targets", () => {
     });
   });
 
-  it("no source writes another one's system, a held one writes none, and a count needs a feed handed over", async () => {
+  it("no source writes another one's system or a count for it, a held one admits none, and a count needs a feed handed over", async () => {
     await t.planted(async (c) => {
       await register(c, ID);
       await register(c, OTHER);
       await as(c, "viafrei_ingestor", OTHER, SYSTEM(OTHER, "sys2"));
       await expect(mine(c, SYSTEM(OTHER, "sys3"))).rejects.toMatchObject(refused("ingestor.guard_owner"));
       await expect(mine(c, "update public.gbfs_systems set name = 'y' where system_id = 'sys2'")).rejects.toMatchObject(refused("ingestor.guard_owner"));
-      await expect(as(c, "viafrei_ingestor", "gbfs_nextbike", COUNT("sys2"))).rejects.toMatchObject(refused("ingestor.guard_feed"));
+      for (const system of ["sys2", "sys_unknown"]) await expect(mine(c, COUNT(system)), system).rejects.toMatchObject(refused(`system ${system} is of`));
+      await as(c, "viafrei_ingestor", OTHER, COUNT("sys2"));
+      await c.query(SYSTEM("gbfs_nextbike", "sys4"));
+      await expect(as(c, "viafrei_ingestor", "gbfs_nextbike", COUNT("sys4"))).rejects.toMatchObject(refused("gbfs_nextbike is not the ingestor's"));
+      await c.query(COUNT("sys4"));
       for (const [what, changes] of HELD) {
         await register(c, ID, changes);
         await expect(mine(c, SYSTEM(ID, "sys1")), what).rejects.toMatchObject(refused("ingestor.guard_shown_kept"));
       }
     });
+  });
+
+  it("a source held back later is read by nobody at once, admitted or not, and can withdraw its system", async () => {
+    for (const [what, changes] of HELD) {
+      await t.planted(async (c) => {
+        await register(c, ID);
+        for (const sql of [SYSTEM(ID, "sys1"), STATION(ID, "sys1"), COUNT("sys1")]) await mine(c, sql);
+        await register(c, ID, changes);
+        expect(await as(c, "api_reader", "", READ), what).toEqual([]);
+        expect(await as(c, "api_reader", "", "select 1 from public.source_rules where priority < 0 and $1 ~ pattern", [ID]), what).toHaveLength(1);
+        await expect(mine(c, "update public.gbfs_systems set status_seen_at = now()"), what).rejects.toMatchObject(refused("ingestor.guard_shown_kept"));
+        await mine(c, "update public.gbfs_systems set admitted = false, licence_basis = null, refused_reason = 'held'");
+        expect((await c.query("select admitted from public.gbfs_systems where system_id = 'sys1'")).rows, what).toEqual([{ admitted: false }]);
+      });
+    }
   });
 
   it("a system without an admitted licence is stored and read by nobody; the publishers of today are written as before, and no unknown one", async () => {
