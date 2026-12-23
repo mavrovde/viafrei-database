@@ -4,7 +4,7 @@
  *  - the check of the feeds' names is gone from each, and <table>_shown stands in its place with the names the check had;
  *  - the ingestor may select, insert and update, never delete, and writes its own transaction's source alone, once the feed is its own;
  *  - a feed the check did not name needs facts that let everybody see and use it; the named ones pass until their facts hold them back;
- *  - a source held back has its open rows closed where the table has a closed_at; the two city traffic tables have none, and keep theirs;
+ *  - a source held back has its open rows closed where the table has a closed_at; the two city traffic tables have none, and keep theirs, which the age of the last pull hides;
  *  - lorry_ivm keeps its two layers, for any feed; a run of the file again changes nothing.
  *
  *   TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/empty npm run test:db

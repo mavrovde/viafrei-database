@@ -13,8 +13,13 @@
 --    facts hold them back, every other feed needs facts that let everybody see and
 --    use it, and register_source closes the open rows of a source held back.
 -- 2. city_traffic_segments and city_traffic_pulls have no closed_at. They get
---    ingestor.guard_shown_kept, the same judgement of a written row: a feed held back
---    writes no more, but NOTHING CLOSES ITS ROWS, they stay until someone deletes them.
+--    ingestor.guard_shown_kept, the same judgement of a written row. Nothing closes the
+--    rows of a feed held back, and none needs to: its writes are refused, so
+--    city_traffic_pulls.measured_at stands still, and the one statement that reads
+--    these tables, the platform's CITY_TRAFFIC_NEAR_SQL, answers nothing for a feed
+--    whose measured_at is older than 1800 s (CITY_TRAFFIC_MAX_AGE_S). The feed is gone
+--    from the answers 30 minutes after its last measurement. The views
+--    city_traffic_*_live do not judge the age: a new reader has to.
 -- 3. viafrei_ingestor gets SELECT, INSERT and UPDATE, never DELETE, and the trigger
 --    <table>_ingestor_owner: a row of its transaction's source, which the ingestor
 --    publishes (42501 otherwise). city_traffic_pulls names its feed in feed_key, so
@@ -65,7 +70,7 @@ begin
   raise exception 'ingestor.guard_shown_kept: %.% is shown to everybody, and % has no facts that allow it', tg_table_schema, tg_table_name, v_feed
     using errcode = '42501';
 end $$;
-comment on function ingestor.guard_shown_kept() is 'ingestor.guard_shown for a table without closed_at (0423). A feed its facts hold back writes no more, and the rows it has stay visible: nothing can close them.';
+comment on function ingestor.guard_shown_kept() is 'ingestor.guard_shown for a table without closed_at (0423). A feed its facts hold back writes no more; its rows stay, so a reader has to judge their age.';
 revoke all on function ingestor.guard_shown_kept() from public;
 
 -- 0416's guard_owner for a table whose owner column is feed_key. SECURITY INVOKER: current_user is the writer.
@@ -133,7 +138,7 @@ end $$;
 alter table public.lorry_ivm validate constraint lorry_ivm_layer;
 
 grant usage on sequence public.city_traffic_segments_id_seq, public.traffic_count_sites_id_seq to viafrei_ingestor;
-comment on table public.city_traffic_pulls is 'The newest pull of each city traffic-state feed: the freshness clock of every answer. A reading is fresh while measured_at is younger than the read rule''s limit. A feed its facts hold back writes no more, but its row stays: nothing can close it (0423).';
-comment on table public.city_traffic_segments is 'The street segments of the city traffic-state feeds: every segment a feed ever listed, its geometry once, never deleted. A segment with no current reading is simply not in city_traffic_now_live. A feed its facts hold back writes no more, but its segments stay: nothing can close them (0423).';
+comment on table public.city_traffic_pulls is 'The newest pull of each city traffic-state feed: the freshness clock of every answer. A reading is fresh while measured_at is younger than the read rule''s limit. A feed its facts hold back writes no more, so its measured_at stands still and CITY_TRAFFIC_NEAR_SQL answers nothing for it after 1800 s (0423).';
+comment on table public.city_traffic_segments is 'The street segments of the city traffic-state feeds: every segment a feed ever listed, its geometry once, never deleted. A segment with no current reading is simply not in city_traffic_now_live. A feed its facts hold back writes no more and keeps its segments; what hides it is the age of its row in city_traffic_pulls (0423).';
 
 reset lock_timeout;
