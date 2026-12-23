@@ -84,7 +84,7 @@ describe.skipIf(url === undefined)("0431 neutral source ids", () => {
 
   /** Rows of a load under the neutral ids; then every table's rows are given the old ids, as an older database holds them. */
   const plant = async (c: pg.PoolClient): Promise<Record<string, string>> => {
-    await c.query("insert into ingestor.units (name, mode, members, config_sha256) values ('vf0431', 'cron', $1, repeat('0', 64))", [Object.values(OLD)]);
+    await c.query("insert into ingestor.units (name, mode, members, config_sha256) values ('vf0431', 'cron', $1, repeat('0', 64))", [[NEW_SITE, "afir_eulektro_stat"]]);
     for (const id of Object.values(OLD)) await source(c, id, "Privatperson");
     await c.query("insert into public.feed_runs (feed_key, status, raw_path, finished_at) values ($1, 'ok', $2, now()), ($1, 'ok', null, now())", [NEW_SITE, `/raw/${NEW_SITE}/1.json`]);
     await c.query("insert into public.charging_sites (source_feed, site_id, geom) values ($1, 's1', 'SRID=4326;POINT(9 50)'), ('afir_eulektro_stat', 's1', 'SRID=4326;POINT(9 50)')", [NEW_SITE]);
