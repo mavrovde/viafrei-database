@@ -6,8 +6,8 @@ afir_ahbet_dyn
 afir_ahbet_stat
 afir_audi_dyn
 afir_audi_stat
-afir_broziat_dyn
-afir_broziat_stat
+afir_privat_laden_01_dyn
+afir_privat_laden_01_stat
 afir_chargecloud_dyn
 afir_chargecloud_stat
 afir_chargepool_dyn
@@ -45,7 +45,7 @@ afir_ewe_dyn
 afir_ewe_stat
 afir_gls_dyn
 afir_gls_stat
-afir_goetzinger_stat
+afir_privat_laden_02_stat
 afir_gpjoule_dyn
 afir_gpjoule_stat
 afir_gridco_dyn
@@ -76,7 +76,7 @@ afir_monta_dyn
 afir_monta_stat
 afir_parklade_dyn
 afir_parklade_stat
-afir_patrickhuesing_stat
+afir_privat_laden_03_stat
 afir_planungsbuero_jansen_stat
 afir_prox_it_dyn
 afir_prox_it_stat
