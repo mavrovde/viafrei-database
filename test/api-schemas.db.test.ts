@@ -319,6 +319,8 @@ describe("a pre-existing API role is taken only as these migrations would make i
     await db.pool.query(`drop database if exists ${name} with (force)`);
     await db.pool.query(`create database ${name}`);
     await db.pool.query("create role vf_test_api_group nologin");
+    const digest = async (): Promise<boolean> => (await db.pool.query("select from pg_roles where rolname = 'viafrei_digest'")).rows.length > 0;
+    const digestBefore = await digest();
     try {
       await db.pool.query("grant vf_test_api_group to api_reader");
       const r = await cli(["migrate"], { DATABASE_URL: url.toString() });
@@ -338,6 +340,9 @@ describe("a pre-existing API role is taken only as these migrations would make i
       await db.pool.query("revoke vf_test_api_group from api_reader");
       await db.pool.query("drop role vf_test_api_group");
       await db.pool.query(`drop database if exists ${name} with (force)`);
+      // the baseline made it on the server, and this migrate stops before 0413 drops it
+      if (!digestBefore) await db.pool.query("drop role if exists viafrei_digest");
     }
+    expect(await digest()).toBe(digestBefore);
   });
 });

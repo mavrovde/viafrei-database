@@ -20,6 +20,7 @@ import type pg from "pg";
 import { describe, expect, it } from "vitest";
 import { requireDatabase } from "./charging-status-fixture.js";
 import { migratedSuite } from "./no-transaction-index.js";
+import { changed, factsOf, HELD, registeredSource, type Facts, type Json } from "./source-facts-fixture.js";
 
 const url = process.env["TEST_DATABASE_URL"];
 requireDatabase(url, "0422 source facts", "0422");
@@ -27,55 +28,10 @@ requireDatabase(url, "0422 source facts", "0422");
 const ID = "vf0422_mine";
 const OTHER = "vf0422_other";
 
-type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
-type Facts = { [key: string]: Json };
-
-const FACTS: Facts = {
-  version: 1,
-  id: ID,
-  name: "Test source",
-  publisher: "Stadt Teststadt",
-  country: "DE",
-  topic: "roads",
-  provider: "stadt_teststadt",
-  unit: "test-unit",
-  enabled: true,
-  cadence_s: 604800,
-  min_interval_s: 30,
-  page: "https://example.org/dataset",
-  licence: {
-    id: "test_register_row",
-    label: "CC BY 4.0",
-    url: "https://creativecommons.org/licenses/by/4.0/",
-    credit: "Stadt Teststadt, CC BY 4.0, {Jahr}, bearbeitet",
-    changes: "bearbeitet",
-    share_alike: false,
-    share_alike_database: false,
-    use_classes: ["consumer", "non_commercial", "commercial"],
-    consumer_answers_only: false,
-    no_redistribution: false,
-    may_translate: true,
-  },
-  display: { shown: true, hold_reason: null, audience: "public", class: null, terms_gate: null, origin_restriction: null },
-  notes: [{ kind: "condition", lang: "de", body: "Ein Satz." }],
-  ruling: { date: "2026-11-12", ref: "test ruling" },
-  config_sha256: "0123456789ab".padEnd(64, "0"),
-  config_commit: "a".repeat(40),
-};
+const FACTS = factsOf(ID);
 
 /** FACTS with the value at a dotted path replaced; undefined takes the key away. */
-function but(changes: Readonly<Record<string, Json | undefined>>): Facts {
-  const out = structuredClone(FACTS);
-  for (const [path, value] of Object.entries(changes)) {
-    const keys = path.split(".");
-    const last = keys.pop() ?? "";
-    let at = out;
-    for (const k of keys) at = at[k] as Facts;
-    if (value === undefined) Reflect.deleteProperty(at, last);
-    else at[last] = value;
-  }
-  return out;
-}
+const but = (changes: Readonly<Record<string, Json | undefined>>): Facts => changed(FACTS, changes);
 
 const NOTE = { kind: "purpose", lang: "en", body: "A sentence." };
 
@@ -135,15 +91,6 @@ const TAKEN: readonly [what: string, facts: Facts][] = [
   ["one note of each kind and language", but({ notes: [NOTE, { ...NOTE, lang: "de" }, { ...NOTE, kind: "condition" }] })],
 ];
 
-/** Changes that hold a feed back from the public. */
-const HELD: readonly [what: string, changes: Record<string, Json>][] = [
-  ["held", { "display.shown": false, "display.hold_reason": "held" }],
-  ["own keys only", { "display.audience": "own" }],
-  ["withheld", { "display.class": "withhold" }],
-  ["gated", { "display.class": "gated", "display.terms_gate": "terms-1" }],
-  ["terms without a class", { "display.terms_gate": "terms-1" }],
-];
-
 /** Changes that let not everybody use a feed, or say too little, and hold it back from nobody. */
 const NARROWER: readonly [what: string, changes: Record<string, Json>][] = [
   ["the class consumer_only", { "display.class": "consumer_only" }],
@@ -153,6 +100,7 @@ const NARROWER: readonly [what: string, changes: Record<string, Json>][] = [
   ["answers to a person only", { "licence.consumer_answers_only": true }],
   ["not passed on", { "licence.no_redistribution": true }],
   ["no use reviewed", { "licence.use_classes": [] }],
+  ["share-alike on the database (0423)", { "licence.share_alike": true, "licence.share_alike_database": true }],
 ];
 
 const POINT = "ST_SetSRID(ST_MakePoint(9.17, 47.66), 4326)";
@@ -188,13 +136,7 @@ describe.skipIf(url === undefined)("0422 source facts", () => {
     const c = await t.pool.connect();
     try {
       await c.query("begin");
-      for (const id of [ID, OTHER]) {
-        await c.query(
-          `insert into ingestor.sources (id, name, domain, provider, config_sha256, status, publisher, country, added_in, licence_id, attribution, schedule, registered_by)
-           values ($1, $1, 'test', 'test', repeat('0', 64), 'enabled', 'test', 'DE', '0.1.0', 'x', 'x', '{}', 'test')`,
-          [id],
-        );
-      }
+      for (const id of [ID, OTHER]) await registeredSource(c, id);
       await fn(async <T>(sql: string, p: unknown[] = []) => (await c.query(sql, p)).rows as T[], c);
     } finally {
       await c.query("rollback");
@@ -422,6 +364,13 @@ describe.skipIf(url === undefined)("0422 source facts", () => {
     });
   });
 
+  it("a licence with share-alike of either kind does not let everybody use a source (0423)", async () => {
+    await planted(async (q) => {
+      const open = async (changes: Readonly<Record<string, Json>>): Promise<unknown> => (await q<{ o: unknown }>("select ingestor.shown_to_all($1::jsonb) o", [JSON.stringify(but(changes))]))[0]?.o;
+      expect([await open({}), await open({ "licence.share_alike": true }), await open({ "licence.share_alike_database": true })]).toEqual([true, false, false]);
+    });
+  });
+
   it("each value that holds a feed back does so alone, and a detail that is missing does not", async () => {
     await planted(async (q) => {
       const heldBack = async (display: Json): Promise<unknown> => (await q<{ h: unknown }>("select ingestor.held_back($1::jsonb) h", [JSON.stringify({ display })]))[0]?.h;
@@ -440,11 +389,7 @@ describe.skipIf(url === undefined)("0422 source facts", () => {
       for (const { table, insert, feeds } of OPEN) {
         for (const feed of feeds) {
           await c.query("savepoint feed");
-          await c.query(
-            `insert into ingestor.sources (id, name, domain, provider, config_sha256, status, publisher, country, added_in, licence_id, attribution, schedule, registered_by)
-             values ($1, $1, 'test', 'test', repeat('0', 64), 'enabled', 'test', 'DE', '0.1.0', 'x', 'x', '{}', 'test') on conflict (id) do nothing`,
-            [feed],
-          );
+          await registeredSource(c, feed);
           // a row the platform wrote before the ingestor took the feed
           await c.query(insert(feed));
           const row = (): Promise<unknown[]> => q(`select * from public.${table} where source_feed = $1`, [feed]);

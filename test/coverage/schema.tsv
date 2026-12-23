@@ -1414,18 +1414,14 @@ check	public.autobahn_roads.autobahn_roads_seen_order	test/checks.db.test.ts > e
 check	public.bfrk_stops.bfrk_stops_boarding	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.bfrk_stops.bfrk_stops_counts	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.bfrk_stops.bfrk_stops_entrances	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
-check	public.bfrk_stops.bfrk_stops_feed	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.bfrk_stops.bfrk_stops_step_free	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.bw_detours.bw_detours_autobahn_shape	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.bw_detours.bw_detours_sheet_row_body	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
-check	public.bw_detours.bw_detours_source_registered	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.charging_sites.charging_sites_point_count	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.charging_sites.charging_sites_postcode_five_digits	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.charging_status_runs.charging_status_runs_ticks_check	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
-check	public.city_traffic_pulls.city_traffic_pulls_feed_registered	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.city_traffic_pulls.city_traffic_pulls_listing	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.city_traffic_pulls.city_traffic_pulls_segments	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
-check	public.city_traffic_segments.city_traffic_segments_feed_registered	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.city_traffic_segments.city_traffic_segments_line	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.city_traffic_state.city_traffic_state_feed_registered	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.city_traffic_state.city_traffic_state_level_has_status	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
@@ -1558,7 +1554,6 @@ check	public.gazetteer_places.gazetteer_places_part_pair	test/checks.db.test.ts 
 check	public.gazetteer_places.gazetteer_places_part_type	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.gazetteer_places.gazetteer_places_source_registered	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.gbfs_station_status.gbfs_station_status_counts	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
-check	public.gbfs_stations.gbfs_stations_source_known	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.gbfs_systems.gbfs_systems_admitted_licence	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.gbfs_systems.gbfs_systems_basis_iff_admitted	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.gbfs_systems.gbfs_systems_licence_basis_known	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
@@ -1607,7 +1602,6 @@ check	public.lorry_city.lorry_city_category	test/checks.db.test.ts > every check
 check	public.lorry_city.lorry_city_class_on_network	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.lorry_city.lorry_city_kind	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.lorry_city.lorry_city_layer	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
-check	public.lorry_city.lorry_city_source	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.lorry_city.lorry_city_value_unit	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.lorry_city.lorry_city_zone_dated	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.lorry_hb.lorry_hb_layer	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
@@ -1616,17 +1610,14 @@ check	public.lorry_hb.lorry_hb_value_unparsed	test/checks.db.test.ts > every che
 check	public.lorry_ivm.lorry_ivm_layer	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.lorry_ivm.lorry_ivm_source	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.lorry_long_network.lorry_long_network_layer	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
-check	public.lorry_long_network.lorry_long_network_source	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.lorry_sevas.lorry_sevas_layer	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.lorry_sevas.lorry_sevas_source	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.los_lane_sites.los_lane_sites_lane_range	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.los_lane_sites.los_lane_sites_site_shape	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
-check	public.los_lane_sites.los_lane_sites_source_registered	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.los_lane_state.los_lane_state_source_registered	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.los_sites.los_sites_carriageway_known	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.los_sites.los_sites_road_shape	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.los_sites.los_sites_rule_known	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
-check	public.los_sites.los_sites_source_registered	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.los_state.los_state_source_registered	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.mcp_usage.mcp_usage_client_check	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.mcp_usage.mcp_usage_door_check	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
@@ -1662,7 +1653,6 @@ check	public.motorway_summary.motorway_summary_roadworks_check	test/checks.db.te
 check	public.motorway_summary.motorway_summary_warnings_check	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.mvv_bus_load.mvv_bus_load_class	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.mvv_bus_load.mvv_bus_load_day	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
-check	public.mvv_bus_load.mvv_bus_load_feed	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.mvv_bus_load.mvv_bus_load_rows	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.mvv_bus_load.mvv_bus_load_time	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.oom_kills.oom_kills_anon_rss_kb_check	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
@@ -1884,11 +1874,8 @@ check	public.station_accessibility.station_accessibility_eva_digits	test/checks.
 check	public.station_accessibility.station_accessibility_height_credible	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.station_accessibility.station_accessibility_kind_known	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.station_accessibility.station_accessibility_quay_fields	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
-check	public.station_accessibility.station_accessibility_source_registered	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.station_equipment.station_equipment_eva_digits	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.station_equipment.station_equipment_kind_known	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
-check	public.station_equipment.station_equipment_source_registered	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
-check	public.station_equipment.station_equipment_stop_place_known	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.station_equipment_state.station_equipment_state_known	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.station_equipment_state.station_equipment_state_source_registered	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.station_equipment_ticks.station_equipment_ticks_previous_known	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
@@ -1921,7 +1908,6 @@ check	public.traffic_count_profiles.traffic_count_profiles_feed_registered	test/
 check	public.traffic_count_profiles.traffic_count_profiles_hour	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.traffic_count_profiles.traffic_count_profiles_month	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.traffic_count_sites.traffic_count_sites_a_stream	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
-check	public.traffic_count_sites.traffic_count_sites_feed_registered	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.traffic_count_sites.traffic_count_sites_scope	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.translation_cache.translation_cache_check	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.translation_cache.translation_cache_key_check	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
@@ -4259,3 +4245,66 @@ trigger	public.street_bays.street_bays_shown	test/source-facts-0422.db.test.ts >
 function	ingestor.guard_shown()	test/source-facts-0422.db.test.ts > three tables take a feed no migration names once its facts let everybody see and use it, from its own source alone; before that from no writer
 function	ingestor.shown_to_all(p_facts jsonb)	test/source-facts-0422.db.test.ts > three tables take a feed no migration names once its facts let everybody see and use it, from its own source alone; before that from no writer
 function	ingestor.held_back(p_facts jsonb)	test/source-facts-0422.db.test.ts > facts that hold a feed back close its open rows and no other feed's; the first read after facts that no longer do opens them again; a narrower licence and facts that go missing close nothing
+grant	viafrei_ingestor@public.bfrk_stops	test/source-facts-tables-0423.db.test.ts > grants the ingestor SELECT, INSERT and UPDATE on each table and no DELETE, and USAGE on the two id sequences
+trigger	public.bfrk_stops.bfrk_stops_ingestor_owner	test/source-facts-tables-0423.db.test.ts > the ingestor writes a feed whose facts are open under its own source alone, and no feed of the platform
+trigger	public.bfrk_stops.bfrk_stops_shown	test/source-facts-tables-0423.db.test.ts > the ingestor writes a feed whose facts are open under its own source alone, and no feed of the platform
+grant	viafrei_ingestor@public.bw_detours	test/source-facts-tables-0423.db.test.ts > grants the ingestor SELECT, INSERT and UPDATE on each table and no DELETE, and USAGE on the two id sequences
+trigger	public.bw_detours.bw_detours_ingestor_owner	test/source-facts-tables-0423.db.test.ts > the ingestor writes a feed whose facts are open under its own source alone, and no feed of the platform
+trigger	public.bw_detours.bw_detours_shown	test/source-facts-tables-0423.db.test.ts > the ingestor writes a feed whose facts are open under its own source alone, and no feed of the platform
+grant	viafrei_ingestor@public.city_traffic_pulls	test/source-facts-tables-0423.db.test.ts > grants the ingestor SELECT, INSERT and UPDATE on each table and no DELETE, and USAGE on the two id sequences
+trigger	public.city_traffic_pulls.city_traffic_pulls_ingestor_owner	test/source-facts-tables-0423.db.test.ts > the ingestor writes a feed whose facts are open under its own source alone, and no feed of the platform
+trigger	public.city_traffic_pulls.city_traffic_pulls_shown	test/source-facts-tables-0423.db.test.ts > the ingestor writes a feed whose facts are open under its own source alone, and no feed of the platform
+grant	viafrei_ingestor@public.city_traffic_segments	test/source-facts-tables-0423.db.test.ts > grants the ingestor SELECT, INSERT and UPDATE on each table and no DELETE, and USAGE on the two id sequences
+trigger	public.city_traffic_segments.city_traffic_segments_ingestor_owner	test/source-facts-tables-0423.db.test.ts > the ingestor writes a feed whose facts are open under its own source alone, and no feed of the platform
+trigger	public.city_traffic_segments.city_traffic_segments_shown	test/source-facts-tables-0423.db.test.ts > the ingestor writes a feed whose facts are open under its own source alone, and no feed of the platform
+grant	viafrei_ingestor@public.gbfs_stations	test/source-facts-tables-0423.db.test.ts > grants the ingestor SELECT, INSERT and UPDATE on each table and no DELETE, and USAGE on the two id sequences
+trigger	public.gbfs_stations.gbfs_stations_ingestor_owner	test/source-facts-tables-0423.db.test.ts > the ingestor writes a feed whose facts are open under its own source alone, and no feed of the platform
+trigger	public.gbfs_stations.gbfs_stations_shown	test/source-facts-tables-0423.db.test.ts > the ingestor writes a feed whose facts are open under its own source alone, and no feed of the platform
+grant	viafrei_ingestor@public.lorry_city	test/source-facts-tables-0423.db.test.ts > grants the ingestor SELECT, INSERT and UPDATE on each table and no DELETE, and USAGE on the two id sequences
+trigger	public.lorry_city.lorry_city_ingestor_owner	test/source-facts-tables-0423.db.test.ts > the ingestor writes a feed whose facts are open under its own source alone, and no feed of the platform
+trigger	public.lorry_city.lorry_city_shown	test/source-facts-tables-0423.db.test.ts > the ingestor writes a feed whose facts are open under its own source alone, and no feed of the platform
+grant	viafrei_ingestor@public.lorry_long_network	test/source-facts-tables-0423.db.test.ts > grants the ingestor SELECT, INSERT and UPDATE on each table and no DELETE, and USAGE on the two id sequences
+trigger	public.lorry_long_network.lorry_long_network_ingestor_owner	test/source-facts-tables-0423.db.test.ts > the ingestor writes a feed whose facts are open under its own source alone, and no feed of the platform
+trigger	public.lorry_long_network.lorry_long_network_shown	test/source-facts-tables-0423.db.test.ts > the ingestor writes a feed whose facts are open under its own source alone, and no feed of the platform
+grant	viafrei_ingestor@public.los_lane_sites	test/source-facts-tables-0423.db.test.ts > grants the ingestor SELECT, INSERT and UPDATE on each table and no DELETE, and USAGE on the two id sequences
+trigger	public.los_lane_sites.los_lane_sites_ingestor_owner	test/source-facts-tables-0423.db.test.ts > the ingestor writes a feed whose facts are open under its own source alone, and no feed of the platform
+trigger	public.los_lane_sites.los_lane_sites_shown	test/source-facts-tables-0423.db.test.ts > the ingestor writes a feed whose facts are open under its own source alone, and no feed of the platform
+grant	viafrei_ingestor@public.los_sites	test/source-facts-tables-0423.db.test.ts > grants the ingestor SELECT, INSERT and UPDATE on each table and no DELETE, and USAGE on the two id sequences
+trigger	public.los_sites.los_sites_ingestor_owner	test/source-facts-tables-0423.db.test.ts > the ingestor writes a feed whose facts are open under its own source alone, and no feed of the platform
+trigger	public.los_sites.los_sites_shown	test/source-facts-tables-0423.db.test.ts > the ingestor writes a feed whose facts are open under its own source alone, and no feed of the platform
+grant	viafrei_ingestor@public.mvv_bus_load	test/source-facts-tables-0423.db.test.ts > grants the ingestor SELECT, INSERT and UPDATE on each table and no DELETE, and USAGE on the two id sequences
+trigger	public.mvv_bus_load.mvv_bus_load_ingestor_owner	test/source-facts-tables-0423.db.test.ts > the ingestor writes a feed whose facts are open under its own source alone, and no feed of the platform
+trigger	public.mvv_bus_load.mvv_bus_load_shown	test/source-facts-tables-0423.db.test.ts > the ingestor writes a feed whose facts are open under its own source alone, and no feed of the platform
+grant	viafrei_ingestor@public.station_accessibility	test/source-facts-tables-0423.db.test.ts > grants the ingestor SELECT, INSERT and UPDATE on each table and no DELETE, and USAGE on the two id sequences
+trigger	public.station_accessibility.station_accessibility_ingestor_owner	test/source-facts-tables-0423.db.test.ts > the ingestor writes a feed whose facts are open under its own source alone, and no feed of the platform
+trigger	public.station_accessibility.station_accessibility_shown	test/source-facts-tables-0423.db.test.ts > the ingestor writes a feed whose facts are open under its own source alone, and no feed of the platform
+grant	viafrei_ingestor@public.station_equipment	test/source-facts-tables-0423.db.test.ts > grants the ingestor SELECT, INSERT and UPDATE on each table and no DELETE, and USAGE on the two id sequences
+trigger	public.station_equipment.station_equipment_ingestor_owner	test/source-facts-tables-0423.db.test.ts > the ingestor writes a feed whose facts are open under its own source alone, and no feed of the platform
+trigger	public.station_equipment.station_equipment_shown	test/source-facts-tables-0423.db.test.ts > the ingestor writes a feed whose facts are open under its own source alone, and no feed of the platform
+grant	viafrei_ingestor@public.traffic_count_sites	test/source-facts-tables-0423.db.test.ts > grants the ingestor SELECT, INSERT and UPDATE on each table and no DELETE, and USAGE on the two id sequences
+trigger	public.traffic_count_sites.traffic_count_sites_ingestor_owner	test/source-facts-tables-0423.db.test.ts > the ingestor writes a feed whose facts are open under its own source alone, and no feed of the platform
+trigger	public.traffic_count_sites.traffic_count_sites_shown	test/source-facts-tables-0423.db.test.ts > the ingestor writes a feed whose facts are open under its own source alone, and no feed of the platform
+function	ingestor.guard_shown_kept()	test/source-facts-tables-0423.db.test.ts > the ingestor writes a feed whose facts are open under its own source alone, and no feed of the platform
+function	ingestor.guard_owner_key()	test/source-facts-tables-0423.db.test.ts > the ingestor writes a feed whose facts are open under its own source alone, and no feed of the platform
+grant	api_reader@public.city_traffic_pulls	test/api-reader-city-traffic-coaches-0424.db.test.ts > api_reader reads the rows of each city traffic and coach table, as itself, whatever their source
+grant	api_reader@public.city_traffic_pulls	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
+grant	api_reader@public.city_traffic_segments	test/api-reader-city-traffic-coaches-0424.db.test.ts > api_reader reads the rows of each city traffic and coach table, as itself, whatever their source
+grant	api_reader@public.city_traffic_segments	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
+grant	api_reader@public.city_traffic_state	test/api-reader-city-traffic-coaches-0424.db.test.ts > api_reader reads the rows of each city traffic and coach table, as itself, whatever their source
+grant	api_reader@public.city_traffic_state	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
+grant	api_reader@public.traffic_count_ticks	test/api-reader-city-traffic-coaches-0424.db.test.ts > a day of traffic_count_ticks made after the grant is read through the parent, and not by its own name
+grant	api_reader@public.traffic_count_ticks	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
+grant	api_reader@domains.transit_agencies_odbl	test/api-reader-city-traffic-coaches-0424.db.test.ts > api_reader reads the rows of each city traffic and coach table, as itself, whatever their source
+grant	api_reader@domains.transit_agencies_odbl	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
+grant	api_reader@domains.transit_routes_odbl	test/api-reader-city-traffic-coaches-0424.db.test.ts > api_reader reads the rows of each city traffic and coach table, as itself, whatever their source
+grant	api_reader@domains.transit_routes_odbl	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
+grant	api_reader@domains.transit_service_dates_odbl	test/api-reader-city-traffic-coaches-0424.db.test.ts > api_reader reads the rows of each city traffic and coach table, as itself, whatever their source
+grant	api_reader@domains.transit_service_dates_odbl	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
+grant	api_reader@domains.transit_stop_times_odbl	test/api-reader-city-traffic-coaches-0424.db.test.ts > api_reader reads the rows of each city traffic and coach table, as itself, whatever their source
+grant	api_reader@domains.transit_stop_times_odbl	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
+grant	api_reader@domains.transit_stops_odbl	test/api-reader-city-traffic-coaches-0424.db.test.ts > api_reader reads the rows of each city traffic and coach table, as itself, whatever their source
+grant	api_reader@domains.transit_stops_odbl	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
+grant	api_reader@domains.transit_trip_updates_odbl	test/api-reader-city-traffic-coaches-0424.db.test.ts > api_reader reads the rows of each city traffic and coach table, as itself, whatever their source
+grant	api_reader@domains.transit_trip_updates_odbl	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
+grant	api_reader@domains.transit_trips_odbl	test/api-reader-city-traffic-coaches-0424.db.test.ts > api_reader reads the rows of each city traffic and coach table, as itself, whatever their source
+grant	api_reader@domains.transit_trips_odbl	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held

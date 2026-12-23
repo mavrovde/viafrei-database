@@ -78,5 +78,11 @@ export const API_READER_0412: readonly string[] = ["domains.road_works", "public
 /** 0415: the SEVAS lorry rules, whole, for the place read's planar distance (geom_utm). */
 export const API_READER_0415: readonly string[] = ["public.lorry_sevas"];
 
-/** Every relation outside contract that api_reader reads: 0336's, 0345's, 0347's, 0350's, 0354's, 0363's, 0367's, 0370's, 0371's, 0373's, 0396's, 0397's, 0398's, 0402's, 0412's and 0415's. */
-export const API_READER_RELATIONS: readonly string[] = [...API_READER_BASE, ...API_READER_0345, ...API_READER_0347, ...API_READER_0350, ...API_READER_0354, ...API_READER_0363, ...API_READER_0367, ...API_READER_0370, ...API_READER_0371, ...API_READER_0373, ...API_READER_0396, ...API_READER_0397, ...API_READER_0398, ...API_READER_0402, ...API_READER_0412, ...API_READER_0415].sort((a, b) => a.localeCompare(b));
+/** 0424: city traffic, the traffic counts and the coach timetable (ODbL), whole. */
+export const API_READER_0424: readonly string[] = [
+  ...["city_traffic_pulls", "city_traffic_segments", "city_traffic_state", "traffic_count_ticks"].map((t) => `public.${t}`),
+  ...["agencies", "routes", "service_dates", "stop_times", "stops", "trip_updates", "trips"].map((t) => `domains.transit_${t}_odbl`),
+];
+
+/** Every relation outside contract that api_reader reads: 0336's, 0345's, 0347's, 0350's, 0354's, 0363's, 0367's, 0370's, 0371's, 0373's, 0396's, 0397's, 0398's, 0402's, 0412's, 0415's and 0424's. */
+export const API_READER_RELATIONS: readonly string[] = [...API_READER_BASE, ...API_READER_0345, ...API_READER_0347, ...API_READER_0350, ...API_READER_0354, ...API_READER_0363, ...API_READER_0367, ...API_READER_0370, ...API_READER_0371, ...API_READER_0373, ...API_READER_0396, ...API_READER_0397, ...API_READER_0398, ...API_READER_0402, ...API_READER_0412, ...API_READER_0415, ...API_READER_0424].sort((a, b) => a.localeCompare(b));

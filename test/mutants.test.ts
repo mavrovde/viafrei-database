@@ -86,6 +86,7 @@ describe("the mutant set", () => {
     expect(new Set(MUTANTS.map((m) => m.name)).size).toBe(MUTANTS.length);
   });
 
+  // Its own limit: it searches every later migration for each definition, 1 s alone and up to 7 s on a loaded machine.
   it("no schema mutant changes a view or function a later migration defines again, where no migrated database would carry it", () => {
     const bad: string[] = [];
     // Many mutants sit in the same definition: scan the later migrations once per definition, not once per mutant.
@@ -104,7 +105,7 @@ describe("the mutant set", () => {
       if (by.length > 0) bad.push(`${m.name}: ${def.name} is defined again by ${by.join(", ")}`);
     }
     expect(bad).toEqual([]);
-  });
+  }, 30_000);
 
   // v0.29.0 stopped on such a mutant: 0412 granted for real what a mutant of 0336 plants, and nothing could kill it.
   it("no mutant plants a grant the migrated schema holds, or takes away one a later migration makes again", () => {
@@ -173,8 +174,8 @@ export function shardCountOf(workflow: string): number {
 }
 
 describe("the release's shards of the set", () => {
-  it("reads the shard count from release.yml's matrix (65), and 0 from a workflow without one", () => {
-    expect(shardCountOf(readFileSync(join(REPO, ".github", "workflows", "release.yml"), "utf8"))).toBe(65);
+  it("reads the shard count from release.yml's matrix (68), and 0 from a workflow without one", () => {
+    expect(shardCountOf(readFileSync(join(REPO, ".github", "workflows", "release.yml"), "utf8"))).toBe(68);
     expect(shardCountOf("jobs:\n  a:\n    strategy:\n      matrix:\n        shard: [1, 2, 3]\n")).toBe(3);
     expect(shardCountOf("jobs: {}\n")).toBe(0);
   });
