@@ -1,6 +1,5 @@
 /**
- * The road context layers, their version history and the traffic cameras as
- * domains, against a real catalogue: each compared with domains.speed_cameras;
+ * The road context layers and their version history as domains, against a real catalogue: each compared with domains.speed_cameras;
  * the old kind and variant vocabulary refused and accepted as the old table
  * did; the generated anchor; the near read the old statement makes, made over
  * the new table through its indexes; and the old tables left as the baseline
@@ -42,17 +41,6 @@ const FEATURES: Cols = {
   last_seen_at: TZ,
 };
 const VERSIONS: Cols = { content_hash: "text", props: "jsonb", source_run_id: "bigint" };
-const CAMS: Cols = {
-  location_label: "text",
-  note: "text",
-  road_number: "text",
-  direction: "text",
-  link_url: "text",
-  source_publisher: "text",
-  provider_updated_at: TZ,
-  last_seen_at: TZ,
-};
-
 type Table = { name: string; cols: Cols; kind: "state" | "tick"; required: readonly string[]; defaults?: Readonly<Record<string, string>>; generated?: readonly string[]; own: readonly string[] };
 const VARIANT =
   "c T_variant CHECK ((((kind = 'border_crossing'::text) AND (variant = ANY (ARRAY['motorway'::text, 'federal'::text, 'state'::text, 'district'::text, 'ferry'::text, 'other'::text]))) OR ((kind = 'traffic_signal'::text) AND (variant = ANY (ARRAY['acoustic'::text, 'plain'::text]))) OR ((kind = 'winter_service'::text) AND (variant = ANY (ARRAY['priority_1'::text, 'priority_2'::text, 'priority_3'::text, 'unranked'::text]))) OR ((kind = 'pedestrian_zone_access'::text) AND (variant = ANY (ARRAY['pedestrian_zone'::text, 'no_motor_vehicles'::text, 'no_entry'::text, 'no_cycling'::text, 'sign_not_listed'::text]))) OR ((kind = 'detour'::text) AND (variant = ANY (ARRAY['motor_vehicles'::text, 'lorries'::text, 'cars'::text, 'cycles'::text, 'all_traffic'::text, 'other'::text]))) OR ((kind = 'loading_zone'::text) AND (variant = ANY (ARRAY['load_deliver'::text, 'load_deliver_work'::text, 'alternating'::text, 'other'::text]))) OR ((kind = 'coach_parking'::text) AND (variant = ANY (ARRAY['parking'::text, 'stop_only'::text]))) OR ((kind = 'motorway_detour'::text) AND (variant = 'signed'::text)) OR ((kind = 'street_parking'::text) AND (variant = ANY (ARRAY['ticket'::text, 'disc'::text, 'unmanaged'::text, 'disabled'::text, 'ev_charging'::text, 'loading'::text, 'sharing'::text, 'disabled_personal'::text, 'restricted_stopping'::text, 'no_stopping'::text, 'unresolved'::text, 'other'::text]))) OR ((kind = 'signal_installation'::text) AND (variant = ANY (ARRAY['junction'::text, 'pedestrian_crossing'::text, 'other'::text]))) OR ((kind <> ALL (ARRAY['border_crossing'::text, 'traffic_signal'::text, 'winter_service'::text, 'pedestrian_zone_access'::text, 'detour'::text, 'loading_zone'::text, 'coach_parking'::text, 'motorway_detour'::text, 'street_parking'::text, 'signal_installation'::text])) AND (variant ~ '^[a-z][a-z0-9_]{1,62}$'::text))))";
@@ -82,17 +70,6 @@ const TABLES: readonly Table[] = [
       "CREATE INDEX T_brin ON domains.T USING brin (observed_at)",
       "c T_content_hash CHECK ((content_hash <> ''::text))",
       "c T_props_object CHECK ((jsonb_typeof(props) = 'object'::text))",
-    ],
-  },
-  {
-    name: "webcams",
-    cols: CAMS,
-    kind: "state",
-    required: ["location_label"],
-    own: [
-      "c T_geom_point CHECK (((geom IS NULL) OR (geometrytype(geom) = 'POINT'::text)))",
-      "c T_link_url CHECK (((link_url IS NULL) OR (link_url ~ '^https://'::text)))",
-      "c T_location_label CHECK ((location_label <> ''::text))",
     ],
   },
 ];
@@ -144,19 +121,6 @@ describe.skipIf(url === undefined)("the road context and webcam domains", () => 
     props: { valid_from: "2026-11-01", valid_to: "2026-11-30" },
     content_hash: "h2",
   };
-  const CAMERA: Row = {
-    external_id: "cam-1",
-    geom_wkt: "POINT(10 53.55)",
-    location_label: "Brücke am Hafen",
-    note: null,
-    road_number: "A7",
-    direction: "Nord",
-    link_url: "https://example.org/cam/1",
-    source_publisher: "Ein Betreiber",
-    provider_updated_at: "2026-11-15T00:00:00Z",
-    last_seen_at: "2026-11-15T00:05:00Z",
-  };
-
   it("is applied", async () => {
     expect((await t.pool.query("select 1 from schema_migrations where version = 301 and name = '0301_domain_road_context_webcams.sql'")).rowCount).toBe(1);
   });
@@ -227,12 +191,6 @@ describe.skipIf(url === undefined)("the road context and webcam domains", () => 
         { external_id: "sig-1", anchor: "POINT(10.0005 53.55)", props: SIGNAL["props"], answerable: null },
       ]);
     });
-    await t.asSource(src("webcams"), async (c) => {
-      expect((await upsert(c, byName("webcams"), [CAMERA])).rows).toEqual([{ inserted: true }]);
-      expect((await upsert(c, byName("webcams"), [CAMERA])).rows).toEqual([]);
-      const back = await c.query("select location_label, road_number, direction, link_url, ST_AsText(geom) as g from domains.webcams");
-      expect(back.rows).toEqual([{ location_label: "Brücke am Hafen", road_number: "A7", direction: "Nord", link_url: "https://example.org/cam/1", g: "POINT(10 53.55)" }]);
-    });
   });
 
   it("appends versions: a repeat is a no-op, a change is a new row, and a feature's history is read newest first", async () => {
@@ -296,10 +254,6 @@ describe.skipIf(url === undefined)("the road context and webcam domains", () => 
       ["road_context_features", { ...SIGNAL, name: null }, "23502", "name"],
       ["road_context_features", { ...SIGNAL, content_hash: "" }, "23514", "road_context_features_content_hash"],
       ["road_context_features", { ...SIGNAL, props: ["x"] }, "23514", "road_context_features_props_object"],
-      ["webcams", { ...CAMERA, location_label: "" }, "23514", "webcams_location_label"],
-      ["webcams", { ...CAMERA, location_label: null }, "23502", "location_label"],
-      ["webcams", { ...CAMERA, link_url: "http://example.org/cam/1" }, "23514", "webcams_link_url"],
-      ["webcams", { ...CAMERA, geom_wkt: "LINESTRING(10 53, 10.1 53.1)" }, "23514", "webcams_geom_point"],
     ];
     for (const [name, row, code, word] of cases) {
       await t.asSource(src(name), async (c) => {
@@ -319,7 +273,7 @@ describe.skipIf(url === undefined)("the road context and webcam domains", () => 
       });
     }
     await t.asSource("cameras-only", async (c) => {
-      expect((await refusal(upsert(c, byName("webcams"), [CAMERA])))?.code).toBe("42501");
+      expect((await refusal(upsert(c, byName("road_context_features"), [SIGNAL])))?.code).toBe("42501");
     });
   });
 

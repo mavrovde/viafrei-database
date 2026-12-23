@@ -55,19 +55,6 @@ const OCC: Cols = {
   implausible_fields: "jsonb",
   source_run_id: "bigint",
 };
-const BAYS: Cols = {
-  kind: "text",
-  publisher_kind: "text",
-  street: "text",
-  house_number: "text",
-  postcode: "text",
-  city: "text",
-  charge_point_operator: "text",
-  spaces: "integer",
-  reserved_when: "text",
-  source_publisher: "text",
-  provider_updated_at: TZ,
-};
 const STATE: Cols = { state: "text", message_at: TZ, source_publisher: "text", provider_updated_at: TZ };
 
 type Kind = "state" | "tick";
@@ -109,18 +96,6 @@ const TABLES: readonly Table[] = [
   { name: "parking_occupancy", cols: OCC, kind: "tick", required: [], own: OCC_OWN("parking_occupancy", true), partitioned: true },
   { name: "parking_occupancy_odbl", cols: OCC, kind: "tick", required: [], own: OCC_OWN("parking_occupancy_odbl", false), partitioned: false },
   { name: "parking_occupancy_sid", cols: OCC, kind: "tick", required: [], own: OCC_OWN("parking_occupancy_sid", true), partitioned: true },
-  {
-    name: "street_bays",
-    cols: BAYS,
-    kind: "state",
-    required: ["kind"],
-    own: [
-      "c street_bays_geom_point CHECK (((geom IS NULL) OR (geometrytype(geom) = 'POINT'::text)))",
-      "c street_bays_kind CHECK ((kind = ANY (ARRAY['disabled'::text, 'ev_charging'::text, 'loading'::text, 'regular'::text, 'unspecified'::text])))",
-      "c street_bays_postcode CHECK (((postcode IS NULL) OR (postcode ~ '^[0-9]{5}$'::text)))",
-      "c street_bays_spaces CHECK (((spaces IS NULL) OR ((spaces >= 1) AND (spaces <= 99))))",
-    ],
-  },
   {
     name: "street_bay_state",
     cols: STATE,
@@ -184,23 +159,8 @@ describe.skipIf(url === undefined)("the parking domains", () => {
   };
   const fit = (table: Table, row: Row): Row => Object.fromEntries(Object.entries(row).filter(([k]) => k in table.cols || ["external_id", "geom_wkt", "match_key", "observed_at"].includes(k))) as Row;
   const TICK: Row = { external_id: "P-1", observed_at: at(0), spaces_free: 12, spaces_total: 80, occupancy_pct: 85, status: "spacesAvailable", feed_ts: at(-1), confidentiality: "noRestriction", implausible_fields: null, source_run_id: 7 };
-  const BAY: Row = {
-    external_id: "B-1",
-    geom_wkt: "POINT(7.4653 51.5136)",
-    kind: "disabled",
-    publisher_kind: "Behindertenparkplatz",
-    street: "Musterstraße",
-    house_number: "3",
-    postcode: "44135",
-    city: "Dortmund",
-    charge_point_operator: null,
-    spaces: 2,
-    reserved_when: "Mo-Fr 8-18",
-    source_publisher: "Eine Stadt",
-    provider_updated_at: "2026-11-10T08:00:00Z",
-  };
   const BAY_STATE: Row = { external_id: "B-1", state: "occupied", message_at: "2026-11-14T08:00:00Z", source_publisher: "Eine Stadt", provider_updated_at: "2026-11-14T08:00:01Z" };
-  const sample = (table: Table): Row => (table.name === "street_bays" ? BAY : table.name === "street_bay_state" ? BAY_STATE : table.kind === "tick" ? TICK : fit(table, FACILITY));
+  const sample = (table: Table): Row => (table.name === "street_bay_state" ? BAY_STATE : table.kind === "tick" ? TICK : fit(table, FACILITY));
 
   it("is applied", async () => {
     expect((await t.pool.query("select 1 from schema_migrations where version = 299 and name = '0299_domain_parking.sql'")).rowCount).toBe(1);
@@ -343,10 +303,6 @@ describe.skipIf(url === undefined)("the parking domains", () => {
       ["parking_facilities_sid", { ...fit(byName("parking_facilities_sid"), FACILITY), facilities_absent: ["shower"] }, "23514", "parking_facilities_sid_facilities_disjoint"],
       ["parking_facilities_bysa", { ...fit(byName("parking_facilities_bysa"), FACILITY), capacity_disabled: -1 }, "23514", "parking_facilities_bysa_capacity"],
       ["parking_facilities_odbl", { ...fit(byName("parking_facilities_odbl"), FACILITY), kind: "garage" }, "23514", "parking_facilities_odbl_kind"],
-      ["street_bays", { ...BAY, kind: "taxi" }, "23514", "street_bays_kind"],
-      ["street_bays", { ...BAY, postcode: "D-44135" }, "23514", "street_bays_postcode"],
-      ["street_bays", { ...BAY, spaces: 0 }, "23514", "street_bays_spaces"],
-      ["street_bays", { ...BAY, spaces: 100 }, "23514", "street_bays_spaces"],
       ["street_bay_state", { ...BAY_STATE, state: "unknown" }, "23514", "street_bay_state_known"],
       ["street_bay_state", { ...BAY_STATE, message_at: null }, "23502", "message_at"],
     ];
@@ -403,8 +359,16 @@ describe.skipIf(url === undefined)("the parking domains", () => {
     expect(r.rows).toEqual([{ a: ["x", "y"], b: [], c: null }]);
   });
 
-  it("leaves the old tables as the baseline made them: the same columns and constraints, but for the bays' check of their feeds' names, which 0422 drops", async () => {
-    const names = (d: string): boolean => d.startsWith("street_bays_source_registered ");
+  it("leaves the old tables as the baseline made them: the same columns and constraints, but for the checks of the sources' names, which 0422 and 0433 drop", async () => {
+    const gone: Readonly<Record<string, string[]>> = {
+      parking_facilities_bysa: ["parking_facilities_bysa_licence"],
+      parking_facilities_odbl: ["parking_facilities_odbl_licence"],
+      parking_facilities_sid: ["parking_facilities_sid_feed", "parking_facilities_sid_licence"],
+      parking_occupancy_odbl: ["parking_occupancy_odbl_licence"],
+      parking_occupancy_sid: ["parking_occupancy_sid_feed"],
+      street_bays: ["street_bays_source_registered"],
+      street_bay_state: ["street_bay_state_source_registered"],
+    };
     for (const table of [
       "parking_facilities",
       "parking_facilities_bysa",
@@ -419,7 +383,9 @@ describe.skipIf(url === undefined)("the parking domains", () => {
     ]) {
       const a = await t.baselineAgreement(table);
       expect(a.baseline.columns.length, table).toBeGreaterThan(5);
-      expect(a.baseline.constraints.filter(names), table).toHaveLength(table === "street_bays" ? 1 : 0);
+      const dropped = gone[table] ?? [];
+      const names = (d: string): boolean => dropped.includes(d.split(" ")[0] ?? "");
+      expect(a.baseline.constraints.filter(names).map((d) => d.split(" ")[0]).sort(), table).toEqual(dropped);
       expect(a.catalogue, table).toEqual({ ...a.baseline, constraints: a.baseline.constraints.filter((d) => !names(d)) });
     }
   });

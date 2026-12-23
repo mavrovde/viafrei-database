@@ -20,7 +20,8 @@
  *      unless aliases.tsv records the checksum of its origin/main bytes for its
  *      version AND the edit only takes `AND rolconnlimit = <n>` out of its
  *      role checks' `ELSIF NOT EXISTS (SELECT FROM pg_catalog.pg_roles …) THEN`
- *      lines, comments aside (onlyLoosenedRoleCheck)
+ *      lines, comments aside (onlyLoosenedRoleCheck), or only puts a neutral
+ *      source id where a private person's name stood (onlyNeutralIds)
  *   5. a rollback note naming `schema_migrations where version = N` names THIS file's number
  *   5b. a rollback note naming `schema_migrations where name like '<pat>'` matches THIS file
  *   5c. a rollback note says how to remove its OWN ledger row (or is irreversible);
@@ -169,6 +170,32 @@ export function onlyLoosenedRoleCheck(was: string, now: string): boolean {
   const before = codeOnly(was);
   const loosened = before.replace(ROLE_CHECK_LIMIT, "$1");
   return loosened !== before && codeOnly(now) === loosened;
+}
+
+/** The id of a private person's charging offer: it names nobody (0431). */
+export const NEUTRAL_ID = /^afir_privat_laden_[0-9]+_(stat|dyn)$/;
+
+/**
+ * Whether `now` is `was` with only ids replaced by neutral ones: the other
+ * edit of an applied file an alias covers (CONTRIBUTING, rule 2). Every word
+ * that differs is a neutral id of the same kind, and one old word became one
+ * new word everywhere. The old id is not known here and not named.
+ */
+export function onlyNeutralIds(was: string, now: string): boolean {
+  const word = /([a-z0-9_]+)/;
+  const [a, b] = [was.split(word), now.split(word)];
+  const to = new Map<string, string>();
+  const from = new Map<string, string>();
+  if (was === now || a.length !== b.length) return false;
+  return a.every((x, i) => {
+    const y = b[i] ?? "";
+    if (x === y) return !to.has(x);
+    if (!/^afir_[a-z0-9_]+$/.test(x) || NEUTRAL_ID.test(x) || NEUTRAL_ID.exec(y)?.[1] !== /_(stat|dyn)$/.exec(x)?.[1]) return false;
+    if ((to.get(x) ?? y) !== y || (from.get(y) ?? x) !== x) return false;
+    to.set(x, y);
+    from.set(y, x);
+    return true;
+  });
 }
 
 export function lint(io: LintIo): LintResult {
@@ -339,7 +366,7 @@ export function lint(io: LintIo): LintResult {
           const old = io.baseBytes?.("migrations", name) ?? null;
           const aliased = old !== null && laterAliases.some((x) => x.version === num && x.name === name && x.checksum === sha256Hex(old));
           if (!aliased) fail(`${name}: already on ${BASE_REF} and was EDITED — write a new migration instead (or, for a loosened role check only, record its ${BASE_REF} checksum in db/baseline/${ALIASES_TSV})`);
-          else if (!onlyLoosenedRoleCheck(old.toString("utf8"), text))
+          else if (!onlyLoosenedRoleCheck(old.toString("utf8"), text) && !onlyNeutralIds(old.toString("utf8"), text))
             fail(`${name}: already on ${BASE_REF} and was EDITED beyond taking 'AND rolconnlimit = <n>' out of its role check (and comments) — the alias in db/baseline/${ALIASES_TSV} covers that edit alone`);
         }
       }

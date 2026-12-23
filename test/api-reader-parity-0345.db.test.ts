@@ -41,7 +41,6 @@ const PRIVS = ["SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES",
  */
 const FORBIDDEN_AT_0345: readonly string[] = [
   "domains.road_weather_forecast",
-  "domains.road_weather_stations",
   "domains.weather_warnings_en",
   "public.vbn_siri_et_calls",
   "public.weather_warnings_en",

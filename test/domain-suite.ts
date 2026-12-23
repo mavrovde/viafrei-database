@@ -32,12 +32,13 @@ export type RefusalCase = readonly [table: string, row: Row, code: string, word:
 export const TZ = "timestamp with time zone";
 export const ARRAY_DEFAULT = "'[]'::jsonb";
 
-/** The checks of the feeds' names that 0423, 0429 and 0430 drop. */
+/** The checks of the feeds' names that 0423, 0429, 0430 and 0433 drop. */
 const NAMED_FEEDS_GONE = new Set([
   "bfrk_stops_feed",
   "bw_detours_source_registered",
   "city_traffic_pulls_feed_registered",
   "city_traffic_segments_feed_registered",
+  "delfi_service_alerts_licence",
   "gbfs_stations_source_known",
   "lorry_city_source",
   "lorry_long_network_source",
@@ -50,6 +51,8 @@ const NAMED_FEEDS_GONE = new Set([
   "station_accessibility_source_registered",
   "station_equipment_source_registered",
   "station_equipment_stop_place_known",
+  "station_equipment_state_source_registered",
+  "stop_access_odbl_licence",
   "traffic_count_sites_feed_registered",
 ]);
 const withoutNamedFeeds = (baseline: readonly string[]): string[] => baseline.filter((d) => !NAMED_FEEDS_GONE.has(d.split(" ")[0] ?? ""));

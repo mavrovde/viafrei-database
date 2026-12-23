@@ -41,11 +41,11 @@ create temporary table afir_ingestor_keys (feed_key text primary key, role text 
 insert into afir_ingestor_keys (feed_key, role)
 select k, 'site'
   from unnest(array[
-    'afir_ahbet_stat', 'afir_broziat_stat', 'afir_chargepool_gmbh_stat', 'afir_enerando_chargepool_stat',
+    'afir_ahbet_stat', 'afir_privat_laden_01_stat', 'afir_chargepool_gmbh_stat', 'afir_enerando_chargepool_stat',
     'afir_enerando_stat', 'afir_esploro_projects_stat', 'afir_eulektro_stat', 'afir_evry_stat',
-    'afir_goetzinger_stat', 'afir_heinrich_koch_stat', 'afir_hoba_green_energy_stat', 'afir_innocept_stat',
+    'afir_privat_laden_02_stat', 'afir_heinrich_koch_stat', 'afir_hoba_green_energy_stat', 'afir_innocept_stat',
     'afir_inselwerke_stat', 'afir_ladegmbh_stat', 'afir_ladesonne_stat', 'afir_m8mit_stat', 'afir_midorion_stat',
-    'afir_parklade_stat', 'afir_patrickhuesing_stat', 'afir_planungsbuero_jansen_stat', 'afir_prox_it_stat',
+    'afir_parklade_stat', 'afir_privat_laden_03_stat', 'afir_planungsbuero_jansen_stat', 'afir_prox_it_stat',
     'afir_rehl_energy_stat', 'afir_rmbet_stat', 'afir_smartops_stat', 'afir_solar_bewegt_stat',
     'afir_sonnenstrom_stat', 'afir_stadtwerke_leipzig_stat', 'afir_tiger_energy_project_stat', 'afir_virta_stat',
     'afir_widu_muehlenbau_stat'
@@ -53,7 +53,7 @@ select k, 'site'
 union all
 select k, 'status'
   from unnest(array[
-    'afir_ahbet_dyn', 'afir_broziat_dyn', 'afir_chargepool_gmbh_dyn', 'afir_esploro_projects_dyn',
+    'afir_ahbet_dyn', 'afir_privat_laden_01_dyn', 'afir_chargepool_gmbh_dyn', 'afir_esploro_projects_dyn',
     'afir_eulektro_dyn', 'afir_evry_dyn', 'afir_heinrich_koch_dyn', 'afir_inselwerke_dyn', 'afir_ladegmbh_dyn',
     'afir_ladesonne_dyn', 'afir_m8mit_dyn', 'afir_midorion_dyn', 'afir_parklade_dyn', 'afir_prox_it_dyn',
     'afir_pump_dyn', 'afir_rehl_energy_dyn', 'afir_rmbet_dyn', 'afir_smartops_dyn', 'afir_sonnenstrom_dyn',

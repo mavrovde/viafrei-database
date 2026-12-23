@@ -311,21 +311,21 @@ describe("the lint and an alias after the baseline", () => {
 });
 
 describe("the shipped aliases.tsv", () => {
-  it("names exactly 0288..0292, each under ledger.tsv's name, with a reason", () => {
+  it("names exactly 0288..0292 and the six after the baseline, each under ledger.tsv's name, with a reason", () => {
     const rows = parseLedgerTsv(readFileSync(join(REPO, "db", "baseline", "ledger.tsv"), "utf8"));
     const m = parseAliasesTsv(readFileSync(join(REPO, "db", "baseline", "aliases.tsv"), "utf8"), rows);
-    expect([...m.keys()]).toEqual([288, 289, 290, 291, 292, 307, 308]);
+    expect([...m.keys()]).toEqual([288, 289, 290, 291, 292, 307, 308, 394, 395, 398, 404]);
     expect([...m.values()].every((v) => v.length === 1)).toBe(true);
   });
 
   it("holds 0307 and 0308 under the checksums databases applied them with, before their role checks stopped asserting a connection limit", () => {
     const rows = readAliasRows(readFileSync(join(REPO, "db", "baseline", "aliases.tsv"), "utf8"), parseLedgerTsv(readFileSync(join(REPO, "db", "baseline", "ledger.tsv"), "utf8")));
-    expect(rows.filter((x) => x.version > 293)).toEqual([
+    expect(rows.filter((x) => x.version > 293 && x.version < 394)).toEqual([
       { version: 307, name: "0307_contract_read_model.sql", checksum: "a1798ba046cc3c661c4017565e59bdc163f6c09b08af54a4a02a54961f81ec44" },
       { version: 308, name: "0308_access_store.sql", checksum: "e52cbef89b0e19c33b4e055a62b10f393191d51910a18116234147fa950994b1" },
     ]);
     const s = loadSchema(join(REPO, "db", "migrations"), join(REPO, "db", "baseline"));
-    expect(s.files.filter((f) => f.aliases !== undefined).map((f) => [f.name, f.aliases])).toEqual([
+    expect(s.files.filter((f) => f.aliases !== undefined && f.version < 394).map((f) => [f.name, f.aliases])).toEqual([
       ["0307_contract_read_model.sql", ["a1798ba046cc3c661c4017565e59bdc163f6c09b08af54a4a02a54961f81ec44"]],
       ["0308_access_store.sql", ["e52cbef89b0e19c33b4e055a62b10f393191d51910a18116234147fa950994b1"]],
     ]);

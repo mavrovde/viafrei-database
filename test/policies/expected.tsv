@@ -6,12 +6,6 @@ domains.bus_load	bus_load_read	SELECT	public	PERMISSIVE	true	-
 domains.hydrogen_stations	hydrogen_stations_own_insert	INSERT	viafrei_ingestor	PERMISSIVE	-	((source_id = current_setting('viafrei.source_id'::text, true)) AND (EXISTS ( SELECT 1 FROM ingestor.sources s WHERE ((s.id = hydrogen_stations.source_id) AND (s.domain = 'hydrogen_stations'::text)))))
 domains.hydrogen_stations	hydrogen_stations_own_update	UPDATE	viafrei_ingestor	PERMISSIVE	(source_id = current_setting('viafrei.source_id'::text, true))	(source_id = current_setting('viafrei.source_id'::text, true))
 domains.hydrogen_stations	hydrogen_stations_read	SELECT	public	PERMISSIVE	true	-
-domains.lorry_restrictions	lorry_restrictions_own_insert	INSERT	viafrei_ingestor	PERMISSIVE	-	((source_id = current_setting('viafrei.source_id'::text, true)) AND (EXISTS ( SELECT 1 FROM ingestor.sources s WHERE ((s.id = lorry_restrictions.source_id) AND (s.domain = 'lorry_restrictions'::text)))))
-domains.lorry_restrictions	lorry_restrictions_own_update	UPDATE	viafrei_ingestor	PERMISSIVE	(source_id = current_setting('viafrei.source_id'::text, true))	(source_id = current_setting('viafrei.source_id'::text, true))
-domains.lorry_restrictions	lorry_restrictions_read	SELECT	public	PERMISSIVE	true	-
-domains.lorry_restrictions_odbl	lorry_restrictions_odbl_own_insert	INSERT	viafrei_ingestor	PERMISSIVE	-	((source_id = current_setting('viafrei.source_id'::text, true)) AND (EXISTS ( SELECT 1 FROM ingestor.sources s WHERE ((s.id = lorry_restrictions_odbl.source_id) AND (s.domain = 'lorry_restrictions_odbl'::text)))))
-domains.lorry_restrictions_odbl	lorry_restrictions_odbl_own_update	UPDATE	viafrei_ingestor	PERMISSIVE	(source_id = current_setting('viafrei.source_id'::text, true))	(source_id = current_setting('viafrei.source_id'::text, true))
-domains.lorry_restrictions_odbl	lorry_restrictions_odbl_read	SELECT	public	PERMISSIVE	true	-
 domains.parking_facilities	parking_facilities_own_insert	INSERT	viafrei_ingestor	PERMISSIVE	-	((source_id = current_setting('viafrei.source_id'::text, true)) AND (EXISTS ( SELECT 1 FROM ingestor.sources s WHERE ((s.id = parking_facilities.source_id) AND (s.domain = 'parking_facilities'::text)))))
 domains.parking_facilities	parking_facilities_own_update	UPDATE	viafrei_ingestor	PERMISSIVE	(source_id = current_setting('viafrei.source_id'::text, true))	(source_id = current_setting('viafrei.source_id'::text, true))
 domains.parking_facilities	parking_facilities_read	SELECT	public	PERMISSIVE	true	-
@@ -40,9 +34,6 @@ domains.road_events	road_events_own_update	UPDATE	viafrei_ingestor	PERMISSIVE	(s
 domains.road_events	road_events_read	SELECT	public	PERMISSIVE	true	-
 domains.road_weather_forecast	road_weather_forecast_own_insert	INSERT	viafrei_ingestor	PERMISSIVE	-	((source_id = current_setting('viafrei.source_id'::text, true)) AND (EXISTS ( SELECT 1 FROM ingestor.sources s WHERE ((s.id = road_weather_forecast.source_id) AND (s.domain = 'road_weather_forecast'::text)))))
 domains.road_weather_forecast	road_weather_forecast_read	SELECT	public	PERMISSIVE	true	-
-domains.road_weather_stations	road_weather_stations_own_insert	INSERT	viafrei_ingestor	PERMISSIVE	-	((source_id = current_setting('viafrei.source_id'::text, true)) AND (EXISTS ( SELECT 1 FROM ingestor.sources s WHERE ((s.id = road_weather_stations.source_id) AND (s.domain = 'road_weather_stations'::text)))))
-domains.road_weather_stations	road_weather_stations_own_update	UPDATE	viafrei_ingestor	PERMISSIVE	(source_id = current_setting('viafrei.source_id'::text, true))	(source_id = current_setting('viafrei.source_id'::text, true))
-domains.road_weather_stations	road_weather_stations_read	SELECT	public	PERMISSIVE	true	-
 domains.road_works	road_works_own_insert	INSERT	viafrei_ingestor	PERMISSIVE	-	((source_id = current_setting('viafrei.source_id'::text, true)) AND (EXISTS ( SELECT 1 FROM ingestor.sources s WHERE ((s.id = road_works.source_id) AND (s.domain = 'road_works'::text)))))
 domains.road_works	road_works_own_update	UPDATE	viafrei_ingestor	PERMISSIVE	(source_id = current_setting('viafrei.source_id'::text, true))	(source_id = current_setting('viafrei.source_id'::text, true))
 domains.road_works	road_works_read	SELECT	public	PERMISSIVE	true	-
@@ -61,32 +52,20 @@ domains.sharing_vehicles	sharing_vehicles_read	SELECT	public	PERMISSIVE	true	-
 domains.speed_cameras	speed_cameras_own_insert	INSERT	viafrei_ingestor	PERMISSIVE	-	((source_id = current_setting('viafrei.source_id'::text, true)) AND (EXISTS ( SELECT 1 FROM ingestor.sources s WHERE ((s.id = speed_cameras.source_id) AND (s.domain = 'speed_cameras'::text)))))
 domains.speed_cameras	speed_cameras_own_update	UPDATE	viafrei_ingestor	PERMISSIVE	(source_id = current_setting('viafrei.source_id'::text, true))	(source_id = current_setting('viafrei.source_id'::text, true))
 domains.speed_cameras	speed_cameras_read	SELECT	public	PERMISSIVE	true	-
-domains.station_equipment	station_equipment_own_insert	INSERT	viafrei_ingestor	PERMISSIVE	-	((source_id = current_setting('viafrei.source_id'::text, true)) AND (EXISTS ( SELECT 1 FROM ingestor.sources s WHERE ((s.id = station_equipment.source_id) AND (s.domain = 'station_equipment'::text)))))
-domains.station_equipment	station_equipment_own_update	UPDATE	viafrei_ingestor	PERMISSIVE	(source_id = current_setting('viafrei.source_id'::text, true))	(source_id = current_setting('viafrei.source_id'::text, true))
-domains.station_equipment	station_equipment_read	SELECT	public	PERMISSIVE	true	-
 domains.station_equipment_state	station_equipment_state_own_insert	INSERT	viafrei_ingestor	PERMISSIVE	-	((source_id = current_setting('viafrei.source_id'::text, true)) AND (EXISTS ( SELECT 1 FROM ingestor.sources s WHERE ((s.id = station_equipment_state.source_id) AND (s.domain = 'station_equipment_state'::text)))))
 domains.station_equipment_state	station_equipment_state_own_update	UPDATE	viafrei_ingestor	PERMISSIVE	(source_id = current_setting('viafrei.source_id'::text, true))	(source_id = current_setting('viafrei.source_id'::text, true))
 domains.station_equipment_state	station_equipment_state_read	SELECT	public	PERMISSIVE	true	-
-domains.stop_accessibility	stop_accessibility_own_insert	INSERT	viafrei_ingestor	PERMISSIVE	-	((source_id = current_setting('viafrei.source_id'::text, true)) AND (EXISTS ( SELECT 1 FROM ingestor.sources s WHERE ((s.id = stop_accessibility.source_id) AND (s.domain = 'stop_accessibility'::text)))))
-domains.stop_accessibility	stop_accessibility_own_update	UPDATE	viafrei_ingestor	PERMISSIVE	(source_id = current_setting('viafrei.source_id'::text, true))	(source_id = current_setting('viafrei.source_id'::text, true))
-domains.stop_accessibility	stop_accessibility_read	SELECT	public	PERMISSIVE	true	-
 domains.stop_accessibility_odbl	stop_accessibility_odbl_own_insert	INSERT	viafrei_ingestor	PERMISSIVE	-	((source_id = current_setting('viafrei.source_id'::text, true)) AND (EXISTS ( SELECT 1 FROM ingestor.sources s WHERE ((s.id = stop_accessibility_odbl.source_id) AND (s.domain = 'stop_accessibility_odbl'::text)))))
 domains.stop_accessibility_odbl	stop_accessibility_odbl_own_update	UPDATE	viafrei_ingestor	PERMISSIVE	(source_id = current_setting('viafrei.source_id'::text, true))	(source_id = current_setting('viafrei.source_id'::text, true))
 domains.stop_accessibility_odbl	stop_accessibility_odbl_read	SELECT	public	PERMISSIVE	true	-
 domains.street_bay_state	street_bay_state_own_insert	INSERT	viafrei_ingestor	PERMISSIVE	-	((source_id = current_setting('viafrei.source_id'::text, true)) AND (EXISTS ( SELECT 1 FROM ingestor.sources s WHERE ((s.id = street_bay_state.source_id) AND (s.domain = 'street_bay_state'::text)))))
 domains.street_bay_state	street_bay_state_own_update	UPDATE	viafrei_ingestor	PERMISSIVE	(source_id = current_setting('viafrei.source_id'::text, true))	(source_id = current_setting('viafrei.source_id'::text, true))
 domains.street_bay_state	street_bay_state_read	SELECT	public	PERMISSIVE	true	-
-domains.street_bays	street_bays_own_insert	INSERT	viafrei_ingestor	PERMISSIVE	-	((source_id = current_setting('viafrei.source_id'::text, true)) AND (EXISTS ( SELECT 1 FROM ingestor.sources s WHERE ((s.id = street_bays.source_id) AND (s.domain = 'street_bays'::text)))))
-domains.street_bays	street_bays_own_update	UPDATE	viafrei_ingestor	PERMISSIVE	(source_id = current_setting('viafrei.source_id'::text, true))	(source_id = current_setting('viafrei.source_id'::text, true))
-domains.street_bays	street_bays_read	SELECT	public	PERMISSIVE	true	-
 domains.traffic_count_profiles	traffic_count_profiles_own_insert	INSERT	viafrei_ingestor	PERMISSIVE	-	((source_id = current_setting('viafrei.source_id'::text, true)) AND (EXISTS ( SELECT 1 FROM ingestor.sources s WHERE ((s.id = traffic_count_profiles.source_id) AND (s.domain = 'traffic_count_profiles'::text)))))
 domains.traffic_count_profiles	traffic_count_profiles_own_update	UPDATE	viafrei_ingestor	PERMISSIVE	(source_id = current_setting('viafrei.source_id'::text, true))	(source_id = current_setting('viafrei.source_id'::text, true))
 domains.traffic_count_profiles	traffic_count_profiles_read	SELECT	public	PERMISSIVE	true	-
 domains.traffic_count_ticks	traffic_count_ticks_own_insert	INSERT	viafrei_ingestor	PERMISSIVE	-	((source_id = current_setting('viafrei.source_id'::text, true)) AND (EXISTS ( SELECT 1 FROM ingestor.sources s WHERE ((s.id = traffic_count_ticks.source_id) AND (s.domain = 'traffic_count_ticks'::text)))))
 domains.traffic_count_ticks	traffic_count_ticks_read	SELECT	public	PERMISSIVE	true	-
-domains.traffic_sites	traffic_sites_own_insert	INSERT	viafrei_ingestor	PERMISSIVE	-	((source_id = current_setting('viafrei.source_id'::text, true)) AND (EXISTS ( SELECT 1 FROM ingestor.sources s WHERE ((s.id = traffic_sites.source_id) AND (s.domain = 'traffic_sites'::text)))))
-domains.traffic_sites	traffic_sites_own_update	UPDATE	viafrei_ingestor	PERMISSIVE	(source_id = current_setting('viafrei.source_id'::text, true))	(source_id = current_setting('viafrei.source_id'::text, true))
-domains.traffic_sites	traffic_sites_read	SELECT	public	PERMISSIVE	true	-
 domains.traffic_state	traffic_state_own_insert	INSERT	viafrei_ingestor	PERMISSIVE	-	((source_id = current_setting('viafrei.source_id'::text, true)) AND (EXISTS ( SELECT 1 FROM ingestor.sources s WHERE ((s.id = traffic_state.source_id) AND (s.domain = 'traffic_state'::text)))))
 domains.traffic_state	traffic_state_own_update	UPDATE	viafrei_ingestor	PERMISSIVE	(source_id = current_setting('viafrei.source_id'::text, true))	(source_id = current_setting('viafrei.source_id'::text, true))
 domains.traffic_state	traffic_state_read	SELECT	public	PERMISSIVE	true	-
@@ -127,9 +106,6 @@ domains.weather_warnings	weather_warnings_read	SELECT	public	PERMISSIVE	true	-
 domains.weather_warnings_en	weather_warnings_en_own_insert	INSERT	viafrei_ingestor	PERMISSIVE	-	((source_id = current_setting('viafrei.source_id'::text, true)) AND (EXISTS ( SELECT 1 FROM ingestor.sources s WHERE ((s.id = weather_warnings_en.source_id) AND (s.domain = 'weather_warnings_en'::text)))))
 domains.weather_warnings_en	weather_warnings_en_own_update	UPDATE	viafrei_ingestor	PERMISSIVE	(source_id = current_setting('viafrei.source_id'::text, true))	(source_id = current_setting('viafrei.source_id'::text, true))
 domains.weather_warnings_en	weather_warnings_en_read	SELECT	public	PERMISSIVE	true	-
-domains.webcams	webcams_own_insert	INSERT	viafrei_ingestor	PERMISSIVE	-	((source_id = current_setting('viafrei.source_id'::text, true)) AND (EXISTS ( SELECT 1 FROM ingestor.sources s WHERE ((s.id = webcams.source_id) AND (s.domain = 'webcams'::text)))))
-domains.webcams	webcams_own_update	UPDATE	viafrei_ingestor	PERMISSIVE	(source_id = current_setting('viafrei.source_id'::text, true))	(source_id = current_setting('viafrei.source_id'::text, true))
-domains.webcams	webcams_read	SELECT	public	PERMISSIVE	true	-
 public.charging_feed_register	charging_feed_register_ingestor_update	UPDATE	viafrei_ingestor	PERMISSIVE	((feed_key = current_setting('viafrei.source_id'::text, true)) AND (writer = 'ingestor'::text))	((feed_key = current_setting('viafrei.source_id'::text, true)) AND (writer = 'ingestor'::text))
 public.charging_feed_register	charging_feed_register_read	SELECT	public	PERMISSIVE	true	-
 public.charging_point_status	charging_point_status_ingestor_insert	INSERT	viafrei_ingestor	PERMISSIVE	-	((source_feed = current_setting('viafrei.source_id'::text, true)) AND (EXISTS ( SELECT 1 FROM charging_feed_register r WHERE ((r.feed_key = charging_point_status.source_feed) AND (r.writer = 'ingestor'::text)))))

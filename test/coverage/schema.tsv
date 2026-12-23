@@ -170,16 +170,6 @@ check	domains.road_weather_forecast.road_weather_forecast_rc	test/weather.db.tes
 check	domains.road_weather_forecast.road_weather_forecast_rc	test/weather.db.test.ts > refuses what the old tables refused, and a key that disagrees with its parts
 check	domains.road_weather_forecast.road_weather_forecast_source_id_check	test/weather.db.test.ts > has the constraints and indexes of the convention, and each table its own
 check	domains.road_weather_forecast.road_weather_forecast_source_id_check	test/weather.db.test.ts > refuses what the old tables refused, and a key that disagrees with its parts
-check	domains.road_weather_stations.road_weather_stations_external_id_check	test/weather.db.test.ts > has the constraints and indexes of the convention, and each table its own
-check	domains.road_weather_stations.road_weather_stations_external_id_check	test/weather.db.test.ts > refuses what the old tables refused, and a key that disagrees with its parts
-check	domains.road_weather_stations.road_weather_stations_geom_point	test/weather.db.test.ts > has the constraints and indexes of the convention, and each table its own
-check	domains.road_weather_stations.road_weather_stations_geom_point	test/weather.db.test.ts > refuses what the old tables refused, and a key that disagrees with its parts
-check	domains.road_weather_stations.road_weather_stations_segment	test/weather.db.test.ts > has the constraints and indexes of the convention, and each table its own
-check	domains.road_weather_stations.road_weather_stations_segment	test/weather.db.test.ts > refuses what the old tables refused, and a key that disagrees with its parts
-check	domains.road_weather_stations.road_weather_stations_source_id_check	test/weather.db.test.ts > has the constraints and indexes of the convention, and each table its own
-check	domains.road_weather_stations.road_weather_stations_source_id_check	test/weather.db.test.ts > refuses what the old tables refused, and a key that disagrees with its parts
-check	domains.road_weather_stations.road_weather_stations_surface	test/weather.db.test.ts > has the constraints and indexes of the convention, and each table its own
-check	domains.road_weather_stations.road_weather_stations_surface	test/weather.db.test.ts > refuses what the old tables refused, and a key that disagrees with its parts
 check	domains.road_works.road_works_closure_window_ordered	test/road-works-columns.db.test.ts > has its own checks and the anchor index, the rest as speed_cameras
 check	domains.road_works.road_works_closure_window_ordered	test/road-works-columns.db.test.ts > refuses an unknown kind and a period or a closure window that ends before it starts
 check	domains.road_works.road_works_external_id_check	test/road-works-columns.db.test.ts > has its own checks and the anchor index, the rest as speed_cameras
@@ -204,18 +194,6 @@ check	domains.street_bay_state.street_bay_state_known	test/parking.db.test.ts > 
 check	domains.street_bay_state.street_bay_state_known	test/parking.db.test.ts > refuses what the old tables refused, by constraint name
 check	domains.street_bay_state.street_bay_state_source_id_check	test/parking.db.test.ts > has the constraints and indexes of the convention, and each table its own
 check	domains.street_bay_state.street_bay_state_source_id_check	test/parking.db.test.ts > refuses what the old tables refused, by constraint name
-check	domains.street_bays.street_bays_external_id_check	test/parking.db.test.ts > has the constraints and indexes of the convention, and each table its own
-check	domains.street_bays.street_bays_external_id_check	test/parking.db.test.ts > refuses what the old tables refused, by constraint name
-check	domains.street_bays.street_bays_geom_point	test/parking.db.test.ts > has the constraints and indexes of the convention, and each table its own
-check	domains.street_bays.street_bays_geom_point	test/parking.db.test.ts > refuses what the old tables refused, by constraint name
-check	domains.street_bays.street_bays_kind	test/parking.db.test.ts > has the constraints and indexes of the convention, and each table its own
-check	domains.street_bays.street_bays_kind	test/parking.db.test.ts > refuses what the old tables refused, by constraint name
-check	domains.street_bays.street_bays_postcode	test/parking.db.test.ts > has the constraints and indexes of the convention, and each table its own
-check	domains.street_bays.street_bays_postcode	test/parking.db.test.ts > refuses what the old tables refused, by constraint name
-check	domains.street_bays.street_bays_source_id_check	test/parking.db.test.ts > has the constraints and indexes of the convention, and each table its own
-check	domains.street_bays.street_bays_source_id_check	test/parking.db.test.ts > refuses what the old tables refused, by constraint name
-check	domains.street_bays.street_bays_spaces	test/parking.db.test.ts > has the constraints and indexes of the convention, and each table its own
-check	domains.street_bays.street_bays_spaces	test/parking.db.test.ts > refuses what the old tables refused, by constraint name
 check	domains.transit_agencies_odbl.transit_agencies_odbl_agency_name_nonempty	test/required-columns.db.test.ts > holds every listed column NOT NULL, and each text one non-empty by a check of its own name
 check	domains.transit_agencies_odbl.transit_agencies_odbl_agency_name_nonempty	test/required-columns.db.test.ts > refuses the empty string in a listed text column, by its check
 check	domains.transit_agencies_odbl.transit_agencies_odbl_agency_timezone_nonempty	test/required-columns.db.test.ts > holds every listed column NOT NULL, and each text one non-empty by a check of its own name
@@ -284,16 +262,6 @@ check	domains.weather_warnings_en.weather_warnings_en_warncell_ids_array	test/we
 check	domains.weather_warnings_en.weather_warnings_en_warncell_ids_array	test/weather.db.test.ts > refuses what the old tables refused, and a key that disagrees with its parts
 check	domains.weather_warnings_en.weather_warnings_en_window	test/weather.db.test.ts > has the constraints and indexes of the convention, and each table its own
 check	domains.weather_warnings_en.weather_warnings_en_window	test/weather.db.test.ts > refuses what the old tables refused, and a key that disagrees with its parts
-check	domains.webcams.webcams_external_id_check	test/road-context-webcams.db.test.ts > has the constraints and indexes of the convention, and each table its own
-check	domains.webcams.webcams_external_id_check	test/road-context-webcams.db.test.ts > refuses what the old tables refused
-check	domains.webcams.webcams_geom_point	test/road-context-webcams.db.test.ts > has the constraints and indexes of the convention, and each table its own
-check	domains.webcams.webcams_geom_point	test/road-context-webcams.db.test.ts > refuses what the old tables refused
-check	domains.webcams.webcams_link_url	test/road-context-webcams.db.test.ts > has the constraints and indexes of the convention, and each table its own
-check	domains.webcams.webcams_link_url	test/road-context-webcams.db.test.ts > refuses what the old tables refused
-check	domains.webcams.webcams_location_label	test/road-context-webcams.db.test.ts > has the constraints and indexes of the convention, and each table its own
-check	domains.webcams.webcams_location_label	test/road-context-webcams.db.test.ts > refuses what the old tables refused
-check	domains.webcams.webcams_source_id_check	test/road-context-webcams.db.test.ts > has the constraints and indexes of the convention, and each table its own
-check	domains.webcams.webcams_source_id_check	test/road-context-webcams.db.test.ts > refuses what the old tables refused
 function	domains.jsonb_texts(a jsonb)	test/parking.db.test.ts > splits a JSON array into its strings for the checks, and anything else into nothing
 function	domains.road_events_note_suspended()	test/road-events.db.test.ts > derives suspended from the payload: a writer's own value is overwritten, on insert and on any update
 function	public.analyze_after_load(VARIADIC p_tables text[])	test/db-owned-maintenance.db.test.ts > analyze_after_load analyses the named loaded tables, in the caller's transaction, and refuses the whole call over any other name
@@ -314,16 +282,13 @@ grant	viafrei_ingestor@domains.road_context_feature_versions	test/road-context-w
 grant	viafrei_ingestor@domains.road_context_features	test/road-context-webcams.db.test.ts > has the policies and grants of the convention, no merged view (0392), and no reader anything
 grant	viafrei_ingestor@domains.road_events	test/road-events.db.test.ts > grants what speed_cameras grants, and no reader anything
 grant	viafrei_ingestor@domains.road_weather_forecast	test/weather.db.test.ts > has the policies and grants of the convention but 0396's read by api_reader, no merged view (0392), and no reader anything
-grant	viafrei_ingestor@domains.road_weather_stations	test/weather.db.test.ts > has the policies and grants of the convention but 0396's read by api_reader, no merged view (0392), and no reader anything
 grant	viafrei_ingestor@domains.road_works	test/road-works-columns.db.test.ts > keeps the merged view's grant through the recreate: the owner and viafrei_ingestor's select, nothing else
 grant	viafrei_ingestor@domains.road_works	test/road-works-columns.db.test.ts > rebuilds the merged view over the new shape, the same statement as speed_cameras', with its grant and no reader
 grant	viafrei_ingestor@domains.road_works_merged	test/road-works-columns.db.test.ts > keeps the merged view's grant through the recreate: the owner and viafrei_ingestor's select, nothing else
 grant	viafrei_ingestor@domains.road_works_merged	test/road-works-columns.db.test.ts > rebuilds the merged view over the new shape, the same statement as speed_cameras', with its grant and no reader
 grant	viafrei_ingestor@domains.street_bay_state	test/parking.db.test.ts > grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything — the gated pair included
-grant	viafrei_ingestor@domains.street_bays	test/parking.db.test.ts > grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything — the gated pair included
 grant	viafrei_ingestor@domains.weather_warnings	test/weather.db.test.ts > has the policies and grants of the convention but 0396's read by api_reader, no merged view (0392), and no reader anything
 grant	viafrei_ingestor@domains.weather_warnings_en	test/weather.db.test.ts > has the policies and grants of the convention but 0396's read by api_reader, no merged view (0392), and no reader anything
-grant	viafrei_ingestor@domains.webcams	test/road-context-webcams.db.test.ts > has the policies and grants of the convention, no merged view (0392), and no reader anything
 partitioned	domains.parking_occupancy	test/parking.db.test.ts > partitions the two daily ticks by day with no default partition and a retention row, and leaves the ODbL ticks whole
 partitioned	domains.parking_occupancy_sid	test/parking.db.test.ts > partitions the two daily ticks by day with no default partition and a retention row, and leaves the ODbL ticks whole
 partitioned	domains.road_weather_forecast	test/weather.db.test.ts > partitions the forecast by day with no default partition, and records its one-day window with no archive
@@ -387,9 +352,6 @@ policy	domains.road_events.road_events_read	test/road-events.db.test.ts > enable
 policy	domains.road_events.road_events_read	test/road-events.db.test.ts > refuses a write for another source, a source of another domain, and without a source
 policy	domains.road_weather_forecast.road_weather_forecast_own_insert	test/weather.db.test.ts > has the policies and grants of the convention but 0396's read by api_reader, no merged view (0392), and no reader anything
 policy	domains.road_weather_forecast.road_weather_forecast_read	test/weather.db.test.ts > has the policies and grants of the convention but 0396's read by api_reader, no merged view (0392), and no reader anything
-policy	domains.road_weather_stations.road_weather_stations_own_insert	test/weather.db.test.ts > has the policies and grants of the convention but 0396's read by api_reader, no merged view (0392), and no reader anything
-policy	domains.road_weather_stations.road_weather_stations_own_update	test/weather.db.test.ts > has the policies and grants of the convention but 0396's read by api_reader, no merged view (0392), and no reader anything
-policy	domains.road_weather_stations.road_weather_stations_read	test/weather.db.test.ts > has the policies and grants of the convention but 0396's read by api_reader, no merged view (0392), and no reader anything
 policy	domains.road_works.road_works_own_insert	test/road-works-columns.db.test.ts > has its own checks and the anchor index, the rest as speed_cameras
 policy	domains.road_works.road_works_own_update	test/road-works-columns.db.test.ts > has its own checks and the anchor index, the rest as speed_cameras
 policy	domains.road_works.road_works_read	test/road-works-columns.db.test.ts > has its own checks and the anchor index, the rest as speed_cameras
@@ -399,21 +361,12 @@ policy	domains.street_bay_state.street_bay_state_own_update	test/parking.db.test
 policy	domains.street_bay_state.street_bay_state_own_update	test/parking.db.test.ts > keeps the licence pairs apart: a source registered for one parking domain cannot write another
 policy	domains.street_bay_state.street_bay_state_read	test/parking.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
 policy	domains.street_bay_state.street_bay_state_read	test/parking.db.test.ts > keeps the licence pairs apart: a source registered for one parking domain cannot write another
-policy	domains.street_bays.street_bays_own_insert	test/parking.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
-policy	domains.street_bays.street_bays_own_insert	test/parking.db.test.ts > keeps the licence pairs apart: a source registered for one parking domain cannot write another
-policy	domains.street_bays.street_bays_own_update	test/parking.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
-policy	domains.street_bays.street_bays_own_update	test/parking.db.test.ts > keeps the licence pairs apart: a source registered for one parking domain cannot write another
-policy	domains.street_bays.street_bays_read	test/parking.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
-policy	domains.street_bays.street_bays_read	test/parking.db.test.ts > keeps the licence pairs apart: a source registered for one parking domain cannot write another
 policy	domains.weather_warnings.weather_warnings_own_insert	test/weather.db.test.ts > has the policies and grants of the convention but 0396's read by api_reader, no merged view (0392), and no reader anything
 policy	domains.weather_warnings.weather_warnings_own_update	test/weather.db.test.ts > has the policies and grants of the convention but 0396's read by api_reader, no merged view (0392), and no reader anything
 policy	domains.weather_warnings.weather_warnings_read	test/weather.db.test.ts > has the policies and grants of the convention but 0396's read by api_reader, no merged view (0392), and no reader anything
 policy	domains.weather_warnings_en.weather_warnings_en_own_insert	test/weather.db.test.ts > has the policies and grants of the convention but 0396's read by api_reader, no merged view (0392), and no reader anything
 policy	domains.weather_warnings_en.weather_warnings_en_own_update	test/weather.db.test.ts > has the policies and grants of the convention but 0396's read by api_reader, no merged view (0392), and no reader anything
 policy	domains.weather_warnings_en.weather_warnings_en_read	test/weather.db.test.ts > has the policies and grants of the convention but 0396's read by api_reader, no merged view (0392), and no reader anything
-policy	domains.webcams.webcams_own_insert	test/road-context-webcams.db.test.ts > has the policies and grants of the convention, no merged view (0392), and no reader anything
-policy	domains.webcams.webcams_own_update	test/road-context-webcams.db.test.ts > has the policies and grants of the convention, no merged view (0392), and no reader anything
-policy	domains.webcams.webcams_read	test/road-context-webcams.db.test.ts > has the policies and grants of the convention, no merged view (0392), and no reader anything
 table	domains.hydrogen_stations	test/charging-status-hydrogen.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares
 table	domains.hydrogen_stations	test/charging-status-hydrogen.db.test.ts > takes a hydrogen station through the ingestor's upsert, and an unchanged one moves no row
 table	domains.parking_facilities	test/parking.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares
@@ -439,21 +392,15 @@ table	domains.road_events	test/road-events.db.test.ts > has the system columns o
 table	domains.road_events	test/road-events.db.test.ts > takes an event through the ingestor's upsert, and an unchanged one moves no row
 table	domains.road_weather_forecast	test/weather.db.test.ts > appends forecast runs: a repeat is a no-op, the next run is new rows, the newest run of a station is read through its index
 table	domains.road_weather_forecast	test/weather.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares
-table	domains.road_weather_stations	test/weather.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares
-table	domains.road_weather_stations	test/weather.db.test.ts > takes a row into each state table through the ingestor's upsert, and an unchanged one moves no row
 table	domains.road_works	test/road-works-columns.db.test.ts > keeps the system columns and the baseline's domain columns, then the added ones, and a generated anchor last
 table	domains.road_works	test/road-works-columns.db.test.ts > takes a work through the ingestor's upsert, generates the anchor on the shape, and moves it with geom
 table	domains.street_bay_state	test/parking.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares
 table	domains.street_bay_state	test/parking.db.test.ts > takes one row into each state table through the ingestor's upsert, and an unchanged one moves no row
-table	domains.street_bays	test/parking.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares
-table	domains.street_bays	test/parking.db.test.ts > takes one row into each state table through the ingestor's upsert, and an unchanged one moves no row
 table	domains.weather_warnings	test/weather.db.test.ts > closes a superseded version with its reason, and lets the ordinary close leave the reason empty
 table	domains.weather_warnings	test/weather.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares
 table	domains.weather_warnings	test/weather.db.test.ts > takes a row into each state table through the ingestor's upsert, and an unchanged one moves no row
 table	domains.weather_warnings_en	test/weather.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares
 table	domains.weather_warnings_en	test/weather.db.test.ts > takes a row into each state table through the ingestor's upsert, and an unchanged one moves no row
-table	domains.webcams	test/road-context-webcams.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares, and the generated anchor last
-table	domains.webcams	test/road-context-webcams.db.test.ts > takes rows into each state table through the ingestor's upsert, generates the anchor, and an unchanged row moves nothing
 table	public.partition_retention	test/charging-status-hydrogen.db.test.ts > keeps the public status ticks' retention, the domains row gone with its table, and the helper refuses a domains tick table without one
 trigger	domains.road_events.road_events_suspended	test/road-events.db.test.ts > derives suspended from the payload: a writer's own value is overwritten, on insert and on any update
 view	domains.road_works_merged	test/road-works-columns.db.test.ts > decides two rows of equal trust and the same observed_at by completeness, the baseline's tie-break
@@ -775,8 +722,6 @@ grant	viafrei_ingestor@domains.road_events	test/roles-grants.db.test.ts > viafre
 grant	viafrei_ingestor@domains.road_events	test/roles-grants.db.test.ts > viafrei_ingestor: every relation, column, schema and function of ours
 grant	viafrei_ingestor@domains.road_weather_forecast	test/roles-grants.db.test.ts > viafrei_ingestor: every privilege it holds is a row, every row is held
 grant	viafrei_ingestor@domains.road_weather_forecast	test/roles-grants.db.test.ts > viafrei_ingestor: every relation, column, schema and function of ours
-grant	viafrei_ingestor@domains.road_weather_stations	test/roles-grants.db.test.ts > viafrei_ingestor: every privilege it holds is a row, every row is held
-grant	viafrei_ingestor@domains.road_weather_stations	test/roles-grants.db.test.ts > viafrei_ingestor: every relation, column, schema and function of ours
 grant	viafrei_ingestor@domains.road_works	test/roles-grants.db.test.ts > viafrei_ingestor: every privilege it holds is a row, every row is held
 grant	viafrei_ingestor@domains.road_works	test/roles-grants.db.test.ts > viafrei_ingestor: every relation, column, schema and function of ours
 grant	viafrei_ingestor@domains.road_works_merged	test/roles-grants.db.test.ts > viafrei_ingestor: every privilege it holds is a row, every row is held
@@ -791,8 +736,6 @@ grant	viafrei_ingestor@domains.speed_cameras_merged	test/roles-grants.db.test.ts
 grant	viafrei_ingestor@domains.speed_cameras_merged	test/roles-grants.db.test.ts > viafrei_ingestor: every relation, column, schema and function of ours
 grant	viafrei_ingestor@domains.street_bay_state	test/roles-grants.db.test.ts > viafrei_ingestor: every privilege it holds is a row, every row is held
 grant	viafrei_ingestor@domains.street_bay_state	test/roles-grants.db.test.ts > viafrei_ingestor: every relation, column, schema and function of ours
-grant	viafrei_ingestor@domains.street_bays	test/roles-grants.db.test.ts > viafrei_ingestor: every privilege it holds is a row, every row is held
-grant	viafrei_ingestor@domains.street_bays	test/roles-grants.db.test.ts > viafrei_ingestor: every relation, column, schema and function of ours
 grant	viafrei_ingestor@domains.transit_agencies_odbl	test/roles-grants.db.test.ts > viafrei_ingestor: every privilege it holds is a row, every row is held
 grant	viafrei_ingestor@domains.transit_agencies_odbl	test/roles-grants.db.test.ts > viafrei_ingestor: every relation, column, schema and function of ours
 grant	viafrei_ingestor@domains.transit_agencies_odbl_merged	test/roles-grants.db.test.ts > viafrei_ingestor: every privilege it holds is a row, every row is held
@@ -825,8 +768,6 @@ grant	viafrei_ingestor@domains.weather_warnings	test/roles-grants.db.test.ts > v
 grant	viafrei_ingestor@domains.weather_warnings	test/roles-grants.db.test.ts > viafrei_ingestor: every relation, column, schema and function of ours
 grant	viafrei_ingestor@domains.weather_warnings_en	test/roles-grants.db.test.ts > viafrei_ingestor: every privilege it holds is a row, every row is held
 grant	viafrei_ingestor@domains.weather_warnings_en	test/roles-grants.db.test.ts > viafrei_ingestor: every relation, column, schema and function of ours
-grant	viafrei_ingestor@domains.webcams	test/roles-grants.db.test.ts > viafrei_ingestor: every privilege it holds is a row, every row is held
-grant	viafrei_ingestor@domains.webcams	test/roles-grants.db.test.ts > viafrei_ingestor: every relation, column, schema and function of ours
 grant	viafrei_ingestor@ingestor.limit_claims	test/roles-grants.db.test.ts > viafrei_ingestor: every privilege it holds is a row, every row is held
 grant	viafrei_ingestor@ingestor.limit_claims	test/roles-grants.db.test.ts > viafrei_ingestor: every relation, column, schema and function of ours
 grant	viafrei_ingestor@ingestor.run_errors	test/roles-grants.db.test.ts > viafrei_ingestor: every privilege it holds is a row, every row is held
@@ -1295,11 +1236,6 @@ check	domains.road_weather_forecast.road_weather_forecast_external_id_check	test
 check	domains.road_weather_forecast.road_weather_forecast_geom_none	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
 check	domains.road_weather_forecast.road_weather_forecast_rc	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
 check	domains.road_weather_forecast.road_weather_forecast_source_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.road_weather_stations.road_weather_stations_external_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.road_weather_stations.road_weather_stations_geom_point	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.road_weather_stations.road_weather_stations_segment	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.road_weather_stations.road_weather_stations_source_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.road_weather_stations.road_weather_stations_surface	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
 check	domains.road_works.road_works_closure_window_ordered	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
 check	domains.road_works.road_works_external_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
 check	domains.road_works.road_works_kind	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
@@ -1315,12 +1251,6 @@ check	domains.street_bay_state.street_bay_state_external_id_check	test/checks.db
 check	domains.street_bay_state.street_bay_state_geom_point	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
 check	domains.street_bay_state.street_bay_state_known	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
 check	domains.street_bay_state.street_bay_state_source_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.street_bays.street_bays_external_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.street_bays.street_bays_geom_point	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.street_bays.street_bays_kind	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.street_bays.street_bays_postcode	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.street_bays.street_bays_source_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.street_bays.street_bays_spaces	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
 check	domains.transit_agencies_odbl.transit_agencies_odbl_agency_name_nonempty	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
 check	domains.transit_agencies_odbl.transit_agencies_odbl_agency_timezone_nonempty	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
 check	domains.transit_agencies_odbl.transit_agencies_odbl_external_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
@@ -1369,11 +1299,6 @@ check	domains.weather_warnings_en.weather_warnings_en_language	test/checks.db.te
 check	domains.weather_warnings_en.weather_warnings_en_source_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
 check	domains.weather_warnings_en.weather_warnings_en_warncell_ids_array	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
 check	domains.weather_warnings_en.weather_warnings_en_window	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.webcams.webcams_external_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.webcams.webcams_geom_point	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.webcams.webcams_link_url	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.webcams.webcams_location_label	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.webcams.webcams_source_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
 check	ingestor.limit_claims.limit_claims_limit_key_check	test/checks.db.test.ts > every check of schema ingestor refuses its plant with its own name
 check	ingestor.limit_claims.limit_claims_min_interval_ms_check	test/checks.db.test.ts > every check of schema ingestor refuses its plant with its own name
 check	ingestor.limit_claims.limit_claims_per_day_check	test/checks.db.test.ts > every check of schema ingestor refuses its plant with its own name
@@ -1423,7 +1348,6 @@ check	public.charging_status_runs.charging_status_runs_ticks_check	test/checks.d
 check	public.city_traffic_pulls.city_traffic_pulls_listing	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.city_traffic_pulls.city_traffic_pulls_segments	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.city_traffic_segments.city_traffic_segments_line	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
-check	public.city_traffic_state.city_traffic_state_feed_registered	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.city_traffic_state.city_traffic_state_level_has_status	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.city_traffic_state.city_traffic_state_level_known	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.connect_transit_delays.connect_transit_delays_licence	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
@@ -1455,7 +1379,6 @@ check	public.db_stations.db_stations_price_category_check	test/checks.db.test.ts
 check	public.db_stations.db_stations_source_id_check	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.db_stations.db_stations_station_no_check	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.db_stations.db_stations_stepless_access_check	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
-check	public.delfi_service_alerts.delfi_service_alerts_licence	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.delfi_service_alerts.delfi_service_alerts_placed_by_check	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.delfi_siri_et_calls.delfi_siri_et_calls_delay	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.delfi_siri_et_calls.delfi_siri_et_calls_licence	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
@@ -1576,7 +1499,6 @@ check	public.host_samples.host_samples_disk_total_b_check	test/checks.db.test.ts
 check	public.host_samples.host_samples_disk_used_b_check	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.host_samples.host_samples_mem_available_b_check	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.host_samples.host_samples_mem_total_b_check	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
-check	public.hydrogen_stations.hydrogen_stations_licence	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.hydrogen_stations.hydrogen_stations_refill_nonempty	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.ingest_runs.ingest_runs_budget_hit	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.landing_collect_cursor.landing_collect_cursor_byte_offset_check	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
@@ -1604,13 +1526,10 @@ check	public.lorry_city.lorry_city_layer	test/checks.db.test.ts > every check of
 check	public.lorry_city.lorry_city_value_unit	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.lorry_city.lorry_city_zone_dated	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.lorry_hb.lorry_hb_layer	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
-check	public.lorry_hb.lorry_hb_source	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.lorry_hb.lorry_hb_value_unparsed	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.lorry_ivm.lorry_ivm_layer	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
-check	public.lorry_ivm.lorry_ivm_source	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.lorry_long_network.lorry_long_network_layer	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.lorry_sevas.lorry_sevas_layer	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
-check	public.lorry_sevas.lorry_sevas_source	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.los_lane_sites.los_lane_sites_lane_range	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.los_lane_sites.los_lane_sites_site_shape	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.los_sites.los_sites_carriageway_known	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
@@ -1730,19 +1649,15 @@ check	public.parking_facilities.parking_facilities_facilities_vocabulary	test/ch
 check	public.parking_facilities.parking_facilities_kind	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.parking_facilities_bysa.parking_facilities_bysa_capacity	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.parking_facilities_bysa.parking_facilities_bysa_kind	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
-check	public.parking_facilities_bysa.parking_facilities_bysa_licence	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.parking_facilities_odbl.parking_facilities_odbl_capacity	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.parking_facilities_odbl.parking_facilities_odbl_kind	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
-check	public.parking_facilities_odbl.parking_facilities_odbl_licence	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.parking_facilities_sid.parking_facilities_sid_address	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.parking_facilities_sid.parking_facilities_sid_capacity	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.parking_facilities_sid.parking_facilities_sid_facilities_absent_vocabulary	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.parking_facilities_sid.parking_facilities_sid_facilities_disjoint	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.parking_facilities_sid.parking_facilities_sid_facilities_source	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.parking_facilities_sid.parking_facilities_sid_facilities_vocabulary	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
-check	public.parking_facilities_sid.parking_facilities_sid_feed	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.parking_facilities_sid.parking_facilities_sid_kind	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
-check	public.parking_facilities_sid.parking_facilities_sid_licence	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.parking_facility_refusals.parking_facility_refusals_is_array	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.parking_forecast_profiles.parking_forecast_profiles_attribution	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.parking_forecast_profiles.parking_forecast_profiles_band	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
@@ -1753,10 +1668,8 @@ check	public.parking_occupancy.parking_occupancy_implausible	test/checks.db.test
 check	public.parking_occupancy.parking_occupancy_pct	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.parking_occupancy_odbl.parking_occupancy_odbl_counts	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.parking_occupancy_odbl.parking_occupancy_odbl_implausible	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
-check	public.parking_occupancy_odbl.parking_occupancy_odbl_licence	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.parking_occupancy_odbl.parking_occupancy_odbl_pct	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.parking_occupancy_sid.parking_occupancy_sid_counts	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
-check	public.parking_occupancy_sid.parking_occupancy_sid_feed	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.parking_occupancy_sid.parking_occupancy_sid_implausible	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.parking_occupancy_sid.parking_occupancy_sid_pct	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.partition_archives.partition_archives_bytes_check	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
@@ -1783,7 +1696,6 @@ check	public.road_weather_forecast.road_weather_forecast_rc	test/checks.db.test.
 check	public.road_weather_forecast.road_weather_forecast_source	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.road_weather_stations.road_weather_stations_position_source	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.road_weather_stations.road_weather_stations_segment	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
-check	public.road_weather_stations.road_weather_stations_source	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.road_weather_stations.road_weather_stations_surface	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.runtime_config.runtime_config_bounds	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.runtime_config.runtime_config_changed_by_check	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
@@ -1874,7 +1786,6 @@ check	public.station_accessibility.station_accessibility_quay_fields	test/checks
 check	public.station_equipment.station_equipment_eva_digits	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.station_equipment.station_equipment_kind_known	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.station_equipment_state.station_equipment_state_known	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
-check	public.station_equipment_state.station_equipment_state_source_registered	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.station_equipment_ticks.station_equipment_ticks_previous_known	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.station_equipment_ticks.station_equipment_ticks_state_known	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.station_metro_osm.station_metro_osm_dhid	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
@@ -1884,9 +1795,7 @@ check	public.station_metro_osm.station_metro_osm_metres	test/checks.db.test.ts >
 check	public.station_metro_osm.station_metro_osm_node	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.station_slugs.station_slugs_slug_check	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.stop_access_odbl.stop_access_odbl_counts	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
-check	public.stop_access_odbl.stop_access_odbl_licence	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.street_bay_state.street_bay_state_known	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
-check	public.street_bay_state.street_bay_state_source_registered	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.street_bays.street_bays_id_shape	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.street_bays.street_bays_kind_known	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.street_bays.street_bays_postcode_five_digits	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
@@ -2100,12 +2009,6 @@ policy	domains.road_weather_forecast.road_weather_forecast_own_insert	test/polic
 policy	domains.road_weather_forecast.road_weather_forecast_own_insert	test/policies.db.test.ts > own insert: the ingestor writes its own source's row of the table's domain and is refused another source's, another domain's and a row with no source set
 policy	domains.road_weather_forecast.road_weather_forecast_read	test/policies.db.test.ts > every policy of ours is a row of the table, and every row a policy the database holds
 policy	domains.road_weather_forecast.road_weather_forecast_read	test/policies.db.test.ts > read: the PUBLIC read policy lets the one role that may select (the ingestor) read every source's rows, as one source and with none set
-policy	domains.road_weather_stations.road_weather_stations_own_insert	test/policies.db.test.ts > every policy of ours is a row of the table, and every row a policy the database holds
-policy	domains.road_weather_stations.road_weather_stations_own_insert	test/policies.db.test.ts > own insert: the ingestor writes its own source's row of the table's domain and is refused another source's, another domain's and a row with no source set
-policy	domains.road_weather_stations.road_weather_stations_own_update	test/policies.db.test.ts > every policy of ours is a row of the table, and every row a policy the database holds
-policy	domains.road_weather_stations.road_weather_stations_own_update	test/policies.db.test.ts > own update: the ingestor updates its own rows and no other, and cannot move one to another source; with no update policy it updates nothing
-policy	domains.road_weather_stations.road_weather_stations_read	test/policies.db.test.ts > every policy of ours is a row of the table, and every row a policy the database holds
-policy	domains.road_weather_stations.road_weather_stations_read	test/policies.db.test.ts > read: the PUBLIC read policy lets the one role that may select (the ingestor) read every source's rows, as one source and with none set
 policy	domains.road_works.road_works_own_insert	test/policies.db.test.ts > every policy of ours is a row of the table, and every row a policy the database holds
 policy	domains.road_works.road_works_own_insert	test/policies.db.test.ts > own insert: the ingestor writes its own source's row of the table's domain and is refused another source's, another domain's and a row with no source set
 policy	domains.road_works.road_works_own_update	test/policies.db.test.ts > every policy of ours is a row of the table, and every row a policy the database holds
@@ -2130,12 +2033,6 @@ policy	domains.street_bay_state.street_bay_state_own_update	test/policies.db.tes
 policy	domains.street_bay_state.street_bay_state_own_update	test/policies.db.test.ts > own update: the ingestor updates its own rows and no other, and cannot move one to another source; with no update policy it updates nothing
 policy	domains.street_bay_state.street_bay_state_read	test/policies.db.test.ts > every policy of ours is a row of the table, and every row a policy the database holds
 policy	domains.street_bay_state.street_bay_state_read	test/policies.db.test.ts > read: the PUBLIC read policy lets the one role that may select (the ingestor) read every source's rows, as one source and with none set
-policy	domains.street_bays.street_bays_own_insert	test/policies.db.test.ts > every policy of ours is a row of the table, and every row a policy the database holds
-policy	domains.street_bays.street_bays_own_insert	test/policies.db.test.ts > own insert: the ingestor writes its own source's row of the table's domain and is refused another source's, another domain's and a row with no source set
-policy	domains.street_bays.street_bays_own_update	test/policies.db.test.ts > every policy of ours is a row of the table, and every row a policy the database holds
-policy	domains.street_bays.street_bays_own_update	test/policies.db.test.ts > own update: the ingestor updates its own rows and no other, and cannot move one to another source; with no update policy it updates nothing
-policy	domains.street_bays.street_bays_read	test/policies.db.test.ts > every policy of ours is a row of the table, and every row a policy the database holds
-policy	domains.street_bays.street_bays_read	test/policies.db.test.ts > read: the PUBLIC read policy lets the one role that may select (the ingestor) read every source's rows, as one source and with none set
 policy	domains.transit_agencies_odbl.transit_agencies_odbl_own_insert	test/policies.db.test.ts > every policy of ours is a row of the table, and every row a policy the database holds
 policy	domains.transit_agencies_odbl.transit_agencies_odbl_own_insert	test/policies.db.test.ts > own insert: the ingestor writes its own source's row of the table's domain and is refused another source's, another domain's and a row with no source set
 policy	domains.transit_agencies_odbl.transit_agencies_odbl_own_update	test/policies.db.test.ts > every policy of ours is a row of the table, and every row a policy the database holds
@@ -2190,12 +2087,6 @@ policy	domains.weather_warnings_en.weather_warnings_en_own_update	test/policies.
 policy	domains.weather_warnings_en.weather_warnings_en_own_update	test/policies.db.test.ts > own update: the ingestor updates its own rows and no other, and cannot move one to another source; with no update policy it updates nothing
 policy	domains.weather_warnings_en.weather_warnings_en_read	test/policies.db.test.ts > every policy of ours is a row of the table, and every row a policy the database holds
 policy	domains.weather_warnings_en.weather_warnings_en_read	test/policies.db.test.ts > read: the PUBLIC read policy lets the one role that may select (the ingestor) read every source's rows, as one source and with none set
-policy	domains.webcams.webcams_own_insert	test/policies.db.test.ts > every policy of ours is a row of the table, and every row a policy the database holds
-policy	domains.webcams.webcams_own_insert	test/policies.db.test.ts > own insert: the ingestor writes its own source's row of the table's domain and is refused another source's, another domain's and a row with no source set
-policy	domains.webcams.webcams_own_update	test/policies.db.test.ts > every policy of ours is a row of the table, and every row a policy the database holds
-policy	domains.webcams.webcams_own_update	test/policies.db.test.ts > own update: the ingestor updates its own rows and no other, and cannot move one to another source; with no update policy it updates nothing
-policy	domains.webcams.webcams_read	test/policies.db.test.ts > every policy of ours is a row of the table, and every row a policy the database holds
-policy	domains.webcams.webcams_read	test/policies.db.test.ts > read: the PUBLIC read policy lets the one role that may select (the ingestor) read every source's rows, as one source and with none set
 table	control.budget_state	test/tables.db.test.ts > every column, constraint and index of every table of ours is a row of the shape table
 table	control.budget_state	test/tables.db.test.ts > every row of the shape table is held, and the table names every table of ours
 table	control.budget_state	test/tables.db.test.ts > every table of schema control refuses each null, duplicate key and dangling reference by name
@@ -2262,9 +2153,6 @@ table	domains.road_events	test/tables.db.test.ts > every table of schema domains
 table	domains.road_weather_forecast	test/tables.db.test.ts > every column, constraint and index of every table of ours is a row of the shape table
 table	domains.road_weather_forecast	test/tables.db.test.ts > every row of the shape table is held, and the table names every table of ours
 table	domains.road_weather_forecast	test/tables.db.test.ts > every table of schema domains refuses each null, duplicate key and dangling reference by name
-table	domains.road_weather_stations	test/tables.db.test.ts > every column, constraint and index of every table of ours is a row of the shape table
-table	domains.road_weather_stations	test/tables.db.test.ts > every row of the shape table is held, and the table names every table of ours
-table	domains.road_weather_stations	test/tables.db.test.ts > every table of schema domains refuses each null, duplicate key and dangling reference by name
 table	domains.road_works	test/tables.db.test.ts > every column, constraint and index of every table of ours is a row of the shape table
 table	domains.road_works	test/tables.db.test.ts > every row of the shape table is held, and the table names every table of ours
 table	domains.road_works	test/tables.db.test.ts > every table of schema domains refuses each null, duplicate key and dangling reference by name
@@ -2277,9 +2165,6 @@ table	domains.speed_cameras	test/tables.db.test.ts > every table of schema domai
 table	domains.street_bay_state	test/tables.db.test.ts > every column, constraint and index of every table of ours is a row of the shape table
 table	domains.street_bay_state	test/tables.db.test.ts > every row of the shape table is held, and the table names every table of ours
 table	domains.street_bay_state	test/tables.db.test.ts > every table of schema domains refuses each null, duplicate key and dangling reference by name
-table	domains.street_bays	test/tables.db.test.ts > every column, constraint and index of every table of ours is a row of the shape table
-table	domains.street_bays	test/tables.db.test.ts > every row of the shape table is held, and the table names every table of ours
-table	domains.street_bays	test/tables.db.test.ts > every table of schema domains refuses each null, duplicate key and dangling reference by name
 table	domains.transit_agencies_odbl	test/tables.db.test.ts > every column, constraint and index of every table of ours is a row of the shape table
 table	domains.transit_agencies_odbl	test/tables.db.test.ts > every row of the shape table is held, and the table names every table of ours
 table	domains.transit_agencies_odbl	test/tables.db.test.ts > every table of schema domains refuses each null, duplicate key and dangling reference by name
@@ -2307,9 +2192,6 @@ table	domains.weather_warnings	test/tables.db.test.ts > every table of schema do
 table	domains.weather_warnings_en	test/tables.db.test.ts > every column, constraint and index of every table of ours is a row of the shape table
 table	domains.weather_warnings_en	test/tables.db.test.ts > every row of the shape table is held, and the table names every table of ours
 table	domains.weather_warnings_en	test/tables.db.test.ts > every table of schema domains refuses each null, duplicate key and dangling reference by name
-table	domains.webcams	test/tables.db.test.ts > every column, constraint and index of every table of ours is a row of the shape table
-table	domains.webcams	test/tables.db.test.ts > every row of the shape table is held, and the table names every table of ours
-table	domains.webcams	test/tables.db.test.ts > every table of schema domains refuses each null, duplicate key and dangling reference by name
 table	ingestor.limit_claims	test/tables.db.test.ts > every column, constraint and index of every table of ours is a row of the shape table
 table	ingestor.limit_claims	test/tables.db.test.ts > every row of the shape table is held, and the table names every table of ours
 table	ingestor.limit_claims	test/tables.db.test.ts > every table of schema ingestor refuses each null, duplicate key and dangling reference by name
@@ -3910,26 +3792,6 @@ check	domains.bus_load.bus_load_source_id_check	test/domain-traffic-flow-0408.db
 check	domains.bus_load.bus_load_source_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
 check	domains.bus_load.bus_load_time	test/domain-traffic-flow-0408.db.test.ts > has the constraints and indexes of the convention, and each table its own
 check	domains.bus_load.bus_load_time	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.lorry_restrictions.lorry_restrictions_exceptions_array	test/domain-lorry-restrictions-0407.db.test.ts > has the constraints and indexes of the convention, and each table its own
-check	domains.lorry_restrictions.lorry_restrictions_exceptions_array	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.lorry_restrictions.lorry_restrictions_external_id_check	test/domain-lorry-restrictions-0407.db.test.ts > has the constraints and indexes of the convention, and each table its own
-check	domains.lorry_restrictions.lorry_restrictions_external_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.lorry_restrictions.lorry_restrictions_geom_present	test/domain-lorry-restrictions-0407.db.test.ts > has the constraints and indexes of the convention, and each table its own
-check	domains.lorry_restrictions.lorry_restrictions_geom_present	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.lorry_restrictions.lorry_restrictions_layer	test/domain-lorry-restrictions-0407.db.test.ts > has the constraints and indexes of the convention, and each table its own
-check	domains.lorry_restrictions.lorry_restrictions_layer	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.lorry_restrictions.lorry_restrictions_source_id_check	test/domain-lorry-restrictions-0407.db.test.ts > has the constraints and indexes of the convention, and each table its own
-check	domains.lorry_restrictions.lorry_restrictions_source_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.lorry_restrictions_odbl.lorry_restrictions_odbl_exceptions_array	test/domain-lorry-restrictions-0407.db.test.ts > has the constraints and indexes of the convention, and each table its own
-check	domains.lorry_restrictions_odbl.lorry_restrictions_odbl_exceptions_array	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.lorry_restrictions_odbl.lorry_restrictions_odbl_external_id_check	test/domain-lorry-restrictions-0407.db.test.ts > has the constraints and indexes of the convention, and each table its own
-check	domains.lorry_restrictions_odbl.lorry_restrictions_odbl_external_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.lorry_restrictions_odbl.lorry_restrictions_odbl_geom_present	test/domain-lorry-restrictions-0407.db.test.ts > has the constraints and indexes of the convention, and each table its own
-check	domains.lorry_restrictions_odbl.lorry_restrictions_odbl_geom_present	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.lorry_restrictions_odbl.lorry_restrictions_odbl_layer	test/domain-lorry-restrictions-0407.db.test.ts > has the constraints and indexes of the convention, and each table its own
-check	domains.lorry_restrictions_odbl.lorry_restrictions_odbl_layer	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.lorry_restrictions_odbl.lorry_restrictions_odbl_source_id_check	test/domain-lorry-restrictions-0407.db.test.ts > has the constraints and indexes of the convention, and each table its own
-check	domains.lorry_restrictions_odbl.lorry_restrictions_odbl_source_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
 check	domains.sharing_stations.sharing_stations_capacity	test/domain-sharing-0409.db.test.ts > has the constraints and indexes of the convention, and each table its own
 check	domains.sharing_stations.sharing_stations_capacity	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
 check	domains.sharing_stations.sharing_stations_external_id	test/domain-sharing-0409.db.test.ts > has the constraints and indexes of the convention, and each table its own
@@ -3968,16 +3830,6 @@ check	domains.sharing_vehicles.sharing_vehicles_seq	test/domain-sharing-0409.db.
 check	domains.sharing_vehicles.sharing_vehicles_seq	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
 check	domains.sharing_vehicles.sharing_vehicles_source_id_check	test/domain-sharing-0409.db.test.ts > has the constraints and indexes of the convention, and each table its own
 check	domains.sharing_vehicles.sharing_vehicles_source_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.station_equipment.station_equipment_eva_digits	test/domain-station-access-0406.db.test.ts > has the constraints and indexes of the convention, and each table its own
-check	domains.station_equipment.station_equipment_eva_digits	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.station_equipment.station_equipment_external_id_check	test/domain-station-access-0406.db.test.ts > has the constraints and indexes of the convention, and each table its own
-check	domains.station_equipment.station_equipment_external_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.station_equipment.station_equipment_geom_point	test/domain-station-access-0406.db.test.ts > has the constraints and indexes of the convention, and each table its own
-check	domains.station_equipment.station_equipment_geom_point	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.station_equipment.station_equipment_kind_known	test/domain-station-access-0406.db.test.ts > has the constraints and indexes of the convention, and each table its own
-check	domains.station_equipment.station_equipment_kind_known	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.station_equipment.station_equipment_source_id_check	test/domain-station-access-0406.db.test.ts > has the constraints and indexes of the convention, and each table its own
-check	domains.station_equipment.station_equipment_source_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
 check	domains.station_equipment_state.station_equipment_state_external_id_check	test/domain-station-access-0406.db.test.ts > has the constraints and indexes of the convention, and each table its own
 check	domains.station_equipment_state.station_equipment_state_external_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
 check	domains.station_equipment_state.station_equipment_state_geom_point	test/domain-station-access-0406.db.test.ts > has the constraints and indexes of the convention, and each table its own
@@ -3986,30 +3838,6 @@ check	domains.station_equipment_state.station_equipment_state_known	test/domain-
 check	domains.station_equipment_state.station_equipment_state_known	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
 check	domains.station_equipment_state.station_equipment_state_source_id_check	test/domain-station-access-0406.db.test.ts > has the constraints and indexes of the convention, and each table its own
 check	domains.station_equipment_state.station_equipment_state_source_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.stop_accessibility.stop_accessibility_boarding	test/domain-station-access-0406.db.test.ts > has the constraints and indexes of the convention, and each table its own
-check	domains.stop_accessibility.stop_accessibility_boarding	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.stop_accessibility.stop_accessibility_counts	test/domain-station-access-0406.db.test.ts > has the constraints and indexes of the convention, and each table its own
-check	domains.stop_accessibility.stop_accessibility_counts	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.stop_accessibility.stop_accessibility_entrances	test/domain-station-access-0406.db.test.ts > has the constraints and indexes of the convention, and each table its own
-check	domains.stop_accessibility.stop_accessibility_entrances	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.stop_accessibility.stop_accessibility_eva_digits	test/domain-station-access-0406.db.test.ts > has the constraints and indexes of the convention, and each table its own
-check	domains.stop_accessibility.stop_accessibility_eva_digits	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.stop_accessibility.stop_accessibility_eva_nos_array	test/domain-station-access-0406.db.test.ts > has the constraints and indexes of the convention, and each table its own
-check	domains.stop_accessibility.stop_accessibility_eva_nos_array	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.stop_accessibility.stop_accessibility_external_id_check	test/domain-station-access-0406.db.test.ts > has the constraints and indexes of the convention, and each table its own
-check	domains.stop_accessibility.stop_accessibility_external_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.stop_accessibility.stop_accessibility_geom_point	test/domain-station-access-0406.db.test.ts > has the constraints and indexes of the convention, and each table its own
-check	domains.stop_accessibility.stop_accessibility_geom_point	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.stop_accessibility.stop_accessibility_height_credible	test/domain-station-access-0406.db.test.ts > has the constraints and indexes of the convention, and each table its own
-check	domains.stop_accessibility.stop_accessibility_height_credible	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.stop_accessibility.stop_accessibility_kind_known	test/domain-station-access-0406.db.test.ts > has the constraints and indexes of the convention, and each table its own
-check	domains.stop_accessibility.stop_accessibility_kind_known	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.stop_accessibility.stop_accessibility_quay_fields	test/domain-station-access-0406.db.test.ts > has the constraints and indexes of the convention, and each table its own
-check	domains.stop_accessibility.stop_accessibility_quay_fields	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.stop_accessibility.stop_accessibility_source_id_check	test/domain-station-access-0406.db.test.ts > has the constraints and indexes of the convention, and each table its own
-check	domains.stop_accessibility.stop_accessibility_source_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.stop_accessibility.stop_accessibility_step_free	test/domain-station-access-0406.db.test.ts > has the constraints and indexes of the convention, and each table its own
-check	domains.stop_accessibility.stop_accessibility_step_free	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
 check	domains.stop_accessibility_odbl.stop_accessibility_odbl_counts	test/domain-station-access-0406.db.test.ts > has the constraints and indexes of the convention, and each table its own
 check	domains.stop_accessibility_odbl.stop_accessibility_odbl_counts	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
 check	domains.stop_accessibility_odbl.stop_accessibility_odbl_external_id_check	test/domain-station-access-0406.db.test.ts > has the constraints and indexes of the convention, and each table its own
@@ -4050,28 +3878,6 @@ check	domains.traffic_count_ticks.traffic_count_ticks_measure	test/domain-traffi
 check	domains.traffic_count_ticks.traffic_count_ticks_measure	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
 check	domains.traffic_count_ticks.traffic_count_ticks_source_id_check	test/domain-traffic-flow-0408.db.test.ts > has the constraints and indexes of the convention, and each table its own
 check	domains.traffic_count_ticks.traffic_count_ticks_source_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.traffic_sites.traffic_sites_carriageway_known	test/domain-traffic-flow-0408.db.test.ts > has the constraints and indexes of the convention, and each table its own
-check	domains.traffic_sites.traffic_sites_carriageway_known	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.traffic_sites.traffic_sites_count_stream	test/domain-traffic-flow-0408.db.test.ts > has the constraints and indexes of the convention, and each table its own
-check	domains.traffic_sites.traffic_sites_count_stream	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.traffic_sites.traffic_sites_external_id_check	test/domain-traffic-flow-0408.db.test.ts > has the constraints and indexes of the convention, and each table its own
-check	domains.traffic_sites.traffic_sites_external_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.traffic_sites.traffic_sites_geom_point	test/domain-traffic-flow-0408.db.test.ts > has the constraints and indexes of the convention, and each table its own
-check	domains.traffic_sites.traffic_sites_geom_point	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.traffic_sites.traffic_sites_kind	test/domain-traffic-flow-0408.db.test.ts > has the constraints and indexes of the convention, and each table its own
-check	domains.traffic_sites.traffic_sites_kind	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.traffic_sites.traffic_sites_lane_fields	test/domain-traffic-flow-0408.db.test.ts > has the constraints and indexes of the convention, and each table its own
-check	domains.traffic_sites.traffic_sites_lane_fields	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.traffic_sites.traffic_sites_lane_range	test/domain-traffic-flow-0408.db.test.ts > has the constraints and indexes of the convention, and each table its own
-check	domains.traffic_sites.traffic_sites_lane_range	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.traffic_sites.traffic_sites_road_shape	test/domain-traffic-flow-0408.db.test.ts > has the constraints and indexes of the convention, and each table its own
-check	domains.traffic_sites.traffic_sites_road_shape	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.traffic_sites.traffic_sites_rule_known	test/domain-traffic-flow-0408.db.test.ts > has the constraints and indexes of the convention, and each table its own
-check	domains.traffic_sites.traffic_sites_rule_known	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.traffic_sites.traffic_sites_scope	test/domain-traffic-flow-0408.db.test.ts > has the constraints and indexes of the convention, and each table its own
-check	domains.traffic_sites.traffic_sites_scope	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
-check	domains.traffic_sites.traffic_sites_source_id_check	test/domain-traffic-flow-0408.db.test.ts > has the constraints and indexes of the convention, and each table its own
-check	domains.traffic_sites.traffic_sites_source_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
 check	domains.traffic_state.traffic_state_external_id_check	test/domain-traffic-flow-0408.db.test.ts > has the constraints and indexes of the convention, and each table its own
 check	domains.traffic_state.traffic_state_external_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
 check	domains.traffic_state.traffic_state_geom_point	test/domain-traffic-flow-0408.db.test.ts > has the constraints and indexes of the convention, and each table its own
@@ -4107,18 +3913,13 @@ check	domains.transit_service_alerts_bysa.transit_service_alerts_bysa_placed_by	
 check	domains.transit_service_alerts_bysa.transit_service_alerts_bysa_source_id_check	test/domain-transit-siri-bysa-0405.db.test.ts > has the constraints and indexes of the convention, and each table its own
 check	domains.transit_service_alerts_bysa.transit_service_alerts_bysa_source_id_check	test/checks.db.test.ts > every check of schema domains refuses its plant with its own name
 grant	viafrei_ingestor@domains.bus_load	test/domain-traffic-flow-0408.db.test.ts > has no merged view; grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything
-grant	viafrei_ingestor@domains.lorry_restrictions	test/domain-lorry-restrictions-0407.db.test.ts > has no merged view; grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything
-grant	viafrei_ingestor@domains.lorry_restrictions_odbl	test/domain-lorry-restrictions-0407.db.test.ts > has no merged view; grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything
 grant	viafrei_ingestor@domains.sharing_stations	test/domain-sharing-0409.db.test.ts > has no merged view; grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything
 grant	viafrei_ingestor@domains.sharing_systems	test/domain-sharing-0409.db.test.ts > has no merged view; grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything
 grant	viafrei_ingestor@domains.sharing_vehicles	test/domain-sharing-0409.db.test.ts > has no merged view; grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything
-grant	viafrei_ingestor@domains.station_equipment	test/domain-station-access-0406.db.test.ts > has no merged view; grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything
 grant	viafrei_ingestor@domains.station_equipment_state	test/domain-station-access-0406.db.test.ts > has no merged view; grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything
-grant	viafrei_ingestor@domains.stop_accessibility	test/domain-station-access-0406.db.test.ts > has no merged view; grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything
 grant	viafrei_ingestor@domains.stop_accessibility_odbl	test/domain-station-access-0406.db.test.ts > has no merged view; grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything
 grant	viafrei_ingestor@domains.traffic_count_profiles	test/domain-traffic-flow-0408.db.test.ts > has no merged view; grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything
 grant	viafrei_ingestor@domains.traffic_count_ticks	test/domain-traffic-flow-0408.db.test.ts > has no merged view; grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything
-grant	viafrei_ingestor@domains.traffic_sites	test/domain-traffic-flow-0408.db.test.ts > has no merged view; grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything
 grant	viafrei_ingestor@domains.traffic_state	test/domain-traffic-flow-0408.db.test.ts > has no merged view; grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything
 grant	viafrei_ingestor@domains.transit_estimated_calls_bysa	test/domain-transit-siri-bysa-0405.db.test.ts > has no merged view; grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything
 grant	viafrei_ingestor@domains.transit_service_alerts_bysa	test/domain-transit-siri-bysa-0405.db.test.ts > has no merged view; grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything
@@ -4127,12 +3928,6 @@ partitioned	domains.transit_estimated_calls_bysa	test/domain-transit-siri-bysa-0
 policy	domains.bus_load.bus_load_own_insert	test/domain-traffic-flow-0408.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
 policy	domains.bus_load.bus_load_own_update	test/domain-traffic-flow-0408.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
 policy	domains.bus_load.bus_load_read	test/domain-traffic-flow-0408.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
-policy	domains.lorry_restrictions.lorry_restrictions_own_insert	test/domain-lorry-restrictions-0407.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
-policy	domains.lorry_restrictions.lorry_restrictions_own_update	test/domain-lorry-restrictions-0407.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
-policy	domains.lorry_restrictions.lorry_restrictions_read	test/domain-lorry-restrictions-0407.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
-policy	domains.lorry_restrictions_odbl.lorry_restrictions_odbl_own_insert	test/domain-lorry-restrictions-0407.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
-policy	domains.lorry_restrictions_odbl.lorry_restrictions_odbl_own_update	test/domain-lorry-restrictions-0407.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
-policy	domains.lorry_restrictions_odbl.lorry_restrictions_odbl_read	test/domain-lorry-restrictions-0407.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
 policy	domains.sharing_stations.sharing_stations_own_insert	test/domain-sharing-0409.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
 policy	domains.sharing_stations.sharing_stations_own_update	test/domain-sharing-0409.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
 policy	domains.sharing_stations.sharing_stations_read	test/domain-sharing-0409.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
@@ -4142,15 +3937,9 @@ policy	domains.sharing_systems.sharing_systems_read	test/domain-sharing-0409.db.
 policy	domains.sharing_vehicles.sharing_vehicles_own_insert	test/domain-sharing-0409.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
 policy	domains.sharing_vehicles.sharing_vehicles_own_update	test/domain-sharing-0409.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
 policy	domains.sharing_vehicles.sharing_vehicles_read	test/domain-sharing-0409.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
-policy	domains.station_equipment.station_equipment_own_insert	test/domain-station-access-0406.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
-policy	domains.station_equipment.station_equipment_own_update	test/domain-station-access-0406.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
-policy	domains.station_equipment.station_equipment_read	test/domain-station-access-0406.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
 policy	domains.station_equipment_state.station_equipment_state_own_insert	test/domain-station-access-0406.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
 policy	domains.station_equipment_state.station_equipment_state_own_update	test/domain-station-access-0406.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
 policy	domains.station_equipment_state.station_equipment_state_read	test/domain-station-access-0406.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
-policy	domains.stop_accessibility.stop_accessibility_own_insert	test/domain-station-access-0406.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
-policy	domains.stop_accessibility.stop_accessibility_own_update	test/domain-station-access-0406.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
-policy	domains.stop_accessibility.stop_accessibility_read	test/domain-station-access-0406.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
 policy	domains.stop_accessibility_odbl.stop_accessibility_odbl_own_insert	test/domain-station-access-0406.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
 policy	domains.stop_accessibility_odbl.stop_accessibility_odbl_own_update	test/domain-station-access-0406.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
 policy	domains.stop_accessibility_odbl.stop_accessibility_odbl_read	test/domain-station-access-0406.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
@@ -4159,9 +3948,6 @@ policy	domains.traffic_count_profiles.traffic_count_profiles_own_update	test/dom
 policy	domains.traffic_count_profiles.traffic_count_profiles_read	test/domain-traffic-flow-0408.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
 policy	domains.traffic_count_ticks.traffic_count_ticks_own_insert	test/domain-traffic-flow-0408.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
 policy	domains.traffic_count_ticks.traffic_count_ticks_read	test/domain-traffic-flow-0408.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
-policy	domains.traffic_sites.traffic_sites_own_insert	test/domain-traffic-flow-0408.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
-policy	domains.traffic_sites.traffic_sites_own_update	test/domain-traffic-flow-0408.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
-policy	domains.traffic_sites.traffic_sites_read	test/domain-traffic-flow-0408.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
 policy	domains.traffic_state.traffic_state_own_insert	test/domain-traffic-flow-0408.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
 policy	domains.traffic_state.traffic_state_own_update	test/domain-traffic-flow-0408.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
 policy	domains.traffic_state.traffic_state_read	test/domain-traffic-flow-0408.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
@@ -4171,18 +3957,13 @@ policy	domains.transit_service_alerts_bysa.transit_service_alerts_bysa_own_inser
 policy	domains.transit_service_alerts_bysa.transit_service_alerts_bysa_own_update	test/domain-transit-siri-bysa-0405.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
 policy	domains.transit_service_alerts_bysa.transit_service_alerts_bysa_read	test/domain-transit-siri-bysa-0405.db.test.ts > enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy
 table	domains.bus_load	test/domain-traffic-flow-0408.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares
-table	domains.lorry_restrictions	test/domain-lorry-restrictions-0407.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares
-table	domains.lorry_restrictions_odbl	test/domain-lorry-restrictions-0407.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares
 table	domains.sharing_stations	test/domain-sharing-0409.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares
 table	domains.sharing_systems	test/domain-sharing-0409.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares
 table	domains.sharing_vehicles	test/domain-sharing-0409.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares
-table	domains.station_equipment	test/domain-station-access-0406.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares
 table	domains.station_equipment_state	test/domain-station-access-0406.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares
-table	domains.stop_accessibility	test/domain-station-access-0406.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares
 table	domains.stop_accessibility_odbl	test/domain-station-access-0406.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares
 table	domains.traffic_count_profiles	test/domain-traffic-flow-0408.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares
 table	domains.traffic_count_ticks	test/domain-traffic-flow-0408.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares
-table	domains.traffic_sites	test/domain-traffic-flow-0408.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares
 table	domains.traffic_state	test/domain-traffic-flow-0408.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares
 table	domains.transit_estimated_calls_bysa	test/domain-transit-siri-bysa-0405.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares
 table	domains.transit_service_alerts_bysa	test/domain-transit-siri-bysa-0405.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares
@@ -4366,3 +4147,84 @@ function	ingestor.guard_los_tick()	test/ingestor-los-targets-0430.db.test.ts > n
 function	ingestor.guard_los_id()	test/ingestor-los-targets-0430.db.test.ts > no source writes another one's state or a tick for it, and a held one writes none
 trigger	public.los_state.los_state_id	test/ingestor-los-targets-0430.db.test.ts > no source writes another one's state or a tick for it, and a held one writes none
 trigger	public.los_lane_state.los_lane_state_id	test/ingestor-los-targets-0430.db.test.ts > no source writes another one's state or a tick for it, and a held one writes none
+check	public.source_register.source_register_answers_object	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
+trigger	public.delfi_service_alerts.delfi_service_alerts_licence	test/sources-of-one-licence-0433.db.test.ts > a source is refused without facts, under facts that allow less, under another licence and under another credit, whoever writes
+grant	viafrei_ingestor@public.delfi_service_alerts	test/sources-of-one-licence-0433.db.test.ts > grants the ingestor SELECT, INSERT and UPDATE, on the two tables of readings no UPDATE, on none DELETE, and USAGE on the id sequences
+trigger	public.delfi_service_alerts.delfi_service_alerts_ingestor_owner	test/sources-of-one-licence-0433.db.test.ts > a new source is written under facts like those of a source of today, under its own transaction's name alone, and the platform's sources are not the ingestor's
+trigger	public.hydrogen_stations.hydrogen_stations_licence	test/sources-of-one-licence-0433.db.test.ts > a source is refused without facts, under facts that allow less, under another licence and under another credit, whoever writes
+trigger	public.lorry_hb.lorry_hb_licence	test/sources-of-one-licence-0433.db.test.ts > a source is refused without facts, under facts that allow less, under another licence and under another credit, whoever writes
+grant	viafrei_ingestor@public.lorry_hb	test/sources-of-one-licence-0433.db.test.ts > grants the ingestor SELECT, INSERT and UPDATE, on the two tables of readings no UPDATE, on none DELETE, and USAGE on the id sequences
+trigger	public.lorry_hb.lorry_hb_ingestor_owner	test/sources-of-one-licence-0433.db.test.ts > a new source is written under facts like those of a source of today, under its own transaction's name alone, and the platform's sources are not the ingestor's
+trigger	public.lorry_ivm.lorry_ivm_licence	test/sources-of-one-licence-0433.db.test.ts > a source is refused without facts, under facts that allow less, under another licence and under another credit, whoever writes
+grant	viafrei_ingestor@public.lorry_ivm	test/sources-of-one-licence-0433.db.test.ts > grants the ingestor SELECT, INSERT and UPDATE, on the two tables of readings no UPDATE, on none DELETE, and USAGE on the id sequences
+trigger	public.lorry_ivm.lorry_ivm_ingestor_owner	test/sources-of-one-licence-0433.db.test.ts > a new source is written under facts like those of a source of today, under its own transaction's name alone, and the platform's sources are not the ingestor's
+trigger	public.lorry_sevas.lorry_sevas_licence	test/sources-of-one-licence-0433.db.test.ts > a source is refused without facts, under facts that allow less, under another licence and under another credit, whoever writes
+grant	viafrei_ingestor@public.lorry_sevas	test/sources-of-one-licence-0433.db.test.ts > grants the ingestor SELECT, INSERT and UPDATE, on the two tables of readings no UPDATE, on none DELETE, and USAGE on the id sequences
+trigger	public.lorry_sevas.lorry_sevas_ingestor_owner	test/sources-of-one-licence-0433.db.test.ts > a new source is written under facts like those of a source of today, under its own transaction's name alone, and the platform's sources are not the ingestor's
+trigger	public.parking_facilities_bysa.parking_facilities_bysa_licence	test/sources-of-one-licence-0433.db.test.ts > a source is refused without facts, under facts that allow less, under another licence and under another credit, whoever writes
+grant	viafrei_ingestor@public.parking_facilities_bysa	test/sources-of-one-licence-0433.db.test.ts > grants the ingestor SELECT, INSERT and UPDATE, on the two tables of readings no UPDATE, on none DELETE, and USAGE on the id sequences
+trigger	public.parking_facilities_bysa.parking_facilities_bysa_ingestor_owner	test/sources-of-one-licence-0433.db.test.ts > a new source is written under facts like those of a source of today, under its own transaction's name alone, and the platform's sources are not the ingestor's
+trigger	public.parking_facilities_odbl.parking_facilities_odbl_licence	test/sources-of-one-licence-0433.db.test.ts > a source is refused without facts, under facts that allow less, under another licence and under another credit, whoever writes
+grant	viafrei_ingestor@public.parking_facilities_odbl	test/sources-of-one-licence-0433.db.test.ts > grants the ingestor SELECT, INSERT and UPDATE, on the two tables of readings no UPDATE, on none DELETE, and USAGE on the id sequences
+trigger	public.parking_facilities_odbl.parking_facilities_odbl_ingestor_owner	test/sources-of-one-licence-0433.db.test.ts > a new source is written under facts like those of a source of today, under its own transaction's name alone, and the platform's sources are not the ingestor's
+trigger	public.parking_facilities_sid.parking_facilities_sid_licence	test/sources-of-one-licence-0433.db.test.ts > a source is refused without facts, under facts that allow less, under another licence and under another credit, whoever writes
+grant	viafrei_ingestor@public.parking_facilities_sid	test/sources-of-one-licence-0433.db.test.ts > grants the ingestor SELECT, INSERT and UPDATE, on the two tables of readings no UPDATE, on none DELETE, and USAGE on the id sequences
+trigger	public.parking_facilities_sid.parking_facilities_sid_ingestor_owner	test/sources-of-one-licence-0433.db.test.ts > a new source is written under facts like those of a source of today, under its own transaction's name alone, and the platform's sources are not the ingestor's
+trigger	public.parking_occupancy_odbl.parking_occupancy_odbl_licence	test/sources-of-one-licence-0433.db.test.ts > a source is refused without facts, under facts that allow less, under another licence and under another credit, whoever writes
+grant	viafrei_ingestor@public.parking_occupancy_odbl	test/sources-of-one-licence-0433.db.test.ts > grants the ingestor SELECT, INSERT and UPDATE, on the two tables of readings no UPDATE, on none DELETE, and USAGE on the id sequences
+trigger	public.parking_occupancy_odbl.parking_occupancy_odbl_ingestor_owner	test/sources-of-one-licence-0433.db.test.ts > a new source is written under facts like those of a source of today, under its own transaction's name alone, and the platform's sources are not the ingestor's
+trigger	public.parking_occupancy_sid.parking_occupancy_sid_licence	test/sources-of-one-licence-0433.db.test.ts > a source is refused without facts, under facts that allow less, under another licence and under another credit, whoever writes
+grant	viafrei_ingestor@public.parking_occupancy_sid	test/sources-of-one-licence-0433.db.test.ts > grants the ingestor SELECT, INSERT and UPDATE, on the two tables of readings no UPDATE, on none DELETE, and USAGE on the id sequences
+trigger	public.parking_occupancy_sid.parking_occupancy_sid_ingestor_owner	test/sources-of-one-licence-0433.db.test.ts > a new source is written under facts like those of a source of today, under its own transaction's name alone, and the platform's sources are not the ingestor's
+trigger	public.road_weather_stations.road_weather_stations_licence	test/sources-of-one-licence-0433.db.test.ts > a source is refused without facts, under facts that allow less, under another licence and under another credit, whoever writes
+grant	viafrei_ingestor@public.road_weather_stations	test/sources-of-one-licence-0433.db.test.ts > grants the ingestor SELECT, INSERT and UPDATE, on the two tables of readings no UPDATE, on none DELETE, and USAGE on the id sequences
+trigger	public.road_weather_stations.road_weather_stations_ingestor_owner	test/sources-of-one-licence-0433.db.test.ts > a new source is written under facts like those of a source of today, under its own transaction's name alone, and the platform's sources are not the ingestor's
+trigger	public.station_equipment_state.station_equipment_state_licence	test/sources-of-one-licence-0433.db.test.ts > a source is refused without facts, under facts that allow less, under another licence and under another credit, whoever writes
+grant	viafrei_ingestor@public.station_equipment_state	test/sources-of-one-licence-0433.db.test.ts > grants the ingestor SELECT, INSERT and UPDATE, on the two tables of readings no UPDATE, on none DELETE, and USAGE on the id sequences
+trigger	public.station_equipment_state.station_equipment_state_ingestor_owner	test/sources-of-one-licence-0433.db.test.ts > a new source is written under facts like those of a source of today, under its own transaction's name alone, and the platform's sources are not the ingestor's
+trigger	public.stop_access_odbl.stop_access_odbl_licence	test/sources-of-one-licence-0433.db.test.ts > a source is refused without facts, under facts that allow less, under another licence and under another credit, whoever writes
+grant	viafrei_ingestor@public.stop_access_odbl	test/sources-of-one-licence-0433.db.test.ts > grants the ingestor SELECT, INSERT and UPDATE, on the two tables of readings no UPDATE, on none DELETE, and USAGE on the id sequences
+trigger	public.stop_access_odbl.stop_access_odbl_ingestor_owner	test/sources-of-one-licence-0433.db.test.ts > a new source is written under facts like those of a source of today, under its own transaction's name alone, and the platform's sources are not the ingestor's
+trigger	public.street_bay_state.street_bay_state_licence	test/sources-of-one-licence-0433.db.test.ts > a source is refused without facts, under facts that allow less, under another licence and under another credit, whoever writes
+trigger	public.source_facts.source_facts_licence	test/sources-of-one-licence-0433.db.test.ts > facts that stop fitting close the source's open rows and no other source's, and a row may always be closed
+function	ingestor.guard_licence()	test/sources-of-one-licence-0433.db.test.ts > a source is refused without facts, under facts that allow less, under another licence and under another credit, whoever writes
+function	ingestor.close_unfit()	test/sources-of-one-licence-0433.db.test.ts > facts that stop fitting close the source's open rows and no other source's, and a row may always be closed
+function	ingestor.fits_licence(p_source text, p_key text, p_args text[])	test/sources-of-one-licence-0433.db.test.ts > a source is refused without facts, under facts that allow less, under another licence and under another credit, whoever writes
+function	ingestor.read_alike(p_source text, p_key text)	test/sources-of-one-licence-0433.db.test.ts > another ruling on a new source keeps it out of a table of one licence, and the same ruling does not
+function	ingestor.allows_as_ruled(p_facts jsonb, p_key text)	test/sources-of-one-licence-0433.db.test.ts > a source is refused without facts, under facts that allow less, under another licence and under another credit, whoever writes
+function	ingestor.register_row_of(p_key text)	test/sources-of-one-licence-0433.db.test.ts > sources of today without a register row let no new source in
+grant	api_reader@public.lorry_city	test/api-reader-lorry-tables-0435.db.test.ts > api_reader reads each table as itself, the closed rows its view leaves out too
+grant	api_reader@public.lorry_hb	test/api-reader-lorry-tables-0435.db.test.ts > api_reader reads each table as itself, the closed rows its view leaves out too
+grant	api_reader@public.lorry_ivm	test/api-reader-lorry-tables-0435.db.test.ts > api_reader reads each table as itself, the closed rows its view leaves out too
+grant	api_reader@public.lorry_long_network	test/api-reader-lorry-tables-0435.db.test.ts > api_reader reads each table as itself, the closed rows its view leaves out too
+function	ingestor.guard_place()	test/sources-of-one-licence-0433.db.test.ts > a state is of the place's own provider, whichever comes first and whoever takes the place over
+trigger	public.station_equipment_state.station_equipment_state_place	test/sources-of-one-licence-0433.db.test.ts > a state is of the place's own provider, whichever comes first and whoever takes the place over
+trigger	public.street_bay_state.street_bay_state_place	test/sources-of-one-licence-0433.db.test.ts > a state is of the place's own provider, whichever comes first and whoever takes the place over
+function	ingestor.of_one_provider(p_feed text, p_other text)	test/sources-of-one-licence-0433.db.test.ts > a state is of the place's own provider, whichever comes first and whoever takes the place over
+function	ingestor.settle_state()	test/sources-of-one-licence-0433.db.test.ts > a state is of the place's own provider, whichever comes first and whoever takes the place over
+trigger	public.station_equipment.station_equipment_state_refused	test/sources-of-one-licence-0433.db.test.ts > a state is of the place's own provider, whichever comes first and whoever takes the place over
+trigger	public.station_equipment.station_equipment_state_dropped	test/sources-of-one-licence-0433.db.test.ts > a state is of the place's own provider, whichever comes first and whoever takes the place over
+trigger	public.street_bays.street_bays_state_refused	test/sources-of-one-licence-0433.db.test.ts > a state is of the place's own provider, whichever comes first and whoever takes the place over
+trigger	public.street_bays.street_bays_state_dropped	test/sources-of-one-licence-0433.db.test.ts > a state is of the place's own provider, whichever comes first and whoever takes the place over
+check	ingestor.sources.sources_private_person_id	test/checks.db.test.ts > every check of schema ingestor refuses its plant with its own name
+trigger	public.city_traffic_state.city_traffic_state_shown	test/city-traffic-state-0436.db.test.ts > refuses a source without facts, and one its facts hold back or whose licence is share-alike
+trigger	public.city_traffic_state.city_traffic_state_ingestor_owner	test/city-traffic-state-0436.db.test.ts > the ingestor writes its own rows on its own segments alone
+trigger	public.city_traffic_state.city_traffic_state_segment	test/city-traffic-state-0436.db.test.ts > the ingestor writes its own rows on its own segments alone
+function	ingestor.guard_segment()	test/city-traffic-state-0436.db.test.ts > the ingestor writes its own rows on its own segments alone
+grant	viafrei_ingestor@public.city_traffic_state	test/city-traffic-state-0436.db.test.ts > the ingestor has the rights its row of ingestor.target_tables says
+check	live.kept_answers.kept_answers_key_check	test/kept-answers-0437.db.test.ts > refuses a key that is no SHA-256, a read without a name, and an answer that is empty or over 4 MiB, each by its check
+check	live.kept_answers.kept_answers_read_name_check	test/kept-answers-0437.db.test.ts > refuses a key that is no SHA-256, a read without a name, and an answer that is empty or over 4 MiB, each by its check
+check	live.kept_answers.kept_answers_answer_check	test/kept-answers-0437.db.test.ts > refuses a key that is no SHA-256, a read without a name, and an answer that is empty or over 4 MiB, each by its check
+table	live.kept_answers	test/kept-answers-0437.db.test.ts > the writer stores an answer, and the reader and the writer take it only when it is newer than what they have
+table	live.kept_answers	test/kept-answers-0437.db.test.ts > is unlogged with its index and its TOAST table, keeps an answer as it comes, and is vacuumed after 200 dead rows
+function	live.kept_answers_limit()	test/kept-answers-0437.db.test.ts > refuses a new key at 2,000 rows, and updates one that is there
+function	live.kept_answers_limit()	test/kept-answers-0437.db.test.ts > refuses a new key when the answers would hold more than 512 MiB, and updates one that is there with an answer no larger
+trigger	live.kept_answers.kept_answers_limit	test/kept-answers-0437.db.test.ts > refuses a new key at 2,000 rows, and updates one that is there
+grant	api_reader@live.kept_answers	test/kept-answers-0437.db.test.ts > api_reader reads the table and writes nothing in it, and reads no other table of the schema
+grant	viafrei_kept@live.kept_answers	test/kept-answers-0437.db.test.ts > viafrei_kept holds a right on this table alone, cannot empty it with TRUNCATE, and no other service role reads it
+grant	viafrei_kept@live.kept_answers	test/kept-answers-0437.db.test.ts > the writer deletes what was stored too long ago, whatever the time it was read
+grant	api_reader@live.kept_answers	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
+grant	viafrei_kept@live.kept_answers	test/roles-grants.db.test.ts > viafrei_kept: every privilege it holds is a row, every row is held
+role	viafrei_kept	test/roles-grants.db.test.ts > viafrei_kept: as 0437 creates it
+role	viafrei_kept	test/roles-grants.db.test.ts > viafrei_kept: every relation, column, schema and function of ours
+trigger	live.kept_answers.kept_answers_growth	test/kept-answers-0437.db.test.ts > leaves the old row, without an error, when a larger answer would take the answers over 512 MiB

@@ -41,7 +41,7 @@ checksum that database holds and the reason. `migrate`, readiness and
 `ledger-compare` accept either checksum for that version; any other is still a
 mismatch.
 
-An alias may also name a migration AFTER the baseline, in one case only: an
+An alias may also name a migration AFTER the baseline, in two cases. One: an
 applied migration's role check no longer asserts a connection limit, which a
 deploy-time setting now owns (`VF_DB_ROLE_CONNLIMIT_*`, applied by the role
 step; 0307 and 0308 are the two so far). The row names the version, the
@@ -57,6 +57,11 @@ hold:
   `ELSIF NOT EXISTS (SELECT FROM pg_catalog.pg_roles …) THEN` lines, and from
   no other line, and at least one was removed.
 
+Two: a source id in the file was replaced by its neutral form. The lint lets the
+file through when the new text is the origin/main text with ids replaced by
+neutral ones (`afir_privat_laden_NN_stat` or `_dyn`, one for one), and nothing
+else. 0431 does the same to the rows of a database.
+
 Any other edit, a changed GRANT or a role attribute other than the limit
 included, fails rule 4 with or without an alias. `ledger.tsv` keeps the bytes the baseline was cut from, which is what
 a database the baseline starts writes.
@@ -67,7 +72,8 @@ a database the baseline starts writes.
    `[0-9][0-9][0-9][0-9]_[a-z0-9_]*.sql`); keep the whole slug lower case.
 2. **Never edit an applied file.** The ledger stores each file's SHA-256, and
    an edited file stops every later migrate. Write the next number instead.
-   The one exception is a loosened role check with its old checksum recorded
+   The exceptions are a loosened role check and a neutral id for a private
+   person's source, each with the file's old checksum recorded
    in `db/baseline/aliases.tsv` (above).
 3. **End with a rollback note.** A `-- rollback:` comment says how to undo the
    file. It must include the statement that deletes the file's own ledger row

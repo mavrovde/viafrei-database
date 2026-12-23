@@ -34,7 +34,7 @@ const SHOWN = CONFIGS.filter((s) => s.display === "show");
 const HELD = CONFIGS.filter((s) => s.display === "held");
 const IDS = CONFIGS.map((s) => s.id);
 /** Class D's private persons (P1-P4): CC0, but no sale until a data-protection ruling. */
-const PRIVATE = new Set(["afir_patrickhuesing_stat", "afir_broziat_dyn", "afir_broziat_stat", "afir_goetzinger_stat"]);
+const PRIVATE = new Set(["afir_privat_laden_03_stat", "afir_privat_laden_01_dyn", "afir_privat_laden_01_stat", "afir_privat_laden_02_stat"]);
 const ALL = ["consumer", "non_commercial", "commercial"];
 
 function classesOf(s: AfirLicence): string[] {

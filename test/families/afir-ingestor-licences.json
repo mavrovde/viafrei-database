@@ -19,7 +19,7 @@
       "display": "show"
     },
     {
-      "id": "afir_broziat_dyn",
+      "id": "afir_privat_laden_01_dyn",
       "status": "disabled",
       "licence_id": "cc0-1.0",
       "label": "CC0 1.0",
@@ -27,7 +27,7 @@
       "display": "show"
     },
     {
-      "id": "afir_broziat_stat",
+      "id": "afir_privat_laden_01_stat",
       "status": "disabled",
       "licence_id": "cc0-1.0",
       "label": "CC0 1.0",
@@ -115,7 +115,7 @@
       "display": "show"
     },
     {
-      "id": "afir_goetzinger_stat",
+      "id": "afir_privat_laden_02_stat",
       "status": "disabled",
       "licence_id": "cc0-1.0",
       "label": "CC0 1.0",
@@ -251,7 +251,7 @@
       "display": "show"
     },
     {
-      "id": "afir_patrickhuesing_stat",
+      "id": "afir_privat_laden_03_stat",
       "status": "enabled",
       "licence_id": "cc0-1.0",
       "label": "CC0 1.0",

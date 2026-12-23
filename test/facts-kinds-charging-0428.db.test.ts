@@ -248,7 +248,7 @@ describe.skipIf(url === undefined)("0428 kinds and charging in the facts", () =>
     charging_sites: (f) => `(source_feed, site_id, name, geom) values ('${f}', 's1', 'x', 'SRID=4326;POINT(9 50)')`,
     parking_facilities: (f) => `(source_feed, external_id, kind, geom, attribution_id) values ('${f}', 's1', 'car_park', 'SRID=4326;POINT(9 50)', 'x')`,
     speed_enforcement: (f) => `(source_feed, source_publisher, external_id, attribution_id, kind, ags) values ('${f}', 'x', 's1', 'x', 'fixed', '06413000')`,
-    hydrogen_stations: (f) => `(source_feed, external_id, geom, refill, attribution_id) values ('${f}', 's1', 'SRID=4326;POINT(9 50)', '[{}]', 'mobilithek_h2_stations')`,
+    hydrogen_stations: (f) => `(source_feed, external_id, geom, refill, attribution_id) values ('${f}', 's1', 'SRID=4326;POINT(9 50)', '[{}]', 'test_register_row')`,
     opendata_roadworks: (f) =>
       `(source_feed, source_publisher, site_id, kind, title, props, geom, anchor, content_hash, first_seen_at, last_seen_at)
        values ('${f}', 'x', 's1', 'roadworks', 'x', '{}', 'SRID=4326;POINT(9 50)', 'SRID=4326;POINT(9 50)', 'h', now(), now())`,

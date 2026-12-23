@@ -1,7 +1,7 @@
 /**
- * 0408 (viafrei-database#24): domains.traffic_sites, traffic_state,
+ * 0408 (viafrei-database#24): domains.traffic_state,
  * traffic_count_ticks, traffic_count_profiles and bus_load against the domain
- * battery (test/domain-suite.ts): one site and state pair for LOS and counts,
+ * battery (test/domain-suite.ts): one state for LOS sections and lanes,
  * count ticks keyed as their old twin (the pull that carried the count is the
  * partition key, so a late interval lands and a correction is a second row),
  * and the newest count of a site read from its index.
@@ -18,28 +18,6 @@ const iso = (d: Date, minutes = 0): string => new Date(d.getTime() + minutes * 6
 /** The tick's external_id: site, measure and the interval's start in epoch seconds. */
 const tickId = (site: string, measure: string, start: string): string => `${site}:${measure}:${String(Math.floor(Date.parse(start) / 1000))}`;
 
-const SITE: Row = {
-  external_id: "mq.1/1",
-  geom_wkt: "POINT(7.0 51.4)",
-  kind: "los_lane",
-  parent_site_id: "mq.1",
-  lane: 1,
-  section: "AS Essen-Ost",
-  carriageway: "hfb",
-  direction: "Dortmund",
-  road: "A40",
-  road_rule: "single",
-  version: "3",
-  confidentiality: "noRestriction",
-  location_key: null,
-  section_key: null,
-  scope: null,
-  name: null,
-  vehicles_stream: null,
-  heavy_stream: null,
-  ...TAIL_ROW,
-};
-const COUNT_SITE: Row = { ...SITE, external_id: "S-1", kind: "count", parent_site_id: null, lane: null, carriageway: null, road: null, road_rule: null, location_key: "L-1", section_key: "Q-1", scope: "both", name: "Musterallee", vehicles_stream: "v-1", heavy_stream: "h-1" };
 const STATE: Row = { external_id: "mq.1", kind: "los", parent_site_id: null, status: "free", measured_at: "2026-12-21T07:59:00Z", status_since: "2026-12-21T06:00:00Z", confidentiality: "noRestriction", ...TAIL_ROW };
 const TICK: Row = {
   external_id: tickId("S-1", "vehicles", iso(quarter)),
@@ -68,32 +46,6 @@ const PROFILE: Row = {
 const LOAD: Row = { external_id: "MFS|de:09162:1|100|1|07:15", day_type: "MFS", dhid: "de:09162:1", line: "100", direction: 1, dep_time: "07:15", load_class: 3, file_rows: 1200, release_year: 2026, ...TAIL_ROW };
 
 const TABLES: readonly SuiteTable[] = [
-  {
-    name: "traffic_sites",
-    kind: "state",
-    cols: {
-      kind: "text",
-      parent_site_id: "text",
-      lane: "integer",
-      section: "text",
-      carriageway: "text",
-      direction: "text",
-      road: "text",
-      road_rule: "text",
-      version: "text",
-      confidentiality: "text",
-      location_key: "text",
-      section_key: "text",
-      scope: "text",
-      name: "text",
-      vehicles_stream: "text",
-      heavy_stream: "text",
-      ...TAIL,
-    },
-    required: ["kind"],
-    own: ["c:geom_point", "c:kind", "c:lane_fields", "c:lane_range", "c:carriageway_known", "c:road_shape", "c:rule_known", "c:scope", "c:count_stream", "i:parent_open"],
-    sample: SITE,
-  },
   {
     name: "traffic_state",
     kind: "state",
@@ -130,17 +82,6 @@ const TABLES: readonly SuiteTable[] = [
 ];
 
 const REFUSALS: readonly RefusalCase[] = [
-  ["traffic_sites", { ...SITE, kind: "radar", lane: null, parent_site_id: null }, "23514", "traffic_sites_kind"],
-  ["traffic_sites", { ...SITE, lane: null }, "23514", "traffic_sites_lane_fields"],
-  ["traffic_sites", { ...SITE, parent_site_id: null }, "23514", "traffic_sites_lane_fields"],
-  ["traffic_sites", { ...COUNT_SITE, lane: 2, parent_site_id: "mq.1" }, "23514", "traffic_sites_lane_fields"],
-  ["traffic_sites", { ...SITE, lane: 100 }, "23514", "traffic_sites_lane_range"],
-  ["traffic_sites", { ...SITE, carriageway: "shoulder" }, "23514", "traffic_sites_carriageway_known"],
-  ["traffic_sites", { ...SITE, road: "B1" }, "23514", "traffic_sites_road_shape"],
-  ["traffic_sites", { ...SITE, road_rule: "guess" }, "23514", "traffic_sites_rule_known"],
-  ["traffic_sites", { ...COUNT_SITE, scope: "all" }, "23514", "traffic_sites_scope"],
-  ["traffic_sites", { ...COUNT_SITE, vehicles_stream: null, heavy_stream: null }, "23514", "traffic_sites_count_stream"],
-  ["traffic_sites", { ...SITE, geom_wkt: "LINESTRING(7 51, 7.1 51.1)" }, "23514", "traffic_sites_geom_point"],
   ["traffic_state", { ...STATE, kind: "count" }, "23514", "traffic_state_kind"],
   ["traffic_state", { ...STATE, kind: "los_lane" }, "23514", "traffic_state_lane_parent"],
   ["traffic_state", { ...STATE, parent_site_id: "mq.1" }, "23514", "traffic_state_lane_parent"],
@@ -179,13 +120,6 @@ domainSuite({
     it("enables and forces row-level security; the state tables have the policies of speed_cameras, the ticks no update policy", catalogue.policies);
     it("has no merged view; grants the ingestor what speed_cameras grants on a state table, select and insert on a tick table, and no reader anything", catalogue.grants);
     it("partitions each tick table by day with no default partition and gives it its retention row; no state table is partitioned", catalogue.partitions);
-
-    it("takes a LOS section, a lane and a counting site in the one site table", async () => {
-      await t.asSource(h.src("traffic_sites"), async (c) => {
-        const r = await h.write(c, h.byName("traffic_sites"), h.src("traffic_sites"), [{ ...SITE, external_id: "mq.1", kind: "los", parent_site_id: null, lane: null }, SITE, COUNT_SITE]);
-        expect(r.rows).toEqual([{ inserted: true }, { inserted: true }, { inserted: true }]);
-      });
-    });
 
     it("keeps one row per site, measure, interval and pull: the same pull replayed moves no row, the next interval is a new row", async () => {
       const table = h.byName("traffic_count_ticks");
