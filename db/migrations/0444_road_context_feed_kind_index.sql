@@ -33,6 +33,11 @@
 -- table: no reader and no writer of it is blocked. The drop then takes ACCESS
 -- EXCLUSIVE on the old index alone, once nobody uses it.
 --
+-- Broken off on the way (a killed session, a lock timeout): nothing to do by hand.
+-- The migrator goes by its ledger, which has no row for the file yet, and does not
+-- look at indexes, so the next run applies it from the top: an INVALID new index is
+-- dropped and built again, an old one left half dropped is dropped.
+--
 -- rollback:
 --   create index concurrently if not exists road_context_features_feed_open on public.road_context_features using btree (source_feed) where closed_at is null;
 --   drop index concurrently if exists public.road_context_features_feed_kind_open;

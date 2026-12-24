@@ -7,6 +7,7 @@
  *    sequential read, and answers the pairs it answers without it: not the closed row's, not another kind's;
  *  - a loader's read of one source's open rows takes it as it took the old one;
  *  - a restatement of a row (last_seen_at) stays a heap-only update;
+ *  - a run that broke off in the build or in the drop is finished by the next one;
  *  - a database that holds the old index gets the new one and loses the old; the file run again is a no-op that applies
  *    outside a transaction; an INVALID index of its name, or one of another definition, is built again.
  *
@@ -120,6 +121,20 @@ describe.skipIf(url === undefined)("0444 road context by source and kind", () =>
   it("a database that holds the old index gets the new one and loses the old", async () => {
     await t.pool.query(`drop index public.${NEW}`);
     await t.pool.query(OLD_DDL);
+    await reapply(t, service(), FILE);
+    expect(await both()).toEqual(AT_HEAD);
+  });
+
+  it("a run that broke off is finished by the next one: an INVALID new index beside the old one, or the old one INVALID", async () => {
+    const invalid = (name: string): Promise<unknown> => t.pool.query("update pg_index set indisvalid = false where indexrelid = $1::regclass", [`public.${name}`]);
+    // during the build: the ledger has no row of the file, the old index still serves
+    await t.pool.query(OLD_DDL);
+    await invalid(NEW);
+    await reapply(t, service(), FILE);
+    expect(await both()).toEqual(AT_HEAD);
+    // during the drop: the new index is whole
+    await t.pool.query(OLD_DDL);
+    await invalid(OLD);
     await reapply(t, service(), FILE);
     expect(await both()).toEqual(AT_HEAD);
   });
