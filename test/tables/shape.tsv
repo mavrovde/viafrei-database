@@ -4213,6 +4213,7 @@ public.station_accessibility	column	updated_at	timestamp with time zone not null
 public.station_accessibility	constraint	station_accessibility_pkey	p PRIMARY KEY (element_id)
 public.station_accessibility	index	station_accessibility_evas_open	CREATE INDEX station_accessibility_evas_open ON public.station_accessibility USING gin (eva_nos) WHERE (closed_at IS NULL)
 public.station_accessibility	index	station_accessibility_pkey	CREATE UNIQUE INDEX station_accessibility_pkey ON public.station_accessibility USING btree (element_id)
+public.station_accessibility	index	station_accessibility_source_feed	CREATE INDEX station_accessibility_source_feed ON public.station_accessibility USING btree (source_feed)
 public.station_equipment	column	equipment_id	text not null
 public.station_equipment	column	kind	text not null
 public.station_equipment	column	equipment_no	text
