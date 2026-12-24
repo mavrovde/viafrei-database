@@ -144,14 +144,19 @@ moved, in parallel Mutation shard jobs (`--shard k/n`), gathered by the Mutation
 check job that the build waits for. scripts/mutant-scope.ts lists them: the
 mutant is new or was edited; its file changed; one of its tests changed, or
 something such a test imports or reads; or, for a mutant of a migration, a
-changed SQL file touches what the mutant's own statement touches. A change of
-the mutation runner judges every mutant. All five survivors that ever stopped a
+changed SQL file touches what the mutant's own statement touches, under any name
+it had. A change of the mutation runner (its scripts, or vitest, tsx, pg or
+typescript in package-lock.json) judges every mutant, and so does a migration
+that changes something under a name built at run time. All five survivors that ever stopped a
 release from 0.21.0 to 0.36.0 (0.21.0, 0.26.0 twice, 0.29.0, 0.36.0) are among
-the mutants it lists for that release. What it does not see is a change of the
-service that hides a mutant of a migration from unchanged tests: for that a
-`X.Y.0` release starts mutation.yml on its tag for every mutant once the image is
-published. A survivor there is a weak test of unchanged code; the run is red,
-and the next pull request strengthens the test. The shards are cut by cost
+the mutants it lists for that release. The head of that script lists
+what it does not see: for that a `X.Y.0` release starts mutation.yml on its tag
+for every mutant once the image is published. A survivor there is a weak test of
+unchanged code. The run is then red and **the next release is refused**
+(scripts/full-run-green.sh): repair the test on `main`, run
+`gh workflow run mutation.yml --ref main`, and release from that commit or a later
+one once it is green. While the run is still going the release is refused too;
+start it again on its tag afterwards. The shards are cut by cost
 (scripts/mutate-run.ts planShards): scripts/mutant-costs.tsv holds the seconds
 each mutant took in a release, a mutant missing from it costs the median, and
 the mutants are dealt dearest first to the shard that ends cheapest, a shard

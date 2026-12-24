@@ -180,6 +180,7 @@ describe("an image only for a confirmed release", () => {
     expect(gate).toContain('[[ $pkg == "$version" ]]');
     expect(gate).toContain('git merge-base --is-ancestor "$TAG^{commit}" origin/main');
     expect(gate).toContain('node scripts/ci-gate.ts "$SHA" "$GH_REPO" < "$RUNNER_TEMP/runs.json"\n          scripts/jobs-passed.sh "$SHA"\n');
+    expect(gate).toContain("\n        if: steps.tag.outputs.publish == 'true'\n        env:\n          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n          GH_REPO: ${{ github.repository }}\n        run: scripts/full-run-green.sh \"$TAG\"\n");
   });
 
   it("publishes nothing unless the gate said so, and verifies only what it published", () => {
@@ -807,6 +808,64 @@ describe("scripts/same-tree.sh", () => {
   it("refuses a call without a commit or a workflow", () => {
     expect(withGh("same-tree.sh", ["main", "ci.yml"], ok).status).toBe(2);
     expect(withGh("same-tree.sh", [A40, "../ci"], ok).status).toBe(2);
+  });
+});
+
+describe("scripts/full-run-green.sh", () => {
+  // A repository with main: v0.40.0 (with mutation.yml), a repair, v0.41.0; v0.39.0 below it has no mutation.yml.
+  const dir = mkdtempSync(join(tmpdir(), "vf-full-"));
+  const git = (...a: string[]): string => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.org", ...a], { cwd: dir, encoding: "utf8" }).trim();
+  git("init", "-q");
+  const commit = (tag: string): string => {
+    git("commit", "-q", "--allow-empty", "-m", tag);
+    git("tag", tag);
+    return git("rev-parse", "HEAD");
+  };
+  const v39 = commit("v0.39.0");
+  execFileSync("mkdir", ["-p", join(dir, ".github", "workflows")]);
+  writeFileSync(join(dir, ".github", "workflows", "mutation.yml"), "name: Mutation\n");
+  git("add", ".");
+  const v40 = commit("v0.40.0");
+  const repair = commit("repair");
+  commit("v0.41.0");
+  const run = (published: string[], runs: string, tag = "v0.41.0", jobs?: string): number => {
+    const bin = mkdtempSync(join(tmpdir(), "vf-gh-"));
+    writeFileSync(join(bin, "gh"), `#!/usr/bin/env bash\ncase "$*" in\n  *repos/o/r/releases*) printf '%s\\n' '${published.join("\n")}' ;;\n  *workflows/mutation.yml/runs*) printf '%s\\n' '${runs}' ;;\n  *workflows/release.yml/runs*) echo 9 ;;\n${jobs === undefined ? "" : `  *runs/9/jobs*) printf '%s\\n' '${jobs}' ;;\n`}  *) exit 1 ;;\nesac\n`, { mode: 0o755 });
+    try {
+      execFileSync(join(REPO, "scripts", "full-run-green.sh"), [tag], { cwd: dir, env: { PATH: process.env["PATH"] ?? "", GH_REPO: "o/r", GH_BIN: join(bin, "gh") }, stdio: "ignore" });
+      return 0;
+    } catch (e) {
+      return (e as { status?: number }).status ?? -1;
+    }
+  };
+  const PUB = ["v0.40.0", "v0.39.0"];
+  it("passes on a green full run of the last X.Y.0, and refuses a red, cancelled or unfinished one", () => {
+    expect(run(PUB, `2026-01-01T00:00:00Z ${v40} completed success`)).toBe(0);
+    for (const bad of ["completed failure", "completed cancelled", "completed timed_out", "in_progress null", "queued null"]) expect(run(PUB, `2026-01-01T00:00:00Z ${v40} ${bad}`), bad).toBe(1);
+  });
+  it("the newest full run between that release and this one decides, so a repair on main opens the way", () => {
+    const red = `2026-01-01T00:00:00Z ${v40} completed failure`;
+    expect(run(PUB, `${red}\n2026-01-02T00:00:00Z ${repair} completed success`)).toBe(0);
+    expect(run(PUB, `2026-01-02T00:00:00Z ${repair} completed failure\n2026-01-01T00:00:00Z ${v40} completed success`)).toBe(1);
+    // a green run of a commit outside the range proves nothing
+    expect(run(PUB, `${red}\n2026-01-03T00:00:00Z ${"d".repeat(40)} completed success`)).toBe(1);
+    expect(run(PUB, `${red}\n2026-01-03T00:00:00Z ${v39} completed success`)).toBe(1);
+  });
+  it("without a full run: passes only when that release judged every mutant itself", () => {
+    expect(run(["v0.39.0"], "", "v0.40.0")).toBe(0); // before mutation.yml: its own shards ran them all
+    expect(run([], "", "v0.39.0")).toBe(0);
+    expect(run(PUB, "", "v0.41.0", "success Mutants / Mutation check\nskipped Start the full mutation run")).toBe(0);
+    expect(run(PUB, "", "v0.41.0", "success Mutants / Mutation check\nsuccess Start the full mutation run")).toBe(1);
+    expect(run(PUB, "", "v0.41.0", "success Mutants / Mutation check\nfailure Start the full mutation run")).toBe(1);
+    expect(run(PUB, "", "v0.41.0")).toBe(1);
+  });
+  it("a patch between two X.Y.0 does not hide the run, and a wrong call is refused", () => {
+    expect(run(["v0.40.1", ...PUB], `2026-01-01T00:00:00Z ${v40} completed failure`)).toBe(1);
+    expect(run(PUB, "", "main")).toBe(2);
+  });
+  it("release.yml names the job the script asks about", () => {
+    expect(jobNames(release)).toContain("Start the full mutation run");
+    expect(`${jobNames(release)[1] ?? ""} / ${jobNames(mutation)[2] ?? ""}`).toBe("Mutants / Mutation check");
   });
 });
 

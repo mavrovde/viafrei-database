@@ -5,8 +5,9 @@
 #     before the image exists;
 #   - release.yml starts it on the tag of a X.Y.0 release once that is published
 #     (mode full): every mutant. A survivor there is a weak test of unchanged
-#     code; the run is red and names it. A maintainer may start it the same way
-#     (gh workflow run mutation.yml --ref vX.Y.Z).
+#     code; the run is red, names it, and the next release is refused
+#     (scripts/full-run-green.sh) until the test is repaired on main and a full
+#     run there is green (gh workflow run mutation.yml --ref main).
 # A shard runs against an empty PostGIS of its own, makes its unmutated controls
 # first and uploads the seconds it measured; the fan-in writes them into the
 # next cost file, the artifact mutant-costs, which is committed after the

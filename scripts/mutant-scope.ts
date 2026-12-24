@@ -3,16 +3,24 @@
  *
  *   tsx scripts/mutant-scope.ts [--base vA.B.C] [--max N] [--out FILE]
  *
- * Every mutant without --base (a full run, or the first release) and when the runner that judges them changed. Otherwise the mutants the change since the
- * base can have moved:
+ * Every mutant without --base (a full run, or the first release), when the runner that judges them changed (RUNNER, or a
+ * package of RUNNER_PACKAGES in package-lock.json), and when a changed SQL file changes something whose name cannot be
+ * read from it (dynamic SQL, dynamicOf()). Otherwise the mutants the change since the base can have moved:
  *   - its file changed, or it is new or was itself edited (its entry differs from the base's);
  *   - one of its tests changed, or a file of test/ such a test imports or names (a .tsv it reads);
  *   - for a mutant of src/ or scripts/: also a module its tests import from there;
- *   - for a mutant of a migration: a changed SQL file creates, alters, drops, grants on or writes rows of something the
- *     mutant's own statement does too, for that file can now hide what the mutant changes.
+ *   - for a mutant of a migration: a changed SQL file creates, alters, drops, renames, comments on, grants on or writes
+ *     rows of something the mutant's own statement does too, under any name it had, for that file can now hide what the
+ *     mutant changes.
  * A migration never changes once it is released (rule 4 of the migration lint), so a mutant of an old one with the same
- * tests ends as it did in the release that judged it. NOT seen: a change of src/ or of the image that hides a mutant of
- * a migration from tests that did not change; the next full run sees it.
+ * tests ends as it did in the release that judged it.
+ *
+ * NOT seen, and left to the full run of the next X.Y.0, which the release after it asks for (scripts/full-run-green.sh):
+ *   - a change of src/ or of the image that hides a mutant of a migration from tests that did not change;
+ *   - another version of any package that is not in RUNNER_PACKAGES, of Node or of PostGIS;
+ *   - a new caller that goes round an old helper function, whose mutants then change nothing anybody runs;
+ *   - a changed table under a view that did not change, for the mutants of that view;
+ *   - what an existing function changes when a new migration calls it.
  *
  * The number of shards is the smallest whose dearest plan (scripts/mutant-costs.tsv, planShards) fits FAST_S, as long as
  * they all run at once (PARALLEL, mutation.yml's max-parallel); a bigger set takes PARALLEL shards or as many as BUDGET_S
@@ -40,31 +48,209 @@ export const PARALLEL = 14;
 /** The files that decide how a mutant is judged: a change of one of them judges every mutant again. */
 export const RUNNER = ["scripts/mutate.ts", "scripts/mutate-run.ts", "scripts/mutant-scope.ts", "vitest.config.ts", "vitest.db.config.ts"];
 
-const NAME = '"?[a-z_]\\w*"?(?:\\."?[a-z_]\\w*"?)?';
+/** The packages that run or judge a mutant: another version of one of them in package-lock.json counts as a changed runner. */
+export const RUNNER_PACKAGES = ["vitest", "tsx", "pg", "typescript"];
+
+/** The runner packages whose locked version differs between two package-lock.json texts. */
+export function runnerPackages(before: string, now: string): string[] {
+  const version = (lock: string, name: string): string | undefined => (JSON.parse(lock) as { packages?: Record<string, { version?: string }> }).packages?.[`node_modules/${name}`]?.version;
+  return RUNNER_PACKAGES.filter((n) => version(before, n) !== version(now, n));
+}
+
+const NAME = '"?[a-z_]\\w*"?(?:\\."?[a-z_]\\w*"?){0,2}';
+const RELATION = "(?:table|view|materialized view|function|procedure|trigger|type|sequence|domain|policy|index|aggregate|schema|extension|statistics|foreign table)";
+const re = (x: string): RegExp => new RegExp(x.replace(/ /g, "\\s+"), "gim");
+/** What is named, by the kind of statement; a trigger or a policy is part of the table it is on. */
 const TOUCHES = [
-  `(?:create|alter|drop)(?: or replace)?(?: unlogged| recursive)?(?: table| view| materialized view| function| procedure| trigger| type| sequence| domain| policy)(?: if (?:not )?exists)?(?: only)? (${NAME})`,
-  `(?:insert into|delete from(?: only)?|truncate(?: table)?|copy) (${NAME})`,
-  `(?:^|;|\\))\\s*update(?: only)? (${NAME})`,
-  `(?:grant|revoke) [^;]*? on (?:table |function |sequence |schema )?(${NAME}(?:\\s*,\\s*${NAME})*)`,
-  // a trigger or a policy is part of the table it is on
-  `create(?: or replace)?(?: constraint)? (?:trigger|policy) [^;]*? on (${NAME})`,
-].map((x) => new RegExp(x.replace(/ /g, "\\s+"), "gim"));
+  // an index is INDEX's, which knows its table's schema
+  re(`(?!create index\\b)(?:create|alter)(?: or replace)?(?: unlogged| recursive| temporary| temp)? ${RELATION}(?: concurrently)?(?: if (?:not )?exists)?(?: only)? (?!on\\b)(${NAME})`),
+  re(`(?:insert into|delete from(?: only)?|copy) (${NAME})`),
+  re(`(?:^|;|\\)|then|loop|begin|else|do)\\s*update(?: only)? (${NAME})`),
+  re(`create(?: or replace)?(?: constraint)? (?:trigger|policy) [^;]*? on (${NAME})`),
+];
+/** A list of names after these: `drop view a, b`, `truncate a, b`, `grant … on a, b to r`. */
+const LISTS = [
+  re(`drop ${RELATION}(?: concurrently)?(?: if exists)? ([^;]+)`),
+  re(`truncate(?: table)?(?: only)? ([^;]+)`),
+  re(`(?:grant|revoke) [^;]*? on (?:table |function |sequence |schema )?(${NAME}(?:\\([^)]*\\))?(?:\\s*,\\s*${NAME}(?:\\([^)]*\\))?)*)`),
+];
+const ROLE = re(`(?:create|alter|drop) (?:role|user|group)(?: if exists)? (${NAME})`);
+const INDEX = re(`create(?: unique)? index(?: concurrently)?(?: if not exists)?(?: (?!on\\b)(${NAME}))? on(?: only)? (${NAME})`);
+const COMMENT = re(`comment on (column |constraint |trigger |policy |rule )?(?:${RELATION} )?(${NAME})(?: on (${NAME}))?`);
+const RENAME = re(`alter ${RELATION}(?: if exists)? (${NAME})(?:\\s*\\([^)]*\\))? (rename to|set schema) (${NAME})`);
+
+const plain = (raw: string): string => raw.trim().replace(/"/g, "").toLowerCase();
+/** `x` counts as `public.x`. */
+const relation = (raw: string): string => (plain(raw).includes(".") ? plain(raw) : `public.${plain(raw)}`);
+/** The same for a column, `[schema.]table.column`. */
+const column = (raw: string): string => (plain(raw).split(".").length > 2 ? plain(raw) : `public.${plain(raw)}`);
+const uncommented = (sql: string): string => sql.replace(/\/\*[^]*?\*\//g, "").replace(/--.*$/gm, "");
 
 /**
- * What a migration creates, alters, drops, grants on or writes rows of, lower case, as it names it (`public.x`; `x` counts
- * as `public.x`). An index or a comment hides nothing and is not counted.
+ * What a migration creates, alters, drops, comments on, grants on or writes rows of, lower case, as it names it
+ * (`public.x`; `x` counts as `public.x`), with `role:x`, `index on x` and `comment on x` of their own: a later index or
+ * comment of a table hides the mutants of that table's indexes and of that comment, and no other of the table. A mutant's
+ * own statement (`own`) counts for the table it indexes or comments on as well, for a change of the table can hide it.
  */
-export function touchedBy(sql: string): Set<string> {
-  const code = sql.replace(/--.*$/gm, "");
+export function touchedBy(sql: string, own = false): Set<string> {
+  const code = uncommented(sql);
   const names = new Set<string>();
-  for (const re of TOUCHES) {
-    for (const m of code.matchAll(re)) {
-      for (const n of (m[1] ?? "").split(",")) {
-        const name = n.trim().replace(/"/g, "").toLowerCase();
-        names.add(name.includes(".") ? name : `public.${name}`);
-      }
+  for (const r of TOUCHES) for (const m of code.matchAll(r)) names.add(relation(m[1] ?? ""));
+  for (const r of LISTS) {
+    for (const m of code.matchAll(r)) {
+      // a function's argument list holds commas of its own
+      const list = (m[1] ?? "").replace(/\([^)]*\)/g, "").replace(/\b(?:cascade|restrict|restart identity|continue identity)\b[^]*$/i, "");
+      // `drop trigger t on x`, `drop policy p on x`
+      for (const n of list.split(/,|\bon\b/i)) if (new RegExp(`^${NAME}$`, "i").test(n.trim())) names.add(relation(n));
     }
   }
+  for (const m of code.matchAll(ROLE)) names.add(`role:${plain(m[1] ?? "")}`);
+  for (const m of code.matchAll(INDEX)) {
+    const table = relation(m[2] ?? "");
+    names.add(`index on ${table}`);
+    // an index lives in its table's schema
+    if (m[1] !== undefined) names.add(`${table.slice(0, table.lastIndexOf("."))}.${plain(m[1])}`);
+    if (own) names.add(table);
+  }
+  for (const m of code.matchAll(COMMENT)) {
+    const isColumn = /^column/i.test(m[1] ?? "");
+    const what = m[3] !== undefined ? `${plain(m[2] ?? "")} of ${relation(m[3])}` : isColumn ? column(m[2] ?? "") : relation(m[2] ?? "");
+    names.add(`comment on ${what}`);
+    if (own) names.add(m[3] !== undefined ? relation(m[3]) : isColumn ? what.slice(0, what.lastIndexOf(".")) : what);
+  }
+  for (const m of code.matchAll(RENAME)) names.add(renamed(m));
+  return names;
+}
+
+/** The name an `alter … rename to` or `set schema` gives. */
+const renamed = (m: RegExpMatchArray): string => {
+  const from = relation(m[1] ?? "");
+  const cut = from.lastIndexOf(".");
+  return /^rename/i.test(m[2] ?? "") ? `${from.slice(0, cut)}.${plain(m[3] ?? "")}` : `${plain(m[3] ?? "")}${from.slice(cut)}`;
+};
+
+/** Every rename or move of an object in the files, as [old name, new name]. */
+export const renamesOf = (files: readonly string[]): Array<readonly [string, string]> => files.flatMap((sql) => [...uncommented(sql).matchAll(RENAME)].map((m) => [relation(m[1] ?? ""), renamed(m)] as const));
+
+/** Every name an object of `names` had or got by one of the renames. */
+export function withRenames(names: ReadonlySet<string>, pairs: ReadonlyArray<readonly [string, string]>): Set<string> {
+  const all = new Set(names);
+  for (let before = -1; before !== all.size; ) {
+    before = all.size;
+    for (const [a, b] of pairs) {
+      if (all.has(a)) all.add(b);
+      if (all.has(b)) all.add(a);
+    }
+  }
+  return all;
+}
+
+/** A comma list at its top level: a comma in a string or in brackets separates nothing. */
+function parts(list: string): string[] {
+  const out = [""];
+  let depth = 0;
+  for (const m of list.matchAll(/'(?:[^']|'')*'|[^]/g)) {
+    if (m[0] === "(" || m[0] === "[") depth += 1;
+    if (m[0] === ")" || m[0] === "]") depth -= 1;
+    if (depth < 0) break;
+    if (m[0] === "," && depth === 0) out.push("");
+    else out.push(`${out.pop() ?? ""}${m[0]}`);
+  }
+  return out.map((x) => x.trim());
+}
+
+/** The values of literals and known variables joined by `||`, or null when a part of it is neither. */
+function values(expr: string, known: ReadonlyMap<string, readonly string[]>): string[] | null {
+  let out = [""];
+  for (const m of `${expr}||`.matchAll(/\s*('(?:[^']|'')*'|[^']*?)\s*(?:::\s*(?:text|regclass))?\s*\|\|/g)) {
+    const part = m[1] ?? "";
+    const v = part.startsWith("'") ? [part.slice(1, -1).replaceAll("''", "'")] : known.get(part.toLowerCase());
+    if (v === undefined) return null;
+    out = out.flatMap((o) => v.map((x) => o + x));
+  }
+  return out;
+}
+
+/**
+ * The dynamic SQL a migration runs, in a DO block or in a function the same file calls: each command as far as the file
+ * itself says it (literals, `format`, a loop over a literal array), and in `open` the first that writes or changes
+ * something under a name the file does not say. Reading and locking hide nothing, and neither does the name of the
+ * current database or a literal value (`%L`). A psql \gexec that makes nothing but index commands counts for every index.
+ */
+export function dynamicOf(sql: string): { readonly commands: string[]; readonly open: string | null } {
+  const code = uncommented(sql);
+  const commands: string[] = [];
+  let open: string | null = null;
+  const say = (what: string): void => {
+    open ??= what.replace(/\s+/g, " ").slice(0, 100);
+  };
+  for (const m of code.matchAll(/(?:^|;)([^;]*)\\gexec\b/g)) {
+    if (/'\s*(?:(?:drop|alter)\s+index|reindex\s+index|create\s+(?:unique\s+)?index)\b/i.test(m[1] ?? "") && !/'\s*(?:drop|alter|create)\s+(?!index|unique)/i.test(m[1] ?? "")) commands.push(ANY_INDEX);
+    else say(`\\gexec of ${(m[1] ?? "").trim()}`);
+  }
+  const statements: string[] = [];
+  for (let at = 0; at < code.length; ) {
+    const s = statementAt(code, at);
+    statements.push(s.trim());
+    at += Math.max(s.length, 1);
+  }
+  const blocks = statements.filter((s) => /^do\b/i.test(s));
+  const runs = statements.filter((s) => !/^create(?:\s+or\s+replace)?\s+(?:function|procedure)\b/i.test(s)).join("\n");
+  for (const s of statements) {
+    const fn = /^create(?:\s+or\s+replace)?\s+(?:function|procedure)\s+(?:"?\w+"?\.)?"?(\w+)/i.exec(s)?.[1];
+    if (fn !== undefined && new RegExp(`\\b(?:select|perform|call|from|in)\\s+(?:"?\\w+"?\\.)?"?${fn}"?\\s*\\(`, "i").test(runs)) blocks.push(s);
+  }
+  for (const b of blocks) {
+    const known = new Map<string, string[]>([["current_database()", ["this_database"]]]);
+    const lists = [...b.matchAll(/\bforeach\s+(\w+)\s+in\s+array\s+(?:array\s*\[([^\]]*)\])?/gi)];
+    for (const m of lists) {
+      const list = m[2] === undefined ? null : parts(m[2]).map((x) => values(x, new Map()));
+      const name = (m[1] ?? "").toLowerCase();
+      // a variable of two loops has the values of both; one list that cannot be read leaves it unknown
+      if (list === null || list.some((x) => x === null)) known.delete(name);
+      else if (lists.filter((l) => l[1]?.toLowerCase() === name).every((l) => l[2] !== undefined)) known.set(name, [...(known.get(name) ?? []), ...list.flatMap((x) => x ?? [])]);
+    }
+    // an assignment takes a variable away from its list
+    for (const m of b.matchAll(/(\w+)\s*:=/g)) known.delete((m[1] ?? "").toLowerCase());
+    // `grant execute on`, `execute function` and `returns … execute` name no command
+    for (const m of b.matchAll(/\bexecute\b(?!\s*(?:on\b|function\b|procedure\b|,))\s*((?:'(?:[^']|'')*'|[^';])*)/gi)) {
+      const text = (m[1] ?? "").replace(/\s+(?:into|using|loop)\b(?=(?:[^']|'[^']*')*$)[^]*$/i, "").trim();
+      const call = /^format\s*\(([^]*)\)$/i.exec(text);
+      const [template = "", ...args] = call === null ? [text] : parts(call[1] ?? "");
+      const first = /^'\s*((?:[^']|'')*)/.exec(template)?.[1] ?? "";
+      if (/^(?:select|lock|set|reset|analyze)\b/i.test(first)) continue;
+      let made = values(template, known);
+      if (made !== null && call !== null) {
+        const given = args.map((a) => values(a, known));
+        let n = 0;
+        // one argument after the other, in the order of the template; %L is a value, whatever it is
+        for (const f of made[0]?.match(/%(?:%|[ILs])/g) ?? []) {
+          if (f === "%%") continue;
+          const v = f === "%L" ? ["'x'"] : given[n];
+          n += 1;
+          if (v === undefined || v === null) {
+            made = null;
+            break;
+          }
+          made = made.flatMap((t) => v.map((x) => t.replace(f, () => x)));
+        }
+        // a form of argument that is not read here (`%1$I`, `%-10s`)
+        if (made?.some((t) => t.replaceAll("%%", "").includes("%")) === true) made = null;
+      }
+      if (made === null) say(`execute ${text}`);
+      else commands.push(...made);
+    }
+  }
+  return { commands, open };
+}
+/** What stands for every index, in a command that names none. */
+const ANY_INDEX = "-- any index";
+
+/** What a migration touches, its dynamic SQL as far as it can be read included. */
+function allTouched(sql: string, own = false): Set<string> {
+  const { commands } = dynamicOf(sql);
+  const names = touchedBy([sql, ...commands.map((c) => `;\n${c};`)].join("\n"), own);
+  if (commands.includes(ANY_INDEX) || (own && [...names].some((n) => n.startsWith("index on ")))) names.add("any index");
   return names;
 }
 
@@ -120,6 +306,8 @@ export type ScopeInput = {
   /** Whether the mutant's entry stands in the base as it does now. */
   readonly known: (m: Mutant) => boolean;
   readonly tree: Tree;
+  /** Every SQL file of db/ as it stands, for the renames in them. */
+  readonly sql: readonly string[];
 };
 
 /** The mutants the change can have moved, each with the reason, in the list's order. */
@@ -133,7 +321,11 @@ export function scopeOf(input: ScopeInput): Array<{ readonly mutant: Mutant; rea
   };
   // the data files of test/ that changed, by the name a test would read them under
   const data = [...changed].filter((f) => f.startsWith("test/") && !f.endsWith(".ts"));
-  const sql = [...changed].filter(isSql).map((f) => ({ f, touches: touchedBy(tree.read(f) ?? "") }));
+  const sql = [...changed].filter(isSql).map((f) => ({ f, text: tree.read(f) ?? "" })).map((s) => ({ ...s, touches: allTouched(s.text) }));
+  // a role's connection limit is set by src/roles.ts too, so a file that sets one can hide a mutant there
+  const limits = sql.find((s) => /\bconnection\s+limit\b/i.test(uncommented(s.text)));
+  const named = new Map<string, Set<string>>();
+  const renames = renamesOf(input.sql);
   const out: Array<{ mutant: Mutant; why: string }> = [];
   for (const m of input.mutants) {
     const file = m.file ?? defaults.file;
@@ -151,11 +343,15 @@ export function scopeOf(input: ScopeInput): Array<{ readonly mutant: Mutant; rea
       }
       if (isSql(file)) {
         const text = tree.read(file) ?? "";
-        const of = touchedBy(statementAt(text, text.indexOf(m.from) + changeAt(m.from, m.to)));
+        const statement = statementAt(text, text.indexOf(m.from) + changeAt(m.from, m.to));
+        const of = allTouched(statement, true);
         // a statement that names nothing we can read (a DO block): everything its file touches
-        const own = of.size > 0 ? of : touchedBy(text);
+        const key = of.size > 0 && dynamicOf(statement).open === null ? `${file}\0${statement}` : file;
+        const own = named.get(key) ?? withRenames(key === file ? allTouched(text, true) : of, renames);
+        named.set(key, own);
         for (const s of sql) for (const o of own) if (s.touches.has(o)) return `${s.f} touches ${o}`;
       }
+      if (limits !== undefined && /\bconnection\s+limit\b/i.test(tree.read(file) ?? "")) return `${limits.f} sets a connection limit, and so does ${file}`;
       return null;
     })();
     if (why !== null) out.push({ mutant: m, why });
@@ -207,18 +403,22 @@ async function main(argv: readonly string[]): Promise<number> {
   const defaults = { file: rel(FILE), tests: TESTS };
   const changed = new Set(base === "" ? [] : git(["diff", "--name-only", "--no-renames", base, "HEAD"]).split("\n").filter((l) => l !== ""));
   const runner = RUNNER.filter((f) => changed.has(f));
-  const whole =
-    base === "" ? "no base" : runner.length > 0 ? `${runner.join(", ")} changed` : null;
+  if (changed.has("package-lock.json")) runner.push(...runnerPackages(git(["show", `${base}:package-lock.json`]), readFileSync(join(ROOT, "package-lock.json"), "utf8")));
+  const read = (f: string): string | null => (existsSync(join(ROOT, f)) ? readFileSync(join(ROOT, f), "utf8") : null);
+  const dynamic = [...changed].filter(isSql).flatMap((f) => {
+    const what = dynamicOf(read(f) ?? "").open;
+    return what === null ? [] : [`${f} changes what cannot be read from it: ${what}`];
+  });
+  const whole = base === "" ? "no base" : runner.length > 0 ? `${runner.join(", ")} changed` : (dynamic[0] ?? null);
   let selected: readonly Mutant[] = mutants;
   if (whole === null) {
     const known = await baseEntries(base);
-    const read = (f: string): string | null => (existsSync(join(ROOT, f)) ? readFileSync(join(ROOT, f), "utf8") : null);
     const texts = new Map<string, string | null>();
     const cached = (f: string): string | null => {
       if (!texts.has(f)) texts.set(f, read(f));
       return texts.get(f) ?? null;
     };
-    const scope = scopeOf({ mutants, defaults, changed, known: (m) => known.has(entry(m)), tree: { read: cached } });
+    const scope = scopeOf({ mutants, defaults, changed, known: (m) => known.has(entry(m)), tree: { read: cached }, sql: git(["ls-files", "db"]).split("\n").filter(isSql).map((f) => cached(f) ?? "") });
     selected = scope.map((s) => s.mutant);
     const by = new Map<string, number>();
     for (const s of scope) by.set(s.why, (by.get(s.why) ?? 0) + 1);

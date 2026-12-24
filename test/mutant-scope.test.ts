@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { scopeOf, shardCount, statementAt, touchedBy, type Tree } from "../scripts/mutant-scope.js";
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { join, relative } from "node:path";
+import { dynamicOf, renamesOf, runnerPackages, scopeOf, shardCount, statementAt, touchedBy, withRenames, type Tree } from "../scripts/mutant-scope.js";
+import { FILE, MUTANTS, TESTS } from "../scripts/mutants.js";
 import type { Mutant } from "../scripts/mutate-run.js";
+import { REPO } from "./helpers.js";
 
 const FILES: Record<string, string> = {
   "src/plan.ts": "export const a = 1;",
@@ -17,7 +22,7 @@ const unit: Mutant = { name: "unit", from: "1", to: "2" };
 const view: Mutant = { name: "view", file: "db/migrations/0001_a.sql", from: "select n", to: "select 0", tests: ["test/x.db.test.ts"], config: "db" };
 const table: Mutant = { name: "table", file: "db/migrations/0001_a.sql", from: "n int", to: "n text", tests: ["test/x.db.test.ts"], config: "db" };
 const scope = (changed: string[], known: (m: Mutant) => boolean = () => true): string[] =>
-  scopeOf({ mutants: [unit, view, table], defaults: { file: "src/plan.ts", tests: ["test/plan.test.ts"] }, changed: new Set(changed), known, tree }).map((s) => `${s.mutant.name}: ${s.why}`);
+  scopeOf({ mutants: [unit, view, table], defaults: { file: "src/plan.ts", tests: ["test/plan.test.ts"] }, changed: new Set(changed), known, tree, sql: [] }).map((s) => `${s.mutant.name}: ${s.why}`);
 
 describe("the mutants a change can have moved", () => {
   it("none for a change no mutant's file or test sees", () => {
@@ -37,8 +42,117 @@ describe("the mutants a change can have moved", () => {
   it("a new migration moves the mutants of the object it replaces, and not the others of their file", () => {
     expect(scope(["db/migrations/0009_new.sql"])).toEqual(["view: db/migrations/0009_new.sql touches public.v"]);
   });
-  it("an index, a comment and a reader of the view hide nothing", () => {
+  it("an index of the table, a comment in the code and a reader of the view hide neither", () => {
     expect(scope(["db/migrations/0010_new.sql"])).toEqual([]);
+  });
+});
+
+describe("a new migration against the real list", () => {
+  const files = execFileSync("git", ["ls-files", "db"], { cwd: REPO, encoding: "utf8" }).split("\n").filter((f) => f.endsWith(".sql"));
+  const sql = files.map((f) => readFileSync(join(REPO, f), "utf8"));
+  const mutants = MUTANTS.map((m) => (m.file === undefined ? m : { ...m, file: relative(REPO, m.file) }));
+  const NEW = "db/migrations/9999_new.sql";
+  const texts = new Map<string, string | null>();
+  const picked = (text: string): string[] => {
+    const read = (f: string): string | null => {
+      if (f === NEW) return text;
+      if (!texts.has(f)) {
+        try {
+          texts.set(f, readFileSync(join(REPO, f), "utf8"));
+        } catch {
+          texts.set(f, null);
+        }
+      }
+      return texts.get(f) ?? null;
+    };
+    return scopeOf({ mutants, defaults: { file: relative(REPO, FILE), tests: TESTS }, changed: new Set([NEW]), known: () => true, tree: { read }, sql: [...sql, text] }).map((s) => s.mutant.name);
+  };
+  // Each was planted in a review and selected no mutant.
+  it.each([
+    ["an index dropped and made again", "drop index los_ticks_brin;\ncreate index los_ticks_brin on public.los_ticks using brin (observed_at);", "db: 0305 leaves los_ticks without its BRIN"],
+    ["another index of the same table", "create index concurrently los_ticks_more on los_ticks (observed_at);", "db: 0305 leaves los_ticks without its BRIN"],
+    ["an index dropped by a name put together", "do $$ begin execute 'drop index ' || 'los_ticks_' || 'brin'; end $$;", "db: 0305 leaves los_ticks without its BRIN"],
+    ["an index dropped by gexec", "select 'drop index concurrently ' || indexrelid::regclass from pg_index\n\\gexec\n", "db: 0305 leaves los_ticks without its BRIN"],
+    ["a loop over a literal list", "do $$ declare t text; begin foreach t in array array['a', 'los_ticks'] loop execute format('create index %I on public.%I (n)', t || '_x', t); end loop; end $$;", "db: 0305 leaves los_ticks without its BRIN"],
+    ["a comment written again", "comment on column feed_runs.status is 'ok | skipped';", "db: 0303 carries feed_runs.status without its skipped state"],
+    ["a role's connection limit", "alter role api_reader connection limit 5;", "db: role limits are altered outside the one checked block"],
+    ["a role's connection limit, for the block that checks it", "alter role api_reader connection limit 5;", "db: 0307 asserts api_reader's connection limit again"],
+  ])("%s selects its mutant", (_n, text, want) => {
+    expect(picked(text)).toContain(want);
+  });
+  it("a change of nothing a mutant names selects none", () => {
+    expect(picked("create table public.brand_new (n int);\ncomment on table public.brand_new is 'x';\ncreate index on public.brand_new (n);")).toEqual([]);
+  });
+});
+
+describe("a renamed object", () => {
+  const RENAMED = "alter view old_v rename to new_v;\nalter table public.a set schema s;\nalter function f(int, text) rename to g;";
+  it("carries its mutants to every name it had, both ways", () => {
+    expect([...withRenames(new Set(["public.old_v"]), renamesOf([RENAMED]))].sort()).toEqual(["public.new_v", "public.old_v"]);
+    expect([...withRenames(new Set(["s.a"]), renamesOf([RENAMED]))].sort()).toEqual(["public.a", "s.a"]);
+    expect(withRenames(new Set(["public.f"]), renamesOf([RENAMED])).has("public.g")).toBe(true);
+    expect([...withRenames(new Set(["public.x"]), renamesOf(["alter table x rename to y;", "alter table y rename to z;"]))].sort()).toEqual(["public.x", "public.y", "public.z"]);
+    // a column's new name is no object's
+    expect([...withRenames(new Set(["public.x"]), renamesOf(["alter table x rename column a to b;"]))]).toEqual(["public.x"]);
+  });
+  it("is found by a migration that replaces it under its new name, or renames it", () => {
+    const at = (text: string): string[] => {
+      const t: Tree = { read: (f) => (f === "db/migrations/0011_new.sql" ? text : tree.read(f)) };
+      return scopeOf({ mutants: [view, table], defaults: { file: "src/plan.ts", tests: [] }, changed: new Set(["db/migrations/0011_new.sql"]), known: () => true, tree: t, sql: ["alter view v rename to v2;", text] }).map((s) => s.mutant.name);
+    };
+    expect(at("create or replace view v2 as select 1 as n;")).toEqual(["view"]);
+    expect(at("alter view v rename to v3;")).toEqual(["view"]);
+    expect(at("create or replace view v9 as select 1 as n;")).toEqual([]);
+  });
+});
+
+describe("a migration whose target cannot be read", () => {
+  const block = (x: string): string => `do $$ begin ${x} end $$;`;
+  it.each([
+["a name put together from a variable", block("execute 'drop index ' || v || '_brin';")],
+    ["a list that is not literal", block("foreach t in array v loop execute 'drop view ' || t; end loop;")],
+    ["a listed variable that is assigned", block("foreach t in array array['a'] loop t := f(t); execute format('drop view %I', t); end loop;")],
+    ["the second of two arguments", block("foreach t in array array['a'] loop execute format('alter table %I drop constraint %I', t, c); end loop;")],
+    ["a name given", block("foreach t in array v loop execute format('drop table domains.%I', t); end loop;")],
+    ["an argument by its number", block("execute format('drop view %1$I', 'v');")],
+    ["a command in a variable", block("execute v_sql;")],
+    ["a write under a given name", block("execute format('update %s set n = 1', t);")],
+    ["a function the file calls", "create function pg_temp.f(t text) returns void language plpgsql as $x$ begin execute format('drop view %I', t); end $x$;\nselect pg_temp.f('v');"],
+    ["psql's gexec", "select 'drop table ' || tablename from pg_tables \\gexec"],
+  ])("%s: every mutant", (_n, sql) => {
+    expect(dynamicOf(sql).open).not.toBeNull();
+  });
+  it.each([
+    ["a setting of a role in this database", block("execute format('alter role r in database %I set jit to on', current_database());")],
+    ["a loop over a literal list", block("foreach t in array array['a', 'b'] loop execute format('drop table domains.%I', t); end loop;")],
+    ["a value", block("execute format('alter role r password %L', v);")],
+    ["a whole command", block("execute 'drop view v';")],
+    ["a read and a lock", block("execute format('select exists (select 1 from %I)', t) into x; execute format('lock table %I', t);")],
+    ["a function nobody calls here", "create function f(t text) returns void language plpgsql as $x$ begin execute format('update %s set n = 1', t); end $x$;\ngrant execute on function f(text) to r;"],
+    ["a trigger's function and a comment", "create trigger t before update on a for each row execute function f();\n-- execute v_sql;"],
+  ])("%s can be read", (_n, sql) => {
+    expect(dynamicOf(sql).open).toBeNull();
+  });
+});
+
+describe("the dynamic SQL that can be read", () => {
+  it("is each command the block makes, one for each value of its loops", () => {
+    const sql = "do $$ begin foreach t in array array['a', 'b'] loop execute format('create or replace trigger %I before insert on public.%I for each row execute function f(%L)', t || '_shown', t, x); end loop; execute 'drop ' || 'view v'; end $$;";
+    expect(dynamicOf(sql)).toEqual({
+      commands: ["create or replace trigger a_shown before insert on public.a for each row execute function f('x')", "create or replace trigger a_shown before insert on public.b for each row execute function f('x')", "create or replace trigger b_shown before insert on public.a for each row execute function f('x')", "create or replace trigger b_shown before insert on public.b for each row execute function f('x')", "drop view v"],
+      open: null,
+    });
+  });
+});
+
+describe("the runner's packages in the lock", () => {
+  const lock = (v: Record<string, string>): string => JSON.stringify({ packages: Object.fromEntries(Object.entries(v).map(([n, version]) => [`node_modules/${n}`, { version }])) });
+  const all = { vitest: "5.1.2", tsx: "4.0.0", pg: "8.0.0", typescript: "6.0.0", eslint: "10.0.0" };
+  it("each of them counts as a changed runner, another package does not", () => {
+    for (const n of ["vitest", "tsx", "pg", "typescript"]) expect(runnerPackages(lock(all), lock({ ...all, [n]: "9.9.9" })), n).toEqual([n]);
+    expect(runnerPackages(lock(all), lock({ ...all, eslint: "11.0.0" }))).toEqual([]);
+    const now = readFileSync(join(REPO, "package-lock.json"), "utf8");
+    expect(runnerPackages("{}", now)).toEqual(["vitest", "tsx", "pg", "typescript"]);
   });
 });
 
@@ -47,6 +161,10 @@ describe("what a migration touches", () => {
     const sql = 'create table if not exists s.a (n int);\nalter table only b add c int;\ndrop function f(int);\ninsert into "D" values (1);\ngrant select, insert on e, s.g to r;\ncreate trigger t before update on h for each row execute function f();\nupdate k set n = 1;';
     for (const o of ["s.a", "public.b", "public.f", "public.d", "public.e", "s.g", "public.t", "public.h", "public.k"]) expect(touchedBy(sql).has(o), o).toBe(true);
     expect(touchedBy("select * from a;\n-- drop table a;\n").size).toBe(0);
+    expect([...touchedBy("drop view if exists a, s.b cascade;\ndrop function f(int, text), g(int);\ntruncate c, d;")].sort()).toEqual(["public.a", "public.c", "public.d", "public.f", "public.g", "s.b"]);
+    expect([...touchedBy("alter role api_reader connection limit 3;")]).toEqual(["role:api_reader"]);
+    expect([...touchedBy("create index concurrently i on s.t (n);")].sort()).toEqual(["index on s.t", "s.i"]);
+    expect([...touchedBy("comment on column feed_runs.status is 'x';", true)].sort()).toEqual(["comment on public.feed_runs.status", "public.feed_runs"]);
   });
   it("a statement ends at its own ;, not at one of a body, a string or a comment", () => {
     const sql = "create function f() returns int language plpgsql as $x$ begin perform 1; return 2; end $x$;\n-- a; b\ninsert into t values ('x;y');\n";

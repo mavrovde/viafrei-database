@@ -26,6 +26,8 @@
 #   - CI and Security concluded success on that commit, from a push to main
 #     of this repository (scripts/ci-gate.ts), and every required job of them
 #     ran and succeeded, for a skipped job is no evidence (scripts/jobs-passed.sh);
+#   - the full mutation run of the last published X.Y.0, or a newer one on main,
+#     passed (scripts/full-run-green.sh);
 #   - the tag has no published release page yet (a draft is expected).
 # Before the push: :X.Y.Z must not exist yet (a release is never rebuilt or
 # re-tagged; scripts/ghcr-not-released.sh), and the image built from the tag
@@ -57,7 +59,8 @@
 #      for a hand-made tag) gets the image digest and the verify commands in
 #      its notes and is published;
 #   5. full-mutation: a X.Y.0 release then starts mutation.yml on its tag for
-#      every mutant. Nothing waits for it.
+#      every mutant. This release does not wait for it; the next one is refused
+#      until it is green.
 #
 # One release at a time: every run shares the single concurrency group
 # `release`, whatever the tag. A running release is never cancelled; a run
@@ -165,6 +168,13 @@ jobs:
           gh api --paginate --slurp "repos/$GH_REPO/actions/runs?head_sha=$SHA&per_page=100" > "$RUNNER_TEMP/runs.json"
           node scripts/ci-gate.ts "$SHA" "$GH_REPO" < "$RUNNER_TEMP/runs.json"
           scripts/jobs-passed.sh "$SHA"
+      # Every mutant was judged after the last X.Y.0 was out; a red run of it stops the next release.
+      - name: The full mutation run of the last X.Y.0 passed
+        if: steps.tag.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: scripts/full-run-green.sh "$TAG"
       - name: The schema head of the tree
         id: head
         if: steps.tag.outputs.publish == 'true'
