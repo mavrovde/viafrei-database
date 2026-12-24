@@ -37,7 +37,7 @@ async function migrateWith(db: string, env: Record<string, string>): Promise<{ o
 }
 
 const limits = async (): Promise<Record<string, number>> =>
-  Object.fromEntries((await admin.query<{ r: string; n: number }>("select rolname as r, rolconnlimit as n from pg_roles where rolname in ('api_reader', 'api_access', 'viafrei_kept') order by 1")).rows.map((x) => [x.r, x.n]));
+  Object.fromEntries((await admin.query<{ r: string; n: number }>("select rolname as r, rolconnlimit as n from pg_roles where rolname in ('api_reader', 'api_access', 'viafrei_kept', 'viafrei_translate') order by 1")).rows.map((x) => [x.r, x.n]));
 
 async function headOf(db: string): Promise<number> {
   const c = new pg.Client({ connectionString: urlOf(db) });
@@ -54,6 +54,7 @@ afterAll(async () => {
   await admin.query("alter role api_reader connection limit 16").catch(() => undefined);
   await admin.query("alter role api_access connection limit 8").catch(() => undefined);
   await admin.query("alter role viafrei_kept connection limit 4").catch(() => undefined);
+  await admin.query("alter role viafrei_translate connection limit 4").catch(() => undefined);
   for (const db of [A, B]) await admin.query(`drop database if exists ${db} with (force)`);
   await admin.end();
 });
@@ -66,8 +67,8 @@ describe("the API roles' connection limits", () => {
     }
     const r = await migrateWith(A, { VF_DB_ROLE_CONNLIMIT_API_READER: "24" });
     expect(r.ok, r.lines.join("\n")).toBe(true);
-    expect(r.lines).toContain("  role limits: api_reader 24 (VF_DB_ROLE_CONNLIMIT_API_READER), api_access 8 (default), viafrei_kept 4 (default)");
-    expect(await limits()).toEqual({ api_access: 8, api_reader: 24, viafrei_kept: 4 });
+    expect(r.lines).toContain("  role limits: api_reader 24 (VF_DB_ROLE_CONNLIMIT_API_READER), api_access 8 (default), viafrei_kept 4 (default), viafrei_translate 4 (default)");
+    expect(await limits()).toEqual({ api_access: 8, api_reader: 24, viafrei_kept: 4, viafrei_translate: 4 });
   });
 
   it("a second fresh database in that cluster reaches head past 0307 and 0308, and unset gives 16 again", async () => {
@@ -75,44 +76,52 @@ describe("the API roles' connection limits", () => {
     const r = await migrateWith(B, {});
     expect(r.ok, r.lines.join("\n")).toBe(true);
     expect(await headOf(B)).toBe(await headOf(A));
-    expect(r.lines).toContain("  role limits: api_reader 16 (default), api_access 8 (default), viafrei_kept 4 (default)");
-    expect(await limits()).toEqual({ api_access: 8, api_reader: 16, viafrei_kept: 4 });
+    expect(r.lines).toContain("  role limits: api_reader 16 (default), api_access 8 (default), viafrei_kept 4 (default), viafrei_translate 4 (default)");
+    expect(await limits()).toEqual({ api_access: 8, api_reader: 16, viafrei_kept: 4, viafrei_translate: 4 });
   });
 
   it("api_access's setting is applied the same way", async () => {
     const r = await migrateWith(B, { VF_DB_ROLE_CONNLIMIT_API_ACCESS: "12" });
     expect(r.ok, r.lines.join("\n")).toBe(true);
-    expect(await limits()).toEqual({ api_access: 12, api_reader: 16, viafrei_kept: 4 });
+    expect(await limits()).toEqual({ api_access: 12, api_reader: 16, viafrei_kept: 4, viafrei_translate: 4 });
   });
 
   it("viafrei_kept's setting is applied the same way", async () => {
     const r = await migrateWith(B, { VF_DB_ROLE_CONNLIMIT_API_ACCESS: "12", VF_DB_ROLE_CONNLIMIT_KEPT: "8" });
     expect(r.ok, r.lines.join("\n")).toBe(true);
-    expect(await limits()).toEqual({ api_access: 12, api_reader: 16, viafrei_kept: 8 });
+    expect(await limits()).toEqual({ api_access: 12, api_reader: 16, viafrei_kept: 8, viafrei_translate: 4 });
     await migrateWith(B, { VF_DB_ROLE_CONNLIMIT_API_ACCESS: "12" });
     expect((await limits())["viafrei_kept"]).toBe(4);
+  });
+
+  it("viafrei_translate's setting is applied the same way, and unset gives the baseline's 4 again", async () => {
+    const r = await migrateWith(B, { VF_DB_ROLE_CONNLIMIT_API_ACCESS: "12", VF_DB_ROLE_CONNLIMIT_TRANSLATE: "12" });
+    expect(r.ok, r.lines.join("\n")).toBe(true);
+    expect((await limits())["viafrei_translate"]).toBe(12);
+    await migrateWith(B, { VF_DB_ROLE_CONNLIMIT_API_ACCESS: "12" });
+    expect((await limits())["viafrei_translate"]).toBe(4);
   });
 
   it.each([
     ["no whole number", "24x", "✗ role limits: VF_DB_ROLE_CONNLIMIT_API_READER must be a whole number from 1, got '24x' — nothing set"],
     ["zero", "0", "✗ role limits: VF_DB_ROLE_CONNLIMIT_API_READER must be a whole number from 1, got '0' — nothing set"],
-    ["more than the server can open", "99999", "the connection limits (api_reader 99999, api_access 9, viafrei_kept 4) add up to 100012, more than the"],
+    ["more than the server can open", "99999", "the connection limits (api_reader 99999, api_access 9, viafrei_kept 4, viafrei_translate 4) add up to 100016, more than the"],
   ])("refuses %s, fails the run and changes no limit", async (_n, value, said) => {
     const r = await migrateWith(B, { VF_DB_ROLE_CONNLIMIT_API_READER: value, VF_DB_ROLE_CONNLIMIT_API_ACCESS: "9" });
     expect(r.ok).toBe(false);
     expect(r.lines.at(-1)).toContain(said);
-    expect(await limits()).toEqual({ api_access: 12, api_reader: 16, viafrei_kept: 4 });
+    expect(await limits()).toEqual({ api_access: 12, api_reader: 16, viafrei_kept: 4, viafrei_translate: 4 });
   });
 
   it("a valid api_reader beside an api_access that breaks the sum sets neither: all or nothing", async () => {
     const cap = (await admin.query<{ c: number }>("select current_setting('max_connections')::int - current_setting('superuser_reserved_connections')::int - coalesce(nullif(current_setting('reserved_connections', true), '')::int, 0) as c")).rows[0]?.c ?? 0;
-    const r = await migrateWith(B, { VF_DB_ROLE_CONNLIMIT_API_READER: "20", VF_DB_ROLE_CONNLIMIT_API_ACCESS: String(cap - 23) });
+    const r = await migrateWith(B, { VF_DB_ROLE_CONNLIMIT_API_READER: "20", VF_DB_ROLE_CONNLIMIT_API_ACCESS: String(cap - 27) });
     expect(r.ok).toBe(false);
     expect(r.lines.at(-1)).toContain(`add up to ${String(cap + 1)}, more than the ${String(cap)} connections`);
-    expect(await limits()).toEqual({ api_access: 12, api_reader: 16, viafrei_kept: 4 });
-    const fits = await migrateWith(B, { VF_DB_ROLE_CONNLIMIT_API_READER: "20", VF_DB_ROLE_CONNLIMIT_API_ACCESS: String(cap - 24) });
+    expect(await limits()).toEqual({ api_access: 12, api_reader: 16, viafrei_kept: 4, viafrei_translate: 4 });
+    const fits = await migrateWith(B, { VF_DB_ROLE_CONNLIMIT_API_READER: "20", VF_DB_ROLE_CONNLIMIT_API_ACCESS: String(cap - 28) });
     expect(fits.ok, fits.lines.join("\n")).toBe(true);
-    expect(await limits()).toEqual({ api_access: cap - 24, api_reader: 20, viafrei_kept: 4 });
+    expect(await limits()).toEqual({ api_access: cap - 28, api_reader: 20, viafrei_kept: 4, viafrei_translate: 4 });
     await migrateWith(B, { VF_DB_ROLE_CONNLIMIT_API_ACCESS: "12" });
   });
 
@@ -126,7 +135,7 @@ describe("the API roles' connection limits", () => {
       expect(r.ok, r.lines.join("\n")).toBe(true);
       expect(r.lines.some((l) => /^✓ 0 migration\(s\) applied; head = \d+$/.test(l))).toBe(true);
       expect(r.ready).toBe(true);
-      expect(await limits()).toEqual({ api_access: 8, api_reader: 24, viafrei_kept: 4 });
+      expect(await limits()).toEqual({ api_access: 8, api_reader: 24, viafrei_kept: 4, viafrei_translate: 4 });
       await c.query("update schema_migrations set checksum = repeat('0', 64) where version = 307");
       const bad = await migrateWith(B, {});
       expect(bad.ok).toBe(false);

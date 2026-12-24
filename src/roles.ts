@@ -124,16 +124,18 @@ export async function applyRoleSettings(psql: PsqlRunner, sqlDir: string): Promi
 }
 
 /**
- * The connection limits of viafrei-api's three roles are deploy-time settings,
+ * The connection limits of viafrei-api's three roles and of viafrei_translate are deploy-time settings,
  * not migration text: 0307, 0308 and 0437 create the roles with a first value and
  * their role checks assert none, so a cluster whose limit was raised still
  * migrates a fresh database (db/baseline/aliases.tsv records the checksums
- * the first two files had before). `migrate` applies them after every good run and
+ * the first two files had before). The baseline creates viafrei_translate and does
+ * assert its 4: in a cluster where its limit was raised, a fresh database needs
+ * the role at 4 first, and gets the configured limit when it is migrated. `migrate` applies them after every good run and
  * `roles settings` alone, on every database it runs against; a role is a
  * cluster-wide object, so the last run in the cluster sets it.
  *
  * Unset (or empty), a role gets its default (16 for api_reader, 8 for
- * api_access, 4 for viafrei_kept) — a limit raised by hand is reset to it at the next migrate, so
+ * api_access, 4 for viafrei_kept and viafrei_translate) — a limit raised by hand is reset to it at the next migrate, so
  * a deployment that raises a limit carries the setting on every deploy.
  * Lowering a limit refuses new sessions beyond it; it ends none that are open.
  *
@@ -150,6 +152,7 @@ export const ROLE_LIMITS: readonly RoleLimitSpec[] = [
   { role: "api_reader", env: "VF_DB_ROLE_CONNLIMIT_API_READER", fallback: 16 },
   { role: "api_access", env: "VF_DB_ROLE_CONNLIMIT_API_ACCESS", fallback: 8 },
   { role: "viafrei_kept", env: "VF_DB_ROLE_CONNLIMIT_KEPT", fallback: 4 },
+  { role: "viafrei_translate", env: "VF_DB_ROLE_CONNLIMIT_TRANSLATE", fallback: 4 },
 ];
 
 /** A role's setting as the environment gave it: the raw text, or null when unset or empty. */

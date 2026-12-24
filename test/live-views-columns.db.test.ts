@@ -21,6 +21,7 @@ requireDb("the views' columns");
 const PROJECTIONS: Record<string, { readonly of: string; readonly why: string }> = {
   "public.city_traffic_pulls_live": { of: "public.city_traffic_pulls", why: "the newest pull of each feed without its bookkeeping (source_run_id, updated_at)" },
   "public.motorway_register_live": { of: "public.autobahn_roads", why: "the road names alone" },
+  "public.parking_facilities_live": { of: "public.parking_facilities", why: "every column but managed (0439), which a reader takes from the table" },
   "public.station_metro_osm_decided": { of: "public.station_metro_osm", why: "the decided station keys alone" },
 };
 

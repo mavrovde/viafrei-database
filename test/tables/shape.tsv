@@ -1499,6 +1499,8 @@ ingestor.target_tables	column	withdrawn_column	text
 ingestor.target_tables	column	rights	jsonb not null
 ingestor.target_tables	column	licence_id	text
 ingestor.target_tables	column	history	jsonb
+ingestor.target_tables	column	readers_ask_rule	boolean not null default false
+ingestor.target_tables	column	known_feeds	text[] not null default '{}'::text[]
 ingestor.target_tables	constraint	target_tables_pkey	p PRIMARY KEY (table_name)
 ingestor.target_tables	constraint	target_tables_written_with_fkey	f FOREIGN KEY (written_with) REFERENCES ingestor.target_tables(table_name)
 ingestor.target_tables	index	target_tables_pkey	CREATE UNIQUE INDEX target_tables_pkey ON ingestor.target_tables USING btree (table_name)
@@ -3500,6 +3502,7 @@ public.parking_facilities	column	facilities	text[] not null default '{}'::text[]
 public.parking_facilities	column	facilities_absent	text[] not null default '{}'::text[]
 public.parking_facilities	column	facilities_extra	text[] not null default '{}'::text[]
 public.parking_facilities	column	facilities_source	text
+public.parking_facilities	column	managed	boolean
 public.parking_facilities	constraint	parking_facilities_pkey	p PRIMARY KEY (id)
 public.parking_facilities	constraint	parking_facilities_source_key	u UNIQUE (source_feed, external_id)
 public.parking_facilities	index	parking_facilities_contract_location	CREATE INDEX parking_facilities_contract_location ON public.parking_facilities USING gist ((((public.st_pointonsurface((geom)::public.geometry))::public.geometry(Point,4326))::public.geography)) WHERE (closed_at IS NULL)

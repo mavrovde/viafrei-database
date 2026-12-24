@@ -244,6 +244,7 @@ describe.skipIf(url === undefined)("0431 neutral source ids", () => {
         "facilities_source",
         "families",
         "feed_version",
+        "known_feeds", // feed keys, but 0438 made the column, after 0431 had renamed them
         "level_source",
         "licence_source",
         "position_source",

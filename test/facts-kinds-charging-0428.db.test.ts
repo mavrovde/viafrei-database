@@ -444,6 +444,8 @@ describe.skipIf(url === undefined)("0428 kinds and charging in the facts", () =>
   it("applied again, changes nothing", async () => {
     await t.planted(async (c) => {
       const state = (): Promise<unknown[]> => q(c, "select proname, prosrc, proacl::text, prosecdef, obj_description(oid, 'pg_proc') d from pg_proc where pronamespace = 'ingestor'::regnamespace order by 1, 2");
+      // 0440 wrote ingestor.facts_fault again since: this file's own state is the one after its first run here
+      await c.query(FILE);
       const before = await state();
       await c.query(FILE);
       expect(await state()).toEqual(before);

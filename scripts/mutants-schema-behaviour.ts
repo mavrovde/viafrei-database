@@ -403,7 +403,7 @@ const derived: SchemaMutant[] = [
   { name: "derived: a second insert replaces the ticks", from: "         ticks = s.ticks + excluded.ticks;", to: "         ticks = excluded.ticks;" },
   { name: "derived: a second insert keeps the stated time", from: "     set stated_at = greatest(s.stated_at, excluded.stated_at),", to: "     set stated_at = s.stated_at," },
   { name: "derived: the run ledger is never pruned", from: "    delete from charging_status_runs where observed_at < now() - interval '35 days';", to: "    null;" },
-  { name: "derived: an update forgets the new run", from: "    insert into charging_status_runs_keys select distinct n.observed_at, n.source_feed, n.source_run_id from new_ticks n;", to: "    null;" },
+  { name: "derived: an update forgets the new run", from: "from (select distinct x.observed_at, x.source_feed, x.source_run_id from new_ticks x) n;", to: "from (select distinct x.observed_at, x.source_feed, x.source_run_id from new_ticks x where false) n;" },
   { name: "derived: the recompute counts the confidential", from: "   where coalesce(t.confidentiality, 'noRestriction') = 'noRestriction'", to: "   where true" },
   { name: "derived: a delete recomputes nothing", from: "CREATE TRIGGER charging_status_runs_forget AFTER DELETE ON public.charging_point_status REFERENCING OLD TABLE AS old_ticks FOR EACH STATEMENT", to: "CREATE TRIGGER charging_status_runs_forget AFTER INSERT ON public.charging_point_status REFERENCING NEW TABLE AS old_ticks FOR EACH STATEMENT" },
   { name: "derived: an update recomputes nothing", from: "CREATE TRIGGER charging_status_runs_restate AFTER UPDATE ON public.charging_point_status REFERENCING OLD TABLE AS old_ticks NEW TABLE AS new_ticks FOR EACH STATEMENT EXECUTE FUNCTION public.charging_status_runs_recompute();", to: "" },
@@ -633,8 +633,11 @@ const M0339 = join(ROOT, "db", "migrations", "0339_pinned_search_path.sql");
 /** 0422 defines ingestor.register_feed once more, so its mutants are planted there. */
 const M0422 = join(ROOT, "db", "migrations", "0422_source_facts.sql");
 const REDEFINED_BY_0422: readonly string[] = ["ingestor.register_feed"];
+/** 0439 writes public.charging_status_runs_recompute again: a mutant whose text stands there is planted there. */
+const M0439 = join(ROOT, "db", "migrations", "0439_ingestor_marks_readings.sql");
 const carried = (m: SchemaMutant): SchemaMutant => {
   if (m.file !== BASELINE) return m;
+  if (readFileSync(M0439, "utf8").includes(m.from)) return { ...m, file: M0439 };
   const base = readFileSync(BASELINE, "utf8");
   const at = base.indexOf(m.from);
   const fn = base.lastIndexOf("CREATE FUNCTION ", at);

@@ -65,7 +65,7 @@ describe.skipIf(url === undefined)("from empty to head", () => {
     expect(r.lines.at(-3)).toBe(`✓ 0 migration(s) applied; head = ${String(svc.files.length)}`);
     // The role settings follow every good run, a run with nothing pending included (#31), and the API roles' limits follow them.
     expect(r.lines.at(-2)).toMatch(/^ {2}role settings: \d+ applied to this database/);
-    expect(r.lines.at(-1)).toBe("  role limits: api_reader 16 (default), api_access 8 (default), viafrei_kept 4 (default)");
+    expect(r.lines.at(-1)).toBe("  role limits: api_reader 16 (default), api_access 8 (default), viafrei_kept 4 (default), viafrei_translate 4 (default)");
   });
 
   // A refusal the database itself raises reaches the caller as a sentence of

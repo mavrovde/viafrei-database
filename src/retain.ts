@@ -8,6 +8,9 @@
  * A day partition is `<table>_YYYYMMDD` whose range is exactly that UTC day;
  * anything else under a parent is reported by name and never touched.
  *
+ * road_event_ticks keeps its days longer where the config of a source asks for it: the longest changes.keep_h in the
+ * facts of the enabled sources, in whole days, when that is more than keep_days (0440).
+ *
  *   archive = false (the no-archive ticks): a day is past its window when it is
  *     older than keep_days whole days before today on the BERLIN calendar
  *     (keep 1 = today and yesterday stay). It is detached CONCURRENTLY (SHARE
@@ -143,8 +146,14 @@ export function planRetain(parts: readonly Retained[], leftovers: readonly Lefto
   return { steps, kept, lines, held };
 }
 
+/** The days a table is kept: keep_days, or more for the changes of messages where the facts of an enabled source say so (0440). */
+const KEEP_DAYS = `case when r.schema_name = 'public' and r.table_name = 'road_event_ticks'
+            then greatest(r.keep_days, (select ceil(max((f.facts #>> '{changes,keep_h}')::numeric) / 24)::integer
+                                          from public.source_facts f where f.facts -> 'enabled' = 'true'))
+            else r.keep_days end as "keepDays"`;
+
 /** pg_get_expr renders bounds in the session's TimeZone; the cast reads them back as instants. */
-export const SCAN_SQL = `select c.relname as parent, p.relname as partition, r.keep_days as "keepDays", r.archive,
+export const SCAN_SQL = `select c.relname as parent, p.relname as partition, ${KEEP_DAYS}, r.archive,
        (regexp_match(pg_get_expr(p.relpartbound, p.oid), $1::text))[1]::timestamptz as lo,
        (regexp_match(pg_get_expr(p.relpartbound, p.oid), $1::text))[2]::timestamptz as hi,
        h.inhdetachpending as pending,
@@ -163,7 +172,7 @@ export const SCAN_SQL = `select c.relname as parent, p.relname as partition, r.k
 
 export const BOUNDS_RE = String.raw`FOR VALUES FROM \('([^']+)'\) TO \('([^']+)'\)`;
 
-export const LEFTOVER_SQL = `select r.table_name as table, c.relname as relation, r.keep_days as "keepDays"
+export const LEFTOVER_SQL = `select r.table_name as table, c.relname as relation, ${KEEP_DAYS}
   from pg_class c
   join public.partition_retention r on r.schema_name = 'public' and not r.archive
        and c.relname = r.table_name || '_' || right(c.relname, 8)

@@ -277,6 +277,7 @@ viafrei_ingestor	column	ingestor.runs.status	INSERT,UPDATE
 viafrei_ingestor	column	ingestor.runs.unit	INSERT
 viafrei_ingestor	column	ingestor.runs.updated	UPDATE
 viafrei_ingestor	column	public.charging_feed_register.attribution_url	UPDATE
+viafrei_ingestor	column	public.charging_point_status.confidentiality	UPDATE
 viafrei_ingestor	column	public.feed_runs.body_sha256	INSERT
 viafrei_ingestor	column	public.feed_runs.budget_hit	INSERT
 viafrei_ingestor	column	public.feed_runs.bytes	INSERT
@@ -303,7 +304,15 @@ viafrei_ingestor	column	public.feed_runs.started_at	INSERT
 viafrei_ingestor	column	public.feed_runs.status	INSERT
 viafrei_ingestor	column	public.feed_runs.wire_bytes	INSERT
 viafrei_ingestor	column	public.feed_runs.worker_version	INSERT
+viafrei_ingestor	column	public.parking_occupancy.confidentiality	UPDATE
+viafrei_ingestor	column	public.tmc_locations.cid	SELECT
+viafrei_ingestor	column	public.tmc_locations.geom	SELECT
+viafrei_ingestor	column	public.tmc_locations.lcd	SELECT
+viafrei_ingestor	column	public.tmc_locations.pos_off_lcd	SELECT
+viafrei_ingestor	column	public.tmc_locations.road_number	SELECT
+viafrei_ingestor	column	public.tmc_locations.tabcd	SELECT
 viafrei_ingestor	function	control.family_holdings_refresh(p_tables text[])	EXECUTE
+viafrei_ingestor	function	ingestor.clear_event_changes(p_events bigint[])	EXECUTE
 viafrei_ingestor	function	ingestor.clear_event_locations(p_events bigint[])	EXECUTE
 viafrei_ingestor	function	ingestor.owns_feed(p_feed_key text)	EXECUTE
 viafrei_ingestor	function	ingestor.project_run(p_run_id bigint)	EXECUTE
@@ -836,10 +845,18 @@ viafrei_status	relation	public.validator_horizon	SELECT
 viafrei_status	relation	public.worker_boots	SELECT
 viafrei_status	schema	control	USAGE
 viafrei_status	schema	public	USAGE
+viafrei_translate	column	public.gazetteer_places.closed_at	SELECT
+viafrei_translate	column	public.gazetteer_places.geom	SELECT
+viafrei_translate	column	public.gazetteer_places.kind	SELECT
+viafrei_translate	column	public.gazetteer_places.name	SELECT
+viafrei_translate	column	public.gazetteer_places.name_norm	SELECT
+viafrei_translate	column	public.osm_addresses.closed_at	SELECT
+viafrei_translate	column	public.osm_addresses.geom	SELECT
+viafrei_translate	column	public.osm_addresses.street	SELECT
 viafrei_translate	column	public.translation_cache.key	INSERT
 viafrei_translate	column	public.translation_cache.lang	INSERT
 viafrei_translate	column	public.translation_cache.last_used_at	UPDATE
 viafrei_translate	column	public.translation_cache.model	INSERT
 viafrei_translate	column	public.translation_cache.text	INSERT
-viafrei_translate	relation	public.translation_cache	SELECT
+viafrei_translate	relation	public.translation_cache	DELETE,SELECT
 viafrei_translate	schema	public	USAGE

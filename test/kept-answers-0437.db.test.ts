@@ -210,7 +210,7 @@ describe.skipIf(url === undefined)("0437 kept answers", () => {
         t,
         "0437_kept_answers.sql",
         `select c.oid::text, c.relacl::text, c.reloptions::text, (select nspacl::text from pg_namespace where nspname = 'live') ns,
-                (select string_agg(t.tgname || ' ' || t.tgenabled::text || ' ' || pg_get_triggerdef(t.oid), ',') from pg_trigger t where t.tgrelid = c.oid) triggers,
+                (select string_agg(t.tgname || ' ' || t.tgenabled::text || ' ' || pg_get_triggerdef(t.oid), ',' order by t.tgname) from pg_trigger t where t.tgrelid = c.oid) triggers,
                 (select jsonb_agg(to_jsonb(k)) from live.kept_answers k) as rows
            from pg_class c where c.oid = 'live.kept_answers'::regclass`,
       );
