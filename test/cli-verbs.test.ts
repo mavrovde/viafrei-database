@@ -9,8 +9,9 @@ import { EventEmitter } from "node:events";
 import http from "node:http";
 
 type Rec = { ok: boolean; lines: string[]; exitCode: number };
-type State = { calls: string[]; snapshot: Record<string, unknown>; rec: Rec; tar: { args: string[]; event: "close" | "error"; code: number | null } };
+type State = { told: "SIGTERM" | "SIGINT" | null; calls: string[]; snapshot: Record<string, unknown>; rec: Rec; tar: { args: string[]; event: "close" | "error"; code: number | null } };
 const state = vi.hoisted((): State => ({
+  told: null,
   calls: [],
   snapshot: {},
   rec: { ok: true, lines: ["✓ done"], exitCode: 0 },
@@ -56,6 +57,11 @@ vi.mock("../src/service.js", () => ({
     }
     reclaim(trigger: string, dryRun: boolean): Promise<Rec> {
       state.calls.push(`reclaim ${trigger} ${String(dryRun)}`);
+      return Promise.resolve(state.rec);
+    }
+    reindex(trigger: string, apply: boolean, signal: AbortSignal): Promise<Rec> {
+      if (state.told !== null) process.emit(state.told);
+      state.calls.push(`reindex ${trigger} ${String(apply)} ${signal.aborted ? "told to stop" : "goes on"}`);
       return Promise.resolve(state.rec);
     }
     analyze(table: string, trigger: string): Promise<Rec> {
@@ -124,6 +130,8 @@ describe("the one-shot verbs", () => {
     [["partitions", "retain", "--apply"], "retain cli true"],
     [["reclaim"], "reclaim cli false"],
     [["reclaim", "--dry-run"], "reclaim cli true"],
+    [["reindex"], "reindex cli false goes on"],
+    [["reindex", "--apply"], "reindex cli true goes on"],
     [["roles", "settings"], "settings cli"],
     [["analyze", "fuel_prices"], "analyze fuel_prices cli"],
     [["check"], "check cli"],
@@ -131,6 +139,18 @@ describe("the one-shot verbs", () => {
     expect(await main(argv)).toBe(0);
     expect(state.calls).toEqual(["new", call, "close"]);
     expect(out.join("")).toBe("✓ done\n");
+  });
+
+  it.each(["SIGTERM", "SIGINT"] as const)("%s tells a running reindex to stop, and is not listened for once it has ended", async (told) => {
+    const before = process.listenerCount(told);
+    state.told = told;
+    try {
+      expect(await main(["reindex", "--apply"])).toBe(0);
+    } finally {
+      state.told = null;
+    }
+    expect(state.calls).toEqual(["new", "reindex cli true told to stop", "close"]);
+    expect(process.listenerCount(told)).toBe(before);
   });
 
   it("roles passwords reads the secrets from VF_DB_ROLE_DIR and applies them outside serve", async () => {
