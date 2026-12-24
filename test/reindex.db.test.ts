@@ -8,6 +8,8 @@
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { MARK, reindex, type ReindexOpts, type ReindexResult } from "../src/reindex.js";
+import { deviceOf, SERVER_SIDE_SQL, type Side } from "../src/disk.js";
+import { MIGRATE_LOCK_KEY } from "../src/locks.js";
 import { GTFS_WRITE_LOCK } from "../src/reclaim.js";
 import { DomainDb, endPool } from "./domain-db.js";
 import { one, requireDb, rows, url } from "./schema-db.js";
@@ -21,6 +23,8 @@ describe.skipIf(url === undefined)("reindex", () => {
   const run = (o: Partial<ReindexOpts> = {}): Promise<ReindexResult> =>
     reindex(pool, {
       tables: ["public.zz_calls"],
+      uniqueTables: ["public.zz_calls"],
+      clientCheckS: 1,
       bloatPct: 50,
       minMb: 1,
       maxMin: 1,
@@ -173,6 +177,60 @@ describe.skipIf(url === undefined)("reindex", () => {
     }
   }, 60_000);
 
+  it("a load that waits for the lock is never the one a deadlock ends: the rebuild is, and gives way", async () => {
+    const w = await writer();
+    // It looks for a load only once a minute here, so the deadlock is what meets it.
+    const going = run({ pollMs: 60_000 });
+    await waiting();
+    const load = new pg.Client({ connectionString: t.url });
+    await load.connect();
+    try {
+      await load.query("begin");
+      const got = load.query("select pg_advisory_xact_lock($1::bigint)", [GTFS_WRITE_LOCK]).then(
+        () => "locked",
+        (e: unknown) => (e as Error).message,
+      );
+      // Let the rebuild go on at once: it comes to wait for the load's snapshot inside the load's own second.
+      await new Promise((r) => setTimeout(r, 100));
+      await w.end();
+      const r = await going;
+      expect(await got).toBe("locked");
+      expect(r.exitCode, r.lines.join("\n")).toBe(75);
+      expect(r.lines).toContain("⚠ reindex stops at public.zz_calls_ref: a load came to wait for the GTFS write lock");
+    } finally {
+      await load.end();
+    }
+    expect((await names()).filter((n) => n.includes("_cc"))).toEqual([]);
+  }, 60_000);
+
+  it("when this process is gone the server ends the rebuild and gives the GTFS write lock back, long before the time limit", async () => {
+    const w = await writer();
+    const taken: pg.PoolClient[] = [];
+    const watched = { connect: async () => { const c = await pool.connect(); taken.push(c); return c; } } as unknown as pg.Pool;
+    const going = reindex(watched, { tables: ["public.zz_calls"], uniqueTables: [], clientCheckS: 1, bloatPct: 50, minMb: 1, maxMin: 5, cleanupMin: 1, reserveGb: 1, diskPath: "/", yieldRuns: ["gtfs_*"], yieldTables: ["zz_osm_*"], apply: true, pollMs: 60_000, free: () => Promise.resolve(1e13) });
+    await waiting();
+    const held = "select count(*)::int as n from pg_locks where locktype = 'advisory' and objid = $1 and classid = 0 and database = (select oid from pg_database where datname = current_database())";
+    expect(await one(pool, held, [GTFS_WRITE_LOCK])).toEqual({ n: 1 });
+    // Cut as a killed process cuts it: no goodbye to the server.
+    (taken[1] as unknown as { connection: { stream: { destroy: () => void } } }).connection.stream.destroy();
+    let n = 1;
+    for (let i = 0; i < 100 && n > 0; i++) {
+      await new Promise((r) => setTimeout(r, 100));
+      n = (await one<{ n: number }>(pool, held, [GTFS_WRITE_LOCK])).n;
+    }
+    expect(n).toBe(0);
+    await w.end();
+    const r = await going;
+    expect(r.exitCode, r.lines.join("\n")).toBe(1);
+    expect((await names()).filter((x) => x.includes("_cc"))).toEqual([]);
+  }, 60_000);
+
+  it("the server's side of the disk check is readable: its kernel, its mounts and the device of its data directory", async () => {
+    const s = await one<Side>(pool, SERVER_SIDE_SQL);
+    expect(s.boot.trim()).toMatch(/^[0-9a-f-]{36}$/);
+    expect(deviceOf(s.mounts, s.path)).toMatch(/^\d+:\d+$/);
+  });
+
   it("a copy its clean-up could not remove in time keeps its mark, and the next run removes it before it rebuilds", async () => {
     const w = await writer();
     const r = await run({ maxMin: 0.02, cleanupMin: 0.01 });
@@ -223,6 +281,11 @@ describe.skipIf(url === undefined)("reindex", () => {
     const id = (await one<{ id: string }>(pool, "insert into public.ingest_runs (provider) values ('gtfs_roll') returning id::text")).id;
     expect(await why()).toBe("⚠ reindex stops before public.zz_calls: a run of gtfs_roll is open");
     await pool.query("delete from public.ingest_runs where id = $1::bigint", [id]);
+
+    const migrating = await pool.connect();
+    await migrating.query("select pg_advisory_lock($1::bigint)", [MIGRATE_LOCK_KEY]);
+    expect(await why()).toBe("⚠ reindex stops before public.zz_calls: a migration is running");
+    migrating.release(true);
 
     const w = await writer();
     const build = new pg.Client({ connectionString: t.url });

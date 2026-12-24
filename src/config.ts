@@ -75,9 +75,14 @@ function list(env: NodeJS.ProcessEnv, key: string, fallback: readonly string[], 
 const NAMES = /^[a-z0-9_*-]+$/;
 
 function reindexSettings(env: NodeJS.ProcessEnv): ReindexSettings {
-  const tables = list(env, "VF_DB_REINDEX_TABLES", [], /^[a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*)?$/, "tables, table or schema.table");
+  const tables = (key: string): string[] => {
+    const names = list(env, key, [], /^[a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*)?$/, "tables, table or schema.table");
+    return [...new Set(names.map((t) => (t.includes(".") ? t : `public.${t}`)))];
+  };
   return {
-    tables: [...new Set(tables.map((t) => (t.includes(".") ? t : `public.${t}`)))],
+    tables: tables("VF_DB_REINDEX_TABLES"),
+    uniqueTables: tables("VF_DB_REINDEX_UNIQUE_TABLES"),
+    clientCheckS: int(env, "VF_DB_REINDEX_CLIENT_CHECK_S", 10, 1, 600),
     bloatPct: int(env, "VF_DB_REINDEX_BLOAT_PCT", 50, 10, 99),
     minMb: int(env, "VF_DB_REINDEX_MIN_MB", 100, 1, 1_000_000),
     maxMin: int(env, "VF_DB_REINDEX_MAX_MIN", 60, 1, 1440),

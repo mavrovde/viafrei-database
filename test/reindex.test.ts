@@ -7,13 +7,14 @@
 import { describe, expect, it } from "vitest";
 import type pg from "pg";
 import { loadConfig } from "../src/config.js";
-import { BUSY_SQL, freeAt, freshBytes, type Index, INDEXES_SQL, isCopyOf, judgeIndex, MARK, patternOf, reindex, type ReindexOpts, sortIndexes, unmarked } from "../src/reindex.js";
+import { freeAt, SERVER_SIDE_SQL } from "../src/disk.js";
+import { BUSY_SQL, freshBytes, type Index, INDEXES_SQL, isCopyOf, judgeIndex, MARK, patternOf, reindex, type ReindexOpts, sortIndexes, unmarked } from "../src/reindex.js";
 import { DatabaseService } from "../src/service.js";
 
 const MB = 1024 * 1024;
 const int8 = { len: 8, align: "d", width: 8, nulls: 0 };
 const text = (width: number | null, nulls: number | null = 0): Index["cols"][number] => ({ len: -1, align: "i", width, nulls });
-const idx = (name: string, o: Partial<Index> = {}): Index => ({ schema: "public", name, method: "btree", valid: true, exclusion: false, rows: 1_000_000, bytes: 100 * MB, fillfactor: 90, comment: null, cols: [int8], ...o });
+const idx = (name: string, o: Partial<Index> = {}): Index => ({ schema: "public", name, method: "btree", valid: true, unique: false, exclusion: false, rows: 1_000_000, bytes: 100 * MB, fillfactor: 90, comment: null, cols: [int8], ...o });
 const limits = { bloatPct: 50, minMb: 10 };
 
 describe("the size of a fresh B-tree", () => {
@@ -104,6 +105,8 @@ describe("reindex: the settings", () => {
   it("have defaults for all but the tables and the disk's path", () => {
     expect(cfg()).toEqual({
       tables: [],
+      uniqueTables: [],
+      clientCheckS: 10,
       bloatPct: 50,
       minMb: 100,
       maxMin: 60,
@@ -120,7 +123,8 @@ describe("reindex: the settings", () => {
     for (const bad of ["a;b", "a.b.c", "a,", "A"]) expect(() => cfg({ VF_DB_REINDEX_TABLES: bad }), bad).toThrow(/^VF_DB_REINDEX_TABLES must be a comma-separated list of tables/);
     expect(() => cfg({ VF_DB_REINDEX_YIELD_RUNS: "a|b" })).toThrow(/^VF_DB_REINDEX_YIELD_RUNS must be/);
     expect(cfg({ VF_DB_REINDEX_YIELD_TABLES: "x*" }).yieldTables).toEqual(["x*"]);
-    const out = [["BLOAT_PCT", "9"], ["BLOAT_PCT", "100"], ["MIN_MB", "0"], ["MAX_MIN", "0"], ["MAX_MIN", "1441"], ["CLEANUP_MIN", "0"], ["RESERVE_GB", "0"]] as const;
+    const out = [["BLOAT_PCT", "9"], ["BLOAT_PCT", "100"], ["MIN_MB", "0"], ["MAX_MIN", "0"], ["MAX_MIN", "1441"], ["CLEANUP_MIN", "0"], ["RESERVE_GB", "0"], ["CLIENT_CHECK_S", "0"]] as const;
+    expect(cfg({ VF_DB_REINDEX_UNIQUE_TABLES: "stop_times" }).uniqueTables).toEqual(["public.stop_times"]);
     for (const [k, v] of out) expect(() => cfg({ [`VF_DB_REINDEX_${k}`]: v }), `${k} ${v}`).toThrow(new RegExp(`^VF_DB_REINDEX_${k} must be between`));
   });
 
@@ -143,6 +147,7 @@ function world(w: World): { pool: pg.Pool; sent: string[] } {
   let cancel: (e: Error) => void = () => undefined;
   const query = async (sql: string): Promise<{ rows: unknown[] }> => {
     if (sql === INDEXES_SQL) return { rows: w.indexes.map((i) => ({ ...i })) };
+    if (sql === SERVER_SIDE_SQL) throw new Error("permission denied for function pg_read_file");
     if (sql === BUSY_SQL) {
       const why = w.busy.length > 1 ? w.busy.shift() : w.busy[0];
       if (why === "ERROR") throw new Error("no answer");
@@ -163,11 +168,13 @@ function world(w: World): { pool: pg.Pool; sent: string[] } {
     }
     return { rows: [] };
   };
-  return { pool: { connect: () => Promise.resolve({ query, release: () => undefined }) } as unknown as pg.Pool, sent };
+  return { pool: { connect: () => Promise.resolve({ query, on: () => undefined, release: () => undefined }) } as unknown as pg.Pool, sent };
 }
 
 const opts = (o: Partial<ReindexOpts> = {}): ReindexOpts => ({
   tables: ["public.t"],
+  uniqueTables: [],
+  clientCheckS: 7,
   bloatPct: 50,
   minMb: 10,
   maxMin: 1,
@@ -235,6 +242,20 @@ describe("the run", () => {
     expect(left).toBeLessThanOrEqual(60_000);
   });
 
+  it("leaves a bloated unique index of a table that may be upserted, and says so; one of a table that is named is rebuilt", async () => {
+    const w = world({ indexes: [idx("a"), idx("k", { unique: true })], busy: [null] });
+    const r = await reindex(w.pool, opts());
+    expect(r.exitCode).toBe(0);
+    expect(r.lines[0]).toBe("– public.k: 100 MB, about 22 MB fresh, 78 % bloat; unique, so not rebuilt while the table may be upserted (VF_DB_REINDEX_UNIQUE_TABLES)");
+    expect(w.sent.filter((s) => s.startsWith("reindex"))).toEqual(['reindex index concurrently "public"."a"']);
+    await reindex(w.pool, opts({ uniqueTables: ["public.t"] }));
+    expect(w.sent).toContain('reindex index concurrently "public"."k"');
+    // The server is told to watch for our death before anything else on that session.
+    const told = w.sent.indexOf("set client_connection_check_interval = '7s'");
+    expect(told).toBeGreaterThanOrEqual(0);
+    expect(told).toBeLessThan(w.sent.findIndex((s) => s.startsWith("comment")));
+  });
+
   it("removes its own copy before anything else, and leaves a table with somebody else's alone (exit 4)", async () => {
     const own = world({ indexes: [idx("a", { comment: `${MARK} x` }), idx("a_ccnew", { valid: false })], busy: [null] });
     const r = await reindex(own.pool, opts());
@@ -263,10 +284,12 @@ describe("the run", () => {
     // Little bloat: twice the fresh size is more than the index.
     const lean = world({ indexes: [idx("a", { bytes: 27 * MB })], busy: [null] });
     expect((await reindex(lean.pool, opts({ bloatPct: 10, free: () => Promise.resolve(1024 * MB + 40 * MB) }))).exitCode).toBe(1);
-    // Without a reader of its own it asks the file system.
-    const { free, ...real } = opts({ reserveGb: 1e9, bloatPct: 10 });
+    // Without a reader of its own it asks whether the path is on the database's disk, and refuses when it cannot know.
+    const { free, ...real } = opts();
     expect(free).toBeDefined();
-    expect((await reindex(lean.pool, real)).lines[0]).toMatch(/not rebuilt, \d+ MB of disk free/);
+    const before = changes(w.sent).length;
+    expect(await reindex(w.pool, real)).toEqual({ ok: false, exitCode: 2, lines: ["✗ VF_DB_REINDEX_DISK_PATH does not show the database's disk: permission denied for function pg_read_file; nothing rebuilt"] });
+    expect(changes(w.sent)).toHaveLength(before);
   });
 
   it("gives way before the first table, before an index and for the GTFS lock (exit 75); a second run is refused", async () => {
@@ -320,7 +343,7 @@ describe("the run", () => {
     });
     const r = await reindex(w.pool, opts({ signal: stop.signal, pollMs: 60_000 }));
     expect([r.exitCode, r.lines[1]]).toEqual([75, "⚠ reindex stops at public.a: it was told to stop"]);
-    expect((await reindex(w.pool, opts({ signal: stop.signal }))).lines).toEqual(["⚠ reindex stops before public.t: it was told to stop"]);
+    expect((await reindex(w.pool, opts({ signal: stop.signal }))).lines).toEqual(["⚠ reindex stops before it began: it was told to stop"]);
     // Told while the rebuild was being sent: seen at once, and no event is waited for.
     const early = new AbortController();
     const e = world({
@@ -338,6 +361,14 @@ describe("the run", () => {
     const w = world({ indexes: [idx("a")], busy: [null], reindex: () => new Promise((_, reject) => setTimeout(() => reject(new Error("canceling statement due to statement timeout")), 80)) });
     const r = await reindex(w.pool, opts({ maxMin: 0.001 }));
     expect([r.exitCode, r.lines[1]]).toEqual([75, "⚠ reindex stops at public.a: its 0.001 minutes are over"]);
+  });
+
+  it("a deadlock with a load that came to wait is a reason to give way, not a failure, and this session is the one that looks first", async () => {
+    const w = world({ indexes: [idx("a"), idx("b")], busy: [null], reindex: () => Promise.reject(Object.assign(new Error("deadlock detected"), { code: "40P01" })) });
+    const r = await reindex(w.pool, opts());
+    expect([r.exitCode, r.lines[1]]).toEqual([75, "⚠ reindex stops at public.a: a load came to wait for the GTFS write lock"]);
+    expect(w.sent.indexOf("set deadlock_timeout = '10ms'")).toBeLessThan(w.sent.findIndex((s) => s.startsWith("reindex")));
+    expect(w.sent).toContain("set deadlock_timeout = '10ms'");
   });
 
   it("a rebuild that fails is a failure, its mark is taken off, and the next index is rebuilt; a table that is none is named (exit 1)", async () => {
@@ -381,11 +412,12 @@ describe("the run", () => {
     const pool = { connect: () => w.pool.connect(), query: () => Promise.reject(new Error("no ledger here")) } as unknown as pg.Pool;
     const config = loadConfig({ DATABASE_URL: "postgresql://x@127.0.0.1/x", VF_DB_REINDEX_TABLES: "t", VF_DB_REINDEX_DISK_PATH: "/", VF_DB_REINDEX_BLOAT_PCT: "99" });
     const s = new DatabaseService({ config, log, pool, files: [] });
-    const r = await s.reindex("cli", true);
-    expect(r).toMatchObject({ action: "reindex", subject: "apply", ok: true, exitCode: 0 });
+    // The service puts nothing in the place of the file system.
+    expect(await s.reindex("cli", true)).toMatchObject({ action: "reindex", subject: "apply", ok: false, exitCode: 2 });
+    expect(await s.reindex("cli", true, AbortSignal.abort())).toMatchObject({ exitCode: 75 });
+    const r = await s.reindex("cli", false);
+    expect(r).toMatchObject({ action: "reindex", subject: "dry-run", ok: true, exitCode: 0 });
     expect(r.lines[0]).toBe("– public.a: 200 MB, about 22 MB fresh, 89 % bloat");
     expect(seen).toContain("– public.a: 200 MB, about 22 MB fresh, 89 % bloat");
-    expect(await s.reindex("cli", true, AbortSignal.abort())).toMatchObject({ exitCode: 75 });
-    expect(await s.reindex("cli", false)).toMatchObject({ subject: "dry-run", exitCode: 0 });
   });
 });

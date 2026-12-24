@@ -772,23 +772,28 @@
 0.3	partitions: a back count past the bound is taken
 0.4	partitions: the days back are not passed
 0.6	pending files do not block readiness
-5.2	reindex: a check that fails is a free road
-2.7	reindex: a row's line pointer is not counted
-2.6	reindex: a small index is rebuilt
-2.4	reindex: a valid index is taken for its copy
-3.0	reindex: another's copy does not stop the table
-2.8	reindex: any invalid index is its own
-9.0	reindex: does not cancel
-3.8	reindex: goes on after it gave way
-3.0	reindex: no look between two indexes
-3.2	reindex: the disk is not judged
-2.9	reindex: the fill factor is not used
-2.2	reindex: the former comment is lost
-2.6	reindex: the limit itself is not enough
-2.5	reindex: the reserve is not kept
-2.4	reindex: the service keeps the signal to itself
-2.9	reindex: the smallest gain first
-3.5	reindex: the time that is left is no limit
+3.1	reindex: a check that fails is a free road
+1.4	reindex: a row's line pointer is not counted
+1.0	reindex: a small index is rebuilt
+1.2	reindex: a unique index of an upserted table is rebuilt
+4.2	reindex: a valid index is taken for its copy
+1.3	reindex: another device is taken for the database's
+0.8	reindex: another machine's disk is taken for the database's
+1.5	reindex: another's copy does not stop the table
+7.5	reindex: any invalid index is its own
+6.9	reindex: does not cancel
+0.7	reindex: goes on after it gave way
+1.2	reindex: no look between two indexes
+1.4	reindex: the disk is not judged
+1.1	reindex: the disk of the path is taken on trust
+1.2	reindex: the fill factor is not used
+1.0	reindex: the former comment is lost
+1.4	reindex: the limit itself is not enough
+0.8	reindex: the outermost mount is taken for the path's own
+1.7	reindex: the reserve is not kept
+1.2	reindex: the service keeps the signal to itself
+1.8	reindex: the smallest gain first
+1.2	reindex: the time that is left is no limit
 2.8	retain: a limit of 0 switches it off
 2.3	retain: a row that came to another schema's day is not looked for
 2.2	retain: an empty day the maker makes again is dropped

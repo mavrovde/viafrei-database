@@ -29,9 +29,11 @@ versioning and how to verify the signature are in the README's
 | `VF_DB_PARTITIONS_EVERY_H` | 24 | How often `serve` re-runs partitions ensure |
 | `VF_DB_RETAIN_LOCK_TIMEOUT_MS` | 3000 | How long `partitions retain` waits for each lock of a drop, 100 to 60000. Readers of the table queue behind such a wait, so keep it below their time budget; a day whose lock was not given stays, the run exits 1, and the next run drops it. Keep 3000: an archived day's drop holds its parent closed to all readers while it waits for the next lock, so near the upper limit they can be shut out for that long |
 | `VF_DB_REINDEX_TABLES` | unset (`reindex` then exits 2) | The tables whose indexes `reindex` looks at, comma-separated, `table` or `schema.table`; ordinary tables, not partitioned ones |
+| `VF_DB_REINDEX_UNIQUE_TABLES` | unset (no unique index is rebuilt) | Those of the tables whose unique indexes, the primary key too, are rebuilt as well. See [Unique indexes of a table that is upserted](#unique-indexes-of-a-table-that-is-upserted) |
+| `VF_DB_REINDEX_CLIENT_CHECK_S` | 10 | How often the server looks whether the process that started a rebuild is still there, 1 to 600 seconds. A killed one no longer keeps the rebuild and the GTFS write lock until the time limit |
 | `VF_DB_REINDEX_BLOAT_PCT` | 50 | The share of an index, in per cent, that must be bloat before it is rebuilt, 10 to 99 |
 | `VF_DB_REINDEX_MIN_MB` | 100 | Smaller indexes are left alone |
-| `VF_DB_REINDEX_DISK_PATH` | unset (`reindex --apply` then exits 2) | A directory on the file system that holds the DATABASE's files, mounted into the job (read-only is enough). The free disk is read there; a path on another file system gives a wrong answer that nothing here can detect |
+| `VF_DB_REINDEX_DISK_PATH` | unset (`reindex --apply` then exits 2) | A directory on the file system that holds the DATABASE's files, mounted into the job (read-only is enough). The free disk is read there. The run compares the machine and the device of the path with those of the server's data directory and exits 2 when they differ or cannot be read (the database role must be a superuser or hold `pg_read_server_files`) |
 | `VF_DB_REINDEX_RESERVE_GB` | 20 | The disk that must stay free beside the index being built |
 | `VF_DB_REINDEX_MAX_MIN` | 60 | The time limit of a run, 1 to 1440 minutes. A rebuild still going then is ended and its copy removed |
 | `VF_DB_REINDEX_CLEANUP_MIN` | 30 | How long removing a copy may take; it waits for every session that uses the table, a dump too. Give the job a deadline above the sum of both limits |
@@ -172,6 +174,22 @@ spec:
 
 Route the interface through your ingress with the same allow-list at the
 edge, so a refused address never reaches the pod. Never route port 8080.
+
+## Unique indexes of a table that is upserted
+
+While PostgreSQL rebuilds a unique index concurrently, an `INSERT ... ON
+CONFLICT` on that table can fail with "duplicate key value violates unique
+constraint" although the statement resolves the conflict: for a moment there are
+two unique indexes, and one session settles its conflict on the first while
+another settles it on the second. So `reindex` names a bloated unique index and
+leaves it, unless `VF_DB_REINDEX_UNIQUE_TABLES` names the table.
+
+- **The timetable's tables** (`stop_times`, `trips`) may be named: their loader
+  takes the GTFS write lock, and `reindex` holds it during each rebuild.
+- **A table that is upserted all day** (`delfi_siri_et_calls_latest` is one) may
+  be named only for a run in which its writer is stopped: stop the writer, run
+  `reindex --apply` with the table in both settings, start the writer. Its other
+  indexes need no such pause.
 
 ## Replicas
 

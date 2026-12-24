@@ -33,9 +33,9 @@ import { reclaim } from "./reclaim.js";
 import { reindex } from "./reindex.js";
 import type { Config } from "./config.js";
 import type { Logger } from "./log.js";
+import { MIGRATE_LOCK_KEY } from "./locks.js";
 
-/** pg_try_advisory_lock key of the migrate step: 'vfdbmig1' as a bigint. */
-export const MIGRATE_LOCK_KEY = "8531209432493664561";
+export { MIGRATE_LOCK_KEY };
 
 export type RunRecord = {
   readonly action: "migrate" | "partitions" | "analyze" | "check" | "roles" | "reclaim" | "reindex";
