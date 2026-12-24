@@ -163,7 +163,7 @@ describe("DatabaseService", () => {
     const m = make({ env: { VF_DB_ROLE_CONNLIMIT_API_READER: "24" }, fail: (sql) => (sent.push(sql), null) });
     const r = await m.svc.applySettings("cli");
     expect(r.ok, r.lines.join("\n")).toBe(true);
-    expect(r.lines[1]).toBe("  role limits: api_reader 24 (VF_DB_ROLE_CONNLIMIT_API_READER), api_access 8 (default), viafrei_kept 4 (default), viafrei_translate 4 (default)");
+    expect(r.lines[1]).toBe("  role limits: api_reader 24 (VF_DB_ROLE_CONNLIMIT_API_READER), api_access 8 (default), viafrei_kept 4 (default), viafrei_translate 4 (default), viafrei_ingestor 60 (default)");
     expect(sent).toEqual([settingsFile(), expect.stringContaining("ALTER ROLE api_reader CONNECTION LIMIT 24;")]);
   });
 

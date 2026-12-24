@@ -24,7 +24,7 @@ export type Config = {
   readonly rolesSqlDir: string;
   /** The mounted Secret directory with one password file per role; null = the role step is skipped. */
   readonly roleSecretDir: string | null;
-  /** viafrei-api's roles' connection limits as the environment gives them (VF_DB_ROLE_CONNLIMIT_*), judged by the role step. */
+  /** The service roles' connection limits as the environment gives them (VF_DB_ROLE_CONNLIMIT_*), judged by the role step. */
   readonly roleLimits: readonly RoleLimitSetting[];
   readonly psqlBin: string;
   readonly lockAttempts: number;
