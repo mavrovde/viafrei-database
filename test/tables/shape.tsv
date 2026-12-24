@@ -3787,7 +3787,7 @@ public.road_context_features	column	created_at	timestamp with time zone not null
 public.road_context_features	column	updated_at	timestamp with time zone not null default now()
 public.road_context_features	constraint	road_context_features_pkey	p PRIMARY KEY (source_feed, feature_id)
 public.road_context_features	index	road_context_features_answerable_geom	CREATE INDEX road_context_features_answerable_geom ON public.road_context_features USING gist (geom) WHERE ((closed_at IS NULL) AND answerable)
-public.road_context_features	index	road_context_features_feed_open	CREATE INDEX road_context_features_feed_open ON public.road_context_features USING btree (source_feed) WHERE (closed_at IS NULL)
+public.road_context_features	index	road_context_features_feed_kind_open	CREATE INDEX road_context_features_feed_kind_open ON public.road_context_features USING btree (source_feed, kind) WHERE (closed_at IS NULL)
 public.road_context_features	index	road_context_features_pkey	CREATE UNIQUE INDEX road_context_features_pkey ON public.road_context_features USING btree (source_feed, feature_id)
 public.road_event_locations	column	road_event_id	bigint not null
 public.road_event_locations	column	seq	integer not null
