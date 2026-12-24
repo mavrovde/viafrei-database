@@ -48,9 +48,12 @@
  * --apply nothing changes and the plan is printed.
  *
  * A lock that is waited for blocks every later reader of the table behind it, so
- * each wait has a limit (VF_DB_RETAIN_LOCK_TIMEOUT_MS), each lock is taken by a
- * statement of its own, and the line of each day dropped says how long its drop
- * waited for them. A day whose lock was not given in time stays and is dropped
+ * each wait has a limit (VF_DB_RETAIN_LOCK_TIMEOUT_MS). The locks on the table and
+ * on its day are taken by statements of their own, and the line of each day dropped
+ * says how long its drop waited for those. The detach and the drop can wait for one
+ * more, a table the day has a foreign key to (fuel_products for fuel_prices), and
+ * the archive row's lock can be waited for too: the same limit holds, but these
+ * waits are not in the logged time and their timeout names no lock. A day whose lock was not given in time stays and is dropped
  * by the next run.
  *
  * Exit: 0 done, 1 a step failed (the others still ran), 4 a day is held.
@@ -62,7 +65,7 @@ export const PARTITION_RE = /^[a-z][a-z0-9_]*_(\d{4})(\d{2})(\d{2})$/;
 export const MAKER_DAYS_BACK = 3;
 /** How long a concurrent detach waits for its lock, per phase. */
 export const DETACH_WAIT_MS = 60_000;
-/** How long a drop (and an archived day's plain detach) waits for each of its locks, unless VF_DB_RETAIN_LOCK_TIMEOUT_MS says otherwise. */
+/** How long a drop (and an archived day's plain detach) waits for a lock, unless VF_DB_RETAIN_LOCK_TIMEOUT_MS says otherwise. */
 export const DROP_LOCK_TIMEOUT_MS = 3_000;
 
 export type Retained = {
@@ -208,7 +211,7 @@ export class RetainHeld extends Error {}
 export const DUMP_ROWS_SQL = `select rows::bigint::text as rows from public.partition_archives
   where table_name = $1 and day = $2::date and dropped_at is null for update`;
 
-/** Drops the day and stamps it; answers how long it waited for its locks, in ms. The statements between them (the count, the detach, the drop) are not waits. */
+/** Drops the day and stamps it; answers how long it waited for the locks on the table and its day, in ms. A wait inside the detach, the drop or the archive row's read (a foreign key's table, the row itself) is not in it. */
 export async function dropStamped(pool: pg.Pool, relation: string, table: string, day: string, archived: boolean, lockTimeoutMs = DROP_LOCK_TIMEOUT_MS): Promise<number> {
   const c = await pool.connect();
   let waited = 0;
@@ -306,7 +309,7 @@ export async function retain(pool: pg.Pool, opts: { readonly apply: boolean; rea
         detached = `, detached concurrently in ${String(Math.round(performance.now() - t0))} ms`;
       }
       const waited = await dropStamped(pool, name, parent, s.day, s.kind === "drop-archived", opts.dropLockMs);
-      lines.push(`✓ dropped ${name} (${what})${detached}, waited ${String(waited)} ms for its locks`);
+      lines.push(`✓ dropped ${name} (${what})${detached}, waited ${String(waited)} ms for the locks on the table and its day`);
     } catch (e) {
       if (e instanceof RetainHeld) {
         held++;

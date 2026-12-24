@@ -215,7 +215,7 @@ describe("the limit of retain's lock waits", () => {
     const s = new DatabaseService({ config: loadConfig({ DATABASE_URL: "postgresql://x@127.0.0.1/x", VF_DB_RETAIN_LOCK_TIMEOUT_MS: "750" }), log, pool, files: [] });
     const r = await s.retainPartitions("cli", true);
     expect(sent).toContain("set local lock_timeout = 750");
-    expect(r.lines).toContainEqual(expect.stringMatching(/^✓ dropped transit_delays_20261110 \(detached leftover\), waited \d+ ms for its locks$/));
+    expect(r.lines).toContainEqual(expect.stringMatching(/^✓ dropped transit_delays_20261110 \(detached leftover\), waited \d+ ms for the locks on the table and its day$/));
   });
 
   const limit = (v?: string): number => loadConfig({ DATABASE_URL: "postgresql://x@127.0.0.1/x", ...(v === undefined ? {} : { VF_DB_RETAIN_LOCK_TIMEOUT_MS: v }) }).retainLockTimeoutMs;

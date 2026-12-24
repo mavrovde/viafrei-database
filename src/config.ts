@@ -31,7 +31,7 @@ export type Config = {
   readonly lockAttempts: number;
   readonly lockPauseS: number;
   readonly partitionDays: number;
-  /** How long `partitions retain` waits for each lock of a drop. */
+  /** How long `partitions retain` waits for a lock of a drop. */
   readonly retainLockTimeoutMs: number;
   readonly readyPort: number;
   readonly httpPort: number;

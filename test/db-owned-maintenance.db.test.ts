@@ -222,7 +222,7 @@ describe.skipIf(url === undefined)("0322 and the maintenance commands", () => {
   describe("3 — partitions retain", () => {
     const T = utcDay(new Date());
     /** A line without the times a drop's line ends with. */
-    const untimed = (l: string): string => l.replace(/(, detached concurrently in \d+ ms)?, waited \d+ ms for its locks$/, "");
+    const untimed = (l: string): string => l.replace(/(, detached concurrently in \d+ ms)?, waited \d+ ms for the locks on the table and its day$/, "");
     const d = (n: number): string => addDays(T, -n);
     const rel = (table: string, n: number): string => `${table}_${d(n).replaceAll("-", "")}`;
     const exists = async (r: string): Promise<boolean> => (await one<{ e: boolean }>(t.pool, "select to_regclass($1) is not null as e", [`public.${r}`])).e;
@@ -322,7 +322,7 @@ describe.skipIf(url === undefined)("0322 and the maintenance commands", () => {
         ]);
         // Every drop says how long it waited; a concurrent detach has a time of its own.
         for (const l of r.lines.filter((y) => y.startsWith("✓ dropped"))) {
-          expect(l).toMatch(l.includes("(no archive)") ? /\(no archive\), detached concurrently in \d+ ms, waited \d+ ms for its locks$/ : /\((dump recorded|detached leftover)\), waited \d+ ms for its locks$/);
+          expect(l).toMatch(l.includes("(no archive)") ? /\(no archive\), detached concurrently in \d+ ms, waited \d+ ms for the locks on the table and its day$/ : /\((dump recorded|detached leftover)\), waited \d+ ms for the locks on the table and its day$/);
         }
         expect(r.lines.at(-1)).toMatch(/^✗ partitions retain: 5 dropped, 1 failed, \d+ kept, 2 held$/);
       } finally {
