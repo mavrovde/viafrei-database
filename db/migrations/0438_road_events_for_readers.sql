@@ -32,7 +32,7 @@
 --    and feed_source_links. Guard and trigger ask one function, ingestor.may_stand. In the
 --    other tables a limit on use still closes nothing, as 0422 says.
 --    The same change closes the open rows of a feed that take_feed handed over and that has
---    not registered its facts yet, unless known_feeds names it: register it first.
+--    not registered its facts yet, unless known_feeds names it: register it right after the handover.
 --
 -- Nothing a reader sees changes by this file, and no source may write what it could not.
 -- THE SWITCH, by the owner of the database, when the views are gone or name the restriction:
