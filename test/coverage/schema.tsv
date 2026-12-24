@@ -462,6 +462,7 @@ function	public.gtfs_derived_refresh(p_view text)	test/db-owned-maintenance.db.t
 function	public.gtfs_derived_refresh(p_view text)	test/db-owned-maintenance.db.test.ts > viafrei_ingestor runs them as the owner; a reader role is refused
 function	public.gtfs_derived_refresh(p_view text)	test/gtfs-derived-refresh-0357.db.test.ts > leaves statistics on each view it refreshed, and says so at the end of its line
 function	public.gtfs_derived_refresh(p_view text)	test/gtfs-derived-refresh-0357.db.test.ts > logs '<view> start' before and '<view> done in <n> ms' after the refresh, at LOG
+function	public.gtfs_derived_refresh(p_view text)	test/memory-bound.test.ts > each build's work_mem is its share of the budget per node, never under the floor, and its nodes fit the budget
 function	public.osm_street_tiles_refresh(p_view text)	test/db-owned-maintenance.db.test.ts > both refresh functions refuse any other view, and NULL, before anything runs
 function	public.osm_street_tiles_refresh(p_view text)	test/db-owned-maintenance.db.test.ts > osm_street_tiles_refresh rebuilds each street view from osm_streets, one per call
 function	public.osm_street_tiles_refresh(p_view text)	test/db-owned-maintenance.db.test.ts > viafrei_ingestor runs them as the owner; a reader role is refused
@@ -2590,6 +2591,8 @@ table	public.runtime_config	test/tables.db.test.ts > every table of schema publi
 table	public.schema_migrations	test/tables.db.test.ts > every column, constraint and index of every table of ours is a row of the shape table
 table	public.schema_migrations	test/tables.db.test.ts > every row of the shape table is held, and the table names every table of ours
 table	public.schema_migrations	test/tables.db.test.ts > every table of schema public refuses each null, duplicate key and dangling reference by name
+table	public.schema_migrations	test/migrate-lock.db.test.ts > the writer lets go: an attempt after it applies the file and the files after it, each failed attempt a 55P03 warning
+table	public.schema_migrations	test/migrate-lock.db.test.ts > the writer holds on: every attempt fails inside the bound, the run stops with 75 and applies nothing of the file or after it
 table	public.search_console_weekly	test/tables.db.test.ts > every column, constraint and index of every table of ours is a row of the shape table
 table	public.search_console_weekly	test/tables.db.test.ts > every row of the shape table is held, and the table names every table of ours
 table	public.search_console_weekly	test/tables.db.test.ts > every table of schema public refuses each null, duplicate key and dangling reference by name
@@ -3745,6 +3748,7 @@ grant	viafrei_ingestor@public.osm_addresses	test/osm-ingestor-writes-0403.db.tes
 grant	viafrei_ingestor@public.osm_pois	test/osm-ingestor-writes-0403.db.test.ts > 0403: the ingestor inserts, updates and reads osm_addresses, osm_pois and osm_replication_state, and deletes none of them
 grant	viafrei_ingestor@public.osm_replication_state	test/osm-ingestor-writes-0403.db.test.ts > 0403: the ingestor inserts, updates and reads osm_addresses, osm_pois and osm_replication_state, and deletes none of them
 grant	viafrei_ingestor@public.osm_speed_cameras	test/osm-ingestor-writes-0403.db.test.ts > 0403: the ingestor inserts, updates and reads osm_speed_cameras, and deletes none
+grant	viafrei_ingestor@public.osm_streets	test/osm-ingestor-writes-0403.db.test.ts > 0446: the ingestor inserts, updates and reads osm_streets, redraws the street drawing, and deletes none
 policy	domains.transit_punctuality.transit_punctuality_own_insert	test/transit-punctuality-0397.db.test.ts > enables and forces row-level security with the convention's policies
 policy	domains.transit_punctuality.transit_punctuality_own_insert	test/transit-punctuality-0397.db.test.ts > takes a run of its own source, closes nothing by itself, and refuses another domain's source and none
 policy	domains.transit_punctuality.transit_punctuality_own_update	test/transit-punctuality-0397.db.test.ts > enables and forces row-level security with the convention's policies
@@ -3756,7 +3760,7 @@ policy	public.charging_feed_register.charging_feed_register_read	test/feed-runs-
 table	domains.transit_punctuality	test/transit-punctuality-0397.db.test.ts > has the system columns of speed_cameras, then its own, each in a type a writer declares
 table	domains.transit_punctuality	test/transit-punctuality-0397.db.test.ts > takes a run of its own source, closes nothing by itself, and refuses another domain's source and none
 table	public.source_rules	test/contract-lists-tables-0398.db.test.ts > source_rules holds exactly 0394's eleven rules, and contract_source_rules reads exactly them
-table	public.feed_source_links	test/contract-lists-tables-0398.db.test.ts > feed_source_links holds exactly 0342's thirteen links and 0410's three, beside 0404's 37 own-key links
+table	public.feed_source_links	test/contract-lists-tables-0398.db.test.ts > feed_source_links holds exactly 0342's thirteen links, 0410's three and 0445's ten, beside 0404's 37 own-key links
 grant	api_reader@public.source_rules	test/contract-lists-tables-0398.db.test.ts > both are tables, no new view; api_reader selects them and the views, and writes neither table
 grant	api_reader@public.feed_source_links	test/contract-lists-tables-0398.db.test.ts > both are tables, no new view; api_reader selects them and the views, and writes neither table
 grant	api_access@access.plan	test/access-plan-delete-0399.db.test.ts > a plan no key names is deleted, and its plan_delete record written

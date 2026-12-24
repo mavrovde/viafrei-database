@@ -1,0 +1,18 @@
+-- viafrei-ingestor writes the OpenStreetMap streets too (viafrei-ingestor #246): addresses, places, speed cameras and
+-- streets come out of the same daily change files, so one writer keeps all four. 0403 gave it the first three and
+-- osm_replication_state; it named no table beside them because the unit of that day read no streets.
+--
+-- What.
+--   - SELECT, INSERT and UPDATE on osm_streets to viafrei_ingestor, as 0403 on its tables: a way is upserted, and one
+--     that is gone is closed by `update ... set closed_at`, never removed, so no DELETE. The identity column (id) needs
+--     no sequence grant: an identity is numbered by its table, not by a privilege.
+--   - Nothing else. The redraw of the two street drawings after a load, osm_street_tiles_refresh, is the ingestor's
+--     to call since 0322 and runs as its owner, so osm_street_tiles and osm_street_tiles_lo need no grant.
+--
+-- ODbL: osm_streets is a share-alike database of its own. A grant moves no data across that boundary: the writer
+-- changes, the table and its readers do not.
+--
+-- rollback:
+--   revoke select, insert, update on public.osm_streets from viafrei_ingestor;
+--   delete from schema_migrations where version = 446;
+grant select, insert, update on public.osm_streets to viafrei_ingestor;

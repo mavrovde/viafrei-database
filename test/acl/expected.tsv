@@ -416,6 +416,7 @@ viafrei_ingestor	relation	public.osm_addresses	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.osm_pois	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.osm_replication_state	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.osm_speed_cameras	INSERT,SELECT,UPDATE
+viafrei_ingestor	relation	public.osm_streets	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.parking_facilities	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.parking_facilities_bysa	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.parking_facilities_odbl	INSERT,SELECT,UPDATE

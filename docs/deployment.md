@@ -27,6 +27,7 @@ versioning and how to verify the signature are in the README's
 | `DB_MIGRATE_LOCK_PAUSE_S` | 20 | Pause between those attempts |
 | `VF_DB_PARTITION_DAYS` | 30 (`serve`), 7 (CLI) | Days ahead that partitions are created |
 | `VF_DB_PARTITIONS_EVERY_H` | 24 | How often `serve` re-runs partitions ensure |
+| `VF_DB_RETAIN_LOCK_TIMEOUT_MS` | 3000 | How long `partitions retain` waits for each lock of a drop, 100 to 60000. Readers of the table queue behind such a wait, so keep it below their time budget; a day whose lock was not given stays, the run exits 1, and the next run drops it |
 | `VF_DB_RECHECK_S` | 30 | How often `serve` re-reads the ledger for `/ready` |
 | `VF_DB_ROLE_CONNLIMIT_API_READER` | unset = 16 | `api_reader`'s CONNECTION LIMIT, set after every migrate and by `roles settings`. Unset applies the default and resets a limit raised by hand, so a deployment that raises it carries the setting on EVERY deploy. A whole number from 1; the sum of the five roles' limits (92 with every default) must fit `max_connections` less the reserved connections, or the run fails and no limit changes. The role is the cluster's: size it for every pod that can hold a pool at once (a rollout runs two). A lowered limit refuses new sessions beyond it and ends none that are open |
 | `VF_DB_ROLE_CONNLIMIT_API_ACCESS` | unset = 8 | `api_access`'s CONNECTION LIMIT, the same way and in the same all-or-nothing step |

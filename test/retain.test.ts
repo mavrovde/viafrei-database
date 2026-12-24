@@ -6,7 +6,9 @@
  */
 import { describe, expect, it } from "vitest";
 import type pg from "pg";
-import { addDays, archiveCutoff, berlinDay, dayOf, dropStamped, LEFTOVER_SQL, noArchiveCutoff, planRetain, type Retained } from "../src/retain.js";
+import { loadConfig } from "../src/config.js";
+import { addDays, archiveCutoff, berlinDay, dayOf, dropStamped, LEFTOVER_SQL, noArchiveCutoff, planRetain, SCAN_SQL, type Retained } from "../src/retain.js";
+import { DatabaseService } from "../src/service.js";
 import { refusals } from "../src/reclaim.js";
 
 const at = (iso: string): Date => new Date(iso);
@@ -153,5 +155,73 @@ describe("dropStamped", () => {
     await expect(dropStamped(pool, "transit_delays_20261110", "transit_delays", "2026-11-10", false)).rejects.toThrow("lock timeout");
     expect(sent.at(-1)).toBe("rollback");
     expect(released).toBe(1);
+  });
+
+  /** A pool whose client takes `slow[k]` ms over the statement that starts with k. */
+  const timed = (sent: string[], slow: Readonly<Record<string, number>>): pg.Pool =>
+    ({
+      connect: () =>
+        Promise.resolve({
+          query: async (sql: string) => {
+            sent.push(sql);
+            const ms = Object.entries(slow).find(([k]) => sql.startsWith(k))?.[1] ?? 0;
+            if (ms > 0) await new Promise((r) => setTimeout(r, ms));
+            return { rows: sql.startsWith("select count") ? [{ n: "2" }] : sql.startsWith("select rows") ? [{ rows: "2" }] : [] };
+          },
+          release: () => undefined,
+        }),
+    }) as unknown as pg.Pool;
+
+  it("takes each lock by a statement of its own under the limit given, the parent's before the day's, and counts those waits alone", async () => {
+    const sent: string[] = [];
+    const waited = await dropStamped(timed(sent, { 'lock table only public."fuel_prices" ': 60, "select count": 200, "drop table": 200 }), "fuel_prices_20261110", "fuel_prices", "2026-11-10", true, 750);
+    expect(sent.filter((s) => /^(set|lock|alter|drop)/.test(s))).toEqual([
+      "set local lock_timeout = 750",
+      'lock table only public."fuel_prices_20261110" in share mode',
+      'lock table only public."fuel_prices" in access exclusive mode',
+      'lock table only public."fuel_prices_20261110" in access exclusive mode',
+      'alter table public."fuel_prices" detach partition public."fuel_prices_20261110"',
+      'drop table public."fuel_prices_20261110"',
+    ]);
+    expect(waited).toBeGreaterThanOrEqual(55);
+    expect(waited).toBeLessThan(200);
+  });
+
+  it("names the lock it did not get and the limit; another error of the lock statement passes as it is", async () => {
+    const refusing = (code: string): pg.Pool =>
+      ({
+        connect: () => Promise.resolve({ query: (sql: string) => (sql.startsWith("lock") ? Promise.reject(Object.assign(new Error("no"), { code })) : Promise.resolve({ rows: [] })), release: () => undefined }),
+      }) as unknown as pg.Pool;
+    await expect(dropStamped(refusing("55P03"), "a_20261110", "a", "2026-11-10", false, 400)).rejects.toThrow(/^no: no access exclusive lock on a_20261110 within 400 ms$/);
+    await expect(dropStamped(refusing("42P01"), "a_20261110", "a", "2026-11-10", false, 400)).rejects.toThrow(/^no$/);
+  });
+
+  it("without a limit given waits 3 s at most for each lock, and a day already detached locks itself alone", async () => {
+    const sent: string[] = [];
+    await dropStamped(timed(sent, {}), "transit_delays_20261110", "transit_delays", "2026-11-10", false);
+    expect(sent.filter((s) => /^(set|lock)/.test(s))).toEqual(["set local lock_timeout = 3000", 'lock table only public."transit_delays_20261110" in access exclusive mode']);
+  });
+});
+
+describe("the limit of retain's lock waits", () => {
+  it("the service hands the setting to every drop, and the drop's line says how long it waited", async () => {
+    const sent: string[] = [];
+    const query = (sql: string): Promise<{ rows: unknown[] }> => {
+      sent.push(sql);
+      return Promise.resolve({ rows: sql === SCAN_SQL ? [part("transit_delays", "2126-11-19")] : sql === LEFTOVER_SQL ? [{ table: "transit_delays", relation: "transit_delays_20261110", keepDays: 1 }] : [] });
+    };
+    const pool = { query, connect: () => Promise.resolve({ query, release: () => undefined }) } as unknown as pg.Pool;
+    const log = { info: () => undefined, warn: () => undefined, error: () => undefined };
+    const s = new DatabaseService({ config: loadConfig({ DATABASE_URL: "postgresql://x@127.0.0.1/x", VF_DB_RETAIN_LOCK_TIMEOUT_MS: "750" }), log, pool, files: [] });
+    const r = await s.retainPartitions("cli", true);
+    expect(sent).toContain("set local lock_timeout = 750");
+    expect(r.lines).toContainEqual(expect.stringMatching(/^✓ dropped transit_delays_20261110 \(detached leftover\), waited \d+ ms for its locks$/));
+  });
+
+  const limit = (v?: string): number => loadConfig({ DATABASE_URL: "postgresql://x@127.0.0.1/x", ...(v === undefined ? {} : { VF_DB_RETAIN_LOCK_TIMEOUT_MS: v }) }).retainLockTimeoutMs;
+
+  it("is a setting from 100 ms to a minute, 3 s without one; 0, which would switch the limit off, is refused", () => {
+    expect([limit(), limit("500"), limit("100"), limit("60000")]).toEqual([3000, 500, 100, 60000]);
+    for (const bad of ["0", "99", "60001", "3s", "-1"]) expect(() => limit(bad), bad).toThrow(/^VF_DB_RETAIN_LOCK_TIMEOUT_MS must be/);
   });
 });

@@ -45,8 +45,14 @@ const NEW_ROWS = [
   "hannover_routenempfehlungen",
   "stuttgart_strategisches_routing",
 ];
-/** Register rows of later files whose id is not their feed's key (0410): 0342's and 0312's views list them as sources. */
-const LINKED_LATER = ["dwd_warnungen_gemeinden", "dwd_cap_en", "delfi_punctuality"];
+/** Register rows of later files whose id is not their feed's key (0410, 0445): 0342's and 0312's views list them as sources. */
+const LINKED_LATER = [
+  "dwd_warnungen_gemeinden", "dwd_cap_en", "delfi_punctuality",
+  "koeln_busparkplaetze", "rostock_reisebusparkplaetze",
+  "karlsruhe_busparkplaetze", "hh_radrouten", "muensterland_radknotenpunkte",
+  "krefeld_radknotenpunkte", "viersen_radrouten", "freiburg_radnetz",
+  "augsburg_radwege", "wuppertal_radwege",
+];
 
 /** The feeds as production's feed_catalog holds them (licence id and label), and a few that already resolved. */
 const FEEDS: readonly (readonly [string, string, string])[] = [
