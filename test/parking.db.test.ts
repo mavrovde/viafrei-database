@@ -359,7 +359,7 @@ describe.skipIf(url === undefined)("the parking domains", () => {
     expect(r.rows).toEqual([{ a: ["x", "y"], b: [], c: null }]);
   });
 
-  it("leaves the old tables as the baseline made them: the same columns and constraints, but for the checks of the sources' names, which 0422 and 0433 drop", async () => {
+  it("leaves the old tables as the baseline made them: the same columns and constraints, but for the checks of the sources' names, which 0422 and 0433 drop, and the column managed of 0439", async () => {
     const gone: Readonly<Record<string, string[]>> = {
       parking_facilities_bysa: ["parking_facilities_bysa_licence"],
       parking_facilities_odbl: ["parking_facilities_odbl_licence"],
@@ -386,7 +386,8 @@ describe.skipIf(url === undefined)("the parking domains", () => {
       const dropped = gone[table] ?? [];
       const names = (d: string): boolean => dropped.includes(d.split(" ")[0] ?? "");
       expect(a.baseline.constraints.filter(names).map((d) => d.split(" ")[0]).sort(), table).toEqual(dropped);
-      expect(a.catalogue, table).toEqual({ ...a.baseline, constraints: a.baseline.constraints.filter((d) => !names(d)) });
+      const added = table === "parking_facilities" ? ["managed"] : [];
+      expect(a.catalogue, table).toEqual({ ...a.baseline, columns: [...a.baseline.columns, ...added], constraints: a.baseline.constraints.filter((d) => !names(d)) });
     }
   });
 });

@@ -4228,3 +4228,14 @@ grant	viafrei_kept@live.kept_answers	test/roles-grants.db.test.ts > viafrei_kept
 role	viafrei_kept	test/roles-grants.db.test.ts > viafrei_kept: as 0437 creates it
 role	viafrei_kept	test/roles-grants.db.test.ts > viafrei_kept: every relation, column, schema and function of ours
 trigger	live.kept_answers.kept_answers_growth	test/kept-answers-0437.db.test.ts > leaves the old row, without an error, when a larger answer would take the answers over 512 MiB
+function	ingestor.shown_to_readers(p_facts jsonb, p_feed text)	test/ingestor-takeover-0438.db.test.ts > switched on, takes a source for readers alone, and what hands its rows on names the restriction
+function	ingestor.shown_to_readers(p_facts jsonb, p_feed text)	test/ingestor-takeover-0438.db.test.ts > refuses a source no rule tells of, its register row for consumers alone or not, and one its facts restrict in any other way
+function	ingestor.guard_shown()	test/ingestor-takeover-0438.db.test.ts > the switch of one table opens no other
+function	ingestor.facts_fault(facts jsonb)	test/ingestor-takeover-0438.db.test.ts > facts name whole hours from 24 to 336 and nothing else, and are stored; without them nothing is asked
+function	ingestor.clear_event_changes(p_events bigint[])	test/ingestor-takeover-0438.db.test.ts > the ingestor clears the changes of its own events, of every day, and of nobody else's
+function	ingestor.rekey_places(p_from text, p_to text, p_table text)	test/ingestor-takeover-0438.db.test.ts > the places have the new key, and their ids, credit and times stay; the same call turned round is the way back
+function	ingestor.rekey_places(p_from text, p_to text, p_table text)	test/ingestor-takeover-0438.db.test.ts > refuses what is no move, a key that is not ready, points left behind, and an open run
+policy	public.charging_point_status.charging_point_status_ingestor_mark	test/ingestor-takeover-0438.db.test.ts > the ingestor marks the charging states of its own source alone, and nothing else of them
+function	ingestor.guard_readers_ask()	test/ingestor-takeover-0438.db.test.ts > no table takes one as it stands, and the switch is refused while a view hands the rows on without the restriction
+trigger	ingestor.target_tables.target_tables_readers_ask	test/ingestor-takeover-0438.db.test.ts > no table takes one as it stands, and the switch is refused while a view hands the rows on without the restriction
+function	public.charging_status_runs_recompute()	test/ingestor-takeover-0438.db.test.ts > nothing the ingestor makes itself runs with the owner's rights when it marks a state

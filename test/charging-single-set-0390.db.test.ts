@@ -229,6 +229,7 @@ describe.skipIf(url === undefined)("0390 charging single set", () => {
     );
     expect(p.rows.map((x) => x.p)).toEqual([
       "charging_point_status:charging_point_status_ingestor_insert:INSERT:viafrei_ingestor",
+      "charging_point_status:charging_point_status_ingestor_mark:UPDATE:viafrei_ingestor",
       "charging_point_status:charging_point_status_read:SELECT:public",
       "charging_points:charging_points_ingestor_insert:INSERT:viafrei_ingestor",
       "charging_points:charging_points_ingestor_update:UPDATE:viafrei_ingestor",
