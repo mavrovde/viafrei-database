@@ -11,6 +11,13 @@ own format (a version heading linking the comparison, entries linking their
 commits) under the Keep a Changelog section names; a released section is not
 edited by hand.
 
+## [0.38.0](https://github.com/mavrovde/viafrei-database/compare/v0.37.0...v0.38.0) (2026-12-24)
+
+
+### Added
+
+* the ingestor's connection limit is a setting, and Hamburg's credit lines ([#255](https://github.com/mavrovde/viafrei-database/issues/255)) ([800fd0a](https://github.com/mavrovde/viafrei-database/commit/800fd0a46817481df2a28e95425416ebdad9bafe))
+
 ## [0.37.0](https://github.com/mavrovde/viafrei-database/compare/v0.36.1...v0.37.0) (2026-12-24)
 
 
