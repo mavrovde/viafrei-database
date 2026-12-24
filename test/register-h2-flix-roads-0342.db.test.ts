@@ -48,7 +48,7 @@ const NEW_ROWS = [
 /** Register rows of later files whose id is not their feed's key (0410, 0445): 0342's and 0312's views list them as sources. */
 const LINKED_LATER = [
   "dwd_warnungen_gemeinden", "dwd_cap_en", "delfi_punctuality",
-  "hh_ladezonen", "koeln_busparkplaetze", "rostock_reisebusparkplaetze",
+  "koeln_busparkplaetze", "rostock_reisebusparkplaetze",
   "karlsruhe_busparkplaetze", "hh_radrouten", "muensterland_radknotenpunkte",
   "krefeld_radknotenpunkte", "viersen_radrouten", "freiburg_radnetz",
   "augsburg_radwege", "wuppertal_radwege",

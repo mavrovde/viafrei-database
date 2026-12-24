@@ -1,8 +1,11 @@
 /**
- * 0445: the register rows of eleven lists of cities and districts (loading zones, coach parking, cycling).
+ * 0445: the register rows of ten lists of cities and districts (coach parking, cycling), and the licence text of the
+ * label four of them carry. An eleventh list, Hamburg's loading zones, gets no row: it would change its topic.
  *
  *  - each row word for word, open to the three use classes, not share-alike, and tied to its feed;
- *  - over a catalogue that holds the eleven feeds, contract.source answers each by its register row: the line, the
+ *  - all eleven keep the topic their configuration states, before the file and after it;
+ *  - every label the eleven carry has a licence text;
+ *  - over a catalogue that holds the ten feeds, contract.source answers each by its register row: the line, the
  *    statement of change, the classes; and the register id is no source of its own;
  *  - the file run again changes nothing, and a row somebody has changed since is left as it is.
  *
@@ -21,7 +24,6 @@ requireDatabase(url, "0445 register: parking and cycling lists", "0445");
 const ALL = ["consumer", "non_commercial", "commercial"];
 /** Feed key, register id, line, page, licence label, statement of change; and the label of the feed's catalogue row. */
 const LISTS: readonly (readonly [string, string, string, string, string, string | null, string])[] = [
-  ["hh-ladezonen", "hh_ladezonen", "Quellenvermerk: Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende, Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), Datensatz: https://suche.transparenz.hamburg.de/dataset/liefer-und-ladezonen-hamburg1, bearbeitet", "https://suche.transparenz.hamburg.de/dataset/liefer-und-ladezonen-hamburg1", "dl-de/by-2-0", "bearbeitet", "Datenlizenz Deutschland – Namensnennung – Version 2.0"],
   ["koeln-busparkplaetze", "koeln_busparkplaetze", "Daten: Stadt Köln, Datenlizenz Deutschland – Zero – Version 2.0 (www.govdata.de/dl-de/zero-2-0)", "https://open.nrw/dataset/busparkplatze-in-koln-k", "dl-de/zero-2-0", null, "Datenlizenz Deutschland – Zero – Version 2.0"],
   ["rostock-reisebusparkplaetze", "rostock_reisebusparkplaetze", "Daten: Hanse- und Universitätsstadt Rostock, CC0 1.0 (https://www.opendata-hro.de/dataset/reisebusparkplaetze_terminals)", "https://www.opendata-hro.de/dataset/reisebusparkplaetze_terminals", "CC0 1.0", null, "Creative Commons Zero 1.0 Universal (CC0 1.0)"],
   ["karlsruhe-busparkplaetze", "karlsruhe_busparkplaetze", "Busparkplätze: Stadt Karlsruhe, Tiefbauamt – Digitale Mobilität, CC BY 4.0, bearbeitet", "https://www.govdata.de/daten/-/details/busparkplatzec886f", "CC BY 4.0", "bearbeitet", "CC BY 4.0"],
@@ -33,6 +35,14 @@ const LISTS: readonly (readonly [string, string, string, string, string, string 
   ["augsburg-radwege", "augsburg_radwege", "Radwege: Stadt Augsburg, CC BY 4.0, bearbeitet", "https://open.bydata.de/datasets/radwege-augsburg", "CC BY 4.0", "bearbeitet", "CC BY 4.0"],
   ["wuppertal-radwege", "wuppertal_radwege", "Radwege: Stadt Wuppertal, Ressort Vermessung, Katasteramt und Geodaten, CC BY 4.0, bearbeitet", "https://www.offenedaten-wuppertal.de/dataset/radwege-wuppertal", "CC BY 4.0", "bearbeitet", "CC BY 4.0"],
 ];
+/** The list that waits (0445's header), and the label its catalogue row carries. */
+const WAITS = ["hh-ladezonen", "hh_ladezonen", "Datenlizenz Deutschland – Namensnennung – Version 2.0"] as const;
+/** The topic each list's configuration states, by feed key. */
+const TOPICS: Readonly<Record<string, string>> = {
+  "hh-ladezonen": "parking", "koeln-busparkplaetze": "parking", "rostock-reisebusparkplaetze": "parking", "karlsruhe-busparkplaetze": "parking",
+  "hh-radrouten": "roads", "muensterland-radknotenpunkte": "roads", "krefeld-radknotenpunkte": "roads", "viersen-radrouten": "roads",
+  "freiburg-radnetz": "roads", "augsburg-radwege": "roads", "wuppertal-radwege": "roads",
+};
 const KEYS = LISTS.map((l) => l[0]);
 const IDS = LISTS.map((l) => l[1]);
 
@@ -48,7 +58,7 @@ describe.skipIf(url === undefined)("0445 register: parking and cycling lists", (
     const run = await service().migrate("cli");
     expect(run.ok, run.lines.join("\n")).toBe(true);
   };
-  /** The eleven feeds as the ingestor registers them, under a licence id that names no register row. */
+  /** The ten feeds as the ingestor registers them, under a licence id that names no register row. */
   const catalogue = async (c: pg.PoolClient): Promise<void> => {
     for (const [key, , , page, , , label] of LISTS) {
       await c.query(
@@ -88,6 +98,44 @@ describe.skipIf(url === undefined)("0445 register: parking and cycling lists", (
         source_ref: key, attribution_text: line, changes_statement: changes, licence_code: label, use_classes: ALL, display_class: "open", audience: "public", ver: "2026-12-24",
       });
     }
+  });
+
+  it("all eleven keep the topic their configuration states, before the file and after it", async () => {
+    // viafrei-api's rule: a source without a register row has the topic its facts state, one with a row the first pattern its key matches
+    const topics = async (c: pg.PoolClient): Promise<Record<string, string>> =>
+      Object.fromEntries(
+        (
+          await c.query<{ k: string; d: string }>(
+            `select s.source_ref k, case when s.register_id is null then f.topic
+                      else (select d.domain from public.contract_source_domains d where s.source_ref ~ d.pattern order by d.priority limit 1) end d
+               from public.contract_sources s join jsonb_each_text($1::jsonb) f(key, topic) on f.key = s.source_ref`,
+            [JSON.stringify(TOPICS)],
+          )
+        ).rows.map((r) => [r.k, r.d]),
+      );
+    const [before, after] = await t.planted(async (c) => {
+      // the catalogue names each list by its own licence id, so a register row of that id binds without a link too
+      for (const [key, id, label] of [...LISTS.map((l) => [l[0], l[1], l[6]] as const), WAITS]) {
+        await c.query(
+          `insert into public.feed_catalog (feed_key, provider, display_name, licence_id, licence_label, attribution, published_by)
+           values ($1, 'test', $1, $2, $3, 'the catalogue''s own line', 'ingestor')`,
+          [key, id, label],
+        );
+      }
+      const now = await topics(c);
+      await c.query("delete from public.feed_source_links where feed_key = any($1)", [KEYS]);
+      await c.query("delete from public.source_register where source_id = any($1)", [IDS]);
+      return [await topics(c), now];
+    });
+    expect(before).toEqual(TOPICS);
+    expect(after).toEqual(TOPICS);
+  });
+
+  it("every label the eleven lists carry has a licence text", async () => {
+    const labels = [...new Set([...LISTS.map((l) => l[6]), WAITS[2]])].sort();
+    const rows = (await t.pool.query<{ l: string; u: string }>("select licence_label l, url u from public.licence_texts where licence_label = any($1) and url_kind = 'licence_text'", [labels])).rows;
+    expect(rows.map((r) => r.l).sort()).toEqual(labels);
+    expect(rows.find((r) => r.l === "Datenlizenz Deutschland – Zero – Version 2.0")?.u).toBe("https://www.govdata.de/dl-de/zero-2-0");
   });
 
   it("without the links and the rows the file writes them, and touches no other", async () => {

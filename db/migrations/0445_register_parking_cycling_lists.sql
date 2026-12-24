@@ -1,11 +1,12 @@
--- The register rows of eleven open lists of cities and districts: loading zones and
--- coach parking (Hamburg, Köln, Rostock, Karlsruhe) and cycle routes, junctions and
--- paths (Hamburg, Münsterland, Krefeld, Viersen, Freiburg, Augsburg, Wuppertal).
+-- The register rows of ten open lists of cities and districts: coach parking (Köln,
+-- Rostock, Karlsruhe) and cycle routes, junctions and paths (Hamburg, Münsterland,
+-- Krefeld, Viersen, Freiburg, Augsburg, Wuppertal); and the licence link of the label
+-- four of them carry.
 --
 -- Data-steward ruling of 2026-12-24. Each row is written word for word as ruled.
--- All eleven may be stored, passed on and sold, raw, derived and aggregated, with
+-- All ten may be stored, passed on and sold, raw, derived and aggregated, with
 -- their line; none is share-alike:
---   dl-de/by-2-0  (hh_ladezonen, hh_radrouten, freiburg_radnetz): the line names the
+--   dl-de/by-2-0  (hh_radrouten, freiburg_radnetz): the line names the
 --                 licence's text (2) and that the data was changed (3);
 --   CC BY 4.0     (karlsruhe_busparkplaetze, augsburg_radwege, wuppertal_radwege): the
 --                 licence link stands beside the line wherever it is shown;
@@ -15,11 +16,24 @@
 -- for '-', and feed_source_links ties the two, as 0410 did. From then on the credit
 -- of these feeds is the register's line, not the catalogue's own.
 --
+-- Not here: hh-ladezonen, Hamburg's loading zones, ruled the same day. The topic of a
+-- source with a register row is the first pattern of contract_source_domains its key
+-- matches, and its key matches the catch-all alone: roads. Without a row its topic is
+-- the one its configuration states, parking. contract_source_domains is a view, so a
+-- pattern for it would be a rule written into the database; the row waits for a topic
+-- that is read as data. The other ten have the same topic by their key as by their
+-- configuration (the test compares all eleven).
+--
+-- licence_texts gets the label 'Datenlizenz Deutschland – Zero – Version 2.0', which
+-- the catalogue rows of Köln, Münsterland, Krefeld and Viersen carry: it held the short
+-- 'dl-de/zero-2-0' alone, so a reader that looks the label up found no licence text.
+--
 -- Idempotent: a row already there is left as it is.
 --
 -- rollback:
---   delete from public.feed_source_links where feed_key in ('hh-ladezonen', 'koeln-busparkplaetze', 'rostock-reisebusparkplaetze', 'karlsruhe-busparkplaetze', 'hh-radrouten', 'muensterland-radknotenpunkte', 'krefeld-radknotenpunkte', 'viersen-radrouten', 'freiburg-radnetz', 'augsburg-radwege', 'wuppertal-radwege');
---   delete from public.source_register where source_id in ('hh_ladezonen', 'koeln_busparkplaetze', 'rostock_reisebusparkplaetze', 'karlsruhe_busparkplaetze', 'hh_radrouten', 'muensterland_radknotenpunkte', 'krefeld_radknotenpunkte', 'viersen_radrouten', 'freiburg_radnetz', 'augsburg_radwege', 'wuppertal_radwege');
+--   delete from public.licence_texts where licence_label = 'Datenlizenz Deutschland – Zero – Version 2.0';
+--   delete from public.feed_source_links where feed_key in ('koeln-busparkplaetze', 'rostock-reisebusparkplaetze', 'karlsruhe-busparkplaetze', 'hh-radrouten', 'muensterland-radknotenpunkte', 'krefeld-radknotenpunkte', 'viersen-radrouten', 'freiburg-radnetz', 'augsburg-radwege', 'wuppertal-radwege');
+--   delete from public.source_register where source_id in ('koeln_busparkplaetze', 'rostock_reisebusparkplaetze', 'karlsruhe_busparkplaetze', 'hh_radrouten', 'muensterland_radknotenpunkte', 'krefeld_radknotenpunkte', 'viersen_radrouten', 'freiburg_radnetz', 'augsburg_radwege', 'wuppertal_radwege');
 --   delete from schema_migrations where version = 445;
 
 set local lock_timeout = '5s';
@@ -28,7 +42,6 @@ insert into public.source_register (source_id, attribution_text, source_url, lic
 select v.source_id, v.attribution_text, v.source_url, v.licence_label, false, false, v.changes_statement,
        array['consumer', 'non_commercial', 'commercial'], false, false, '2026-12-24'::date, '2026-12-24'::date
   from (values
-    ('hh_ladezonen', 'Quellenvermerk: Freie und Hansestadt Hamburg, Behörde für Verkehr und Mobilitätswende, Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), Datensatz: https://suche.transparenz.hamburg.de/dataset/liefer-und-ladezonen-hamburg1, bearbeitet', 'https://suche.transparenz.hamburg.de/dataset/liefer-und-ladezonen-hamburg1', 'dl-de/by-2-0', 'bearbeitet'),
     ('koeln_busparkplaetze', 'Daten: Stadt Köln, Datenlizenz Deutschland – Zero – Version 2.0 (www.govdata.de/dl-de/zero-2-0)', 'https://open.nrw/dataset/busparkplatze-in-koln-k', 'dl-de/zero-2-0', null),
     ('rostock_reisebusparkplaetze', 'Daten: Hanse- und Universitätsstadt Rostock, CC0 1.0 (https://www.opendata-hro.de/dataset/reisebusparkplaetze_terminals)', 'https://www.opendata-hro.de/dataset/reisebusparkplaetze_terminals', 'CC0 1.0', null),
     ('karlsruhe_busparkplaetze', 'Busparkplätze: Stadt Karlsruhe, Tiefbauamt – Digitale Mobilität, CC BY 4.0, bearbeitet', 'https://www.govdata.de/daten/-/details/busparkplatzec886f', 'CC BY 4.0', 'bearbeitet'),
@@ -43,7 +56,6 @@ select v.source_id, v.attribution_text, v.source_url, v.licence_label, false, fa
 on conflict (source_id) do nothing;
 
 insert into public.feed_source_links (feed_key, source_id) values
-  ('hh-ladezonen', 'hh_ladezonen'),
   ('koeln-busparkplaetze', 'koeln_busparkplaetze'),
   ('rostock-reisebusparkplaetze', 'rostock_reisebusparkplaetze'),
   ('karlsruhe-busparkplaetze', 'karlsruhe_busparkplaetze'),
@@ -55,3 +67,7 @@ insert into public.feed_source_links (feed_key, source_id) values
   ('augsburg-radwege', 'augsburg_radwege'),
   ('wuppertal-radwege', 'wuppertal_radwege')
 on conflict (feed_key) do nothing;
+
+insert into public.licence_texts (licence_label, url, url_kind, note) values
+  ('Datenlizenz Deutschland – Zero – Version 2.0', 'https://www.govdata.de/dl-de/zero-2-0', 'licence_text', 'Use without conditions: no Quellenvermerk is owed.')
+on conflict (licence_label) do nothing;

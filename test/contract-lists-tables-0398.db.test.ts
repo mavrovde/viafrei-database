@@ -48,9 +48,8 @@ const LINKED = [
 const LINKED_0410: Record<string, string> = {
   "dwd-warnungen-gemeinden": "dwd_warnungen_gemeinden", "dwd-cap-en": "dwd_cap_en", "delfi-punctuality": "delfi_punctuality",
 };
-/** The eleven links 0445 added (the steward's ruling of 2026-12-24), each to a register row keyed apart from its feed. */
+/** The ten links 0445 added (the steward's ruling of 2026-12-24), each to a register row keyed apart from its feed. */
 const LINKED_0445: Record<string, string> = {
-  "hh-ladezonen": "hh_ladezonen",
   "koeln-busparkplaetze": "koeln_busparkplaetze",
   "rostock-reisebusparkplaetze": "rostock_reisebusparkplaetze",
   "karlsruhe-busparkplaetze": "karlsruhe_busparkplaetze",
@@ -94,13 +93,13 @@ describe("0398: the contract lists are tables, the views' rows unchanged", () =>
     expect((await t.pool.query("select terms_gate from public.source_rules where 'truckpark_sid_dyn' ~ pattern order by priority limit 1")).rows).toEqual([{ terms_gate: "sid-terms-1" }]);
   });
 
-  it("feed_source_links holds exactly 0342's thirteen links, 0410's three and 0445's eleven, beside 0404's 37 own-key links", async () => {
+  it("feed_source_links holds exactly 0342's thirteen links, 0410's three and 0445's ten, beside 0404's 37 own-key links", async () => {
     // 0404's links tie a family to a register row of its own key (the predicate the 0342 test's GATE leaves out)
     const counts = (await t.pool.query<{ own: number; other: number }>(
       "select count(*) filter (where feed_key = source_id)::int own, count(*) filter (where feed_key <> source_id)::int other from public.feed_source_links",
     )).rows;
-    // 0410 added three links of its own later and 0445 eleven, so 0398's thirteen are twenty-seven at head
-    expect(counts).toEqual([{ own: 37, other: 27 }]);
+    // 0410 added three links of its own later and 0445 ten, so 0398's thirteen are twenty-six at head
+    expect(counts).toEqual([{ own: 37, other: 26 }]);
     const links = (await t.pool.query<{ k: string; s: string }>("select feed_key k, source_id s from public.feed_source_links where feed_key <> source_id order by 1")).rows;
     expect(links.map((x) => x.k).sort()).toEqual([...LINKED, ...Object.keys(LINKED_LATER)].sort());
     expect(Object.fromEntries(links.filter((x) => x.k in LINKED_LATER).map((x) => [x.k, x.s]))).toEqual(LINKED_LATER);
@@ -140,7 +139,7 @@ describe("0398: the contract lists are tables, the views' rows unchanged", () =>
         return fn(c);
       });
     expect((await asReader((c) => c.query("select count(*)::int n from public.source_rules"))).rows).toEqual([{ n: 11 }]);
-    expect((await asReader((c) => c.query("select count(*)::int n from public.feed_source_links where feed_key <> source_id"))).rows).toEqual([{ n: 27 }]);
+    expect((await asReader((c) => c.query("select count(*)::int n from public.feed_source_links where feed_key <> source_id"))).rows).toEqual([{ n: 26 }]);
     expect((await asReader((c) => c.query("select count(*)::int n from public.contract_source_rules"))).rows).toEqual([{ n: 11 }]);
     expect(await asReader((c) => c.query("select 1 from public.contract_sources limit 1"))).toBeTruthy();
     expect(await refusal(asReader((c) => c.query("update public.source_rules set excluded = false")))).toMatchObject({ code: "42501" });
