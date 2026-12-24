@@ -30,7 +30,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { basename, dirname, join, relative } from "node:path";
+import { basename, delimiter, dirname, join, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseCosts, planShards, type Costs, type Mutant } from "./mutate-run.js";
 
@@ -370,7 +370,14 @@ export function shardCount(mutants: readonly Mutant[], costs: Costs, defaults: {
 }
 
 const ROOT = join(import.meta.dirname, "..");
-const git = (args: readonly string[]): string => execFileSync("git", args, { cwd: ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+// git and tar run by their absolute path from the system directories alone, with a PATH of those alone (S4036, as in mutate.ts).
+const SYSTEM_DIRS = ["/usr/bin", "/bin", "/usr/sbin", "/sbin"];
+const run = (name: "git" | "tar", args: readonly string[]): string => {
+  const found = SYSTEM_DIRS.map((d) => join(d, name)).find((f) => existsSync(f));
+  if (found === undefined) throw new Error(`no ${name} in ${SYSTEM_DIRS.join(delimiter)}`);
+  return execFileSync(found, args, { cwd: ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, env: { PATH: SYSTEM_DIRS.join(delimiter) } });
+};
+const git = (args: readonly string[]): string => run("git", args);
 
 /** A mutant's entry as one text: what it plants, where, and what must fail on it. */
 const entry = (m: Mutant): string => JSON.stringify([m.name, m.file ?? null, m.from, m.to, m.tests ?? null, m.config ?? null]);
@@ -381,7 +388,7 @@ async function baseEntries(base: string): Promise<Set<string>> {
   try {
     const tar = join(dir, "base.tar");
     git(["archive", "--format=tar", "-o", tar, base]);
-    execFileSync("tar", ["-xf", tar, "-C", dir]);
+    run("tar", ["-xf", tar, "-C", dir]);
     const old = (await import(pathToFileURL(join(dir, "scripts", "mutants.ts")).href)) as { readonly MUTANTS: readonly Mutant[] };
     return new Set(old.MUTANTS.map((m) => entry(m.file === undefined ? m : { ...m, file: relative(dir, m.file) })));
   } finally {
