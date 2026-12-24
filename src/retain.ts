@@ -47,6 +47,12 @@
  * everything they do to the database is a partition_archives row. Without
  * --apply nothing changes and the plan is printed.
  *
+ * A lock that is waited for blocks every later reader of the table behind it, so
+ * each wait has a limit (VF_DB_RETAIN_LOCK_TIMEOUT_MS), each lock is taken by a
+ * statement of its own, and the line of each day dropped says how long its drop
+ * waited for them. A day whose lock was not given in time stays and is dropped
+ * by the next run.
+ *
  * Exit: 0 done, 1 a step failed (the others still ran), 4 a day is held.
  */
 import pg from "pg";
@@ -56,8 +62,8 @@ export const PARTITION_RE = /^[a-z][a-z0-9_]*_(\d{4})(\d{2})(\d{2})$/;
 export const MAKER_DAYS_BACK = 3;
 /** How long a concurrent detach waits for its lock, per phase. */
 export const DETACH_WAIT_MS = 60_000;
-/** How long a DROP (and an archived day's plain detach) waits for its lock. */
-export const DROP_LOCK_TIMEOUT = "3s";
+/** How long a drop (and an archived day's plain detach) waits for each of its locks, unless VF_DB_RETAIN_LOCK_TIMEOUT_MS says otherwise. */
+export const DROP_LOCK_TIMEOUT_MS = 3_000;
 
 export type Retained = {
   readonly parent: string;
@@ -202,13 +208,26 @@ export class RetainHeld extends Error {}
 export const DUMP_ROWS_SQL = `select rows::bigint::text as rows from public.partition_archives
   where table_name = $1 and day = $2::date and dropped_at is null for update`;
 
-export async function dropStamped(pool: pg.Pool, relation: string, table: string, day: string, archived: boolean): Promise<void> {
+/** Drops the day and stamps it; answers how long it waited for its locks, in ms. The statements between them (the count, the detach, the drop) are not waits. */
+export async function dropStamped(pool: pg.Pool, relation: string, table: string, day: string, archived: boolean, lockTimeoutMs = DROP_LOCK_TIMEOUT_MS): Promise<number> {
   const c = await pool.connect();
+  let waited = 0;
+  // ONLY: a lock on a partitioned table without it goes down to every partition.
+  const lock = async (name: string, mode: "share" | "access exclusive"): Promise<void> => {
+    const t0 = performance.now();
+    try {
+      await c.query(`lock table only ${ident(name)} in ${mode} mode`);
+    } catch (e) {
+      if ((e as { code?: string }).code !== "55P03") throw e;
+      throw new Error(`${(e as Error).message}: no ${mode} lock on ${name} within ${String(lockTimeoutMs)} ms`, { cause: e });
+    }
+    waited += performance.now() - t0;
+  };
   try {
     await c.query("begin");
-    await c.query(`set local lock_timeout = '${DROP_LOCK_TIMEOUT}'`);
+    await c.query(`set local lock_timeout = ${String(lockTimeoutMs)}`);
     if (archived) {
-      await c.query(`lock table ${ident(relation)} in share mode`);
+      await lock(relation, "share");
       const n = (await c.query<{ n: string }>(`select count(*)::text as n from ${ident(relation)}`)).rows[0]?.n ?? "0";
       const rec = (await c.query<{ rows: string }>(DUMP_ROWS_SQL, [table, day])).rows[0]?.rows;
       if (rec !== n) {
@@ -218,11 +237,14 @@ export async function dropStamped(pool: pg.Pool, relation: string, table: string
             : `HELD — it holds ${n} row(s), its recorded dump ${rec}; not dropped until somebody has looked`,
         );
       }
+      await lock(table, "access exclusive");
+      await lock(relation, "access exclusive");
       await c.query(`alter table ${ident(table)} detach partition ${ident(relation)}`);
-    }
+    } else await lock(relation, "access exclusive");
     await c.query(`drop table ${ident(relation)}`);
     await c.query(STAMP, [table, day]);
     await c.query("commit");
+    return Math.round(waited);
   } catch (e) {
     await c.query("rollback").catch(() => undefined);
     throw e;
@@ -252,7 +274,7 @@ async function detachConcurrently(pool: pg.Pool, table: string, partition: strin
 
 export type RetainResult = { readonly ok: boolean; readonly lines: readonly string[]; readonly exitCode: number };
 
-export async function retain(pool: pg.Pool, opts: { readonly apply: boolean; readonly now?: Date; readonly detachWaitMs?: number }): Promise<RetainResult> {
+export async function retain(pool: pg.Pool, opts: { readonly apply: boolean; readonly now?: Date; readonly detachWaitMs?: number; readonly dropLockMs?: number }): Promise<RetainResult> {
   const now = opts.now ?? new Date();
   const c = await pool.connect();
   let found: { parts: Retained[]; leftovers: Leftover[] };
@@ -274,13 +296,17 @@ export async function retain(pool: pg.Pool, opts: { readonly apply: boolean; rea
       lines.push(`· would drop ${name} (${what})`);
       continue;
     }
+    const parent = s.kind === "drop-leftover" ? s.l.table : s.r.parent;
     try {
+      let detached = "";
       if (s.kind === "drop-unarchived") {
-        await detachConcurrently(pool, s.r.parent, s.r.partition, opts.detachWaitMs ?? DETACH_WAIT_MS);
-        await dropStamped(pool, s.r.partition, s.r.parent, s.day, false);
-      } else if (s.kind === "drop-archived") await dropStamped(pool, s.r.partition, s.r.parent, s.day, true);
-      else await dropStamped(pool, s.l.relation, s.l.table, s.day, false);
-      lines.push(`✓ dropped ${name} (${what})`);
+        // The concurrent detach waits for older transactions, and no reader or writer waits for it: a time of its own, not a lock wait.
+        const t0 = performance.now();
+        await detachConcurrently(pool, parent, name, opts.detachWaitMs ?? DETACH_WAIT_MS);
+        detached = `, detached concurrently in ${String(Math.round(performance.now() - t0))} ms`;
+      }
+      const waited = await dropStamped(pool, name, parent, s.day, s.kind === "drop-archived", opts.dropLockMs);
+      lines.push(`✓ dropped ${name} (${what})${detached}, waited ${String(waited)} ms for its locks`);
     } catch (e) {
       if (e instanceof RetainHeld) {
         held++;

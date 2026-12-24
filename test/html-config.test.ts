@@ -14,7 +14,7 @@ describe("loadConfig", () => {
     expect(() => loadConfig({ DATABASE_URL: "mysql://x" })).toThrow(/postgresql:\/\//);
   });
   it("takes the deploy's lock retry and 30 days for serve, one attempt and 7 days for the CLI", () => {
-    expect(loadConfig({ DATABASE_URL: URL_ }, "serve")).toMatchObject({ lockAttempts: 4, lockPauseS: 20, partitionDays: 30, readyPort: 8080, httpPort: 8090, interfaceHost: null, roleSecretDir: null });
+    expect(loadConfig({ DATABASE_URL: URL_ }, "serve")).toMatchObject({ lockAttempts: 4, lockPauseS: 20, partitionDays: 30, retainLockTimeoutMs: 3000, readyPort: 8080, httpPort: 8090, interfaceHost: null, roleSecretDir: null });
     expect(loadConfig({ DATABASE_URL: URL_ }, "cli")).toMatchObject({ lockAttempts: 1, partitionDays: 7 });
   });
   it.each<[Record<string, string>, RegExp]>([

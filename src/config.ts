@@ -5,6 +5,7 @@
  */
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { DROP_LOCK_TIMEOUT_MS } from "./retain.js";
 import { roleLimitSettings, type RoleLimitSetting } from "./roles.js";
 
 /** The repository (or image) root: this file lives one level below it, in src/ or dist/. */
@@ -30,6 +31,8 @@ export type Config = {
   readonly lockAttempts: number;
   readonly lockPauseS: number;
   readonly partitionDays: number;
+  /** How long `partitions retain` waits for each lock of a drop. */
+  readonly retainLockTimeoutMs: number;
   readonly readyPort: number;
   readonly httpPort: number;
   readonly bind: string;
@@ -91,6 +94,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, mode: "serve" |
     lockAttempts: int(env, "DB_MIGRATE_LOCK_ATTEMPTS", mode === "serve" ? 4 : 1, 1, 100),
     lockPauseS: int(env, "DB_MIGRATE_LOCK_PAUSE_S", 20, 0, 3600),
     partitionDays: int(env, "VF_DB_PARTITION_DAYS", mode === "serve" ? 30 : 7, 0, 400),
+    // From 100 ms: 0 would switch PostgreSQL's limit off, and a wait without one holds up every reader behind it.
+    retainLockTimeoutMs: int(env, "VF_DB_RETAIN_LOCK_TIMEOUT_MS", DROP_LOCK_TIMEOUT_MS, 100, 60_000),
     readyPort,
     httpPort,
     bind: opt(env, "VF_DB_BIND") ?? "0.0.0.0",

@@ -33,10 +33,14 @@
 -- table: no reader and no writer of it is blocked. The drop then takes ACCESS
 -- EXCLUSIVE on the old index alone, once nobody uses it.
 --
--- Broken off on the way (a killed session, a lock timeout): nothing to do by hand.
--- The migrator goes by its ledger, which has no row for the file yet, and does not
--- look at indexes, so the next run applies it from the top: an INVALID new index is
--- dropped and built again, an old one left half dropped is dropped.
+-- Broken off on the way (a killed session, a lock timeout): the migrator goes by its
+-- ledger, which has no row for the file yet, and does not look at indexes, so its next
+-- run applies the file from the top and repairs it: an INVALID new index is dropped and
+-- built again, an old one left half dropped is dropped.
+-- A deployment that compares the schema with the image's BEFORE it runs the migrator
+-- sees the extra index first and may stop there. It has to allow this one difference
+-- for that run, or somebody drops the leftover by hand:
+--   drop index concurrently if exists public.road_context_features_feed_kind_open;
 --
 -- rollback:
 --   create index concurrently if not exists road_context_features_feed_open on public.road_context_features using btree (source_feed) where closed_at is null;

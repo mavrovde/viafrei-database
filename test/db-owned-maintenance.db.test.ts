@@ -221,6 +221,8 @@ describe.skipIf(url === undefined)("0322 and the maintenance commands", () => {
 
   describe("3 — partitions retain", () => {
     const T = utcDay(new Date());
+    /** A line without the times a drop's line ends with. */
+    const untimed = (l: string): string => l.replace(/(, detached concurrently in \d+ ms)?, waited \d+ ms for its locks$/, "");
     const d = (n: number): string => addDays(T, -n);
     const rel = (table: string, n: number): string => `${table}_${d(n).replaceAll("-", "")}`;
     const exists = async (r: string): Promise<boolean> => (await one<{ e: boolean }>(t.pool, "select to_regclass($1) is not null as e", [`public.${r}`])).e;
@@ -306,18 +308,22 @@ describe.skipIf(url === undefined)("0322 and the maintenance commands", () => {
       try {
         await blocker.query("begin");
         await blocker.query(`lock table public.${rel("fuel_prices", 41)} in access share mode`);
-        const r = await retain(t.pool, { apply: true, detachWaitMs: 2_000 });
+        const r = await retain(t.pool, { apply: true, detachWaitMs: 2_000, dropLockMs: 400 });
         expect(r.exitCode).toBe(1);
-        expect(r.lines.filter((l) => /^[✓✗⚠] (dropped|fuel)/.test(l) || l.startsWith(`✗ ${rel("fuel_prices", 41)}`))).toEqual([
+        expect(r.lines.filter((l) => /^[✓✗⚠] (dropped|fuel)/.test(l) || l.startsWith(`✗ ${rel("fuel_prices", 41)}`)).map(untimed)).toEqual([
           `⚠ ${rel("fuel_prices", 42)}: HELD — partition_archives says it was dropped and no restore since explains why it exists; not dropped until somebody has looked`,
           `✓ dropped ${rel("fuel_prices", 45)} (dump recorded)`,
           `⚠ ${rel("fuel_prices", 44)}: HELD — it holds 2 row(s), its recorded dump 1; not dropped until somebody has looked`,
-          expect.stringMatching(new RegExp(`^✗ ${rel("fuel_prices", 41)}: canceling statement due to lock timeout`)) as unknown,
+          expect.stringMatching(new RegExp(`^✗ ${rel("fuel_prices", 41)}: canceling statement due to lock timeout: no access exclusive lock on ${rel("fuel_prices", 41)} within 400 ms$`)) as unknown,
           `✓ dropped ${rel("transit_delays", 9)} (no archive)`,
           `✓ dropped ${rel("transit_delays", 8)} (no archive)`,
           `✓ dropped ${rel("transit_delays", 6)} (no archive)`,
           `✓ dropped ${rel("transit_delays", 7)} (detached leftover)`,
         ]);
+        // Every drop says how long it waited; a concurrent detach has a time of its own.
+        for (const l of r.lines.filter((y) => y.startsWith("✓ dropped"))) {
+          expect(l).toMatch(l.includes("(no archive)") ? /\(no archive\), detached concurrently in \d+ ms, waited \d+ ms for its locks$/ : /\((dump recorded|detached leftover)\), waited \d+ ms for its locks$/);
+        }
         expect(r.lines.at(-1)).toMatch(/^✗ partitions retain: 5 dropped, 1 failed, \d+ kept, 2 held$/);
       } finally {
         await blocker.query("rollback");
@@ -326,7 +332,7 @@ describe.skipIf(url === undefined)("0322 and the maintenance commands", () => {
       expect(await exists(rel("fuel_prices", 41))).toBe(true);
       const again = await retain(t.pool, { apply: true });
       expect(again.exitCode).toBe(4);
-      expect(again.lines.filter((l) => l.startsWith("✓ dropped"))).toEqual([`✓ dropped ${rel("fuel_prices", 41)} (dump recorded)`]);
+      expect(again.lines.filter((l) => l.startsWith("✓ dropped")).map(untimed)).toEqual([`✓ dropped ${rel("fuel_prices", 41)} (dump recorded)`]);
       for (const [tb, n] of [["fuel_prices", 41], ["transit_delays", 6], ["transit_delays", 7], ["transit_delays", 8], ["transit_delays", 9]] as const) expect(await exists(rel(tb, n))).toBe(false);
       for (const [tb, n] of [["fuel_prices", 40], ["fuel_prices", 42], ["fuel_prices", 43], ["fuel_prices", 44], ["transit_delays", 2], ["transit_delays", 3]] as const) expect(await exists(rel(tb, n)), rel(tb, n)).toBe(true);
       expect(await exists(rel("fuel_prices", 45))).toBe(false);
