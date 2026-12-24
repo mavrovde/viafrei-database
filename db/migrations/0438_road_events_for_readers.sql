@@ -31,6 +31,8 @@
 --    asks: source_facts (so at each registration that changes the facts), source_rules, source_register
 --    and feed_source_links. Guard and trigger ask one function, ingestor.may_stand. In the
 --    other tables a limit on use still closes nothing, as 0422 says.
+--    The same change closes the open rows of a feed that take_feed handed over and that has
+--    not registered its facts yet, unless known_feeds names it: register it first.
 --
 -- Nothing a reader sees changes by this file, and no source may write what it could not.
 -- THE SWITCH, by the owner of the database, when the views are gone or name the restriction:
@@ -191,7 +193,7 @@ begin
     select t.tgargs into strict v_args from pg_trigger t where t.tgrelid = format('public.%I', v_table)::regclass and t.tgname = v_table || '_shown';
     if v_args = '' then continue; end if;
     update ingestor.target_tables
-       set known_feeds = array(select f from unnest(string_to_array(encode(v_args, 'escape'), '\000')) f where f <> '' order by f)
+       set known_feeds = array(select f from unnest(string_to_array(encode(v_args, 'escape'), '\000')) f where length(f) > 0 order by f)
      where table_name = 'public.' || v_table;
     execute format('create or replace trigger %I before insert or update on public.%I for each row when (current_user = ''viafrei_ingestor'') execute function ingestor.guard_shown()', v_table || '_shown', v_table);
   end loop;

@@ -67,7 +67,7 @@ begin
                  where r.provider in (p_from, p_to, p_runs_under) and r.status = 'running' and r.started_at > clock_timestamp() - interval '6 hours')
      or exists (select 1 from ingestor.runs r join ingestor.source_state s on s.source_id = r.source_id
                  where r.source_id in (p_from, p_to) and r.status = 'running' and s.next_due_at > clock_timestamp()) then
-    raise exception 'ingestor.rekey_places: % or % has an open run', p_from, p_to using errcode = '55006';
+    raise exception 'ingestor.rekey_places: %, % or % has an open run', p_from, p_to, coalesce(p_runs_under, p_from) using errcode = '55006';
   end if;
   execute format('select exists (select 1 from %s where source_feed = $1)', p_table::regclass) into v_taken using p_to;
   if v_taken then
