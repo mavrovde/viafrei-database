@@ -72,6 +72,33 @@ jobs:
         run: test -n "$(find db/baseline db/migrations -maxdepth 1 -name '[0-9][0-9][0-9][0-9]_*.sql' -print -quit 2>/dev/null)"
       - run: npm run lint:migrations
 
+  # A push to main whose tree already passed: a squash merge of an up-to-date
+  # branch has the tree of the pull request's head, so the coverage shards would
+  # test the same bytes again. Only they are spared; every other job runs, and
+  # Integration tests (PostGIS) says on which evidence it is green. Whatever
+  # cannot be told (no pull request, another tree, a run or a job that is not
+  # green, an unreadable answer) means the shards run.
+  tree:
+    name: Tree tested already
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # the runs on the pull request's head
+      pull-requests: read # the pull request of this commit
+    outputs:
+      same: ${{ steps.same.outputs.same }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: same
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: scripts/same-tree.sh "$GITHUB_SHA" ci.yml
+
   # The coverage run, cut into five parallel shards (vitest --shard k/5, by
   # file; each database test file makes a database of its own, a copy of the
   # one its shard migrated, test/template-db.ts, so a shard needs no other).
@@ -82,6 +109,8 @@ jobs:
   # in Integration tests (PostGIS) below.
   coverage-shards:
     name: Coverage shard
+    needs: tree
+    if: ${{ !cancelled() && needs.tree.outputs.same != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
@@ -131,10 +160,11 @@ jobs:
   # The fan-in branch protection requires by name. It runs always, even when
   # the run is cancelled, and then fails: a shard that failed, timed out, was
   # cancelled or never started fails this job instead of skipping it (a
-  # skipped required check reads as passed).
+  # skipped required check reads as passed). Skipped shards pass only on a push
+  # whose tree job found the same tree tested green in its pull request.
   integration:
     name: Integration tests (PostGIS)
-    needs: coverage-shards
+    needs: [tree, coverage-shards]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -150,38 +180,53 @@ jobs:
       - name: Every coverage shard finished green
         env:
           SHARDS: ${{ needs.coverage-shards.result }}
+          TREE: ${{ needs.tree.result }}
+          SAME: ${{ needs.tree.outputs.same }}
         run: |
+          if [[ $GITHUB_EVENT_NAME == push && $TREE == success && $SAME == true && $SHARDS == skipped ]]; then
+            echo "the pull request's run passed on the same tree (see Tree tested already)"
+            exit 0
+          fi
           [[ $SHARDS == success ]] || { echo "::error::the coverage shards ended '$SHARDS', not success: a failing test or a shard that did not finish (see the Coverage shard jobs)"; exit 1; }
           echo "every coverage shard finished green"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: needs.coverage-shards.result == 'success'
         with:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: needs.coverage-shards.result == 'success'
         with:
           node-version: 26.15.0
           cache: npm
       - name: psql 16
+        if: needs.coverage-shards.result == 'success'
         run: sudo apt-get install -y --no-install-recommends postgresql-client-16 && psql --version
       - name: An empty database
+        if: needs.coverage-shards.result == 'success'
         run: PGPASSWORD=ci psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d postgres -c 'create database viafrei_empty'
       - run: npm ci --ignore-scripts
+        if: needs.coverage-shards.result == 'success'
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.coverage-shards.result == 'success'
         with:
           pattern: coverage-blob-*
           path: .vitest/blob
           merge-multiple: true
       - name: Five shard blobs
+        if: needs.coverage-shards.result == 'success'
         run: |
           n=$(find .vitest/blob -maxdepth 1 -name 'blob-*-5.json' | wc -l)
           (( n == 5 )) || { echo "::error::expected 5 shard blobs, found $n"; exit 1; }
       # The shards' coverage merged into one report (vitest.coverage.config.ts):
       # the from-empty migration counts, and a figure below a threshold fails.
       - name: Coverage (the shards merged)
+        if: needs.coverage-shards.result == 'success'
         run: npm run coverage:merge
       # Every function, trigger, view, check, policy, grant, role and partitioned
       # table of a database migrated to head has a manifest row naming its test,
       # or a gap row (test/coverage/; the gap only shrinks).
       - name: Schema coverage
+        if: needs.coverage-shards.result == 'success'
         env:
           TEST_DATABASE_URL: postgresql://postgres:ci@127.0.0.1:5432/viafrei_empty
         run: npm run coverage:schema
@@ -189,6 +234,7 @@ jobs:
         if: always() && hashFiles('coverage/coverage-summary.json') != ''
         run: node scripts/coverage-summary.ts coverage/coverage-summary.json >> "$GITHUB_STEP_SUMMARY"
       - name: Coverage badge matches the measurement
+        if: needs.coverage-shards.result == 'success'
         run: node scripts/coverage-summary.ts --check-badge README.md coverage/coverage-summary.json
       - name: Upload the coverage report
         if: always() && hashFiles('coverage/coverage-summary.json') != ''

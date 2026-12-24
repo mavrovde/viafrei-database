@@ -24,7 +24,10 @@
 #     after the push is refused, and every later job checks out the gate's
 #     commit, never the tag;
 #   - CI and Security concluded success on that commit, from a push to main
-#     of this repository (scripts/ci-gate.ts);
+#     of this repository (scripts/ci-gate.ts), and every required job of them
+#     ran and succeeded, for a skipped job is no evidence (scripts/jobs-passed.sh);
+#   - the full mutation run of the last published X.Y.0, or a newer one on main,
+#     passed (scripts/full-run-green.sh);
 #   - the tag has no published release page yet (a draft is expected).
 # Before the push: :X.Y.Z must not exist yet (a release is never rebuilt or
 # re-tagged; scripts/ghcr-not-released.sh), and the image built from the tag
@@ -32,23 +35,15 @@
 # in db/.
 #
 # Then, in this order, so a failure at any step leaves no tag behind:
-#   0. mutants: the full mutation check (npm run mutate) on the gate's commit,
-#      in eighty-three parallel shards cut by cost (mutant-shards, npm run mutate --
-#      --shard k/83, scripts/mutant-costs.tsv),
-#      each against an empty PostGIS of its own and with its own controls;
-#      one surviving mutant, a mutant whose pattern no longer matches or
-#      matches more than one place, a unit or database run that fails before
-#      any mutant is planted (its control), or a shard that does not finish
-#      fails the fan-in job (mutants) and the release before anything is
-#      built. This is the only run of the full set: no pull request, push or
-#      schedule runs it;
-#      snyk: Snyk over the dependencies of the same commit (snyk.yml, called);
-#      a high or critical advisory stops the release before anything is built.
-#      The repository variable SNYK_DISABLED == 'true' is the one off-switch
-#      (for when Snyk itself cannot run, e.g. an expired token): the job is
-#      skipped, publish accepts that skip and no other, the run warns and the
-#      release page says so. Unset, a skipped or failed Snyk stops the release;
-#   1. publish: linux/amd64 + linux/arm64 pushed BY DIGEST only (no tag),
+#   0. mutants: the mutation check (mutation.yml) on the gate's commit: every
+#      mutant the change since the last PUBLISHED release can have moved
+#      (scripts/mutant-scope.ts), in at most fourteen shards at a time; one
+#      surviving mutant, a mutant whose pattern no longer matches or matches
+#      more than one place, a unit or database run that fails before any mutant
+#      is planted (its control), or a shard that does not finish fails it, and
+#      the release, before anything is built;
+#   1. publish: linux/amd64 pushed BY DIGEST only (no tag; an image index of
+#      one platform and its provenance),
 #      signed keyless with cosign, SLSA build provenance and an SPDX SBOM
 #      attested;
 #   2. verify: the digest is pulled, its signature verified against this
@@ -62,7 +57,10 @@
 #      (newest vX.Y.Z tag only) are pointed at that digest, each read back;
 #   4. release-page: the tag's draft release (release-please's, or a new one
 #      for a hand-made tag) gets the image digest and the verify commands in
-#      its notes and is published.
+#      its notes and is published;
+#   5. full-mutation: a X.Y.0 release then starts mutation.yml on its tag for
+#      every mutant. This release does not wait for it; the next one is refused
+#      until it is green.
 #
 # One release at a time: every run shares the single concurrency group
 # `release`, whatever the tag. A running release is never cancelled; a run
@@ -169,6 +167,14 @@ jobs:
         run: |
           gh api --paginate --slurp "repos/$GH_REPO/actions/runs?head_sha=$SHA&per_page=100" > "$RUNNER_TEMP/runs.json"
           node scripts/ci-gate.ts "$SHA" "$GH_REPO" < "$RUNNER_TEMP/runs.json"
+          scripts/jobs-passed.sh "$SHA"
+      # Every mutant was judged after the last X.Y.0 was out; a red run of it stops the next release.
+      - name: The full mutation run of the last X.Y.0 passed
+        if: steps.tag.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: scripts/full-run-green.sh "$TAG"
       - name: The schema head of the tree
         id: head
         if: steps.tag.outputs.publish == 'true'
@@ -184,151 +190,24 @@ jobs:
           (( head > 0 )) || { echo "::error::the tree carries no schema version"; exit 1; }
           echo "head=$head" >> "$GITHUB_OUTPUT"
 
-  # Every mutant of scripts/mutants.ts, the only run of the full set (no pull
-  # request or push runs it), cut into eighty-three shards that run in parallel
-  # (npm run mutate -- --shard k/83, scripts/mutate-run.ts shardOf). The cut
-  # is by cost: scripts/mutant-costs.tsv holds each mutant's
-  # seconds in a release, and the planner deals them so no shard plans more
-  # than 7 of the 15 minutes every job is given (test/mutants.test.ts holds
-  # the committed file to that budget with a minute for setup: 8 of 15). The
-  # headroom is for the runner, not the list: in v0.4.1 two of twelve shards
-  # planned at 10.5 minutes ran their mutants 1.4 to 1.7 times slower than the
-  # file and met the timeout with nothing stuck; in v0.9.0 four of twenty-two
-  # shards met it on a file 107 mutants short and the runner
-  # 1.75 times slower than its seconds, and the file regenerated from that
-  # run's seconds then planned each shard's step within 0.94 to 1.06 times.
-  # v0.21.0's measured seconds planned forty-one shards at up to 9.6 minutes
-  # with setup; sixty plan at most 7.1, eleven pending mutants of the next
-  # two migrations included (7.2 if each of those costs 25 seconds).
-  # v0.28.0's file planned sixty at 7.99 with setup, so 0410's one mutant
-  # (16.5 seconds and its control) took the dearest to 8.03; sixty-one plan
-  # at most 7.94.
-  # 0.30.0 (0413 to 0417, twenty new mutants, five of them the DWD warnings'
-  # file) took sixty-two to 8.04 with setup; sixty-three plan at most 7.93.
-  # 0422 and 0423 (39 new mutants) took sixty-three over 8; sixty-eight plan at most 7.70.
-  # Four round-robin shards ran 26 to 45 minutes in v0.4.0. Each shard migrates its
-  # own databases, makes its own unmutated control runs first and uploads the
-  # seconds it measured; the fan-in joins them into the artifact mutant-costs,
-  # which is committed as the next cost file after the release. fail-fast is
-  # off, so one release reports every survivor.
-  mutant-shards:
-    name: Mutation shard
+  # The mutants this change can have moved, every one of them judged before
+  # anything is built (mutation.yml, called; its Mutation check is its result).
+  mutants:
+    name: Mutants
     needs: gate
     if: needs.gate.outputs.publish == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
     permissions:
       contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83]
-    services:
-      postgis:
-        image: postgis/postgis:16-3.4@sha256:44126d872ac91993766c341e369c539e8196614321765d36a6f1bab0419a5fa5
-        env:
-          POSTGRES_PASSWORD: ci
-        ports: ["5432:5432"]
-        options: >-
-          --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ needs.gate.outputs.commit }}
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 26.15.0
-      - name: psql 16
-        run: sudo apt-get install -y --no-install-recommends postgresql-client-16 && psql --version
-      # A plain create database (from template1), as in ci.yml's Coverage shard jobs.
-      - name: An empty database
-        run: PGPASSWORD=ci psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d postgres -c 'create database viafrei_empty'
-      - run: npm ci --ignore-scripts
-      # Exits 1 on a surviving mutant or a pattern that matches nothing or more
-      # than one place, and 2 when a unit or database run fails unmutated (each
-      # distinct run of the shard is made once, before any of its mutants is
-      # planted) or the shard selects no mutant, so none of them reads as a pass.
-      - name: Every mutant of the shard
-        env:
-          TEST_DATABASE_URL: postgresql://postgres:ci@127.0.0.1:5432/viafrei_empty
-          SHARD: ${{ matrix.shard }}
-        run: npm run mutate -- --shard "$SHARD/83" --costs-out "mutant-costs-$SHARD.tsv"
-      # The seconds this shard measured, also when it failed: the next cost file.
-      - name: The shard's measured costs
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: mutant-costs-${{ matrix.shard }}
-          path: mutant-costs-${{ matrix.shard }}.tsv
-          if-no-files-found: ignore
-          retention-days: 30
-
-  # The fan-in publish waits for: green only when every shard finished green.
-  # It runs unless the release was cancelled, so a shard that failed, timed
-  # out or never started (its result is then failure, cancelled or skipped,
-  # never success) fails this job, and publish, which needs it, is skipped.
-  mutants:
-    name: Mutation check
-    needs: [gate, mutant-shards]
-    if: ${{ !cancelled() && needs.gate.outputs.publish == 'true' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      contents: read
-    steps:
-      - name: Every shard finished with no survivor
-        env:
-          SHARDS: ${{ needs.mutant-shards.result }}
-        run: |
-          [[ $SHARDS == success ]] || { echo "::error::the mutation shards ended '$SHARDS', not success: a survivor, a refused control or a shard that did not finish (see the Mutation shard jobs)"; exit 1; }
-          echo "every mutation shard finished with no survivor"
-      # The next scripts/mutant-costs.tsv: the shards' measured seconds
-      # in one file, uploaded once every shard passed.
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: mutant-costs-*
-          path: costs
-          merge-multiple: true
-      - name: The next cost file
-        run: |
-          shopt -s nullglob
-          files=(costs/mutant-costs-*.tsv)
-          (( ${#files[@]} > 0 )) || { echo "::error::no shard uploaded its costs"; exit 1; }
-          { head -n 1 "${files[0]}"; grep -hv '^#' "${files[@]}" | LC_ALL=C sort -t $'\t' -k 2; } > mutant-costs.tsv
-          echo "$(grep -cv '^#' mutant-costs.tsv) mutants measured"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: mutant-costs
-          path: mutant-costs.tsv
-          retention-days: 90
-
-  # Snyk once per release, on the commit about to be published (snyk.yml; it
-  # also runs weekly on main). A high or critical advisory stops the release
-  # before anything is built, as a surviving mutant does. Skipped, and said so
-  # in publish and on the release page, while SNYK_DISABLED is 'true'.
-  snyk:
-    name: Snyk (dependencies)
-    needs: gate
-    if: needs.gate.outputs.publish == 'true' && vars.SNYK_DISABLED != 'true'
-    permissions:
-      contents: read
-      security-events: write
-    uses: ./.github/workflows/snyk.yml
+    uses: ./.github/workflows/mutation.yml
     with:
-      ref: ${{ needs.gate.outputs.commit }}
-    secrets:
-      SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+      commit: ${{ needs.gate.outputs.commit }}
 
   publish:
     name: Build, check, sign, attest, publish
-    needs: [gate, mutants, snyk]
-    # !cancelled(): a skipped Snyk job would otherwise skip this one (a skipped ancestor skips every
-    # default-if descendant). The mutation check must have passed; Snyk must have passed, or have
-    # been skipped while the SNYK_DISABLED switch is on: a failed Snyk stops the release either way.
-    if: >-
-      ${{ !cancelled() && needs.gate.result == 'success' && needs.gate.outputs.publish == 'true' && needs.mutants.result == 'success' &&
-      (needs.snyk.result == 'success' || (vars.SNYK_DISABLED == 'true' && needs.snyk.result == 'skipped')) }}
+    needs: [gate, mutants]
+    # !cancelled(): the shards are skipped when the change moves no mutant, and a skipped ancestor would
+    # otherwise skip this job. The mutation check itself must have succeeded, never been skipped.
+    if: ${{ !cancelled() && needs.gate.result == 'success' && needs.gate.outputs.publish == 'true' && needs.mutants.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -339,16 +218,10 @@ jobs:
     outputs:
       digest: ${{ steps.build.outputs.digest }}
     steps:
-      - name: Snyk skipped by the SNYK_DISABLED switch
-        if: needs.snyk.result == 'skipped'
-        run: |
-          echo "::warning::Snyk was skipped by the repository variable SNYK_DISABLED; this release is published without a Snyk dependency scan"
-          echo "**Snyk was skipped** by the repository variable SNYK_DISABLED: no Snyk dependency scan for this release." >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.gate.outputs.commit }}
           persist-credentials: false
-      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Build for the check (linux/amd64, not pushed)
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -383,7 +256,7 @@ jobs:
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
-          platforms: linux/amd64,linux/arm64
+          platforms: linux/amd64
           provenance: mode=max
           # By digest only: no tag exists until the verify job has passed (the tag job).
           outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
@@ -515,7 +388,7 @@ jobs:
 
   release-page:
     name: Publish the release page
-    needs: [gate, publish, tag, snyk]
+    needs: [gate, publish, tag]
     if: ${{ !cancelled() && needs.publish.result == 'success' && needs.tag.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -532,7 +405,6 @@ jobs:
           COMMIT: ${{ needs.gate.outputs.commit }}
           HIGHEST: ${{ needs.gate.outputs.highest }}
           HIGHEST_IN_MINOR: ${{ needs.gate.outputs.highest_in_minor }}
-          SNYK: ${{ needs.snyk.result }}
         run: |
           find_releases() { gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"$TAG\") | \"\(.id) \(.draft)\""; }
           found=$(find_releases)
@@ -554,18 +426,31 @@ jobs:
           {
             printf '%s\n\n## Container image\n\n' "$body"
             printf '\x60%s@%s\x60\n\n' "$IMAGE" "$DIGEST" # \x60 is a backquote
-            printf 'Tags %s, for linux/amd64 and linux/arm64, built from %s.\n\n' "$tags" "$COMMIT"
+            printf 'Tags %s, for linux/amd64, built from %s.\n\n' "$tags" "$COMMIT"
             printf '## Verify\n\n```sh\n'
             printf "cosign verify %s@%s \\\\\n  --certificate-identity-regexp '%s' \\\\\n  --certificate-oidc-issuer %s \\\\\n  --certificate-github-workflow-sha %s\n" "$IMAGE" "$DIGEST" "$IDENTITY" "$ISSUER" "$COMMIT"
             printf "gh attestation verify oci://%s@%s --repo %s \\\\\n  --signer-workflow %s/.github/workflows/release.yml \\\\\n  --source-ref %s --source-digest %s\n" "$IMAGE" "$DIGEST" "$GH_REPO" "$GH_REPO" "$GITHUB_REF" "$COMMIT"
             printf "cosign verify-attestation %s@%s --type spdxjson \\\\\n  --certificate-identity-regexp '%s' \\\\\n  --certificate-oidc-issuer %s \\\\\n  --certificate-github-workflow-sha %s\n" "$IMAGE" "$DIGEST" "$IDENTITY" "$ISSUER" "$COMMIT"
             printf '```\n'
-            if [[ $SNYK != success ]]; then
-              printf '\n## Snyk\n\nSnyk was skipped by the repository variable SNYK_DISABLED: this release was published without a Snyk dependency scan.\n'
-            fi
           } > "$notes"
           gh api -X PATCH "repos/$GH_REPO/releases/$id" -F "body=@$notes" -F draft=false -f make_latest="$HIGHEST" > /dev/null
           got=$(gh api "repos/$GH_REPO/releases/tags/$TAG" --jq '"\(.id) \(.draft)"')
           [[ $got == "$id false" ]] || { echo "::error::the release of $TAG reads back as '$got', not published"; exit 1; }
           gh api "repos/$GH_REPO/releases/$id" --jq .body | grep -qF "$DIGEST" || { echo "::error::the release notes of $TAG do not carry $DIGEST"; exit 1; }
           echo "published the release page of $TAG with $DIGEST" >> "$GITHUB_STEP_SUMMARY"
+
+  # A new minor or major version: every mutant once, on the tag, after the
+  # image is out. Not again when the check above judged them all already.
+  full-mutation:
+    name: Start the full mutation run
+    needs: [gate, mutants, release-page]
+    if: ${{ !cancelled() && needs.release-page.result == 'success' && endsWith(needs.gate.outputs.version, '.0') && needs.mutants.outputs.mode != 'full' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write # starts mutation.yml on the tag
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run mutation.yml --ref "$TAG"

@@ -1,0 +1,181 @@
+# The mutation check, one definition for its two uses:
+#   - release.yml calls it before anything is built (mode changed): the mutants
+#     the change since the last PUBLISHED release can have moved
+#     (scripts/mutant-scope.ts), so every changed line has its mutants judged
+#     before the image exists;
+#   - release.yml starts it on the tag of a X.Y.0 release once that is published
+#     (mode full): every mutant. A survivor there is a weak test of unchanged
+#     code; the run is red, names it, and the next release is refused
+#     (scripts/full-run-green.sh) until the test is repaired on main and a full
+#     run there is green (gh workflow run mutation.yml --ref main).
+# A shard runs against an empty PostGIS of its own, makes its unmutated controls
+# first and uploads the seconds it measured; the fan-in writes them into the
+# next cost file, the artifact mutant-costs, which is committed after the
+# release. At most fourteen shards run at a time: the account's runners are
+# shared with the other repositories. fail-fast is off, so one run reports
+# every survivor. No pull request, push or schedule runs it.
+name: Mutation
+
+on:
+  workflow_call:
+    inputs:
+      commit:
+        description: the commit to judge (40 hex), the release gate's
+        type: string
+        required: true
+    outputs:
+      mode:
+        description: changed, or full when every mutant was judged
+        value: ${{ jobs.plan.outputs.mode }}
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    name: Mutation plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      mode: ${{ steps.scope.outputs.mode }}
+      count: ${{ steps.scope.outputs.count }}
+      shards: ${{ steps.scope.outputs.shards }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.15.0
+      - run: npm ci --ignore-scripts
+      # Counted from the last PUBLISHED release: a tag whose release stopped judged nothing anybody may rely on.
+      - name: The mutants to judge
+        id: scope
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          COMMIT: ${{ inputs.commit }}
+        run: |
+          args=(--out mutant-selection.txt)
+          if [[ -n $COMMIT ]]; then
+            [[ $TAG =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::a release judges its mutants on its tag, not on '$TAG'"; exit 1; }
+            gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name' > "$RUNNER_TEMP/published"
+            base=$({ grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' "$RUNNER_TEMP/published" || true; echo "$TAG"; } | sort -uV | grep -xF -B 1 "$TAG" | head -n 1)
+            if [[ $base != "$TAG" ]]; then args+=(--base "$base"); fi
+          fi
+          npx --no-install tsx scripts/mutant-scope.ts "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutant-selection
+          path: mutant-selection.txt
+          if-no-files-found: error
+          retention-days: 90
+
+  shards:
+    name: Mutation shard
+    needs: plan
+    if: needs.plan.outputs.count != '0'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: 14
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    services:
+      postgis:
+        image: postgis/postgis:16-3.4@sha256:44126d872ac91993766c341e369c539e8196614321765d36a6f1bab0419a5fa5
+        env:
+          POSTGRES_PASSWORD: ci
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.15.0
+      - name: psql 16
+        run: sudo apt-get install -y --no-install-recommends postgresql-client-16 && psql --version
+      # A plain create database (from template1), as in ci.yml's Coverage shard jobs.
+      - name: An empty database
+        run: PGPASSWORD=ci psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d postgres -c 'create database viafrei_empty'
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mutant-selection
+          path: ${{ runner.temp }}
+      # Exits 1 on a surviving mutant or a pattern that matches nothing or more
+      # than one place, and 2 when a unit or database run fails unmutated (the
+      # shard's test files are run once, before any of its mutants is planted)
+      # or the shard selects no mutant, so none of them reads as a pass.
+      - name: Every mutant of the shard
+        env:
+          TEST_DATABASE_URL: postgresql://postgres:ci@127.0.0.1:5432/viafrei_empty
+          SHARD: ${{ matrix.shard }}
+          COUNT: ${{ needs.plan.outputs.count }}
+        run: npm run mutate -- --from "$RUNNER_TEMP/mutant-selection.txt" --shard "$SHARD/$COUNT" --costs-out "mutant-costs-$SHARD.tsv"
+      # The seconds this shard measured, also when it failed: the next cost file.
+      - name: The shard's measured costs
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutant-costs-${{ matrix.shard }}
+          path: mutant-costs-${{ matrix.shard }}.tsv
+          if-no-files-found: ignore
+          retention-days: 30
+
+  # The fan-in, and with it the caller's needs.mutants.result: it runs always
+  # and fails unless every shard finished green. A shard that failed, timed out,
+  # was cancelled or never started is not success; no shard at all passes only
+  # when the plan itself succeeded and counted 0 mutants.
+  check:
+    name: Mutation check
+    needs: [plan, shards]
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Every shard finished with no survivor
+        env:
+          PLAN: ${{ needs.plan.result }}
+          SHARDS: ${{ needs.shards.result }}
+          COUNT: ${{ needs.plan.outputs.count }}
+        run: |
+          [[ $PLAN == success ]] || { echo "::error::the mutation plan ended '$PLAN', not success"; exit 1; }
+          [[ $SHARDS == success || ( $SHARDS == skipped && $COUNT == 0 ) ]] || { echo "::error::the mutation shards ended '$SHARDS', not success: a survivor, a refused control or a shard that did not finish (see the Mutation shard jobs)"; exit 1; }
+          echo "every mutation shard finished with no survivor"
+      # The next scripts/mutant-costs.tsv: this commit's, with the seconds the
+      # shards measured in place of the old ones.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: needs.plan.outputs.count != '0'
+        with:
+          ref: ${{ inputs.commit || github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.plan.outputs.count != '0'
+        with:
+          pattern: mutant-costs-*
+          path: costs
+          merge-multiple: true
+      - name: The next cost file
+        if: needs.plan.outputs.count != '0'
+        run: |
+          shopt -s nullglob
+          files=(costs/mutant-costs-*.tsv)
+          (( ${#files[@]} > 0 )) || { echo "::error::no shard uploaded its costs"; exit 1; }
+          { head -n 1 "${files[0]}"; awk -F '\t' '!/^#/ { s[$2] = $1 } END { for (n in s) print s[n] "\t" n }' scripts/mutant-costs.tsv "${files[@]}" | LC_ALL=C sort -t $'\t' -k 2; } > mutant-costs.tsv
+          echo "$(cat "${files[@]}" | grep -cv '^#') mutants measured, $(grep -cv '^#' mutant-costs.tsv) in the file"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: needs.plan.outputs.count != '0'
+        with:
+          name: mutant-costs
+          path: mutant-costs.tsv
+          retention-days: 90

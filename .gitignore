@@ -5,6 +5,5 @@ dist/
 *.log
 /coverage/
 reports/
-zap-report/
 sarif/
 .vitest/

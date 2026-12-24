@@ -8,12 +8,18 @@
  * TEST_DATABASE_URL, or a unit test that is already red, fails every time and
  * would otherwise read as every mutant of it killed. A failing control is a
  * refusal (exit 2) and no mutant is planted.
+ *
+ * The controls of one suite are ONE vitest run over all their test files (the
+ * database ones on copies of one migrated template, test/template-db.ts), and
+ * the first database run is made once more as the mutants make it, from empty.
+ * One run per test file, each from empty, was 40 % of a shard's time (247 of
+ * 625 s on average over four shards of v0.38.0).
  */
 export type Mutant = { readonly name: string; readonly from: string; readonly to: string; readonly file?: string; readonly tests?: readonly string[]; readonly config?: string };
 
 export type MutateIo = {
-  /** One vitest run; `config` undefined is the unit suite. The status is the process's. */
-  readonly run: (config: string | undefined, tests: readonly string[]) => number | null;
+  /** One vitest run; `config` undefined is the unit suite; `batch` is a control over many files. The status is the process's. */
+  readonly run: (config: string | undefined, tests: readonly string[], batch?: boolean) => number | null;
   readonly read: (file: string) => string;
   readonly write: (file: string, text: string) => void;
   readonly log: (line: string) => void;
@@ -88,6 +94,9 @@ const median = (values: readonly number[]): number => {
 
 const runKey = (m: Mutant, defaults: { readonly tests: readonly string[] }): string => JSON.stringify([m.config ?? null, m.tests ?? defaults.tests]);
 
+/** What one more database test file adds to a shard's control run at most: 5.8 s is the median of 150 files on the template (CI, 2026-12-24). */
+export const CONTROL_S = 6;
+
 export type ShardPlan = {
   /** The shard (0-based) of the mutant at each position. */
   readonly assign: readonly number[];
@@ -98,7 +107,7 @@ export type ShardPlan = {
 /**
  * The cost-balanced cut. A mutant costs its seconds in `costs`, or, missing
  * there (a new mutant), the median of the file's costs of the listed mutants;
- * a control run costs the median of its run's mutants. Mutants are dealt
+ * a control run costs the median of its run's mutants, at most CONTROL_S. Mutants are dealt
  * dearest first (equal costs by position), each to the shard whose load after
  * taking it is least (equal loads to the lowest shard): one cut for a given
  * list and file, on every machine.
@@ -112,7 +121,7 @@ export function planShards(mutants: readonly Mutant[], count: number, costs: Cos
   const items = mutants.map((m, i) => ({ i, run: runKey(m, defaults), cost: costs.get(m.name) ?? fallback }));
   const byRun = new Map<string, number[]>();
   for (const it of items) byRun.set(it.run, [...(byRun.get(it.run) ?? []), it.cost]);
-  const control = new Map([...byRun].map(([k, v]) => [k, median(v)] as const));
+  const control = new Map([...byRun].map(([k, v]) => [k, Math.min(median(v), CONTROL_S)] as const));
   const shards = Array.from({ length: count }, () => ({ load: 0, runs: new Set<string>() }));
   const assign = Array.from({ length: mutants.length }, () => 0);
   for (const it of [...items].sort((a, b) => b.cost - a.cost || a.i - b.i)) {
@@ -154,13 +163,26 @@ export function controlRuns(mutants: readonly Mutant[], defaults: { readonly tes
  * on an interrupt too.
  */
 export function runMutants(mutants: readonly Mutant[], defaults: { readonly file: string; readonly tests: readonly string[] }, io: MutateIo, originals: Map<string, string> = new Map()): MutateResult {
-  for (const [config, tests] of controlRuns(mutants, defaults)) {
+  const bySuite = new Map<string | undefined, Array<readonly string[]>>();
+  for (const [config, tests] of controlRuns(mutants, defaults)) bySuite.set(config, [...(bySuite.get(config) ?? []), tests]);
+  for (const [config, runs] of bySuite) {
     const under = config ?? "the unit config";
-    if (io.run(config, tests) !== 0) {
-      io.log(`✗ refused: ${tests.join(" ")} fails UNMUTATED under ${under}${config === undefined ? "" : " (TEST_DATABASE_URL and psql set?)"} — no mutant of it can be judged`);
+    const refuse = (what: string): MutateResult => {
+      io.log(`✗ refused: ${what} UNMUTATED under ${under}${config === undefined ? "" : " (TEST_DATABASE_URL and psql set?)"} — no mutant of it can be judged`);
       return { code: 2, killed: 0, survived: 0 };
+    };
+    const files = [...new Set(runs.flat())];
+    if (io.run(config, files, true) !== 0) {
+      // named one by one; a batch that is red though each run alone is green is a refusal as well
+      const red = runs.find((tests) => io.run(config, tests) !== 0);
+      return refuse(red === undefined ? `${files.join(" ")} fail together, each run alone passes,` : `${red.join(" ")} fails`);
     }
-    io.log(`  control: ${tests.join(" ")} passes unmutated under ${under}`);
+    io.log(`  control: ${files.join(" ")} pass${files.length === 1 ? "es" : ""} unmutated under ${under}`);
+    // a database mutant's run migrates from empty, not from the template: one such run must pass as well
+    const first = runs[0];
+    if (config === undefined || first === undefined) continue;
+    if (io.run(config, first) !== 0) return refuse(`${first.join(" ")}, from an empty database, fails`);
+    io.log(`  control: ${first.join(" ")} passes unmutated from an empty database`);
   }
   const restore = (): void => {
     for (const [f, s] of originals) io.write(f, s);
