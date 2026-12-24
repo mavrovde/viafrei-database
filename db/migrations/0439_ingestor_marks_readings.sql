@@ -15,7 +15,10 @@
 --    with its schema; what it writes is the same. The five other SECURITY DEFINER trigger
 --    functions of the table use no temporary table and find public before pg_temp.
 --    All six lose EXECUTE for PUBLIC: a trigger fires without it, and with it any role could
---    hang such a function on a table of its own and have it write rows it made up.
+--    hang such a function on a table of its own and have it write rows it made up. So do the
+--    last four trigger functions that PUBLIC could execute, which this update does not reach:
+--    feed_versions_bump, feed_versions_forget, ops_requests_source_guard and
+--    runtime_config_source_bounds.
 -- 2. public.tmc_locations: SELECT on the six columns that say which motorway a point is
 --    on. It is reference data, and the ingestor writes none of it.
 -- 3. public.parking_facilities.managed: whether the operator says a rest area is a managed
@@ -35,7 +38,7 @@
 --   revoke update (confidentiality) on public.charging_point_status, public.parking_occupancy from viafrei_ingestor;
 --   revoke select (cid, tabcd, lcd, road_number, pos_off_lcd, geom) on public.tmc_locations from viafrei_ingestor;
 --   alter table public.parking_facilities drop column managed;
--- (The function without the temporary table and the six revokes stay: nothing needs the old ones.)
+-- (The function without the temporary table and the ten revokes stay: nothing needs the old ones.)
 --   delete from schema_migrations where version = 439;
 -- The marks written meanwhile stay, and what they hide stays hidden.
 
@@ -81,7 +84,8 @@ end
 $$;
 revoke execute on function public.charging_status_runs_note(), public.charging_status_runs_recompute(),
   public.charging_point_status_newest_note(), public.charging_point_status_newest_restate(),
-  public.charging_point_status_newest_delta_note(), public.charging_point_status_newest_delta_restate() from public;
+  public.charging_point_status_newest_delta_note(), public.charging_point_status_newest_delta_restate(),
+  public.feed_versions_bump(), public.feed_versions_forget(), public.ops_requests_source_guard(), public.runtime_config_source_bounds() from public;
 
 grant select (cid, tabcd, lcd, road_number, pos_off_lcd, geom) on public.tmc_locations to viafrei_ingestor;
 

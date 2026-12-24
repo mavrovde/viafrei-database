@@ -24,11 +24,12 @@ const fake = (code = 0, stderr = ""): { run: PsqlRunner; sent: string[]; argv: (
 };
 
 describe("the settings", () => {
-  it("name api_reader, api_access and viafrei_kept, defaulting to 16, 8 and 4, under VF_DB_ROLE_CONNLIMIT_*", () => {
+  it("name api_reader, api_access, viafrei_kept and viafrei_translate, defaulting to 16, 8, 4 and 4, under VF_DB_ROLE_CONNLIMIT_*", () => {
     expect(ROLE_LIMITS).toEqual([
       { role: "api_reader", env: "VF_DB_ROLE_CONNLIMIT_API_READER", fallback: 16 },
       { role: "api_access", env: "VF_DB_ROLE_CONNLIMIT_API_ACCESS", fallback: 8 },
       { role: "viafrei_kept", env: "VF_DB_ROLE_CONNLIMIT_KEPT", fallback: 4 },
+      { role: "viafrei_translate", env: "VF_DB_ROLE_CONNLIMIT_TRANSLATE", fallback: 4 },
     ]);
   });
 
@@ -41,6 +42,7 @@ describe("the settings", () => {
       ["api_reader", created("0307_contract_read_model.sql", "api_reader")],
       ["api_access", created("0308_access_store.sql", "api_access")],
       ["viafrei_kept", created("0437_kept_answers.sql", "viafrei_kept")],
+      ["viafrei_translate", created("../baseline/0293_baseline.sql", "viafrei_translate")],
     ]);
   });
 
@@ -50,22 +52,25 @@ describe("the settings", () => {
       ["api_reader", "24"],
       ["api_access", null],
       ["viafrei_kept", null],
+      ["viafrei_translate", null],
     ]);
     expect(s.map((x) => roleLimitValue(x))).toEqual([
       { ok: true, value: 24 },
       { ok: true, value: 8 },
+      { ok: true, value: 4 },
       { ok: true, value: 4 },
     ]);
     expect(roleLimitSettings({}).map((x) => roleLimitValue(x))).toEqual([
       { ok: true, value: 16 },
       { ok: true, value: 8 },
       { ok: true, value: 4 },
+      { ok: true, value: 4 },
     ]);
   });
 
   it("loadConfig carries them to the role step", () => {
     const c = loadConfig({ DATABASE_URL: "postgresql://u@h/d", VF_DB_ROLE_CONNLIMIT_API_READER: "24" });
-    expect(c.roleLimits.map((x) => x.raw)).toEqual(["24", null, null]);
+    expect(c.roleLimits.map((x) => x.raw)).toEqual(["24", null, null, null]);
   });
 
   it.each([["0"], ["-1"], ["24x"], ["2.5"], ["1e3"], ["016"], ["1000000"], ["sixteen"]])("refuses %s", (raw) => {
@@ -114,12 +119,13 @@ describe("applyRoleLimits", () => {
   it("sends every role's script in one psql run and says where each value came from", async () => {
     const p = fake();
     const r = await applyRoleLimits(p.run, roleLimitSettings({ VF_DB_ROLE_CONNLIMIT_API_READER: "24" }));
-    expect(r).toEqual({ ok: true, line: "  role limits: api_reader 24 (VF_DB_ROLE_CONNLIMIT_API_READER), api_access 8 (default), viafrei_kept 4 (default)" });
+    expect(r).toEqual({ ok: true, line: "  role limits: api_reader 24 (VF_DB_ROLE_CONNLIMIT_API_READER), api_access 8 (default), viafrei_kept 4 (default), viafrei_translate 4 (default)" });
     expect(p.sent).toEqual([
       roleLimitsScript([
         { role: "api_reader", value: 24 },
         { role: "api_access", value: 8 },
         { role: "viafrei_kept", value: 4 },
+        { role: "viafrei_translate", value: 4 },
       ]),
     ]);
     expect(p.argv).toEqual([["-f", "-"]]);

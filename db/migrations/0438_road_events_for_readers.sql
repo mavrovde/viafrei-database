@@ -25,16 +25,25 @@
 --        no_redistribution. A register row for the consumer class is not enough: a reader who finds
 --        no rule takes the source as open.
 --    What passed before passes, and what is held back is refused and closed as before.
+-- 3. In a table switched on, an open row the guard would refuse now is closed at once: its
+--    readers go by a rule, and with the rule gone they would take the row as open. The
+--    trigger function ingestor.close_refused does so after each change of what the guard
+--    asks: source_facts (so at each registration that changes the facts), source_rules, source_register
+--    and feed_source_links. Guard and trigger ask one function, ingestor.may_stand. In the
+--    other tables a limit on use still closes nothing, as 0422 says.
 --
 -- Nothing a reader sees changes by this file, and no source may write what it could not.
 -- THE SWITCH, by the owner of the database, when the views are gone or name the restriction:
 --   update ingestor.target_tables set readers_ask_rule = true where table_name = 'public.road_events';
 -- A statement that reads the table itself is not seen by this check: every such statement has to ask the
--- rule first, or leave the feeds out. Off again: the same with false, after the sources are disabled.
+-- rule first, or leave the feeds out. Nor is a view that is created or replaced later: it has to name the
+-- restriction from its first day; an update of the table's row in ingestor.target_tables that leaves
+-- the switch on asks all views again. Off again: the same with false, after the sources are disabled.
 --
--- Locks, until the commit: ACCESS EXCLUSIVE on ingestor.target_tables, which the ingestor
--- reads, and SHARE ROW EXCLUSIVE on road_events and road_context_features: a write to them
--- waits, no reader does. lock_timeout ends the wait behind an open write after 5 s, and the
+-- Locks, until the commit: SHARE ROW EXCLUSIVE on source_rules, source_facts,
+-- source_register, feed_source_links, road_events and road_context_features, taken first
+-- and in the order of a registration: a write to them waits, no reader does. Then ACCESS
+-- EXCLUSIVE on ingestor.target_tables, which only the ingestor reads. lock_timeout ends the wait behind an open write after 5 s, and the
 -- migrator tries the file again. Run again, the file changes nothing.
 --
 -- rollback: first disable the sources that write public.road_events for readers alone; then in one
@@ -45,6 +54,12 @@
 --       execute format('create or replace trigger %I before insert or update on public.%I for each row when (current_user = ''viafrei_ingestor'') execute function ingestor.guard_shown(%s)', r.t || '_shown', r.t, r.a);
 --     end loop; end $$;
 --   create or replace ingestor.guard_shown as 0422 writes it, and its comment;
+--   drop trigger source_facts_refused on public.source_facts;
+--   drop trigger source_rules_refused on public.source_rules;
+--   drop trigger source_register_refused on public.source_register;
+--   drop trigger feed_source_links_refused on public.feed_source_links;
+--   drop function ingestor.close_refused();
+--   drop function ingestor.may_stand(text, text, text[]);
 --   drop function ingestor.shown_to_readers(jsonb, text);
 --   drop trigger target_tables_readers_ask on ingestor.target_tables;
 --   drop function ingestor.guard_readers_ask();
@@ -52,6 +67,8 @@
 --   delete from schema_migrations where version = 438;
 
 set local lock_timeout = '5s';
+
+lock table public.source_rules, public.source_facts, public.source_register, public.feed_source_links, public.road_events, public.road_context_features in share row exclusive mode;
 
 alter table ingestor.target_tables
   add column if not exists readers_ask_rule boolean not null default false,
@@ -104,30 +121,73 @@ end $$;
 comment on function ingestor.shown_to_readers(jsonb, text) is 'Whether a source is for readers alone by its facts, and its first rule in public.source_rules tells every reader so (0438).';
 revoke all on function ingestor.shown_to_readers(jsonb, text) from public;
 
-create or replace function ingestor.guard_shown() returns trigger
- language plpgsql security definer set search_path to 'pg_catalog', 'public', 'pg_temp'
+-- Whether a feed may have an open row in a table guard_shown watches; p_named are the arguments of the table's trigger.
+create or replace function ingestor.may_stand(p_feed text, p_table text, p_named text[]) returns boolean
+ language plpgsql stable set search_path to 'pg_catalog', 'public', 'pg_temp'
 as $$
 declare
   v_facts jsonb;
   v_target ingestor.target_tables;
 begin
+  select f.facts into v_facts from public.source_facts f where f.source_id = p_feed;
+  if ingestor.shown_to_all(v_facts) then return true; end if;
+  select * into v_target from ingestor.target_tables x where x.table_name = p_table;
+  if (p_feed = any (p_named) or p_feed = any (v_target.known_feeds)) and not ingestor.held_back(v_facts) then return true; end if;
+  return coalesce(v_target.readers_ask_rule and ingestor.shown_to_readers(v_facts, p_feed), false);
+end $$;
+comment on function ingestor.may_stand(text, text, text[]) is 'Whether a feed may have an open row in a table: everybody may see and use it, the table knew it before and its facts do not hold it back, or the table''s readers ask its rule (0438).';
+revoke all on function ingestor.may_stand(text, text, text[]) from public;
+
+create or replace function ingestor.guard_shown() returns trigger
+ language plpgsql security definer set search_path to 'pg_catalog', 'public', 'pg_temp'
+as $$
+begin
   if tg_op = 'UPDATE' and new.closed_at is not null then return new; end if;
-  select f.facts into v_facts from public.source_facts f where f.source_id = new.source_feed;
-  if ingestor.shown_to_all(v_facts) then return new; end if;
-  select * into v_target from ingestor.target_tables x where x.table_name = tg_table_schema || '.' || tg_table_name;
-  if (new.source_feed = any (tg_argv) or new.source_feed = any (v_target.known_feeds)) and not ingestor.held_back(v_facts) then return new; end if;
-  if v_target.readers_ask_rule and ingestor.shown_to_readers(v_facts, new.source_feed) then return new; end if;
+  if ingestor.may_stand(new.source_feed, tg_table_schema || '.' || tg_table_name, tg_argv) then return new; end if;
   raise exception 'ingestor.guard_shown: %.% is shown to everybody, and % has no facts that allow it', tg_table_schema, tg_table_name, new.source_feed
     using errcode = '42501';
 end $$;
 comment on function ingestor.guard_shown() is 'Refuses an open row of a feed that not everybody may see and use, by its facts, in a table whose readers do not ask (0422). A feed the trigger or ingestor.target_tables names passes unless its facts hold it back; a table whose readers ask the rule takes a source for readers alone (0438).';
+
+-- Closes, in the tables switched on, the ingestor's open rows that guard_shown refuses by now. After the triggers of 0428 on the same tables, which write the rules.
+create or replace function ingestor.close_refused() returns trigger
+ language plpgsql security definer set search_path to 'pg_catalog', 'public', 'pg_temp'
+as $$
+declare
+  v_table regclass;
+  v_name text;
+  v_named text[];
+  v_feeds text[];
+begin
+  for v_table, v_name, v_named in
+    select t.tgrelid, x.table_name, (string_to_array(encode(t.tgargs, 'escape'), '\000'))[1:t.tgnargs]
+      from ingestor.target_tables x join pg_trigger t on t.tgrelid = to_regclass(x.table_name)
+     where x.readers_ask_rule and t.tgfoid = 'ingestor.guard_shown()'::regprocedure order by 1
+  loop
+    execute format('select array(select distinct e.source_feed from %s e where e.closed_at is null)', v_table) into v_feeds;
+    v_feeds := array(select f from unnest(v_feeds) f where ingestor.owns_feed(f) and not ingestor.may_stand(f, v_name, v_named));
+    if v_feeds <> '{}' then
+      execute format('update %s set closed_at = clock_timestamp(), updated_at = clock_timestamp() where source_feed = any ($1) and closed_at is null', v_table) using v_feeds;
+    end if;
+  end loop;
+  return null;
+end $$;
+comment on function ingestor.close_refused() is 'Closes the open rows ingestor.guard_shown would refuse now, in the tables whose readers ask the rule (0438).';
+revoke all on function ingestor.close_refused() from public;
+create or replace trigger source_facts_refused after insert or update or delete on public.source_facts
+  for each statement execute function ingestor.close_refused();
+create or replace trigger source_rules_refused after insert or update or delete on public.source_rules
+  for each statement when (pg_trigger_depth() = 0) execute function ingestor.close_refused();
+create or replace trigger source_register_refused after insert or update or delete on public.source_register
+  for each statement execute function ingestor.close_refused();
+create or replace trigger feed_source_links_refused after insert or update or delete on public.feed_source_links
+  for each statement execute function ingestor.close_refused();
 
 -- 0427's lists move from the triggers' arguments to the table. A trigger without arguments has moved them already.
 do $$
 declare v_table text; v_args bytea;
 begin
   foreach v_table in array array['road_context_features', 'road_events'] loop
-    execute format('lock table public.%I in share row exclusive mode', v_table);
     select t.tgargs into strict v_args from pg_trigger t where t.tgrelid = format('public.%I', v_table)::regclass and t.tgname = v_table || '_shown';
     if v_args = '' then continue; end if;
     update ingestor.target_tables

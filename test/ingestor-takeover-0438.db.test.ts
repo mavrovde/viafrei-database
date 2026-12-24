@@ -3,12 +3,13 @@
  *
  *  0438  a table switched on takes a source for readers alone while a rule says so to every reader; none is on, and none
  *        can be while a view hands its rows on without the restriction; the feeds known before 0427 stand in
- *        ingestor.target_tables, not in the triggers;
+ *        ingestor.target_tables, not in the triggers; in a table switched on, rows the guard would refuse now are closed;
  *  0439  the ingestor writes the mark on a reading of its own source, and nothing else of it, and nothing it makes itself
  *        runs with the owner's rights by that; it reads the motorway of a point, and may say that a rest area is managed;
  *  0440  a source says how long the changes of its messages are kept, and `partitions retain` keeps them so long; the
  *        ingestor clears the changes of its own events alone;
- *  0441  the places of one key move to another, their ids kept, and to no key that is not ready for them.
+ *  0441  the places of one key move to another, their ids kept, and to no key that is not ready for them;
+ *  0442  the translation's role reads the names near a point, removes its own old rows, and gets nothing else.
  *
  *   TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/empty npm run test:db
  *
@@ -177,6 +178,47 @@ describe.skipIf(url === undefined)("0438 to 0441 ingestor takeover", () => {
       });
     });
 
+    it("switched on, closes the open rows the guard would refuse now, whatever took the rule away, and no other row", async () => {
+      await planted(async (c) => {
+        await switched(c);
+        const TOLD = { ...READERS, "display.class": null };
+        await as(c, OTHER, EVENT(OTHER, "o", 100));
+        await register(c, but());
+        await as(c, ID, PLACE);
+        // a feed of the platform is none of the ingestor's
+        await c.query("insert into public.feed_catalog (feed_key, provider, display_name, licence_id, published_by) values ('vf0438_platform', 't', 'T', 'x', 'platform')");
+        await c.query(EVENT("vf0438_platform", "p", 101));
+        const ruling = `insert into public.source_rules (priority, pattern, excluded, audience, display_class) values ((select max(priority) + 1 from public.source_rules), '^${ID}$', false, 'public', 'consumer_only')`;
+        const classes = (list: string): string => `update public.source_register set use_classes = '${list}' where source_id = '${CONSUMER_ROW}'`;
+        const link = `insert into public.feed_source_links (feed_key, source_id) values ('${ID}', 'vf0438_wide')`;
+        await c.query(
+          `insert into public.source_register (source_id, attribution_text, source_url, licence_label, share_alike, share_alike_database, use_classes, no_redistribution, consumer_answers_only, register_version)
+           values ('vf0438_wide', 'Test', 'https://example.org', 'test', false, false, '{consumer,commercial}', false, false, '2026-12-24')`,
+        );
+        const run = (sql: string): Promise<unknown> => c.query(sql);
+        const paths: readonly [string, () => Promise<unknown>, () => Promise<unknown>][] = [
+          ["the facts name a class, then none", () => register(c, but(READERS)), () => register(c, but(TOLD))],
+          ["the facts give another use", () => register(c, but(READERS)), () => register(c, but({ ...READERS, "licence.use_classes": ["consumer", "non_commercial"] }))],
+          ["a ruling goes", () => run(ruling), () => run(`delete from public.source_rules where priority >= 0 and pattern = '^${ID}$'`)],
+          ["the register row gives no more than the facts", () => run(classes("{consumer,commercial}")), () => run(classes("{consumer}"))],
+          ["a link to a wider row goes", () => run(link), () => run(`delete from public.feed_source_links where feed_key = '${ID}'`)],
+        ];
+        const shown = async (n: number): Promise<unknown> => (await q(c, "select e.closed_at is null open, (select v.display_class from contract.traffic_event v where v.source_ref = $2 and v.withdrawn_at is null) k from public.road_events e where e.id = $1", [n, ID]))[0];
+        for (const [n, [what, tell, untell]] of paths.entries()) {
+          await register(c, but(TOLD));
+          await tell();
+          await as(c, ID, EVENT(ID, `p${String(n)}`, n + 1));
+          expect(await shown(n + 1), what).toEqual({ open: true, k: "consumer_only" });
+          await untell();
+          expect(await shown(n + 1), what).toEqual({ open: false, k: null });
+          await expect(as(c, ID, `update public.road_events set closed_at = null where id = ${String(n + 1)}`), what).rejects.toMatchObject(refused("ingestor.guard_shown"));
+        }
+        expect(await q(c, "select source_feed s from public.road_events where closed_at is null order by 1")).toEqual([{ s: OTHER }, { s: "vf0438_platform" }]);
+        // in a table that is not switched on, a limit on use closes nothing, as before
+        expect(await q(c, "select closed_at from public.road_context_features where source_feed = $1", [ID])).toEqual([{ closed_at: null }]);
+      });
+    });
+
     it("the switch of one table opens no other", async () => {
       await planted(async (c) => {
         await switched(c);
@@ -269,6 +311,18 @@ describe.skipIf(url === undefined)("0438 to 0441 ingestor takeover", () => {
       });
     });
 
+    it("PUBLIC may execute no SECURITY DEFINER function of ours, but for two that only read what is public", async () => {
+      // 0312's two look a place or a motorway's line up for the views, which every reader runs; both are stable, so they write nothing
+      const READ_ONLY = ["contract_junction_land(geography)", "contract_road_shape(text)"];
+      const open = await q(
+        t.pool,
+        `select p.oid::regprocedure::text f, p.provolatile::text v from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+          where p.prosecdef and n.nspname !~ '^(pg_|information_schema$)' and has_function_privilege('public', p.oid, 'execute')
+            and not exists (select 1 from pg_depend d where d.classid = 'pg_proc'::regclass and d.objid = p.oid and d.deptype = 'e') order by 1`,
+      );
+      expect(open).toEqual(READ_ONLY.map((f) => ({ f, v: "s" })));
+    });
+
     it("the ingestor marks the car park readings of its own source alone, and nothing else of them", async () => {
       await planted(async (c) => {
         await c.query(`insert into public.parking_facilities (id, source_feed, external_id, kind, geom, attribution_id) values (1, '${ID}', 'a', 'car_park', ${AT}, 'x'), (2, '${OTHER}', 'b', 'car_park', ${AT}, 'x')`);
@@ -324,7 +378,7 @@ describe.skipIf(url === undefined)("0438 to 0441 ingestor takeover", () => {
         expect(await q(c, "select publication_id p, count(*)::int n from public.road_event_ticks group by 1 order by 1")).toEqual([{ p: "p2", n: 3 }, { p: "p3", n: 1 }]);
         const run = "select rolname r from pg_roles where not rolsuper and rolname !~ '^pg_' and has_function_privilege(oid, $1, 'execute') order by 1";
         expect(await q(c, run, ["ingestor.clear_event_changes(bigint[])"])).toEqual([{ r: "viafrei_ingestor" }]);
-        expect(await q(c, run, ["ingestor.rekey_places(text, text, text)"])).toEqual([]);
+        expect(await q(c, run, ["ingestor.rekey_places(text, text, text, text)"])).toEqual([]);
       });
     });
 
@@ -384,9 +438,9 @@ describe.skipIf(url === undefined)("0438 to 0441 ingestor takeover", () => {
 
   describe("0441 a key of their own", () => {
     const OLD = "vf0438_old";
-    const move = (c: pg.PoolClient, from: string | null, to: string | null, table: string | null): Promise<unknown[]> => q(c, "select ingestor.rekey_places($1, $2, $3)::int n", [from, to, table]);
+    const move = (c: pg.PoolClient, from: string | null, to: string | null, table: string | null, runs: string | null = from): Promise<unknown[]> => q(c, "select ingestor.rekey_places($1, $2, $3, $4)::int n", [from, to, table, runs]);
     /** A failure leaves the transaction usable. */
-    const no = async (c: pg.PoolClient, args: readonly [string | null, string | null, string | null], word: string, code: string): Promise<void> => {
+    const no = async (c: pg.PoolClient, args: readonly [string | null, string | null, string | null, (string | null)?], word: string, code: string): Promise<void> => {
       await c.query("savepoint m");
       await expect(move(c, ...args), word).rejects.toMatchObject(refused(word, code));
       await c.query("rollback to savepoint m");
@@ -427,7 +481,9 @@ describe.skipIf(url === undefined)("0438 to 0441 ingestor takeover", () => {
 
         await no(c, [ID, OLD, PARKS], "is not registered as the ingestor's", "P0002");
         await c.query("select ingestor.take_feed($1, $1)", [OLD]);
-        expect(await move(c, ID, OLD, PARKS)).toEqual([{ n: 2 }]);
+        // the platform runs nothing for a key of the ingestor's, so none has to be named
+        expect(await move(c, ID, OLD, PARKS, null)).toEqual([{ n: 2 }]);
+        await no(c, [ID, OTHER, PARKS], "public.parking_facilities has no row of vf0438_new", "P0002");
         expect(await q(c, "select count(*)::int n from public.parking_facilities where source_feed = $1 and facilities_source = any ($2)", [OLD, [OLD, "vf_third"]])).toEqual([{ n: 2 }]);
       });
     });
@@ -436,18 +492,29 @@ describe.skipIf(url === undefined)("0438 to 0441 ingestor takeover", () => {
       await places(async (c) => {
         for (const args of [[null, ID, PARKS], [OLD, null, PARKS], [ID, ID, PARKS], [OLD, ID, null], [OLD, ID, "public.charging_points"], [OLD, ID, "parking_facilities"]] as const) await no(c, args, "name two keys", "22023");
         await no(c, [OLD, "vf0438_nobody", SITES], "is not registered as the ingestor's", "P0002");
+        await no(c, ["vf0438_nobody", ID, SITES], "no feed_key vf0438_nobody", "P0002");
+        // where the platform runs the old key has to be known, or an open run is not seen
+        await no(c, [OLD, ID, PARKS, null], "the platform schedules no source vf0438_old", "22023");
+        await no(c, [OLD, ID, PARKS, "vf0438_typo"], "the platform schedules no source vf0438_typo", "22023");
+        await c.query("savepoint r");
+        await c.query("insert into public.source_schedule (source_key, host, state, declared_cadence_s, granted_cadence_s, floor_s) values ('vf0438_worker', 'ingest-dwd', 'active', 60, 60, 60)");
+        expect(await move(c, OLD, ID, PARKS, "vf0438_worker")).toEqual([{ n: 2 }]);
+        await c.query("update public.source_schedule set source_key = $1 where source_key = 'vf0438_worker'", [OLD]);
+        expect(await move(c, OLD, ID, SITES, null)).toEqual([{ n: 1 }]);
+        await c.query("rollback to savepoint r");
         await c.query(`insert into public.charging_points (source_feed, point_key, site_id, evse_id, geom) values ('${OLD}', 'p1', 's1', 'DE*VFT*E1', ${AT})`);
         await no(c, [OLD, ID, SITES], "has points of vf0438_old", "23503");
         await c.query("delete from public.charging_points where source_feed = $1", [OLD]);
 
-        for (const key of [OLD, ID]) {
+        for (const key of [OLD, ID, "vf0438_worker"]) {
           for (const sql of [
             `insert into public.ingest_runs (provider, status, started_at) values ('${key}', 'running', now() - interval '5 hours')`,
             `insert into public.source_schedule (source_key, host, state, declared_cadence_s, granted_cadence_s, floor_s, running_since, heartbeat_at) values ('${key}', 'ingest-dwd', 'running', 60, 60, 60, now() - interval '1 hour', now())`,
           ]) {
             await c.query("savepoint r");
             await c.query(sql);
-            await no(c, [OLD, ID, PARKS], "has an open run", "55006");
+            await c.query("insert into public.source_schedule (source_key, host, state, declared_cadence_s, granted_cadence_s, floor_s) values ('vf0438_worker', 'ingest-dwd', 'active', 60, 60, 60) on conflict do nothing");
+            await no(c, [OLD, ID, PARKS, key === "vf0438_worker" ? key : OLD], "has an open run", "55006");
             await c.query("rollback to savepoint r");
           }
         }
@@ -470,6 +537,48 @@ describe.skipIf(url === undefined)("0438 to 0441 ingestor takeover", () => {
         await move(c, OLD, ID, SITES);
         await as(c, ID, "update public.charging_sites set name = 'Ladepark 2'");
         expect(await q(c, "select source_feed s, name from public.charging_sites order by 1")).toEqual([{ s: ID, name: "Ladepark 2" }, { s: "vf_third", name: "Ladepark" }]);
+      });
+    });
+  });
+
+  describe("0442 the translation's role", () => {
+    const KEY = "a".repeat(64);
+    const translator = async <T>(c: pg.PoolClient, sql: string): Promise<T[]> => {
+      await c.query("savepoint x");
+      try {
+        await c.query("set local role viafrei_translate");
+        const r = await c.query(sql);
+        await c.query("reset role");
+        return r.rows as T[];
+      } catch (e) {
+        await c.query("rollback to savepoint x");
+        throw e;
+      }
+    };
+
+    it("reads the streets and places near a point, and no more of them", async () => {
+      await planted(async (c) => {
+        await c.query(
+          `insert into public.osm_addresses (osm_type, osm_id, street, house_number, postcode, street_norm, house_number_norm, geom, extract_date)
+             values ('node', 1, 'Lange Gasse', '1', '99999', 'lange gasse', '1', ${AT}, '2026-12-24')`,
+        );
+        await c.query(`insert into public.gazetteer_places (kind, name, name_norm, geom, source_id, external_id) values ('city', 'Teststadt', 'teststadt', ${AT}, 'geonames', 'vf0442')`);
+        const near = `st_dwithin(geom, ${AT}::geography, 200)`;
+        expect(await translator(c, `select street from public.osm_addresses where closed_at is null and street is not null and ${near} order by geom <-> ${AT}::geography limit 1`)).toEqual([{ street: "Lange Gasse" }]);
+        expect(await translator(c, `select name from public.gazetteer_places where closed_at is null and kind = 'city' and name_norm = 'teststadt' and ${near}`)).toEqual([{ name: "Teststadt" }]);
+        for (const sql of ["select house_number from public.osm_addresses", "select population from public.gazetteer_places", "delete from public.osm_addresses", "update public.gazetteer_places set name = 'x'", "select 1 from public.road_events"]) {
+          await expect(translator(c, sql), sql).rejects.toMatchObject({ code: "42501" });
+        }
+      });
+    });
+
+    it("removes the translations nobody has read for a time, and changes no text", async () => {
+      await planted(async (c) => {
+        await c.query("delete from public.translation_cache");
+        await c.query(`insert into public.translation_cache (key, lang, model, text, created_at, last_used_at) values ('${KEY}', 'en', 'vf-test', 'old', now() - interval '100 days', now() - interval '91 days'), ('${KEY}', 'tr', 'vf-test', 'new', now() - interval '100 days', now())`);
+        expect(await translator(c, "delete from public.translation_cache where last_used_at < now() - interval '90 days' returning lang")).toEqual([{ lang: "en" }]);
+        await expect(translator(c, "update public.translation_cache set text = 'x'")).rejects.toMatchObject({ code: "42501" });
+        expect(await q(c, "select lang from public.translation_cache")).toEqual([{ lang: "tr" }]);
       });
     });
   });
