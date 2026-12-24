@@ -1,9 +1,14 @@
 /**
  * `partitions retain [--apply]`: the database's half of the tick retention,
- * driven by partition_retention (0296, 0305) and nothing else. Schema public's
- * daily ticks only, the tables the platform's partition-archive pass
- * kept until this command (its domains rows are not dropped by anybody yet,
- * and this command does not start doing so).
+ * driven by partition_retention (0296, 0305) and nothing else: the daily ticks
+ * of every schema it names. A table without a row there is never looked at (the
+ * hourly jam table is one).
+ *
+ * The cold store dumps schema public alone, and partition_archives names a day
+ * by its table without a schema. So for another schema's table that is to be
+ * archived no dump is ever recorded, and its days are judged without the ledger:
+ * an EMPTY day past its window has nothing to archive and is dropped, its rows
+ * counted under the same lock; one that holds a row is named and stays.
  *
  * A day partition is `<table>_YYYYMMDD` whose range is exactly that UTC day;
  * anything else under a parent is reported by name and never touched.
@@ -69,6 +74,7 @@ export const DETACH_WAIT_MS = 60_000;
 export const DROP_LOCK_TIMEOUT_MS = 3_000;
 
 export type Retained = {
+  readonly schema: string;
   readonly parent: string;
   readonly partition: string;
   readonly keepDays: number;
@@ -81,7 +87,7 @@ export type Retained = {
   readonly hasRow: boolean;
 };
 
-export type Leftover = { readonly table: string; readonly relation: string; readonly keepDays: number };
+export type Leftover = { readonly schema: string; readonly table: string; readonly relation: string; readonly keepDays: number };
 
 export type Step =
   | { readonly kind: "drop-unarchived"; readonly r: Retained; readonly day: string }
@@ -123,6 +129,9 @@ export const noArchiveCutoff = (now: Date, keep: number): string => addDays(berl
 /** The newest day an archived table may drop: UTC today less keep. */
 export const archiveCutoff = (now: Date, keep: number): string => addDays(utcDay(now), -keep);
 
+/** A relation as the lines name it: schema public's by its name alone. */
+const shown = (schema: string, name: string): string => (schema === "public" ? name : `${schema}.${name}`);
+
 /** The plan: pure, so every rule is a unit test. */
 export function planRetain(parts: readonly Retained[], leftovers: readonly Leftover[], now: Date): RetainPlan {
   const steps: Step[] = [];
@@ -131,9 +140,10 @@ export function planRetain(parts: readonly Retained[], leftovers: readonly Lefto
   let held = 0;
   const band = addDays(utcDay(now), -MAKER_DAYS_BACK);
   for (const r of parts) {
+    const name = shown(r.schema, r.partition);
     const day = dayOf(r.partition);
     if (day === null || r.lo === null || r.hi === null || r.lo.getTime() !== Date.parse(`${day}T00:00:00Z`) || r.hi.getTime() - r.lo.getTime() !== DAY_MS) {
-      lines.push(`– ${r.partition}: not a <table>_YYYYMMDD partition of exactly that UTC day; not touched`);
+      lines.push(`– ${name}: not a <table>_YYYYMMDD partition of exactly that UTC day; not touched`);
       continue;
     }
     if (!r.archive) {
@@ -142,11 +152,16 @@ export function planRetain(parts: readonly Retained[], leftovers: readonly Lefto
       continue;
     }
     if (day > archiveCutoff(now, r.keepDays)) kept++;
+    else if (r.schema !== "public") {
+      if (r.hasRow) lines.push(`– ${name}: past its ${String(r.keepDays)} days and holds rows; nobody dumps schema ${r.schema}, so it stays`);
+      else if (day >= band) kept++;
+      else steps.push({ kind: "drop-archived", r, day });
+    }
     else if (r.ledger === "recorded") steps.push({ kind: "drop-archived", r, day });
     else if (r.ledger === "dropped") {
       held++;
-      lines.push(`⚠ ${r.partition}: HELD — partition_archives says it was dropped and no restore since explains why it exists; not dropped until somebody has looked`);
-    } else lines.push(`– ${r.partition}: past its ${String(r.keepDays)} days, waiting for the cold store to record its ${r.ledger === "none" ? "dump" : "fresh dump (restored since its drop)"}`);
+      lines.push(`⚠ ${name}: HELD — partition_archives says it was dropped and no restore since explains why it exists; not dropped until somebody has looked`);
+    } else lines.push(`– ${name}: past its ${String(r.keepDays)} days, waiting for the cold store to record its ${r.ledger === "none" ? "dump" : "fresh dump (restored since its drop)"}`);
   }
   for (const l of leftovers) {
     const day = dayOf(l.relation);
@@ -162,7 +177,7 @@ const KEEP_DAYS = `case when r.schema_name = 'public' and r.table_name = 'road_e
             else r.keep_days end as "keepDays"`;
 
 /** pg_get_expr renders bounds in the session's TimeZone; the cast reads them back as instants. */
-export const SCAN_SQL = `select c.relname as parent, p.relname as partition, ${KEEP_DAYS}, r.archive,
+export const SCAN_SQL = `select r.schema_name as schema, c.relname as parent, p.relname as partition, ${KEEP_DAYS}, r.archive,
        (regexp_match(pg_get_expr(p.relpartbound, p.oid), $1::text))[1]::timestamptz as lo,
        (regexp_match(pg_get_expr(p.relpartbound, p.oid), $1::text))[2]::timestamptz as hi,
        h.inhdetachpending as pending,
@@ -170,34 +185,36 @@ export const SCAN_SQL = `select c.relname as parent, p.relname as partition, ${K
             when a.restored_at >= a.dropped_at then 'restored' else 'dropped' end as ledger,
        exists (select 1 from pg_class x where x.oid = p.oid and x.reltuples > 0) as "hasRow"
   from public.partition_retention r
-  join pg_class c on c.relname = r.table_name and c.relnamespace = 'public'::regnamespace and c.relkind = 'p'
+  join pg_class c on c.relname = r.table_name and c.relkind = 'p'
+  join pg_namespace n on n.oid = c.relnamespace and n.nspname = r.schema_name
   join pg_inherits h on h.inhparent = c.oid
   join pg_class p on p.oid = h.inhrelid
   left join public.partition_archives a
-         on a.table_name = c.relname
+         on r.schema_name = 'public' and a.table_name = c.relname
         and a.day = case when p.relname ~ '_[0-9]{8}$' then to_date(right(p.relname, 8), 'YYYYMMDD') end
- where r.schema_name = 'public'
- order by c.relname, p.relname`;
+ order by r.schema_name <> 'public', r.schema_name, c.relname, p.relname`;
 
 export const BOUNDS_RE = String.raw`FOR VALUES FROM \('([^']+)'\) TO \('([^']+)'\)`;
 
-export const LEFTOVER_SQL = `select r.table_name as table, c.relname as relation, ${KEEP_DAYS}
+export const LEFTOVER_SQL = `select r.schema_name as schema, r.table_name as table, c.relname as relation, ${KEEP_DAYS}
   from pg_class c
-  join public.partition_retention r on r.schema_name = 'public' and not r.archive
+  join pg_namespace n on n.oid = c.relnamespace
+  join public.partition_retention r on r.schema_name = n.nspname and not r.archive
        and c.relname = r.table_name || '_' || right(c.relname, 8)
- where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and not c.relispartition
+ where c.relkind = 'r' and not c.relispartition
    and c.relname ~ '_[0-9]{8}$'
    and not exists (select 1 from pg_inherits h where h.inhrelid = c.oid or h.inhparent = c.oid)
- order by c.relname`;
+ order by r.schema_name <> 'public', r.schema_name, c.relname`;
 
 /** A catalogue name, quoted: names reach SQL only from pg_class, and are quoted all the same. */
-const ident = (name: string): string => `public.${pg.escapeIdentifier(name)}`;
+const ident = (schema: string, name: string): string => `${pg.escapeIdentifier(schema)}.${pg.escapeIdentifier(name)}`;
 
 export async function scan(c: pg.ClientBase): Promise<{ parts: Retained[]; leftovers: Leftover[] }> {
   // The real row test for a day with no statistics: reltuples is -1 or 0 until analysed.
   const parts = (await c.query<Retained>(SCAN_SQL, [BOUNDS_RE])).rows;
   const out: Retained[] = [];
-  for (const p of parts) out.push(p.hasRow || p.archive ? p : { ...p, hasRow: (await c.query(`select 1 from ${ident(p.partition)} limit 1`)).rows.length > 0 });
+  // A day of schema public that is archived is judged by its dump, never by this.
+  for (const p of parts) out.push(p.hasRow || (p.archive && p.schema === "public") ? p : { ...p, hasRow: (await c.query(`select 1 from ${ident(p.schema, p.partition)} limit 1`)).rows.length > 0 });
   return { parts: out, leftovers: (await c.query<Leftover>(LEFTOVER_SQL)).rows };
 }
 
@@ -212,14 +229,14 @@ export const DUMP_ROWS_SQL = `select rows::bigint::text as rows from public.part
   where table_name = $1 and day = $2::date and dropped_at is null for update`;
 
 /** Drops the day and stamps it; answers how long it waited for the locks on the table and its day, in ms. A wait inside the detach, the drop or the archive row's read (a foreign key's table, the row itself) is not in it. */
-export async function dropStamped(pool: pg.Pool, relation: string, table: string, day: string, archived: boolean, lockTimeoutMs = DROP_LOCK_TIMEOUT_MS): Promise<number> {
+export async function dropStamped(pool: pg.Pool, relation: string, table: string, day: string, archived: boolean, lockTimeoutMs = DROP_LOCK_TIMEOUT_MS, schema = "public"): Promise<number> {
   const c = await pool.connect();
   let waited = 0;
   // ONLY: a lock on a partitioned table without it goes down to every partition.
   const lock = async (name: string, mode: "share" | "access exclusive"): Promise<void> => {
     const t0 = performance.now();
     try {
-      await c.query(`lock table only ${ident(name)} in ${mode} mode`);
+      await c.query(`lock table only ${ident(schema, name)} in ${mode} mode`);
     } catch (e) {
       if ((e as { code?: string }).code !== "55P03") throw e;
       throw new Error(`${(e as Error).message}: no ${mode} lock on ${name} within ${String(lockTimeoutMs)} ms`, { cause: e });
@@ -231,8 +248,10 @@ export async function dropStamped(pool: pg.Pool, relation: string, table: string
     await c.query(`set local lock_timeout = ${String(lockTimeoutMs)}`);
     if (archived) {
       await lock(relation, "share");
-      const n = (await c.query<{ n: string }>(`select count(*)::text as n from ${ident(relation)}`)).rows[0]?.n ?? "0";
-      const rec = (await c.query<{ rows: string }>(DUMP_ROWS_SQL, [table, day])).rows[0]?.rows;
+      const n = (await c.query<{ n: string }>(`select count(*)::text as n from ${ident(schema, relation)}`)).rows[0]?.n ?? "0";
+      // Outside schema public there is no dump to compare with: only an empty day goes.
+      if (schema !== "public" && n !== "0") throw new RetainHeld(`HELD — it holds ${n} row(s) by now, and nobody dumps schema ${schema}; it stays`);
+      const rec = schema === "public" ? (await c.query<{ rows: string }>(DUMP_ROWS_SQL, [table, day])).rows[0]?.rows : n;
       if (rec !== n) {
         throw new RetainHeld(
           rec === undefined
@@ -242,10 +261,10 @@ export async function dropStamped(pool: pg.Pool, relation: string, table: string
       }
       await lock(table, "access exclusive");
       await lock(relation, "access exclusive");
-      await c.query(`alter table ${ident(table)} detach partition ${ident(relation)}`);
+      await c.query(`alter table ${ident(schema, table)} detach partition ${ident(schema, relation)}`);
     } else await lock(relation, "access exclusive");
-    await c.query(`drop table ${ident(relation)}`);
-    await c.query(STAMP, [table, day]);
+    await c.query(`drop table ${ident(schema, relation)}`);
+    if (schema === "public") await c.query(STAMP, [table, day]);
     await c.query("commit");
     return Math.round(waited);
   } catch (e) {
@@ -257,7 +276,7 @@ export async function dropStamped(pool: pg.Pool, relation: string, table: string
 }
 
 /** The concurrent detach, outside a transaction, on a connection destroyed afterwards so its timeouts die with it. */
-async function detachConcurrently(pool: pg.Pool, table: string, partition: string, waitMs: number): Promise<void> {
+async function detachConcurrently(pool: pg.Pool, schema: string, table: string, partition: string, waitMs: number): Promise<void> {
   const c = await pool.connect();
   try {
     await c.query(`set lock_timeout = ${String(waitMs)}`);
@@ -265,11 +284,11 @@ async function detachConcurrently(pool: pg.Pool, table: string, partition: strin
     const p = await c.query<{ rel: string; pending: boolean }>(
       `select k.relname as rel, h.inhdetachpending as pending from pg_inherits h join pg_class k on k.oid = h.inhrelid
         where h.inhparent = $1::regclass and (h.inhdetachpending or h.inhrelid = $2::regclass)`,
-      [ident(table), ident(partition)],
+      [ident(schema, table), ident(schema, partition)],
     );
-    for (const s of p.rows.filter((x) => x.pending && x.rel !== partition)) await c.query(`alter table ${ident(table)} detach partition ${ident(s.rel)} finalize`);
+    for (const s of p.rows.filter((x) => x.pending && x.rel !== partition)) await c.query(`alter table ${ident(schema, table)} detach partition ${ident(schema, s.rel)} finalize`);
     const own = p.rows.find((x) => x.rel === partition);
-    if (own !== undefined) await c.query(`alter table ${ident(table)} detach partition ${ident(partition)} ${own.pending ? "finalize" : "concurrently"}`);
+    if (own !== undefined) await c.query(`alter table ${ident(schema, table)} detach partition ${ident(schema, partition)} ${own.pending ? "finalize" : "concurrently"}`);
   } finally {
     c.release(true);
   }
@@ -287,14 +306,16 @@ export async function retain(pool: pg.Pool, opts: { readonly apply: boolean; rea
   } finally {
     c.release(true);
   }
-  if (found.parts.length === 0) return { ok: false, exitCode: 1, lines: ["✗ partition_retention reaches no day partition of schema public — a retain over nothing is not a pass"] };
+  if (!found.parts.some((p) => p.schema === "public")) return { ok: false, exitCode: 1, lines: ["✗ partition_retention reaches no day partition of schema public — a retain over nothing is not a pass"] };
   const plan = planRetain(found.parts, found.leftovers, now);
   const lines = [...plan.lines];
   let failed = 0;
   let held = plan.held;
   for (const s of plan.steps) {
-    const name = s.kind === "drop-leftover" ? s.l.relation : s.r.partition;
-    const what = s.kind === "drop-unarchived" ? "no archive" : s.kind === "drop-archived" ? "dump recorded" : "detached leftover";
+    const relation = s.kind === "drop-leftover" ? s.l.relation : s.r.partition;
+    const { schema } = s.kind === "drop-leftover" ? s.l : s.r;
+    const name = shown(schema, relation);
+    const what = s.kind === "drop-unarchived" ? "no archive" : s.kind === "drop-leftover" ? "detached leftover" : schema === "public" ? "dump recorded" : "empty, nothing to archive";
     if (!opts.apply) {
       lines.push(`· would drop ${name} (${what})`);
       continue;
@@ -305,10 +326,10 @@ export async function retain(pool: pg.Pool, opts: { readonly apply: boolean; rea
       if (s.kind === "drop-unarchived") {
         // The concurrent detach waits for older transactions, and no reader or writer waits for it: a time of its own, not a lock wait.
         const t0 = performance.now();
-        await detachConcurrently(pool, parent, name, opts.detachWaitMs ?? DETACH_WAIT_MS);
+        await detachConcurrently(pool, schema, parent, relation, opts.detachWaitMs ?? DETACH_WAIT_MS);
         detached = `, detached concurrently in ${String(Math.round(performance.now() - t0))} ms`;
       }
-      const waited = await dropStamped(pool, name, parent, s.day, s.kind === "drop-archived", opts.dropLockMs);
+      const waited = await dropStamped(pool, relation, parent, s.day, s.kind === "drop-archived", opts.dropLockMs, schema);
       lines.push(`✓ dropped ${name} (${what})${detached}, waited ${String(waited)} ms for the locks on the table and its day`);
     } catch (e) {
       if (e instanceof RetainHeld) {

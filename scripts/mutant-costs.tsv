@@ -772,6 +772,31 @@
 0.3	partitions: a back count past the bound is taken
 0.4	partitions: the days back are not passed
 0.6	pending files do not block readiness
+5.2	reindex: a check that fails is a free road
+2.7	reindex: a row's line pointer is not counted
+2.6	reindex: a small index is rebuilt
+2.4	reindex: a valid index is taken for its copy
+3.0	reindex: another's copy does not stop the table
+2.8	reindex: any invalid index is its own
+9.0	reindex: does not cancel
+3.8	reindex: goes on after it gave way
+3.0	reindex: no look between two indexes
+3.2	reindex: the disk is not judged
+2.9	reindex: the fill factor is not used
+2.2	reindex: the former comment is lost
+2.6	reindex: the limit itself is not enough
+2.5	reindex: the reserve is not kept
+2.4	reindex: the service keeps the signal to itself
+2.9	reindex: the smallest gain first
+3.5	reindex: the time that is left is no limit
+2.8	retain: a limit of 0 switches it off
+2.3	retain: a row that came to another schema's day is not looked for
+2.2	retain: an empty day the maker makes again is dropped
+2.3	retain: another schema's day is stamped in public's ledger
+2.9	retain: another schema's day with a row is dropped
+2.1	retain: the limit given is not the one set
+2.6	retain: the service keeps the setting to itself
+3.7	retain: the waits are not counted
 10.6	road: event_raw prefers a row without its raw
 10.8	road: in force after its end
 10.7	road: in force before its start
@@ -866,8 +891,8 @@
 14.5	text: street key keeps the ß
 16.5	text: the postcode trigger keeps the raw
 0.3	the build budget is raised past the cap
-0.4	the mcp's measured peak is lowered without its connections
 0.8	the image head is the file count, not the highest version
+0.4	the mcp's measured peak is lowered without its connections
 0.3	the owner's maintenance_work_mem moves without its bound
 0.3	the owner's work_mem goes back to 64MB without its bound
 0.7	the partitions step is not required
