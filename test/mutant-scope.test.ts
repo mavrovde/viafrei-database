@@ -77,8 +77,19 @@ describe("a new migration against the real list", () => {
     ["a comment written again", "comment on column feed_runs.status is 'ok | skipped';", "db: 0303 carries feed_runs.status without its skipped state"],
     ["a role's connection limit", "alter role api_reader connection limit 5;", "db: role limits are altered outside the one checked block"],
     ["a role's connection limit, for the block that checks it", "alter role api_reader connection limit 5;", "db: 0307 asserts api_reader's connection limit again"],
+    ["a rule on the table", "create or replace rule no_ticks as on insert to public.los_ticks do instead nothing;", "db: 0305 leaves los_ticks without its BRIN"],
+    ["a rule taken from the table", "drop rule if exists no_ticks on los_ticks;", "db: 0305 leaves los_ticks without its BRIN"],
+    ["a rule of the table, renamed", "alter rule no_ticks on los_ticks rename to none;", "db: 0305 leaves los_ticks without its BRIN"],
+    ["a setting of the database", "alter database viafrei set search_path to public;", "settings.sql: the database-wide search_path is dropped"],
+    ["the same, put together", "do $$ begin execute format('alter database %I reset search_path', current_database()); end $$;", "settings.sql: the database-wide search_path is dropped"],
+    ["a setting of the server", "alter system set search_path = 'public';", "db: migrate applies no database-wide setting"],
+    ["a role's own setting over the database's", "alter role api_reader set search_path = public;", "db: migrate applies no database-wide setting"],
   ])("%s selects its mutant", (_n, text, want) => {
     expect(picked(text)).toContain(want);
+  });
+  it("what a role owns is not in the file, so dropping or handing it over judges every mutant", () => {
+    for (const sql of ["drop owned by api_reader;", "reassign owned by api_reader to viafrei;", "do $$ begin drop owned by api_reader; end $$;"]) expect(dynamicOf(sql).open, sql).toMatch(/^(?:drop|reassign) owned by api_reader/);
+    expect(dynamicOf("-- drop owned by api_reader;\nselect 1;").open).toBeNull();
   });
   it("a change of nothing a mutant names selects none", () => {
     expect(picked("create table public.brand_new (n int);\ncomment on table public.brand_new is 'x';\ncreate index on public.brand_new (n);")).toEqual([]);

@@ -5,7 +5,7 @@
  *
  * Every mutant without --base (a full run, or the first release), when the runner that judges them changed (RUNNER, or a
  * package of RUNNER_PACKAGES in package-lock.json), and when a changed SQL file changes something whose name cannot be
- * read from it (dynamic SQL, dynamicOf()). Otherwise the mutants the change since the base can have moved:
+ * read from it (dynamic SQL, `drop owned by`; dynamicOf()). Otherwise the mutants the change since the base can have moved:
  *   - its file changed, or it is new or was itself edited (its entry differs from the base's);
  *   - one of its tests changed, or a file of test/ such a test imports or names (a .tsv it reads);
  *   - for a mutant of src/ or scripts/: also a module its tests import from there;
@@ -58,7 +58,7 @@ export function runnerPackages(before: string, now: string): string[] {
 }
 
 const NAME = '"?[a-z_]\\w*"?(?:\\."?[a-z_]\\w*"?){0,2}';
-const RELATION = "(?:table|view|materialized view|function|procedure|trigger|type|sequence|domain|policy|index|aggregate|schema|extension|statistics|foreign table)";
+const RELATION = "(?:table|view|materialized view|function|procedure|trigger|type|sequence|domain|policy|index|aggregate|schema|extension|statistics|foreign table|rule)";
 const re = (x: string): RegExp => new RegExp(x.replace(/ /g, "\\s+"), "gim");
 /** What is named, by the kind of statement; a trigger or a policy is part of the table it is on. */
 const TOUCHES = [
@@ -67,6 +67,9 @@ const TOUCHES = [
   re(`(?:insert into|delete from(?: only)?|copy) (${NAME})`),
   re(`(?:^|;|\\)|then|loop|begin|else|do)\\s*update(?: only)? (${NAME})`),
   re(`create(?: or replace)?(?: constraint)? (?:trigger|policy) [^;]*? on (${NAME})`),
+  // a rule is part of the table it rewrites: `create rule r as on insert to t`, `alter rule r on t`
+  re(`create(?: or replace)? rule ${NAME} as on \\w+ to (${NAME})`),
+  re(`alter rule ${NAME} on (${NAME})`),
 ];
 /** A list of names after these: `drop view a, b`, `truncate a, b`, `grant … on a, b to r`. */
 const LISTS = [
@@ -75,6 +78,10 @@ const LISTS = [
   re(`(?:grant|revoke) [^;]*? on (?:table |function |sequence |schema )?(${NAME}(?:\\([^)]*\\))?(?:\\s*,\\s*${NAME}(?:\\([^)]*\\))?)*)`),
 ];
 const ROLE = re(`(?:create|alter|drop) (?:role|user|group)(?: if exists)? (${NAME})`);
+/** A setting of the database or the server; one of a role hides one of the database, for the role's own counts. */
+const SETTING = re(`alter (?:database ${NAME}|system|(?:role|user) ${NAME}(?: in database ${NAME})? (?:set|reset)) `);
+/** Drops or hands over whatever a role owns, which the file does not name. */
+const OWNED = re(`(?:drop|reassign) owned by [^;]+`);
 const INDEX = re(`create(?: unique)? index(?: concurrently)?(?: if not exists)?(?: (?!on\\b)(${NAME}))? on(?: only)? (${NAME})`);
 const COMMENT = re(`comment on (column |constraint |trigger |policy |rule )?(?:${RELATION} )?(${NAME})(?: on (${NAME}))?`);
 const RENAME = re(`alter ${RELATION}(?: if exists)? (${NAME})(?:\\s*\\([^)]*\\))? (rename to|set schema) (${NAME})`);
@@ -88,7 +95,7 @@ const uncommented = (sql: string): string => sql.replace(/\/\*[^]*?\*\//g, "").r
 
 /**
  * What a migration creates, alters, drops, comments on, grants on or writes rows of, lower case, as it names it
- * (`public.x`; `x` counts as `public.x`), with `role:x`, `index on x` and `comment on x` of their own: a later index or
+ * (`public.x`; `x` counts as `public.x`), with `role:x`, `index on x` and `comment on x` of their own, and `setting` for one of the database: a later index or
  * comment of a table hides the mutants of that table's indexes and of that comment, and no other of the table. A mutant's
  * own statement (`own`) counts for the table it indexes or comments on as well, for a change of the table can hide it.
  */
@@ -105,6 +112,7 @@ export function touchedBy(sql: string, own = false): Set<string> {
     }
   }
   for (const m of code.matchAll(ROLE)) names.add(`role:${plain(m[1] ?? "")}`);
+  if (code.match(SETTING) !== null) names.add("setting");
   for (const m of code.matchAll(INDEX)) {
     const table = relation(m[2] ?? "");
     names.add(`index on ${table}`);
@@ -188,6 +196,8 @@ export function dynamicOf(sql: string): { readonly commands: string[]; readonly 
     if (/'\s*(?:(?:drop|alter)\s+index|reindex\s+index|create\s+(?:unique\s+)?index)\b/i.test(m[1] ?? "") && !/'\s*(?:drop|alter|create)\s+(?!index|unique)/i.test(m[1] ?? "")) commands.push(ANY_INDEX);
     else say(`\\gexec of ${(m[1] ?? "").trim()}`);
   }
+  const owned = code.match(OWNED)?.[0];
+  if (owned !== undefined) say(owned);
   const statements: string[] = [];
   for (let at = 0; at < code.length; ) {
     const s = statementAt(code, at);

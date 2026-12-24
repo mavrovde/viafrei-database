@@ -705,7 +705,7 @@ export function triggerFaults(security: string, wf: (name: string) => string): s
   const on = (text: string): string => /\non:\n([^]*?)\n(?=[a-z])/.exec(text)?.[1] ?? "";
   if (!security.includes("No workflow has a schedule.")) faults.push("SECURITY.md does not say that no workflow has a schedule");
   for (const n of workflows) if (on(wf(n)).includes("schedule:")) faults.push(`${n} has a schedule`);
-  for (const n of ["ci.yml", "security.yml"]) if (!on(wf(n)).includes("pull_request:") || !/push:\n\s+branches: \[main\]/.test(on(wf(n)))) faults.push(`${n} no longer runs on pull requests and pushes to main`);
+  for (const n of ["ci.yml", "security.yml"]) if (!/\n {2}pull_request:\n {4}branches: \[main\]\n/.test(`\n${on(wf(n))}\n`) || !/push:\n\s+branches: \[main\]/.test(on(wf(n)))) faults.push(`${n} no longer runs on pull requests into main alone and pushes to main`);
   const sc = on(wf("scorecard.yml"));
   if (!sc.includes("branch_protection_rule:") || sc.includes("push:") || sc.includes("pull_request:")) faults.push("scorecard.yml no longer runs on a branch-protection change only");
   if (!job(wf("security.yml"), "dependency-review").includes("\n    if: github.event_name == 'pull_request'\n")) faults.push("dependency review is no longer pull-request only");
