@@ -1,10 +1,13 @@
 /**
- * 0403: viafrei-ingestor writes the OpenStreetMap geocoding tables (viafrei-ingestor #120).
+ * 0403 and 0446: viafrei-ingestor writes the OpenStreetMap geocoding tables (viafrei-ingestor #120) and the streets
+ * (#246).
  *
  *  - as viafrei_ingestor: insert, update and select a row of osm_addresses, osm_pois and osm_replication_state, the
  *    identity numbering the row with no sequence grant; delete is refused on those three;
  *  - as viafrei_ingestor: insert, update and select a row of osm_speed_cameras, delete refused (the reload closes);
- *  - a table the migration does not name (osm_streets) stays closed to the ingestor.
+ *  - as viafrei_ingestor (0446): insert, update and select a row of osm_streets, delete refused; and it redraws the
+ *    street drawing, which it may not read;
+ *  - what neither migration names (osm_street_tiles, the drawing) stays closed to the ingestor.
  *
  *   TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/empty npm run test:db
  *
@@ -25,11 +28,14 @@ const INSERTS: Readonly<Record<string, string>> = {
     values ('node', 9000000002, 'Test', 'test', 'amenity', 'cafe', ${PT}, '2026-10-27', 'nordrhein-westfalen') returning id`,
   "public.osm_speed_cameras": `insert into public.osm_speed_cameras (osm_id, geom, extract_date, last_seen_at, land)
     values (9000000003, ${PT}, '2026-10-27', now(), 'nordrhein-westfalen') returning id`,
+  "public.osm_streets": `insert into public.osm_streets (osm_id, cls, geom, extract_date, last_seen_at, land)
+    values (9000000004, 6, 'SRID=25832;LINESTRING(366000 5620000,366100 5620000)'::geometry, '2026-10-27', now(), 'nordrhein-westfalen') returning id`,
 };
 const UPDATES: Readonly<Record<string, string>> = {
   "public.osm_addresses": "update public.osm_addresses set closed_at = now() where osm_id = 9000000001",
   "public.osm_pois": "update public.osm_pois set closed_at = now() where osm_id = 9000000002",
   "public.osm_speed_cameras": "update public.osm_speed_cameras set closed_at = now() where osm_id = 9000000003",
+  "public.osm_streets": "update public.osm_streets set closed_at = now() where osm_id = 9000000004",
   "public.osm_replication_state": "update public.osm_replication_state set sequence = 4945, source = 'diff' where land = 'test-land'",
 };
 
@@ -85,7 +91,17 @@ describe.skipIf(url === undefined)("0403 osm ingestor writes", () => {
     expect(await asIngestorCode("delete from public.osm_speed_cameras")).toBe("42501");
   });
 
-  it("0403: a table the migration does not name stays closed to the ingestor", async () => {
-    expect(await asIngestorCode("select 1 from public.osm_streets limit 1")).toBe("42501");
+  it("0446: the ingestor inserts, updates and reads osm_streets, redraws the street drawing, and deletes none", async () => {
+    await asIngestor(async (q) => {
+      expect((await q(INSERTS["public.osm_streets"]!)).rows).toHaveLength(1);
+      await q("select public.osm_street_tiles_refresh('osm_street_tiles')");
+      expect((await q(UPDATES["public.osm_streets"]!)).rowCount).toBe(1);
+      expect((await q("select osm_id from public.osm_streets where closed_at is not null")).rows).toHaveLength(1);
+    });
+    expect(await asIngestorCode("delete from public.osm_streets")).toBe("42501");
+  });
+
+  it("a relation neither migration names stays closed to the ingestor", async () => {
+    expect(await asIngestorCode("select 1 from public.osm_street_tiles limit 1")).toBe("42501");
   });
 });

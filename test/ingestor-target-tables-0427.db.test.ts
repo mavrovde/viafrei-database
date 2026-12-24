@@ -44,6 +44,7 @@ const NOT_TARGETS = [
   "public.osm_pois",
   "public.osm_replication_state",
   "public.osm_speed_cameras",
+  "public.osm_streets",
   "public.road_context_feature_versions",
 ];
 
