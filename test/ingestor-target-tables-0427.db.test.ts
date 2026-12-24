@@ -1,8 +1,8 @@
 /**
  * 0427: the tables the ingestor may write, described as data, and the road events among them.
  *
- *  - every row of ingestor.target_tables is true of the catalogue: table, columns, unique key, rights held, guard, history;
- *  - every table of schema public the ingestor may write has a row, but the histories and the OpenStreetMap loads;
+ *  - every row of ingestor.target_tables is true of the catalogue: table, columns, unique key, rights held, guard (but the OpenStreetMap tables of 0447, whose owner is a Land), history;
+ *  - every table of schema public the ingestor may write has a row, but the histories;
  *  - the ingestor writes road events, stretches, ticks and record types of its own source once the feed is its own, and nobody else's;
  *  - it deletes stretches through ingestor.clear_event_locations alone, those of its own events;
  *  - a new source needs facts that let everybody see it; the platform's writers run no new trigger;
@@ -35,18 +35,19 @@ const ID = "vf0427_new";
 const OTHER = "vf0427_other";
 const but = (changes: Readonly<Record<string, Json | undefined>>): Facts => changed(factsOf(ID), changes);
 
-/** Tables of schema public the ingestor may write and no source may name: the histories, and the OpenStreetMap loads, which have a writer each. */
+/** Tables of schema public the ingestor may write and no source may name: the histories. */
 const NOT_TARGETS = [
   "public.hh_roadwork_versions",
   "public.lez_zone_versions",
   "public.opendata_roadwork_versions",
-  "public.osm_addresses",
-  "public.osm_pois",
-  "public.osm_replication_state",
-  "public.osm_speed_cameras",
-  "public.osm_streets",
   "public.road_context_feature_versions",
 ];
+
+/**
+ * Targets without a guard of their owner (0447). It is the Land whose extract carries the row, not a feed, and every guard compares
+ * the owner with the transaction's source; the rows are the ingestor's alone, and its config says which Land a source writes.
+ */
+const OWNED_BY_LAND = ["public.osm_addresses", "public.osm_pois", "public.osm_replication_state", "public.osm_speed_cameras", "public.osm_streets"];
 
 type History = { table: string; owned: boolean; copied: string[]; hashed: Record<string, string> };
 type Target = {
@@ -167,6 +168,7 @@ describe.skipIf(url === undefined)("0427 ingestor target tables", () => {
 
   it("each row's rights are held, the table's own exactly, and the guard of its owner stands", async () => {
     const wrong: string[] = [];
+    const unguarded: Target[] = [];
     for (const x of await targets()) {
       for (const [table, rights] of Object.entries(x.rights)) {
         const held = (await q<{ p: string }>(t.pool, "select lower(p) p from unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE']) with ordinality u(p, o) where has_table_privilege('viafrei_ingestor', $1, p) order by o", [table])).map((r) => r.p);
@@ -180,9 +182,10 @@ describe.skipIf(url === undefined)("0427 ingestor target tables", () => {
             or exists (select from pg_trigger g where g.tgrelid = c.oid and g.tgenabled = 'O' and g.tgname in (c.relname || '_ingestor_owner', c.relname || '_ingestor_feed')))`,
         [x.table_name],
       );
-      if (guarded.length === 0) wrong.push(`${x.table_name} has no guard`);
+      if (guarded.length === 0) unguarded.push(x);
     }
     expect(wrong).toEqual([]);
+    expect(unguarded.map((x) => [x.table_name, x.owner_column])).toEqual(OWNED_BY_LAND.map((table) => [table, "land"]));
   });
 
   it("every table of schema public the ingestor may write is described", async () => {
