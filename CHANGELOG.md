@@ -11,6 +11,13 @@ own format (a version heading linking the comparison, entries linking their
 commits) under the Keep a Changelog section names; a released section is not
 edited by hand.
 
+## [0.39.0](https://github.com/mavrovde/viafrei-database/compare/v0.38.0...v0.39.0) (2026-12-24)
+
+
+### Added
+
+* open road features by source and kind, credits for ten open-data lists ([#257](https://github.com/mavrovde/viafrei-database/issues/257)) ([629041c](https://github.com/mavrovde/viafrei-database/commit/629041cf5e1f28f004ffa25e39577f7438309455))
+
 ## [0.38.0](https://github.com/mavrovde/viafrei-database/compare/v0.37.0...v0.38.0) (2026-12-24)
 
 
