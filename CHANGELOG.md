@@ -11,6 +11,13 @@ own format (a version heading linking the comparison, entries linking their
 commits) under the Keep a Changelog section names; a released section is not
 edited by hand.
 
+## [0.37.0](https://github.com/mavrovde/viafrei-database/compare/v0.36.1...v0.37.0) (2026-12-24)
+
+
+### Added
+
+* **db:** readers-only road events behind a switch, kept changes by config, marks on readings, places re-keyed (0438 to 0442) ([#252](https://github.com/mavrovde/viafrei-database/issues/252)) ([4a87dd7](https://github.com/mavrovde/viafrei-database/commit/4a87dd7f20a4cb975af14f072926a210d8b50ff8))
+
 ## [0.36.1](https://github.com/mavrovde/viafrei-database/compare/v0.36.0...v0.36.1) (2026-12-23)
 
 
