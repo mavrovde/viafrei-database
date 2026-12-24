@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  CONTROL_S,
   controlRuns,
   dirtyFiles,
   formatCosts,
@@ -33,10 +34,12 @@ const MUTANTS: readonly Mutant[] = [
 function fake(red: readonly string[], survive: readonly string[] = []) {
   const files = new Map([["plan.ts", "a c"], ["cli.ts", "b"], ["base.sql", "d"]]);
   const runs: string[] = [];
+  const batches: Array<boolean | undefined> = [];
   const writes: string[] = [];
   const lines: string[] = [];
   const io: MutateIo = {
-    run: (config, tests) => {
+    run: (config, tests, batch) => {
+      batches.push(batch);
       runs.push(`${config ?? "unit"}: ${tests.join(" ")}`);
       if (tests.some((t) => red.includes(t))) return 1;
       const planted = [...files.values()].some((t) => /[A-Z]/.test(t) && !survive.some((s) => t.includes(s)));
@@ -49,7 +52,7 @@ function fake(red: readonly string[], survive: readonly string[] = []) {
     },
     log: (l) => lines.push(l),
   };
-  return { io, files, runs, writes, lines };
+  return { io, files, runs, batches, writes, lines };
 }
 
 describe("the mutation runner", () => {
@@ -65,7 +68,8 @@ describe("the mutation runner", () => {
     const f = fake(["test/cli.test.ts"]);
     expect(runMutants(MUTANTS, DEFAULTS, f.io)).toEqual({ code: 2, killed: 0, survived: 0 });
     expect(f.writes).toEqual([]);
-    expect(f.runs).toEqual(["unit: test/plan.test.ts", "unit: test/cli.test.ts"]);
+    // the suite in one run, then each run alone to name the one that is red
+    expect(f.runs).toEqual(["unit: test/plan.test.ts test/cli.test.ts", "unit: test/plan.test.ts", "unit: test/cli.test.ts"]);
     expect(f.lines.at(-1)).toBe("✗ refused: test/cli.test.ts fails UNMUTATED under the unit config — no mutant of it can be judged");
   });
 
@@ -76,10 +80,22 @@ describe("the mutation runner", () => {
     expect(f.lines.at(-1)).toContain("fails UNMUTATED under vitest.db.config.ts (TEST_DATABASE_URL and psql set?)");
   });
 
+  it("refuses when the batch is red though each run alone is green, and when a database run fails from empty only", () => {
+    const f = fake([]);
+    expect(runMutants(MUTANTS, DEFAULTS, { ...f.io, run: (_c, tests) => (tests.length > 1 ? 1 : 0) })).toEqual({ code: 2, killed: 0, survived: 0 });
+    expect(f.lines.at(-1)).toContain("test/plan.test.ts test/cli.test.ts fail together, each run alone passes, UNMUTATED");
+    const g = fake([]);
+    expect(runMutants(MUTANTS, DEFAULTS, { ...g.io, run: (c, _t, batch) => (c !== undefined && batch !== true ? 1 : 0) })).toEqual({ code: 2, killed: 0, survived: 0 });
+    expect(g.lines.at(-1)).toContain("test/x.db.test.ts, from an empty database, fails UNMUTATED under vitest.db.config.ts");
+    expect(g.writes).toEqual([]);
+  });
+
   it("with green controls, kills each mutant and restores every file", () => {
     const f = fake([]);
     expect(runMutants(MUTANTS, DEFAULTS, f.io)).toEqual({ code: 0, killed: 4, survived: 0 });
-    expect(f.runs.slice(0, 3)).toEqual(["unit: test/plan.test.ts", "unit: test/cli.test.ts", "vitest.db.config.ts: test/x.db.test.ts"]);
+    // one control per suite, and the first database run once more as the mutants make it
+    expect(f.runs.slice(0, 3)).toEqual(["unit: test/plan.test.ts test/cli.test.ts", "vitest.db.config.ts: test/x.db.test.ts", "vitest.db.config.ts: test/x.db.test.ts"]);
+    expect(f.batches).toEqual([true, true, undefined, undefined, undefined, undefined, undefined]);
     expect(Object.fromEntries(f.files)).toEqual({ "plan.ts": "a c", "cli.ts": "b", "base.sql": "d" });
     expect(f.lines.at(-1)).toBe("✓ mutants: 4 killed, 0 survived");
   });
@@ -150,7 +166,7 @@ describe("the shards of the set", () => {
       const q = planShards(many, count, c, T);
       const control = (run: string): number => {
         const v = many.filter((m) => m.tests?.[0] === run).map((m) => c.get(m.name)!).sort((x, y) => x - y);
-        return v.length % 2 === 1 ? v[(v.length - 1) / 2]! : (v[v.length / 2 - 1]! + v[v.length / 2]!) / 2;
+        return Math.min(CONTROL_S, v.length % 2 === 1 ? v[(v.length - 1) / 2]! : (v[v.length / 2 - 1]! + v[v.length / 2]!) / 2);
       };
       const again = Array.from({ length: count }, (_, s) => {
         const mine = many.filter((_, i) => q.assign[i] === s);

@@ -321,7 +321,7 @@ merge of the release pull request into main
   -> a draft GitHub release, then the annotated tag vX.Y.Z on that commit
      (CI and Security checked again first; an existing tag is refused)
   -> the release workflow, started on that tag:
-     gate, every mutant (npm run mutate, in eighty-three parallel shards), build,
+     gate, the change's mutants (npm run mutate, in parallel shards), build,
      push by digest, sign,
      attest, verify, tag the image
   -> the draft release is published with the image digest and how to verify it
@@ -340,11 +340,16 @@ gate and signs with the same identity.
 A release is published only from an annotated `vX.Y.Z` tag (no pre-release
 suffix: an `rc` tag publishes nothing) whose version equals `package.json`,
 whose commit is on `main` and whose CI and Security workflows concluded
-successfully on that commit (the newest run of each, a push to `main`).
-Every mutant of `npm run mutate` must then be killed on that commit (eighty-three
-Mutation shard jobs in parallel, gathered by the Mutation check job); a
-survivor stops the release before anything is built.
-Each image is built for `linux/amd64` and `linux/arm64`, carries the OCI
+successfully on that commit (the newest run of each, a push to `main`), every
+required job of them run and green: a skipped job is no evidence.
+Every mutant of `npm run mutate` that the change since the last published
+release can have moved ([which](CONTRIBUTING.md#releases)) must then be killed on
+that commit (Mutation shard jobs in parallel, gathered by the Mutation check
+job); a survivor stops the release before anything is built. A `X.Y.0` release
+runs every mutant once more on its tag after the image is published.
+Each image is built for `linux/amd64` only (0.39.0 is the last with
+`linux/arm64`; on an ARM machine pull and run it with
+`--platform linux/amd64`), carries the OCI
 `version`, `revision` and `source` labels, and is signed with cosign (keyless)
 with a build-provenance attestation and an SPDX SBOM. Before it is pushed, the
 release checks that `docker run IMAGE version` reports the tag's version and
@@ -384,27 +389,25 @@ from `main`'s history: do not run it.
 
 Every pull request and every push to `main` runs these jobs (dependency
 review runs on pull requests only); branch protection requires them by name.
-When each one runs, scheduled scans included: [SECURITY.md](SECURITY.md).
+When each one runs: [SECURITY.md](SECURITY.md).
 
 | Workflow | Job | What it checks |
 |---|---|---|
 | CI | Lint | `tsc`, ESLint, the shell scripts' syntax, and actionlint (with shellcheck) over every workflow |
 | CI | Unit tests | the unit suite, no database, each case under two seconds |
 | CI | Migration lint | `viafrei-db lint` over the baseline and the migrations |
+| CI | Tree tested already | pushes to `main` only: when the merged pull request's head has exactly the same tree and every job of its CI run passed, the coverage shards are not run again (`scripts/same-tree.sh`); in every other case, an unreadable answer included, they run |
 | CI | Coverage shard | one of five parallel jobs (`npm run coverage:shard -- --shard k/5`, the test files cut by vitest), each against an empty PostGIS of its own (a plain `create database` in a PostGIS cluster), with a 15-minute limit: the unit and database tests of its shard, a failing test fails the shard; it holds no coverage threshold of its own and uploads its results and raw coverage as a blob |
-| CI | Integration tests (PostGIS) | the fan-in branch protection requires: green only when every Coverage shard finished green; it runs even when the run is cancelled, and then fails (a shard that failed, timed out, was cancelled or never started fails it, so it is never skipped), it merges the five blobs (`npm run coverage:merge`), each shard having migrated an empty database to head through the service once, as the template most of its database test files copy (`test/template-db.ts`; the files about the migration itself still start from an empty database), under the coverage gate: lines 100 · branches 93.88 · functions 100 · statements 100 (per cent, minimums; below any one fails the job, and so does a coverage badge that differs from the measured lines figure); then the schema coverage gate (below) |
-| CI | Image (build, scan, healthz) | the image is built, scanned by Trivy (HIGH and CRITICAL fail) and started read-only as a non-root user to answer `/healthz` and `/ready` |
+| CI | Integration tests (PostGIS) | the fan-in branch protection requires: green only when every Coverage shard finished green; it runs even when the run is cancelled, and then fails (a shard that failed, timed out, was cancelled or never started fails it, so it is never skipped; shards spared on a push to `main` pass only on the evidence of Tree tested already), it merges the five blobs (`npm run coverage:merge`), each shard having migrated an empty database to head through the service once, as the template most of its database test files copy (`test/template-db.ts`; the files about the migration itself still start from an empty database), under the coverage gate: lines 100 · branches 93.88 · functions 100 · statements 100 (per cent, minimums; below any one fails the job, and so does a coverage badge that differs from the measured lines figure); then the schema coverage gate (below) |
+| CI | Image (build, scan, healthz) | the image is built, scanned by Trivy (HIGH and CRITICAL fail) and started read-only as a non-root user to answer `/healthz` and `/ready`; its interface answers the allow-listed network, gives any other address 403 with an empty body and a wrong Host 421 |
 | Security | CodeQL (TypeScript) | static analysis, the extended query set |
 | Security | Dependency review | a pull request adds no dependency with a known advisory |
 | Security | Secrets in history (gitleaks) | no secret anywhere in the history |
-| Security | DAST (OWASP ZAP against the container) | the running interface, attacked from outside; any alert, at any risk level, fails unless `scripts/zap-rules.tsv` marks its rule IGNORE with a reason |
-| Scorecard | Scorecard analysis | the OpenSSF Scorecard of this repository; the exception to the sentence above, it runs weekly and on a branch-protection change only |
-| Snyk | Snyk (dependencies) | Snyk Open Source over the npm dependencies (high or critical fails); another exception, it runs weekly on `main` only, never on a pull request or a push; skipped while the repository variable `SNYK_DISABLED` is `true` |
-| Snyk | Snyk switched off (SNYK_DISABLED) | runs instead of the scan on a weekly or dispatched run while the repository variable `SNYK_DISABLED` is `true` (Snyk itself cannot run, e.g. an expired token), and says so in a warning; unset, it is skipped |
-| Release | Release gate | a tag publishes an image only when it is an annotated `vX.Y.Z` on `main`, equals `package.json`, names the commit the run was started for, and its CI and Security workflows concluded successfully on that commit |
-| Release | Mutation shard | one of eighty-three parallel jobs (`npm run mutate -- --shard k/83`, the mutants cut by their cost in `scripts/mutant-costs.tsv` so no shard plans more than 8 of its 15 minutes), each against an empty PostGIS of its own, with its own unmutated control runs first and a 15-minute limit, uploading the seconds each mutant took: one surviving mutant, a mutant whose pattern no longer matches or matches more than one place, a unit or database run that fails before any mutant is planted, or a shard that selects no mutant fails the shard. Together the eighty-three are the only run of the full set; no pull request or push runs it |
-| Release | Mutation check | the fan-in the build waits for: green only when every Mutation shard finished green, so a survivor in any shard, or a shard that failed, timed out or never started, stops the release before anything is built; it joins the shards' measured seconds into the artifact `mutant-costs`, the next `scripts/mutant-costs.tsv` |
-| Release | Snyk (dependencies) | the same Snyk scan, called on that commit before anything is built: a high or critical advisory stops the release. While `SNYK_DISABLED` is `true` it is skipped, the build accepts that skip (never a failed scan), and the run and the release page say the release was published without Snyk |
+| Scorecard | Scorecard analysis | the OpenSSF Scorecard of this repository; the exception to the sentence above, it runs on a branch-protection change and by hand only |
+| Release | Release gate | a tag publishes an image only when it is an annotated `vX.Y.Z` on `main`, equals `package.json`, names the commit the run was started for, and its CI and Security workflows concluded successfully on that commit, every required job of them included (`scripts/jobs-passed.sh`) |
+| Mutation | Mutation plan | lists the mutants to judge (`scripts/mutant-scope.ts`): for a release those the change since the last published release can have moved, for the run a `X.Y.0` release starts on its tag every one; and cuts them into shards by their cost in `scripts/mutant-costs.tsv` |
+| Mutation | Mutation shard | one of the parallel jobs, at most fourteen at a time (`npm run mutate -- --from <list> --shard k/n`), each against an empty PostGIS of its own, with its unmutated control run first and a 15-minute limit of which the plan takes at most 10, uploading the seconds each mutant took: one surviving mutant, a mutant whose pattern no longer matches or matches more than one place, a unit or database run that fails before any mutant is planted, or a shard that selects no mutant fails the shard. No pull request or push runs it |
+| Mutation | Mutation check | the fan-in the build waits for: green only when every Mutation shard finished green, or the plan succeeded and found no mutant to judge, so a survivor in any shard, or a shard that failed, timed out or never started, stops the release before anything is built; it writes the shards' measured seconds into the artifact `mutant-costs`, the next `scripts/mutant-costs.tsv` |
 
 What changed when: [CHANGELOG.md](CHANGELOG.md).
 
@@ -474,14 +477,14 @@ npm run typecheck && npm run lint && npm test        # each unit test < 2 s
 TEST_DATABASE_URL=postgresql://… npm run test:db     # empty PostGIS → head
 TEST_DATABASE_URL=postgresql://… npm run coverage    # both, with the coverage gate
 scripts/image-smoke.sh                               # build + harden + serve + probe
-TEST_DATABASE_URL=postgresql://… npm run mutate -- --only <text>   # the mutants whose name contains <text>; the full set is run by the release (below)
-TEST_DATABASE_URL=postgresql://… npm run mutate -- --shard 2/83    # one shard of the set, as one release job runs it
+TEST_DATABASE_URL=postgresql://… npm run mutate -- --only <text>   # the mutants whose name contains <text>; the release runs the set (below)
+TEST_DATABASE_URL=postgresql://… npm run mutate -- --shard 2/55    # one shard of the whole set
 TEST_DATABASE_URL=postgresql://… npm run coverage:schema   # every catalogue object has its test (or a gap row)
 npm run coverage:schema -- --gap                     # the uncovered objects, as gap.tsv rows
 ```
 
-The mutation tally is proved by the release workflow: its eighty-three Mutation shard
-jobs run every mutant on the tagged commit in parallel before the image is
+The mutation tally is proved by the release workflow: its Mutation shard
+jobs run the change's mutants on the tagged commit in parallel before the image is
 built, the Mutation check job gathers them, and the release stops on a
 survivor in any shard. There is no separate local run of the full set to
 record; `--only` is for working on one mutant.

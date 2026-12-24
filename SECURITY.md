@@ -39,28 +39,19 @@ Each check, and what starts it:
 | Check | Workflow | Runs on |
 |---|---|---|
 | type checking and linting | CI | every pull request and every push to `main` |
-| unit tests and an integration test against PostGIS | CI | every pull request and every push to `main` |
+| unit tests and an integration test against PostGIS | CI | every pull request, and every push to `main` whose exact tree did not pass in its pull request |
 | Trivy over the image | CI | every pull request and every push to `main` |
-| CodeQL (SAST) | Security | every pull request, every push to `main`, and weekly |
+| CodeQL (SAST) | Security | every pull request and every push to `main` |
 | dependency review | Security | pull requests only (it compares a change with its base) |
-| gitleaks over the full history | Security | every pull request, every push to `main`, and weekly |
-| an OWASP ZAP baseline scan against the built container (DAST) | Security | every pull request, every push to `main`, and weekly |
-| OpenSSF Scorecard | Scorecard | weekly and on a branch-protection change |
-| Snyk over the dependencies | Snyk | weekly on `main`, and every release before the image is published |
+| gitleaks over the full history | Security | every pull request and every push to `main` |
+| the running image from outside: the allow-list, a wrong Host, no root, a read-only file system | CI | every pull request and every push to `main`; the published digest again in the release |
+| OpenSSF Scorecard | Scorecard | on a branch-protection change |
 
-The CI workflow has no schedule. Snyk never runs on a pull request or a push:
-its weekly run on `main` finds a new advisory against an unchanged tree, and
-the release workflow calls it on the commit it is about to publish, so a high
-or critical advisory stops the release before anything is built. Snyk needs
-`SNYK_TOKEN`, an Actions repository secret (Settings > Secrets and variables >
-Actions); without it the job fails and names the secret. When Snyk itself
-cannot run (an expired token, an outage), the repository variable
-`SNYK_DISABLED` set to `true` switches it off: the weekly and dispatched runs
-skip the scan and say so in a warning, and a release skips it, publishes
-only past that skip (a failed scan still stops it), and says on its release
-page that it was published without Snyk. Unset, nothing changes. The CI,
-Security and Scorecard workflows can also be started by hand, and Snyk can on
-`main`.
+No workflow has a schedule. A new advisory against an unchanged tree is a
+Dependabot alert; one in the image fails Trivy in the next pull request, a
+release's own included. The headers and the cookie of the interface are held
+word for word by test/http.test.ts and test/auth.test.ts. The CI, Security and
+Scorecard workflows can also be started by hand.
 
 Dependabot proposes dependency updates after a seven-day cooldown, for the
 npm packages, the actions (each pinned by commit SHA) and the Dockerfile's
@@ -79,8 +70,7 @@ tag and its digest, in every place listed.
 | `rhysd/actionlint` | actionlint (with shellcheck) in the Lint job | `.github/workflows/ci.yml` |
 | `aquasec/trivy` | the image scan | `.github/workflows/ci.yml` |
 | `zricethezav/gitleaks` | the history scan | `.github/workflows/security.yml` |
-| `zaproxy/zap-stable` | the DAST scan | `scripts/zap-scan.sh` |
-| `postgis/postgis` | the service container of the integration test and of the release's mutation check, the smoke, the DAST scan and the baseline proof | `.github/workflows/ci.yml`, `.github/workflows/release.yml`, `scripts/image-smoke.sh`, `scripts/zap-scan.sh`, `scripts/baseline.sh` |
+| `postgis/postgis` | the service container of the integration test and of the release's mutation check, the smoke and the baseline proof | `.github/workflows/ci.yml`, `.github/workflows/mutation.yml`, `scripts/image-smoke.sh`, `scripts/baseline.sh` |
 | `curlimages/curl` | the smoke's requests from outside the allow-list | `scripts/image-smoke.sh` |
 
 Known advisory: GHSA-g3hv-75wg-m249 (minimatch, moderate) is reached only

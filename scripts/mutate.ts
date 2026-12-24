@@ -14,6 +14,8 @@
  *                                        by the costs in scripts/mutant-costs.tsv, each
  *                                        shard with its own controls; the release runs the
  *                                        n shards as parallel jobs
+ *   npm run mutate -- --from <f>         only the mutants named in <f>, one a line, before any
+ *                                        shard is cut (scripts/mutant-scope.ts writes it)
  *   npm run mutate -- --costs-out <f>    also write each judged mutant's seconds to <f>, in
  *                                        the cost file's shape (the release uploads the
  *                                        shards' files as one artifact, mutant-costs, the
@@ -22,8 +24,8 @@
  * A mutant with `config: DB` (every schema behaviour mutant has it) runs its
  * tests with vitest.db.config.ts and VF_REQUIRE_DB=1, so it needs
  * TEST_DATABASE_URL (and psql) like `npm run test:db` and cannot pass by being
- * skipped; each such run migrates its own database. Every distinct run, unit
- * and database alike, must pass unmutated first, or the script exits 2 with no
+ * skipped; each such run migrates its own database. Every test file of the
+ * mutants must pass unmutated first, or the script exits 2 with no
  * mutant planted (scripts/mutate-run.ts). The set itself is scripts/mutants.ts.
  */
 import { spawnSync } from "node:child_process";
@@ -72,6 +74,7 @@ const vitest = (args: readonly string[], env: NodeJS.ProcessEnv) =>
 const only = process.argv.includes("--only") ? process.argv[process.argv.indexOf("--only") + 1] ?? "" : null;
 const shardArg = process.argv.includes("--shard") ? process.argv[process.argv.indexOf("--shard") + 1] ?? "" : null;
 const shard = shardArg === null ? null : parseShard(shardArg);
+const fromFile = process.argv.includes("--from") ? process.argv[process.argv.indexOf("--from") + 1] ?? "" : null;
 const costsOut = process.argv.includes("--costs-out") ? process.argv[process.argv.indexOf("--costs-out") + 1] ?? "" : null;
 if (costsOut === "") {
   console.log("✗ refused: --costs-out takes a file");
@@ -89,12 +92,18 @@ restoreOnSignals(originals, { on: (signal, handler) => process.on(signal, handle
 // A database mutant runs under its own config and VF_REQUIRE_DB=1, so it cannot
 // pass by being skipped; a unit mutant runs the unit config. Each distinct run
 // is first made UNMUTATED (scripts/mutate-run.ts): a red control is exit 2.
-// A shard is cut from the whole list, so a mutant's shard does not depend on
-// --only; an empty shard is a refusal, never a green job that judged nothing.
-const pool = shard === null ? MUTANTS : shardOf(MUTANTS, shard, parseCosts(readFileSync(join(ROOT, "scripts", "mutant-costs.tsv"), "utf8")), { tests: TESTS });
+// A shard is cut before --only is read, so a mutant's shard does not depend on
+// it; an empty shard is a refusal, never a green job that judged nothing.
+const named = fromFile === null ? null : new Set(readFileSync(fromFile, "utf8").split("\n").filter((l) => l !== ""));
+const listed = named === null ? MUTANTS : MUTANTS.filter((m) => named.has(m.name));
+if (named !== null && (named.size === 0 || listed.length !== named.size)) {
+  console.log(`✗ refused: ${String(fromFile)} names ${String(named.size)} mutant(s), ${String(listed.length)} of them in the list`);
+  process.exit(2);
+}
+const pool = shard === null ? listed : shardOf(listed, shard, parseCosts(readFileSync(join(ROOT, "scripts", "mutant-costs.tsv"), "utf8")), { tests: TESTS });
 const selected = pool.filter((m) => only === null || m.name.includes(only));
 if (shard !== null) {
-  console.log(`  shard ${String(shard.index)}/${String(shard.count)}: ${String(selected.length)} of ${String(MUTANTS.length)} mutants`);
+  console.log(`  shard ${String(shard.index)}/${String(shard.count)}: ${String(selected.length)} of ${String(listed.length)} mutants`);
   if (selected.length === 0) {
     console.log("✗ refused: this shard selects no mutant");
     process.exit(2);
@@ -114,7 +123,7 @@ if (dirty.length > 0) {
 }
 const measured = new Map<string, number>();
 const result = runMutants(selected, { file: FILE, tests: TESTS }, {
-  run: (config, tests) => vitest([...(config === undefined ? [] : ["--config", config]), ...tests], config === undefined ? process.env : { ...process.env, VF_REQUIRE_DB: "1", VF_DB_TEMPLATE: "0" }).status,
+  run: (config, tests, batch) => vitest([...(config === undefined ? [] : ["--config", config]), ...tests], config === undefined ? process.env : { ...process.env, VF_REQUIRE_DB: "1", ...(batch === true ? {} : { VF_DB_TEMPLATE: "0" }) }).status,
   read: (f) => readFileSync(f, "utf8"),
   write: (f, text) => writeFileSync(f, text),
   log: (line) => console.log(line),

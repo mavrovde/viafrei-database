@@ -2,7 +2,7 @@
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  { ignores: ["dist/", "node_modules/", "coverage/", "zap-report/", "eslint.config.js", "scripts/*.mjs"] },
+  { ignores: ["dist/", "node_modules/", "coverage/", "eslint.config.js", "scripts/*.mjs"] },
   ...tseslint.configs.strictTypeChecked,
   {
     languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } },

@@ -137,23 +137,34 @@ nothing, and `release-please.yml` is the only workflow granted
 running release is never cancelled, but a release still pending behind it is
 replaced by a newer pending one, so start one release at a time.
 
-**The mutation tally.** The release workflow runs every mutant of
-`npm run mutate` on the tagged commit, after the gate and before anything is
-built, in the parallel Mutation shard jobs of release.yml's matrix (`--shard k/n`), gathered by the
-Mutation check job that the build waits for. The shards are cut by cost
+**The mutation tally.** After the gate and before anything is built, the
+release runs (mutation.yml), on the tagged commit, every mutant of
+`npm run mutate` that the change since the last published release can have
+moved, in parallel Mutation shard jobs (`--shard k/n`), gathered by the Mutation
+check job that the build waits for. scripts/mutant-scope.ts lists them: the
+mutant is new or was edited; its file changed; one of its tests changed, or
+something such a test imports or reads; or, for a mutant of a migration, a
+changed SQL file touches what the mutant's own statement touches. A change of
+the mutation runner judges every mutant. All five survivors that ever stopped a
+release from 0.21.0 to 0.36.0 (0.21.0, 0.26.0 twice, 0.29.0, 0.36.0) are among
+the mutants it lists for that release. What it does not see is a change of the
+service that hides a mutant of a migration from unchanged tests: for that a
+`X.Y.0` release starts mutation.yml on its tag for every mutant once the image is
+published. A survivor there is a weak test of unchanged code; the run is red,
+and the next pull request strengthens the test. The shards are cut by cost
 (scripts/mutate-run.ts planShards): scripts/mutant-costs.tsv holds the seconds
 each mutant took in a release, a mutant missing from it costs the median, and
 the mutants are dealt dearest first to the shard that ends cheapest, a shard
-paying a control run once per distinct run. test/mutants.test.ts proves the
+paying a few seconds of its control run for each test file. test/mutants.test.ts proves the
 shards are disjoint and together the whole set, and that by the committed file
-no shard plans more than 8 of the 15 minutes every job has (one of them
-setup). Each shard uploads the seconds it measured; the Mutation check joins
-them into the artifact `mutant-costs`. **After each release, commit that
-artifact as scripts/mutant-costs.tsv**; when the test says a shard is over
-budget, add shards to the matrix and the `--shard k/n` count together.
+no shard plans more than 10 of the 15 minutes every job has. At most fourteen
+run at a time. Each shard uploads the seconds it measured; the Mutation check
+writes them into that commit's cost file and uploads it as the artifact
+`mutant-costs`. **After each release, commit that artifact as
+scripts/mutant-costs.tsv.**
 A survivor in any shard, a shard that does not finish, a mutant whose pattern no longer matches
 or matches more than one place (test/mutants.test.ts refuses both first), or a unit or database run that fails before any mutant is planted (each
-distinct run is made once, unmutated, first) stops the release. That run is
+test file is run once, unmutated, first) stops the release. That run is
 the tally: there is no separate local run of the full set before a release,
 and no pull request or push runs it. A pull request that adds or changes a
 mutant proves it with `npm run mutate -- --only <text>`. A release stopped by
@@ -169,7 +180,7 @@ which recovery applies depends on how far the release got:
   `gh workflow run release.yml --ref vX.Y.Z`. The gate runs again in full. A
   run on the same tag repeats the same time limit and the same shards,
   so a mutation shard that times out again on that commit needs a new patch
-  release with more shards (never a `timeout-minutes` over 15, which
+  release with a smaller `BUDGET_S` in scripts/mutant-scope.ts (never a `timeout-minutes` over 15, which
   test/workflows.test.ts refuses); a tag is never reused.
 - **The image is tagged but the release page is not published** (the
   `release-page` job failed): re-run only the failed job of that run,
@@ -191,12 +202,6 @@ which recovery applies depends on how far the release got:
   `gh workflow run release.yml --ref vX.Y.Z`. The next push to main builds the
   release pull request, or start it now with
   `gh workflow run release-please.yml --ref main`.
-- **Snyk stopped the release** (the Snyk (dependencies) job failed, nothing is
-  built): a Snyk outage (the CLI download, the API, a timeout) means start the
-  release again on its tag, as in the first case; an advisory (high or
-  critical) means fix it on `main` and release a new patch; an exhausted
-  free-plan monthly test quota fails like an advisory, and is not forced
-  through.
 - **The fault is in the tagged commit itself** (the version, the schema head
   or a check of the image is wrong): none of the above; fix it on `main` and
   release a new patch. The failed tag still counts for `:latest` and `:X.Y`.
