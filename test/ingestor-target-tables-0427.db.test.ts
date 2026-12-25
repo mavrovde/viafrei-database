@@ -50,6 +50,36 @@ const NOT_TARGETS = [
  */
 const OWNED_BY_LAND = ["public.osm_addresses", "public.osm_pois", "public.osm_replication_state", "public.osm_speed_cameras", "public.osm_streets"];
 
+/**
+ * Tables of schema public whose rows name a feed and that no source may write, each with its reason. A new one is described in
+ * ingestor.target_tables with its rights, or named here: so no feed waits for a release because of a table nobody thought of.
+ */
+const NOT_WRITTEN: Readonly<Record<string, string>> = {
+  alarm_episodes: "the platform's alarms",
+  charging_point_status_newest: "drawn by a trigger",
+  charging_point_status_newest_delta: "drawn by a trigger",
+  charging_status_runs: "drawn by a trigger",
+  city_traffic_ticks: "the platform's history of city_traffic_state",
+  db_facilities: "of a writer of its own (viafrei-ingestor #244)",
+  db_station_boards: "read on request",
+  energy_page_keys: "the pages of the site",
+  energy_page_slug_history: "the pages of the site",
+  energy_page_slugs: "the pages of the site",
+  feed_catalog: "about the feeds themselves",
+  feed_run_extents: "about the feeds themselves",
+  feed_runs: "about the feeds themselves; ingestor.project_run writes it",
+  feed_source_links: "about the feeds themselves",
+  feeds: "about the feeds themselves",
+  fuel_price_latest: "of a writer of its own (viafrei-ingestor #245)",
+  fuel_stations: "of a writer of its own (viafrei-ingestor #245)",
+  lez_feed_places: "written by migrations alone",
+  parkapi_stray_latch: "the platform's own notes",
+  parking_facility_refusals: "the platform's own notes",
+  parking_sites: "drawn from the car parks",
+  weather_warnings: "the ingestor keeps warnings in domains",
+  weather_warnings_en: "the ingestor keeps warnings in domains",
+};
+
 type History = { table: string; owned: boolean; copied: string[]; hashed: Record<string, string> };
 type Target = {
   table_name: string;
@@ -197,6 +227,16 @@ describe.skipIf(url === undefined)("0427 ingestor target tables", () => {
     );
     const described = (await targets()).map((x) => x.table_name).filter((n) => n !== "public.charging_feed_register");
     expect(writes.map((x) => x.r)).toEqual([...described, ...NOT_TARGETS].sort());
+  });
+
+  it("every table whose rows name a feed is described, written beside a target, or named with the reason why no source writes it", async () => {
+    const named = await q<{ r: string }>(
+      t.pool,
+      `select distinct c.relname r from pg_class c join pg_attribute a on a.attrelid = c.oid where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p')
+          and not c.relispartition and a.attname in ('source_feed', 'feed_key') and not a.attisdropped order by 1`,
+    );
+    const known = new Set([...(await targets()).map((x) => x.table_name), ...NOT_TARGETS].map((x) => x.replace("public.", "")));
+    expect(named.map((x) => x.r).filter((r) => !known.has(r))).toEqual(Object.keys(NOT_WRITTEN).sort());
   });
 
   it("the ingestor reads the rows and writes none", async () => {

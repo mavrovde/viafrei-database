@@ -95,6 +95,15 @@ describe("migrate", () => {
     expect(slept).toEqual([20_000]);
   });
 
+  it("retries a deadlock (40P01) the same, and names it", async () => {
+    let failures = 1;
+    const fake = fakePsql({ fail: (s) => (s.startsWith("begin;") && failures-- > 0 ? { code: 3, stdout: "", stderr: "ERROR:  40P01: deadlock detected\n" } : null) });
+    const out: string[] = [];
+    const r = await migrate({ psql: fake.run, files: files.slice(0, 1), lockAttempts: 2, lockPauseS: 7, sleep: () => Promise.resolve(), out: (l) => out.push(l), err: () => undefined });
+    expect(r.exitCode).toBe(0);
+    expect(out).toContain("  ⚠ 0001_a.sql: deadlock (SQLSTATE 40P01) on attempt 1/2 — rolled back, nothing of it applied; retrying in 7s");
+  });
+
   it("gives up with 75 when every attempt times out on a lock", async () => {
     const fake = fakePsql({ fail: (s) => (s.startsWith("begin;") ? { code: 3, stdout: "", stderr: "ERROR:  55P03: lock timeout\n" } : null) });
     const r = await migrate({ psql: fake.run, files: files.slice(0, 1), lockAttempts: 2, sleep: () => Promise.resolve(), out: () => undefined, err: () => undefined });

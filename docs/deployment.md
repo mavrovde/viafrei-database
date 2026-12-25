@@ -23,7 +23,7 @@ versioning and how to verify the signature are in the README's
 | Variable | Default | Meaning |
 |---|---|---|
 | `DATABASE_URL` | (required) | `postgresql://` URL of the database owner. The role must be able to run every migration and to `set log_statement` (the role-password step switches statement logging off), which in practice means the owner role the database was created with |
-| `DB_MIGRATE_LOCK_ATTEMPTS` | 4 (`serve`), 1 (CLI) | Attempts per file when a migration hits a lock timeout (SQLSTATE 55P03) |
+| `DB_MIGRATE_LOCK_ATTEMPTS` | 4 (`serve`), 1 (CLI) | Attempts per file when a migration hits a lock timeout (SQLSTATE 55P03) or loses a deadlock (40P01). A migration that says it waits for long writers names the number a CLI run needs |
 | `DB_MIGRATE_LOCK_PAUSE_S` | 20 | Pause between those attempts |
 | `VF_DB_PARTITION_DAYS` | 30 (`serve`), 7 (CLI) | Days ahead that partitions are created |
 | `VF_DB_PARTITIONS_EVERY_H` | 24 | How often `serve` re-runs partitions ensure |

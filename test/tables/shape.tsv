@@ -2528,6 +2528,7 @@ public.gbfs_systems	column	provider_updated_at	timestamp with time zone
 public.gbfs_systems	column	created_at	timestamp with time zone not null default now()
 public.gbfs_systems	column	updated_at	timestamp with time zone not null default now()
 public.gbfs_systems	column	licence_basis	text
+public.gbfs_systems	column	closed_at	timestamp with time zone
 public.gbfs_systems	constraint	gbfs_systems_pkey	p PRIMARY KEY (system_id)
 public.gbfs_systems	index	gbfs_systems_pkey	CREATE UNIQUE INDEX gbfs_systems_pkey ON public.gbfs_systems USING btree (system_id)
 public.gbfs_vehicles	column	system_id	text not null
@@ -3893,7 +3894,7 @@ public.road_weather_forecast	column	station_id	text not null
 public.road_weather_forecast	column	valid_at	timestamp with time zone not null
 public.road_weather_forecast	column	run_at	timestamp with time zone not null
 public.road_weather_forecast	column	source_id	text not null
-public.road_weather_forecast	column	source_run_id	bigint not null
+public.road_weather_forecast	column	source_run_id	bigint
 public.road_weather_forecast	column	tl	real
 public.road_weather_forecast	column	tlsta	real
 public.road_weather_forecast	column	rrl1c	real

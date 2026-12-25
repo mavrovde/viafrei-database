@@ -14,9 +14,10 @@
  *
  * Order and stops: files in name order; an applied file whose
  * checksum differs STOPS the run (exit 1) — files before it have been applied,
- * none after it; a failure that is not a lock timeout stops at once with psql's
- * exit code; a lock timeout (SQLSTATE 55P03, told apart by psql's
- * VERBOSITY=verbose code and never by its words) is retried up to
+ * none after it; a failure of another kind than these two stops at once with psql's
+ * exit code; a lock timeout (SQLSTATE 55P03) or a deadlock the server ended on
+ * this side (40P01), told apart by psql's VERBOSITY=verbose code and never by
+ * its words, is retried up to
  * `lockAttempts` times per file with `lockPauseS` between, and on the last one
  * the run stops with 75 (EX_TEMPFAIL).
  */
@@ -29,7 +30,11 @@ export const CREATE_LEDGER =
   "create table if not exists schema_migrations(version int primary key, name text not null, checksum text not null, applied_at timestamptz not null default now());";
 export const READ_LEDGER = "select version||' '||checksum from schema_migrations order by version";
 export const READ_HEAD = "select coalesce(max(version),0) from schema_migrations";
-export const LOCK_TIMEOUT_SQLSTATE = "55P03";
+/** What another session's locks may cause and a later attempt may pass: the SQLSTATE and its name. */
+const RETRIED = [
+  ["55P03", "lock timeout"],
+  ["40P01", "deadlock"],
+] as const;
 export const EXIT_TEMPFAIL = 75;
 const APPLY_ARGS = ["-v", "VERBOSITY=verbose", "-f", "-"] as const;
 
@@ -129,16 +134,18 @@ export async function migrate(o: MigrateOptions): Promise<MigrateResult> {
       }
       if (stderr !== "") err(stderr.replace(/\n$/, ""));
       if (code === 0) return null;
-      if (!stderr.includes(LOCK_TIMEOUT_SQLSTATE)) return stop(code, `✗ ${label} failed (not a lock timeout): not retried`, before);
+      const lock = RETRIED.find(([state]) => stderr.includes(state));
+      if (lock === undefined) return stop(code, `✗ ${label} failed (not a lock timeout): not retried`, before);
+      const why = `${lock[1]} (SQLSTATE ${lock[0]})`;
       if (attempt >= attempts) {
         return stop(
           EXIT_TEMPFAIL,
-          `✗ ${label}: lock timeout (SQLSTATE 55P03) on all ${String(attempts)} attempt(s) — a long transaction holds its table; ${idempotent ? "the file has no transaction around it: what it finished stays, and the next run goes on from there" : "nothing of this file is applied"}; every file before it is applied`,
+          `✗ ${label}: ${why} on all ${String(attempts)} attempt(s) — a long transaction holds its table; ${idempotent ? "the file has no transaction around it: what it finished stays, and the next run goes on from there" : "nothing of this file is applied"}; every file before it is applied`,
           before,
         );
       }
       out(
-        `  ⚠ ${label}: lock timeout (SQLSTATE 55P03) on attempt ${String(attempt)}/${String(attempts)} — ${idempotent ? "the file is idempotent by its no-transaction note" : "rolled back, nothing of it applied"}; retrying in ${String(pauseS)}s`,
+        `  ⚠ ${label}: ${why} on attempt ${String(attempt)}/${String(attempts)} — ${idempotent ? "the file is idempotent by its no-transaction note" : "rolled back, nothing of it applied"}; retrying in ${String(pauseS)}s`,
       );
       await sleep(pauseS * 1000);
     }
