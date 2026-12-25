@@ -769,7 +769,7 @@
 24.2	db: 0439 the ingestor changes a whole reading
 23.4	db: 0439 the ingestor marks a state of the platform's feed
 23.6	db: 0439 the ingestor marks no car park reading
-24.4	db: 0439 the ingestor reads all of a place
+24.4	db: 0451 the ingestor reads no more of a motorway point
 24.8	db: 0439 the table's functions may be hung on any table
 23.4	db: 0440 a leftover day is dropped by the policy alone
 28.3	db: 0440 a text is a number of hours
