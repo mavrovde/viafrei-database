@@ -822,7 +822,7 @@ export function nightFaults(wf: (name: string) => string): string[] {
   if (!job(night, "question").includes('\n        run: scripts/mutation-night.sh needed | tee -a "$GITHUB_OUTPUT"\n')) faults.push("it does not ask whether main has changed");
   if (!job(night, "mutation").includes("\n    needs: question\n    if: needs.question.outputs.needed == 'true'\n    permissions:\n      contents: read\n    uses: ./.github/workflows/mutation.yml\n")) faults.push("it does not judge every mutant when it must");
   const report = job(night, "report");
-  if (!report.includes("\n    needs: [question, mutation]\n    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && (needs.question.result != 'success' || (needs.question.outputs.needed == 'true' && needs.mutation.result != 'success')) }}\n") || !report.includes("\n        run: scripts/mutation-night.sh report\n")) faults.push("a red night opens no issue");
+  if (!report.includes("\n    needs: [question, mutation]\n    if: ${{ always() && github.ref == 'refs/heads/main' && (needs.question.result != 'success' || (needs.question.outputs.needed == 'true' && needs.mutation.result != 'success')) }}\n") || !report.includes("\n        run: scripts/mutation-night.sh report\n")) faults.push("a red night opens no issue");
   if ((night.match(/: write/g) ?? []).length !== 1 || !permissions(report).includes("issues: write")) faults.push("more than the report may write");
   if (!job(wf("release.yml"), "gate").includes("\n        if: steps.tag.outputs.publish == 'true'\n        env:\n          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n          GH_REPO: ${{ github.repository }}\n        run: scripts/mutation-night.sh clear\n")) faults.push("the release gate does not refuse over a red night");
   for (const n of workflows) if (/gh workflow run mutation/.test(wf(n).replace(/^ *#.*$/gm, ""))) faults.push(`${n} starts the run of every mutant`);
@@ -841,7 +841,9 @@ describe("mutation-nightly.yml", () => {
     expect(plant(N, "* 4-10 *", "* * *")).toEqual(["it does not run once a night and by hand alone"]);
     expect(plant(N, "mutation-night.sh needed", "mutation-night.sh other")).toEqual(["it does not ask whether main has changed"]);
     expect(plant(N, "outputs.needed == 'true'\n", "outputs.needed == 'false'\n")).toEqual(["it does not judge every mutant when it must"]);
-    expect(plant(N, "!cancelled() && github.ref", "success() && github.ref")).toEqual(["a red night opens no issue"]);
+    expect(plant(N, "always() && github.ref", "success() && github.ref")).toEqual(["a red night opens no issue"]);
+    // A cancelled night is told of too.
+    expect(plant(N, "always() && github.ref", "!cancelled() && github.ref")).toEqual(["a red night opens no issue"]);
     expect(plant(N, "mutation-night.sh report", "mutation-night.sh needed")).toEqual(["a red night opens no issue"]);
     expect(plant(N, "      actions: read # the jobs", "      actions: write # the jobs")).toEqual(["more than the report may write"]);
     expect(plant("release.yml", "mutation-night.sh clear", "mutation-night.sh needed")).toEqual(["the release gate does not refuse over a red night"]);

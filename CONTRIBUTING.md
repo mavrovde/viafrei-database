@@ -160,7 +160,10 @@ survivor there is a weak test: the night opens the issue "The nightly mutation r
 is red", or comments it while it is open (scripts/mutation-night.sh), and the test
 is repaired on `main`. No release starts that run or waits for it, but the release
 gate refuses, with its number, while that issue is open: close it with the repair
-and re-run the failed job; no second full run is needed. The shards are cut by cost
+and re-run the failed job; no second full run is needed. It refuses too when the
+newest completed run on `main` is older than 48 hours or there is none, and when it
+did not succeed and its report job did not either: start one by hand then, as before
+the first night. The shards are cut by cost
 (scripts/mutate-run.ts planShards): scripts/mutant-costs.tsv holds the seconds
 each mutant took, counted on the middle runner (scripts/next-costs.ts: one runner
 is up to twice as fast as another), a mutant missing from it costs the median of
