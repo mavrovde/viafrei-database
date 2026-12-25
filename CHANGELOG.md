@@ -11,6 +11,20 @@ own format (a version heading linking the comparison, entries linking their
 commits) under the Keep a Changelog section names; a released section is not
 edited by hand.
 
+## [0.40.0](https://github.com/mavrovde/viafrei-database/compare/v0.39.0...v0.40.0) (2026-12-25)
+
+
+### Added
+
+* reindex, retention for every schema, a maintenance report, and an index on the source of the platform rows ([#262](https://github.com/mavrovde/viafrei-database/issues/262)) ([1d04de8](https://github.com/mavrovde/viafrei-database/commit/1d04de84c54cedbd036ee951953d2edd82c6f022))
+
+
+### Build and CI
+
+* a pull request counts for main alone, and rules, owned objects and settings select their mutants ([#261](https://github.com/mavrovde/viafrei-database/issues/261)) ([a8dbe95](https://github.com/mavrovde/viafrei-database/commit/a8dbe9576ee917c8c88d624f3a84395f4fec332f))
+* a release in minutes, with every mutant its changes can move ([#259](https://github.com/mavrovde/viafrei-database/issues/259)) ([a6c1672](https://github.com/mavrovde/viafrei-database/commit/a6c1672152d2680544239f45a3f7f5a1ef7833d6))
+* images are built for linux/amd64 only ([a6c1672](https://github.com/mavrovde/viafrei-database/commit/a6c1672152d2680544239f45a3f7f5a1ef7833d6))
+
 ## [0.39.0](https://github.com/mavrovde/viafrei-database/compare/v0.38.0...v0.39.0) (2026-12-24)
 
 
