@@ -26,8 +26,6 @@
 #   - CI and Security concluded success on that commit, from a push to main
 #     of this repository (scripts/ci-gate.ts), and every required job of them
 #     ran and succeeded, for a skipped job is no evidence (scripts/jobs-passed.sh);
-#   - the full mutation run every published release before it asked for, or a
-#     newer one on main, passed (scripts/full-run-green.sh);
 #   - the tag has no published release page yet (a draft is expected).
 # Before the push: :X.Y.Z must not exist yet (a release is never rebuilt or
 # re-tagged; scripts/ghcr-not-released.sh), and the image built from the tag
@@ -58,9 +56,7 @@
 #   4. release-page: the tag's draft release (release-please's, or a new one
 #      for a hand-made tag) gets the image digest and the verify commands in
 #      its notes and is published;
-#   5. full-mutation: a X.Y.0 release, and any other whose check left mutants to
-#      it, then starts mutation.yml on its tag for every mutant. This release does not wait for it; the next one is refused
-#      until it is green.
+# Every mutant is judged once a night (mutation-nightly.yml), and by no release.
 #
 # One release at a time: every run shares the single concurrency group
 # `release`, whatever the tag. A running release is never cancelled; a run
@@ -168,13 +164,6 @@ jobs:
           gh api --paginate --slurp "repos/$GH_REPO/actions/runs?head_sha=$SHA&per_page=100" > "$RUNNER_TEMP/runs.json"
           node scripts/ci-gate.ts "$SHA" "$GH_REPO" < "$RUNNER_TEMP/runs.json"
           scripts/jobs-passed.sh "$SHA"
-      # A release leaves mutants to the full run beside it; a red or missing one stops the next release.
-      - name: The full mutation run beside the last releases passed
-        if: steps.tag.outputs.publish == 'true'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-        run: scripts/full-run-green.sh "$TAG"
       - name: The schema head of the tree
         id: head
         if: steps.tag.outputs.publish == 'true'
@@ -192,8 +181,8 @@ jobs:
 
   # The mutants this change can have moved, judged before anything is built as far
   # as one wave of fourteen shards holds them (mutation.yml, called; its Mutation
-  # check is its result). The others are left to the full run beside the release
-  # (full-mutation, below), and the release page says how many.
+  # check is its result). The others are left to the nightly run
+  # (mutation-nightly.yml), and the release page says how many.
   mutants:
     name: Mutants
     needs: gate
@@ -433,7 +422,7 @@ jobs:
             printf '\x60%s@%s\x60\n\n' "$IMAGE" "$DIGEST" # \x60 is a backquote
             printf 'Tags %s, for linux/amd64, built from %s.\n\n' "$tags" "$COMMIT"
             printf '## Mutation tests\n\n%s mutants judged before the image was built, none survived. ' "$JUDGED"
-            if (( LEFT > 0 )); then printf '%s more that this change can have moved are left to the full run started beside this release.\n\n' "$LEFT"; else printf 'None that this change is known to have moved is left for later.\n\n'; fi
+            if (( LEFT > 0 )); then printf '%s more that this change can have moved are left to the nightly run of every mutant.\n\n' "$LEFT"; else printf 'None that this change is known to have moved is left for later.\n\n'; fi
             printf '## Verify\n\n```sh\n'
             printf "cosign verify %s@%s \\\\\n  --certificate-identity-regexp '%s' \\\\\n  --certificate-oidc-issuer %s \\\\\n  --certificate-github-workflow-sha %s\n" "$IMAGE" "$DIGEST" "$IDENTITY" "$ISSUER" "$COMMIT"
             printf "gh attestation verify oci://%s@%s --repo %s \\\\\n  --signer-workflow %s/.github/workflows/release.yml \\\\\n  --source-ref %s --source-digest %s\n" "$IMAGE" "$DIGEST" "$GH_REPO" "$GH_REPO" "$GITHUB_REF" "$COMMIT"
@@ -445,20 +434,3 @@ jobs:
           [[ $got == "$id false" ]] || { echo "::error::the release of $TAG reads back as '$got', not published"; exit 1; }
           gh api "repos/$GH_REPO/releases/$id" --jq .body | grep -qF "$DIGEST" || { echo "::error::the release notes of $TAG do not carry $DIGEST"; exit 1; }
           echo "published the release page of $TAG with $DIGEST" >> "$GITHUB_STEP_SUMMARY"
-
-  # A new minor or major version, or a release whose check left mutants to it:
-  # every mutant once, on the tag, after the image is out. Not again when the
-  # check above judged them all already.
-  full-mutation:
-    name: Start the full mutation run
-    needs: [gate, mutants, release-page]
-    if: ${{ !cancelled() && needs.release-page.result == 'success' && (endsWith(needs.gate.outputs.version, '.0') || needs.mutants.outputs.beside == 'true') && needs.mutants.outputs.mode != 'full' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      actions: write # starts mutation.yml on the tag
-    steps:
-      - env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-        run: gh workflow run mutation.yml --ref "$TAG"

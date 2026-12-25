@@ -147,20 +147,18 @@ something such a test imports or reads; or, for a mutant of a migration, a
 changed SQL file touches what the mutant's own statement touches, under any name
 it had. Those whose own file changed, and the new and edited ones, are always
 judged; the others as far as one wave of fourteen shards holds them, about eight
-minutes. What the wave does not hold is left to the full run beside the release,
+minutes. What the wave does not hold is left to the nightly run,
 and so is every mutant after a change of the mutation runner (its scripts, or
 vitest, tsx, pg or typescript in package-lock.json) or a migration that changes
 something under a name built at run time. All five survivors that ever stopped a
 release from 0.21.0 to 0.36.0 (0.21.0, 0.26.0 twice, 0.29.0, 0.36.0) are among
 the mutants it lists for that release. The head of that script lists
-what it does not see. A `X.Y.0` release, and any other that left mutants to it,
-starts mutation.yml on its tag for every mutant once the image is published. A
-survivor there is a weak test. The run is then red, or it was never started, and
-**the next release is refused**, whichever published release asked for the run
-(scripts/full-run-green.sh): repair the test on `main`, run
-`gh workflow run mutation.yml --ref main`, and release from that commit or a later
-one once it is green. While the run is still going the release is refused too;
-start it again on its tag afterwards. The shards are cut by cost
+what it does not see. Every mutant is judged once a night on `main`
+(mutation-nightly.yml, at most eight shards at a time), unless that commit passed
+already; by hand with `gh workflow run mutation-nightly.yml --ref main`. A
+survivor there is a weak test: the night opens the issue "The nightly mutation run
+is red", or comments it while it is open (scripts/mutation-night.sh), and the test
+is repaired on `main`. No release starts that run or waits for it. The shards are cut by cost
 (scripts/mutate-run.ts planShards): scripts/mutant-costs.tsv holds the seconds
 each mutant took, counted on the middle runner (scripts/next-costs.ts: one runner
 is up to twice as fast as another), a mutant missing from it costs the median of

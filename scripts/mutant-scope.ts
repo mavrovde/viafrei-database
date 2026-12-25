@@ -14,12 +14,12 @@
  * tests ends as it did in the release that judged it.
  *
  * The first kind (its file changed, it is new or edited) is always judged. The others are judged as far as one wave of
- * PARALLEL shards holds them; what it does not hold is left to the full run beside the release (`beside=true`), which the
- * next release waits for (scripts/full-run-green.sh). So is every mutant when the runner that judges them changed (RUNNER,
+ * PARALLEL shards holds them; what it does not hold is left to the nightly run of every mutant
+ * (mutation-nightly.yml). So is every mutant when the runner that judges them changed (RUNNER,
  * or a package of RUNNER_PACKAGES in package-lock.json), and when a changed SQL file changes something whose name cannot
  * be read from it (dynamic SQL, `drop owned by`; dynamicOf()).
  *
- * NOT seen, and left without a word to the full run that every X.Y.0 starts:
+ * NOT seen, and left without a word to the nightly run:
  *   - a change of src/ or of the image that hides a mutant of a migration from tests that did not change;
  *   - another version of any package that is not in RUNNER_PACKAGES, of Node or of PostGIS;
  *   - a new caller that goes round an old helper function, whose mutants then change nothing anybody runs;
@@ -29,7 +29,7 @@
  * The number of shards is the smallest whose plans (scripts/mutant-costs.tsv, planShards) all fit BUDGET_S. More than
  * --max is a refusal.
  *
- * Writes `mode=`, `beside=`, `selected=`, `left=`, `count=` and `shards=` (a JSON list) to $GITHUB_OUTPUT and the names to --out, one a line.
+ * Writes `selected=`, `left=`, `count=` and `shards=` (a JSON list) to $GITHUB_OUTPUT and the names to --out, one a line.
  */
 import { execFileSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -51,7 +51,7 @@ export const SUITE_S = 73;
 export const SLOWEST = 1.45;
 /** What a shard plans at most, in seconds of its mutants and control files on the middle runner. */
 export const BUDGET_S = Math.floor((TARGET_S - SETUP_S) / SLOWEST - SUITE_S);
-/** How many shards run at a time (mutation.yml's max-parallel). */
+/** How many shards of a release run at a time (mutation.yml's max-parallel; the nightly run takes fewer). */
 export const PARALLEL = 14;
 
 /** The files that decide how a mutant is judged: a change of one of them may move any mutant. */
@@ -460,8 +460,8 @@ async function main(argv: readonly string[]): Promise<number> {
     return what === null ? [] : [`${f} changes what cannot be read from it: ${what}`];
   });
   const costs = parseCosts(readFileSync(join(ROOT, "scripts", "mutant-costs.tsv"), "utf8"));
-  // Why the full run must be started beside this release.
-  const beside = [...(runner.length > 0 ? [`${runner.join(", ")} changed`] : []), ...dynamic];
+  // What only the nightly run judges.
+  const nightly = [...(runner.length > 0 ? [`${runner.join(", ")} changed`] : []), ...dynamic];
   let selected: readonly Mutant[] = mutants;
   let left = 0;
   if (base !== "") {
@@ -475,7 +475,7 @@ async function main(argv: readonly string[]): Promise<number> {
     const wave = waveOf(scope, costs, defaults);
     selected = wave.judged;
     left = wave.left;
-    if (left > 0) beside.push(`${String(left)} of the ${String(scope.length)} mutants the change can have moved are left to it`);
+    if (left > 0) nightly.push(`${String(left)} of the ${String(scope.length)} mutants the change can have moved do not fit this one`);
     const by = new Map<string, number>();
     for (const s of scope) by.set(s.why, (by.get(s.why) ?? 0) + 1);
     for (const [why, n] of [...by].sort((a, b) => b[1] - a[1])) console.log(`  ${String(n)}: ${why}`);
@@ -485,13 +485,13 @@ async function main(argv: readonly string[]): Promise<number> {
     console.log(`✗ refused: ${String(selected.length)} mutants do not fit ${String(max)} shards of ${String(BUDGET_S)} s`);
     return 2;
   }
-  for (const why of beside) console.log(`the full run beside this release is needed: ${why}`);
+  for (const why of nightly) console.log(`left to the nightly run of every mutant: ${why}`);
   console.log(`${base === "" ? "every mutant" : `the change since ${base}`}: ${String(selected.length)} of ${String(mutants.length)} mutants in ${String(n)} shard(s)`);
   const out = arg("--out");
   if (out !== undefined) writeFileSync(out, selected.map((m) => `${m.name}\n`).join(""));
   const gh = process.env["GITHUB_OUTPUT"];
   if (gh !== undefined && gh !== "") {
-    appendFileSync(gh, `mode=${base === "" ? "full" : "changed"}\nbeside=${String(beside.length > 0)}\nselected=${String(selected.length)}\nleft=${String(left)}\ncount=${String(n)}\nshards=${JSON.stringify(Array.from({ length: n }, (_, i) => i + 1))}\n`);
+    appendFileSync(gh, `selected=${String(selected.length)}\nleft=${String(left)}\ncount=${String(n)}\nshards=${JSON.stringify(Array.from({ length: n }, (_, i) => i + 1))}\n`);
   }
   return 0;
 }

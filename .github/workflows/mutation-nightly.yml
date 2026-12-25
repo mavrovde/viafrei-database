@@ -1,0 +1,74 @@
+# Every mutant, once a night (mutation.yml without a base), and by hand:
+#   gh workflow run mutation-nightly.yml --ref main
+# Nothing else runs them all: a pull request and a release judge the mutants of
+# what they change, and no release or tag starts this run or waits for it.
+#   - A night on a commit that passed already is left out: main has not changed.
+#   - A red night on main opens one issue, or comments it while it is open
+#     (scripts/mutation-night.sh).
+#   - The account's 20 jobs are shared by several repositories, so at most eight
+#     shards run at a time, and the nightly runs follow one another. This one
+#     takes about 110 minutes. It is the last of three: 02:57 in Berlin in winter, 03:57 in summer.
+name: Mutation nightly
+
+on:
+  schedule:
+    - cron: "57 1 * * *" # UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutation-nightly
+  cancel-in-progress: false
+
+jobs:
+  question:
+    name: Is there something new to judge
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # the earlier runs of this workflow
+    outputs:
+      needed: ${{ steps.needed.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: needed
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash # with pipefail
+        run: scripts/mutation-night.sh needed | tee -a "$GITHUB_OUTPUT"
+
+  mutation:
+    name: Mutation
+    needs: question
+    if: needs.question.outputs.needed == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/mutation.yml
+
+  report:
+    name: Report a red night
+    needs: [question, mutation]
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && (needs.question.result != 'success' || (needs.question.outputs.needed == 'true' && needs.mutation.result != 'success')) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # the jobs of this run, and its report
+      issues: write # one issue, or a comment in it
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: One issue, or a comment in the open one
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          ASSIGNEE: mavrovde
+          MILESTONE: 4
+        run: scripts/mutation-night.sh report
