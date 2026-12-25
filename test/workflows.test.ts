@@ -207,6 +207,8 @@ describe("an image only for a confirmed release", () => {
     expect(plant("release", "needs.mutants.outputs.beside == 'true'", "false")).toEqual(["a X.Y.0 release, or one that left mutants to it, does not start the full run on its tag"]);
     expect(plant("mutation", "        value: ${{ jobs.plan.outputs.beside }}\n", "        value: false\n")).toEqual(["the plan's word that mutants are left does not reach the release"]);
     expect(plant("mutation", "      beside: ${{ steps.scope.outputs.beside }}\n", "")).toEqual(["the plan's word that mutants are left does not reach the release"]);
+    expect(plant("mutation", "        value: ${{ jobs.plan.outputs.left }}\n", "        value: 0\n")).toEqual(["how many mutants are left does not reach the release"]);
+    expect(plant("mutation", "      selected: ${{ steps.scope.outputs.selected }}\n", "")).toEqual(["how many mutants are selected does not reach the release"]);
     expect(plant("mutation", '--from "$RUNNER_TEMP/mutant-selection.txt" --shard', "--only lint --shard")).toEqual(["a shard does not run its whole slice of the selection"]);
     expect(plant("mutation", '"$SHARD/$COUNT"', '"$SHARD/13"')).toEqual(["a shard does not run its whole slice of the selection"]);
     expect(plant("mutation", "        shard: ${{ fromJSON(needs.plan.outputs.shards) }}\n", "        shard: [1, 2, 3]\n")).toEqual(["the matrix is not the plan's shards, as many at a time as the plan counts on"]);
@@ -274,7 +276,7 @@ describe("an image only for a confirmed release", () => {
     expect(t.indexOf('scripts/ghcr-not-released.sh "$IMAGE" "$VERSION"')).toBeLessThan(t.indexOf("imagetools create"));
     // The release page is published after the tag job; only the full mutation run is started after it.
     expect(jobNamesById(release)).toEqual(["gate", "mutants", "publish", "verify", "tag", "release-page", "full-mutation"]);
-    expect(job(release, "release-page")).toContain("\n    needs: [gate, publish, tag]\n    if: ${{ !cancelled() && needs.publish.result == 'success' && needs.tag.result == 'success' }}\n");
+    expect(job(release, "release-page")).toContain("\n    needs: [gate, mutants, publish, tag]\n    if: ${{ !cancelled() && needs.publish.result == 'success' && needs.tag.result == 'success' }}\n");
   });
 
   it("checks the image's version and schema head, never re-tags, builds linux/amd64 alone, signs and attests", () => {
@@ -463,6 +465,9 @@ export function mutantsFaults(release: string, mutation: string): string[] {
   const full = job(release, "full-mutation");
   if (!full.includes("\n    needs: [gate, mutants, release-page]\n    if: ${{ !cancelled() && needs.release-page.result == 'success' && (endsWith(needs.gate.outputs.version, '.0') || needs.mutants.outputs.beside == 'true') && needs.mutants.outputs.mode != 'full' }}\n") || !full.includes('\n        run: gh workflow run mutation.yml --ref "$TAG"\n')) faults.push("a X.Y.0 release, or one that left mutants to it, does not start the full run on its tag");
   if (!mutation.includes("        value: ${{ jobs.plan.outputs.beside }}\n") || !plan.includes("\n      beside: ${{ steps.scope.outputs.beside }}\n")) faults.push("the plan's word that mutants are left does not reach the release");
+  for (const n of ["selected", "left"]) {
+    if (!mutation.includes(`        value: \${{ jobs.plan.outputs.${n} }}\n`) || !plan.includes(`\n      ${n}: \${{ steps.scope.outputs.${n} }}\n`)) faults.push(`how many mutants are ${n} does not reach the release`);
+  }
   // Each shard runs its whole slice, k of n; the shards and their count are one answer of the plan, so the slices are the whole selection (test/mutants.test.ts).
   if (!/\n {6}- name: Every mutant of the shard\n {8}env:\n {10}TEST_DATABASE_URL: \S+\n {10}SHARD: \$\{\{ matrix\.shard \}\}\n {10}COUNT: \$\{\{ needs\.plan\.outputs\.count \}\}\n {8}run: npm run mutate -- --from "\$RUNNER_TEMP\/mutant-selection\.txt" --shard "\$SHARD\/\$COUNT" --costs-out "mutant-costs-\$SHARD\.tsv"\n/.test(shards)) faults.push("a shard does not run its whole slice of the selection");
   if (!shards.includes(`\n    strategy:\n      fail-fast: false\n      max-parallel: ${String(PARALLEL)}\n      matrix:\n        shard: \${{ fromJSON(needs.plan.outputs.shards) }}\n    services:\n`)) faults.push("the matrix is not the plan's shards, as many at a time as the plan counts on");
@@ -636,6 +641,9 @@ export function releasePageFaults(release: string): string[] {
   if (notes < 0 || patch < notes) faults.push("the draft is published without the notes");
   if (!j.includes('-F draft=false -f make_latest="$HIGHEST"')) faults.push("the page is published without saying whether it is the latest");
   for (const want of ['"$IMAGE" "$DIGEST" "$IDENTITY" "$ISSUER" "$COMMIT"', '--source-ref %s --source-digest %s', "--type spdxjson"]) if (!j.includes(want)) faults.push(`the notes lack ${want}`);
+  if (!j.includes("\n          JUDGED: ${{ needs.mutants.outputs.selected }}\n          LEFT: ${{ needs.mutants.outputs.left }}\n") || !j.includes("[[ $JUDGED =~ ^[0-9]+$ && $LEFT =~ ^[0-9]+$ ]] || {") || !/if \(\( LEFT > 0 \)\); then printf '%s more .* left to the full run .*' "\$LEFT"; else /.test(j)) {
+    faults.push("the notes do not say how many mutants are left to the full run");
+  }
   if (!j.includes('[[ $got == "$id false" ]] || {') || !j.includes('grep -qF "$DIGEST"')) faults.push("the published page is not read back");
   return faults;
 }
@@ -1013,6 +1021,9 @@ describe("the release-please path", () => {
     expect(releasePageFaults(release.replace(" --source-ref %s --source-digest %s", " --source-ref %s"))).toEqual(["the notes lack --source-ref %s --source-digest %s"]);
     expect(releasePageFaults(release.replace('grep -qF "$DIGEST"', "true"))).toEqual(["the published page is not read back"]);
     expect(releasePageFaults(release.replace(' -f make_latest="$HIGHEST"', ""))).toEqual(["the page is published without saying whether it is the latest"]);
+    for (const [from, to] of [["LEFT: ${{ needs.mutants.outputs.left }}", "LEFT: 0"], ["if (( LEFT > 0 )); then", "if false; then"]] as const) {
+      expect(releasePageFaults(release.replace(from, to)), from).toEqual(["the notes do not say how many mutants are left to the full run"]);
+    }
   });
 });
 

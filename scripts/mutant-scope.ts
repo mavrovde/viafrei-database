@@ -29,7 +29,7 @@
  * The number of shards is the smallest whose plans (scripts/mutant-costs.tsv, planShards) all fit BUDGET_S. More than
  * --max is a refusal.
  *
- * Writes `mode=`, `beside=`, `shards=` (a JSON list) and `selected=` to $GITHUB_OUTPUT and the names to --out, one a line.
+ * Writes `mode=`, `beside=`, `selected=`, `left=`, `count=` and `shards=` (a JSON list) to $GITHUB_OUTPUT and the names to --out, one a line.
  */
 import { execFileSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -463,6 +463,7 @@ async function main(argv: readonly string[]): Promise<number> {
   // Why the full run must be started beside this release.
   const beside = [...(runner.length > 0 ? [`${runner.join(", ")} changed`] : []), ...dynamic];
   let selected: readonly Mutant[] = mutants;
+  let left = 0;
   if (base !== "") {
     const known = await baseEntries(base);
     const texts = new Map<string, string | null>();
@@ -473,7 +474,8 @@ async function main(argv: readonly string[]): Promise<number> {
     const scope = scopeOf({ mutants, defaults, changed, known: (m) => known.has(entry(m)), tree: { read: cached }, sql: git(["ls-files", "db"]).split("\n").filter(isSql).map((f) => cached(f) ?? "") });
     const wave = waveOf(scope, costs, defaults);
     selected = wave.judged;
-    if (wave.left > 0) beside.push(`${String(wave.left)} of the ${String(scope.length)} mutants the change can have moved are left to it`);
+    left = wave.left;
+    if (left > 0) beside.push(`${String(left)} of the ${String(scope.length)} mutants the change can have moved are left to it`);
     const by = new Map<string, number>();
     for (const s of scope) by.set(s.why, (by.get(s.why) ?? 0) + 1);
     for (const [why, n] of [...by].sort((a, b) => b[1] - a[1])) console.log(`  ${String(n)}: ${why}`);
@@ -489,7 +491,7 @@ async function main(argv: readonly string[]): Promise<number> {
   if (out !== undefined) writeFileSync(out, selected.map((m) => `${m.name}\n`).join(""));
   const gh = process.env["GITHUB_OUTPUT"];
   if (gh !== undefined && gh !== "") {
-    appendFileSync(gh, `mode=${base === "" ? "full" : "changed"}\nbeside=${String(beside.length > 0)}\nselected=${String(selected.length)}\ncount=${String(n)}\nshards=${JSON.stringify(Array.from({ length: n }, (_, i) => i + 1))}\n`);
+    appendFileSync(gh, `mode=${base === "" ? "full" : "changed"}\nbeside=${String(beside.length > 0)}\nselected=${String(selected.length)}\nleft=${String(left)}\ncount=${String(n)}\nshards=${JSON.stringify(Array.from({ length: n }, (_, i) => i + 1))}\n`);
   }
   return 0;
 }
