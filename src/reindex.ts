@@ -50,6 +50,7 @@
  * 2 a setting is missing or names the wrong disk, 4 somebody else's leftover was found, 75 it gave way
  * or ran out of time (the next run goes on).
  */
+import { setTimeout as sleep } from "node:timers/promises";
 import pg from "pg";
 import { assertDatabaseDisk, freeAt } from "./disk.js";
 import { MIGRATE_LOCK_KEY } from "./locks.js";
@@ -232,7 +233,7 @@ async function connected(pool: pg.Pool): Promise<pg.PoolClient> {
 }
 
 /** Read anew: the build ends while the loop waits. */
-const isDone = (s: { readonly done: boolean }): boolean => s.done;
+const isOver = (s: AbortSignal): boolean => s.aborted;
 
 const setComment = (c: pg.ClientBase, i: Index, text: string | null): Promise<unknown> => c.query(`comment on index ${q(i)} is ${text === null ? "null" : pg.escapeLiteral(text)}`);
 
@@ -293,31 +294,20 @@ export async function reindex(pool: pg.Pool, o: ReindexOpts): Promise<ReindexRes
       await w.query("set lock_timeout = 0");
       const left = Math.max(1, Math.round(deadline - performance.now()));
       await w.query(`set statement_timeout = ${String(left)}`);
-      const state = { done: false, wake: (): void => undefined };
+      const over = new AbortController();
       const run = w.query(`reindex index concurrently ${q(index)}`).then(
         () => null,
         (e: unknown) => e,
-      ).finally(() => {
-        state.done = true;
-        state.wake();
-      });
-      const onAbort = (): void => state.wake();
-      o.signal?.addEventListener("abort", onAbort);
-      while (!state.done && why === null) {
-        await new Promise<void>((resolve) => {
-          const t = setTimeout(resolve, o.pollMs ?? 10_000);
-          state.wake = (): void => {
-            clearTimeout(t);
-            resolve();
-          };
-          if (o.signal?.aborted === true) state.wake();
-        });
-        if (isDone(state)) break;
+      ).finally(() => over.abort());
+      const wake = AbortSignal.any([over.signal, ...(o.signal === undefined ? [] : [o.signal])]);
+      while (!isOver(over.signal) && why === null) {
+        // Settled either way: the time is up, or the rebuild's end or a stop woke it.
+        await Promise.allSettled([sleep(o.pollMs ?? 10_000, undefined, { signal: wake })]);
+        if (isOver(over.signal)) break;
         why = o.signal?.aborted === true ? "it was told to stop" : await busy(own.pid, table).catch((e: unknown) => `the check for a dump, a load or an import failed (${msg(e)})`);
-        // When the cancel cannot be sent, the statement's own time limit ends it.
-        if (why !== null) await c.query("select pg_cancel_backend($1)", [own.pid]).catch(() => undefined);
+        // Settled either way: when the cancel cannot be sent, the statement's own time limit ends it.
+        if (why !== null) await Promise.allSettled([c.query("select pg_cancel_backend($1)", [own.pid])]);
       }
-      o.signal?.removeEventListener("abort", onAbort);
       failed = await run;
       if (failed === null) why = null;
       else if (why === null && (failed as { code?: string }).code === "40P01") why = "a load came to wait for the GTFS write lock";

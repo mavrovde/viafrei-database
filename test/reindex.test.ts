@@ -139,9 +139,9 @@ describe("reindex: the settings", () => {
   });
 });
 
-type World = { indexes: Index[]; busy: (string | null)[]; kind?: string | null; reindex?: () => Promise<unknown>; lock?: boolean; gtfs?: boolean; dropFails?: boolean };
+type World = { indexes: Index[]; busy: (string | null)[]; kind?: string | null; reindex?: () => Promise<unknown>; lock?: boolean; gtfs?: boolean; dropFails?: boolean; cancelFails?: boolean };
 
-/** A pool over a small world: the catalogue read, the busy answers in turn (the last one stays), the rebuild, which a cancel ends. */
+/** A pool over a small world: the catalogue read, the busy answers in turn (the last one stays), the rebuild, which a cancel ends; each connection reports its loss at once, which must end nothing. */
 function world(w: World): { pool: pg.Pool; sent: string[] } {
   const sent: string[] = [];
   let cancel: (e: Error) => void = () => undefined;
@@ -157,6 +157,7 @@ function world(w: World): { pool: pg.Pool; sent: string[] } {
     if (sql.includes("pg_backend_pid()")) return { rows: [{ pid: 7, locked: w.gtfs !== false }] };
     if (sql.includes("pg_try_advisory_lock($1")) return { rows: [{ ok: w.lock !== false }] };
     sent.push(sql);
+    if (sql.startsWith("select pg_cancel_backend") && w.cancelFails === true) throw new Error("connection lost");
     if (sql.startsWith("select pg_cancel_backend")) cancel(new Error("canceling statement due to user request"));
     if (sql.startsWith("reindex") && w.reindex !== undefined) await Promise.race([w.reindex(), new Promise((_, reject) => (cancel = reject))]);
     const comment = /^comment on index "public"\."(\w+)" is (?:null|'([\s\S]*)')$/.exec(sql);
@@ -168,7 +169,7 @@ function world(w: World): { pool: pg.Pool; sent: string[] } {
     }
     return { rows: [] };
   };
-  return { pool: { connect: () => Promise.resolve({ query, on: () => undefined, release: () => undefined }) } as unknown as pg.Pool, sent };
+  return { pool: { connect: () => Promise.resolve({ query, on: (_: string, lost: (e: Error) => void) => lost(new Error("connection terminated")), release: () => undefined }) } as unknown as pg.Pool, sent };
 }
 
 const opts = (o: Partial<ReindexOpts> = {}): ReindexOpts => ({
@@ -324,6 +325,22 @@ describe("the run", () => {
     ]);
     expect(p.sent.filter((s) => s.startsWith("reindex"))).toHaveLength(1);
     expect(changes(p.sent).at(-1)).toBe('comment on index "public"."a" is null');
+  });
+
+  it("waits for the rebuild's own end when the cancel cannot be sent, and still gives way", async () => {
+    const w = world({ indexes: [idx("a")], busy: [null, null, "a dump is running"], cancelFails: true, reindex: () => new Promise((_, reject) => setTimeout(() => reject(new Error("canceling statement due to statement timeout")), 80)) });
+    const r = await reindex(w.pool, opts());
+    expect([r.exitCode, r.lines[1]]).toEqual([75, "⚠ reindex stops at public.a: a dump is running"]);
+    expect(w.sent.filter((s) => s.startsWith("select pg_cancel_backend"))).toHaveLength(1);
+  });
+
+  it("ends with the rebuild, before its first wait or during it, not with the next look", async () => {
+    for (const rebuild of [undefined, () => new Promise((r) => setTimeout(r, 20))]) {
+      const w = world({ indexes: [idx("a")], busy: [null], ...(rebuild === undefined ? {} : { reindex: rebuild }) });
+      const from = performance.now();
+      expect((await reindex(w.pool, opts({ pollMs: 1_500 }))).exitCode).toBe(0);
+      expect(performance.now() - from).toBeLessThan(1_000);
+    }
   });
 
   it("a check that cannot be made during a rebuild ends it too", async () => {
