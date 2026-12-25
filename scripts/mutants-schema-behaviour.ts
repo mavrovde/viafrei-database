@@ -241,10 +241,6 @@ const ops: SchemaMutant[] = [
   { name: "ops: the traffic class misses a probe", from: "'viafrei-test-round', 'viafrei-own') then 'own'", to: "'viafrei-test-round') then 'own'" },
   { name: "ops: the traffic class calls a stateless client real", from: "              when client in ('unknown', 'stateless') then 'scanners'", to: "              when client in ('unknown') then 'scanners'" },
   { name: "ops: departs_at counts from midnight local", from: "    RETURN ((((service_date + '12:00:00'::time without time zone) AT TIME ZONE tz) - '12:00:00'::interval) + make_interval", to: "    RETURN (((service_date AT TIME ZONE tz)) + make_interval" },
-  { name: "ops: the English twin ignores the event", from: "     and e.event_ii = w.raw->'properties'->>'EC_II'\n", to: "\n" },
-  { name: "ops: the English twin ignores the cell", from: "     and w.warncell_id = any (e.warncell_ids)\n", to: "\n" },
-  { name: "ops: the English twin ignores the sending time", from: "      on e.sent_at = w.published_at\n", to: "      on true\n" },
-  { name: "ops: the English twin of a deleted warning", from: "    from weather_warnings_live w\n    join weather_warnings_en_live e", to: "    from weather_warnings w\n    join weather_warnings_en_live e" },
   { name: "ops: autosummarize reaches a btree", from: "       and am.amname = 'brin'\n", to: "\n" },
   { name: "ops: autosummarize is set twice", from: "       and array_position(coalesce(ic.reloptions, '{}'), 'autosummarize=on') is null\n", to: "\n" },
 ].map((m) => ({ ...m, file: BASELINE, tests: OPS }));

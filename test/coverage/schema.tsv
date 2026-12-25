@@ -392,7 +392,7 @@ table	domains.road_events	test/road-events.db.test.ts > has the system columns o
 table	domains.road_events	test/road-events.db.test.ts > takes an event through the ingestor's upsert, and an unchanged one moves no row
 table	domains.road_weather_forecast	test/weather.db.test.ts > appends forecast runs: a repeat is a no-op, the next run is new rows, the newest run of a station is read through its index
 table	domains.road_weather_forecast	test/weather.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares
-table	domains.road_works	test/road-works-columns.db.test.ts > keeps the system columns and the baseline's domain columns, then the added ones, and a generated anchor last
+table	domains.road_works	test/road-works-columns.db.test.ts > keeps the system columns and the baseline's domain columns, then the added ones, a generated anchor, and the four of 0453
 table	domains.road_works	test/road-works-columns.db.test.ts > takes a work through the ingestor's upsert, generates the anchor on the shape, and moves it with geom
 table	domains.street_bay_state	test/parking.db.test.ts > has the system columns of speed_cameras, then the domain columns, each in a type a writer declares
 table	domains.street_bay_state	test/parking.db.test.ts > takes one row into each state table through the ingestor's upsert, and an unchanged one moves no row
@@ -553,7 +553,6 @@ function	public.vf_ledger_mask(t text)	test/replays.db.test.ts > vf_ledger_mask 
 function	public.vf_page_key(identity text)	test/ops-functions.db.test.ts > vf_page_key: ten lower-case letters from the identity's sha256, the same for the same identity
 function	public.mcp_usage_traffic_class(client text)	test/ops-functions.db.test.ts > mcp_usage_traffic_class: our own probes are own, unknown and stateless are scanners, the rest real
 function	public.transit_odbl_departs_at(service_date date, tz text, departure_s integer)	test/ops-functions.db.test.ts > transit_odbl_departs_at counts GTFS seconds from noon minus twelve hours, across the clock change
-function	public.weather_warning_english(german_id bigint)	test/ops-functions.db.test.ts > weather_warning_english: the English twin of a live German warning by its sending time, validity, cell and event; none when one differs
 function	public.tick_brin_autosummarize(part regclass)	test/ops-functions.db.test.ts > tick_brin_autosummarize turns autosummarize on for a partition's BRIN indexes once, and counts them
 function	public.charging_street_key(street text)	test/text-functions.db.test.ts > charging_street_key: lower case, ß as ss, Straße/Str. folded to str, everything but letters dropped
 function	public.charging_house_key(street text, house_number text)	test/text-functions.db.test.ts > charging_house_key: the first number of the house number, else of the street; none is null
@@ -621,7 +620,6 @@ view	public.station_equipment_live	test/views-filter.db.test.ts > public.station
 view	public.stop_times_live	test/views-filter.db.test.ts > public.stop_times_live: returns the row it is for and none it leaves out
 view	public.stops_live	test/views-filter.db.test.ts > public.stops_live: returns the row it is for and none it leaves out
 view	public.trips_live	test/views-filter.db.test.ts > public.trips_live: returns the row it is for and none it leaves out
-view	public.weather_warnings_en_live	test/views-filter.db.test.ts > public.weather_warnings_en_live: returns the row it is for and none it leaves out
 view	public.weather_warnings_live	test/views-filter.db.test.ts > public.weather_warnings_live: returns the row it is for and none it leaves out
 view	public.road_weather_stations_live	test/views-filter.db.test.ts > public.road_weather_stations_live: returns the row it is for and none it leaves out
 view	public.road_context_live	test/views-filter.db.test.ts > public.road_context_live: returns the row it is for and none it leaves out
@@ -687,7 +685,6 @@ view	public.transit_punctuality_live	test/views-complex.db.test.ts > public.tran
 view	public.transit_stop_modes	test/views-complex.db.test.ts > public.transit_stop_modes: per stop family, its modes and lines from live trips, routes and stops
 view	public.transit_stop_modes	test/replays.db.test.ts > transit_stop_modes: one row per family under the parent's name, sbahn only for 109, the lines trimmed and sorted; a family of 'other' only is left out
 view	public.transit_stop_modes	test/replays.db.test.ts > transit_stop_modes is keyed (gtfs_feed_key, root_id) and searchable by its point
-view	public.weather_warnings_area_live	test/views-complex.db.test.ts > public.weather_warnings_area_live: every live warning with its English text, when there is one
 function	public.ensure_daily_partitions(days_ahead integer, days_back integer)	test/consumer.db.test.ts > partitions ensure --from DATE through the CLI gives every tick table its partition for that day, and the one-argument form still reaches three days back
 function	public.ensure_daily_partitions(days_ahead integer, days_back integer)	test/consumer.db.test.ts > refuses a start date in the future and a count past 400, naming the bound
 function	public.ensure_daily_partitions(days_ahead integer, days_back integer)	test/consumer.db.test.ts > builds three days behind and days_ahead in front, or days_back behind with the two-argument form, and a row stamped in that window is accepted
@@ -999,8 +996,6 @@ grant	viafrei_mcp@public.watch_events	test/roles-grants.db.test.ts > viafrei_mcp
 grant	viafrei_mcp@public.watch_events	test/roles-grants.db.test.ts > viafrei_mcp: every relation, column, schema and function of ours
 grant	viafrei_mcp@public.watches	test/roles-grants.db.test.ts > viafrei_mcp: every privilege it holds is a row, every row is held
 grant	viafrei_mcp@public.watches	test/roles-grants.db.test.ts > viafrei_mcp: every relation, column, schema and function of ours
-grant	viafrei_mcp@public.weather_warnings_en_live	test/roles-grants.db.test.ts > viafrei_mcp: every privilege it holds is a row, every row is held
-grant	viafrei_mcp@public.weather_warnings_en_live	test/roles-grants.db.test.ts > viafrei_mcp: every relation, column, schema and function of ours
 grant	viafrei_mcp@public.weather_warnings_live	test/roles-grants.db.test.ts > viafrei_mcp: every privilege it holds is a row, every row is held
 grant	viafrei_mcp@public.weather_warnings_live	test/roles-grants.db.test.ts > viafrei_mcp: every relation, column, schema and function of ours
 grant	viafrei_mcp@public.worker_boots	test/roles-grants.db.test.ts > viafrei_mcp: every privilege it holds is a row, every row is held
@@ -1637,9 +1632,6 @@ check	public.osm_streets.osm_streets_land_known	test/checks.db.test.ts > every c
 check	public.osm_streets.osm_streets_lo_band	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.osm_streets.osm_streets_source_is_osm	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.osm_streets.osm_streets_way	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
-check	public.parkapi_stray_latch.parkapi_stray_latch_cleared	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
-check	public.parkapi_stray_latch.parkapi_stray_latch_feed_key_check	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
-check	public.parkapi_stray_latch.parkapi_stray_latch_reason_check	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.parking_facilities.parking_facilities_attribution	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.parking_facilities.parking_facilities_capacity	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.parking_facilities.parking_facilities_facilities_absent_vocabulary	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
@@ -1843,10 +1835,6 @@ check	public.weather_warnings.weather_warnings_hash	test/checks.db.test.ts > eve
 check	public.weather_warnings.weather_warnings_level	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.weather_warnings.weather_warnings_level_source	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.weather_warnings.weather_warnings_window	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
-check	public.weather_warnings_en.weather_warnings_en_attribution	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
-check	public.weather_warnings_en.weather_warnings_en_closed_reason	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
-check	public.weather_warnings_en.weather_warnings_en_hash	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
-check	public.weather_warnings_en.weather_warnings_en_window	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.worker_boots.worker_boots_config_holds_no_subscription_id	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.worker_boots.worker_boots_config_is_an_object	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.worker_boots.worker_boots_config_is_flat	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
@@ -2501,9 +2489,6 @@ table	public.osm_speed_cameras	test/tables.db.test.ts > every table of schema pu
 table	public.osm_streets	test/tables.db.test.ts > every column, constraint and index of every table of ours is a row of the shape table
 table	public.osm_streets	test/tables.db.test.ts > every row of the shape table is held, and the table names every table of ours
 table	public.osm_streets	test/tables.db.test.ts > every table of schema public refuses each null, duplicate key and dangling reference by name
-table	public.parkapi_stray_latch	test/tables.db.test.ts > every column, constraint and index of every table of ours is a row of the shape table
-table	public.parkapi_stray_latch	test/tables.db.test.ts > every row of the shape table is held, and the table names every table of ours
-table	public.parkapi_stray_latch	test/tables.db.test.ts > every table of schema public refuses each null, duplicate key and dangling reference by name
 table	public.parking_facilities	test/tables.db.test.ts > every column, constraint and index of every table of ours is a row of the shape table
 table	public.parking_facilities	test/tables.db.test.ts > every row of the shape table is held, and the table names every table of ours
 table	public.parking_facilities	test/tables.db.test.ts > every table of schema public refuses each null, duplicate key and dangling reference by name
@@ -2719,9 +2704,6 @@ table	public.watches	test/tables.db.test.ts > every table of schema public refus
 table	public.weather_warnings	test/tables.db.test.ts > every column, constraint and index of every table of ours is a row of the shape table
 table	public.weather_warnings	test/tables.db.test.ts > every row of the shape table is held, and the table names every table of ours
 table	public.weather_warnings	test/tables.db.test.ts > every table of schema public refuses each null, duplicate key and dangling reference by name
-table	public.weather_warnings_en	test/tables.db.test.ts > every column, constraint and index of every table of ours is a row of the shape table
-table	public.weather_warnings_en	test/tables.db.test.ts > every row of the shape table is held, and the table names every table of ours
-table	public.weather_warnings_en	test/tables.db.test.ts > every table of schema public refuses each null, duplicate key and dangling reference by name
 table	public.worker_boots	test/tables.db.test.ts > every column, constraint and index of every table of ours is a row of the shape table
 table	public.worker_boots	test/tables.db.test.ts > every row of the shape table is held, and the table names every table of ours
 table	public.worker_boots	test/tables.db.test.ts > every table of schema public refuses each null, duplicate key and dangling reference by name
@@ -3352,7 +3334,7 @@ grant	api_reader@public.gtfs_service_dates	test/api-reader-base-tables-0336.db.t
 grant	api_reader@public.gtfs_service_dates	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
 grant	api_reader@public.gtfs_stale_trips	test/api-reader-change-list-0347.db.test.ts > api_reader reads every one of them, as itself
 grant	api_reader@public.gtfs_stale_trips	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
-grant	api_reader@public.gtfs_untimed_trips	test/api-reader-parity-0345.db.test.ts > api_reader reads every one of them, as itself, and runs the function
+grant	api_reader@public.gtfs_untimed_trips	test/api-reader-parity-0345.db.test.ts > api_reader reads every one of them, as itself
 grant	api_reader@public.gtfs_untimed_trips	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
 grant	api_reader@public.hh_cameras	test/api-reader-base-tables-0336.db.test.ts > api_reader reads every one of them, as itself
 grant	api_reader@public.hh_cameras	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
@@ -3424,9 +3406,9 @@ grant	api_reader@public.road_event_twins	test/api-reader-change-list-0347.db.tes
 grant	api_reader@public.road_event_twins	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
 grant	api_reader@public.road_events	test/api-reader-base-tables-0336.db.test.ts > api_reader reads every one of them, as itself
 grant	api_reader@public.road_events	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
-grant	api_reader@public.road_weather_forecast	test/api-reader-parity-0345.db.test.ts > api_reader reads every one of them, as itself, and runs the function
+grant	api_reader@public.road_weather_forecast	test/api-reader-parity-0345.db.test.ts > api_reader reads every one of them, as itself
 grant	api_reader@public.road_weather_forecast	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
-grant	api_reader@public.road_weather_stations	test/api-reader-parity-0345.db.test.ts > api_reader reads every one of them, as itself, and runs the function
+grant	api_reader@public.road_weather_stations	test/api-reader-parity-0345.db.test.ts > api_reader reads every one of them, as itself
 grant	api_reader@public.road_weather_stations	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
 grant	api_reader@public.routes	test/api-reader-base-tables-0336.db.test.ts > api_reader reads every one of them, as itself
 grant	api_reader@public.routes	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
@@ -3486,16 +3468,14 @@ grant	api_reader@public.transit_stop_modes	test/api-reader-base-tables-0336.db.t
 grant	api_reader@public.transit_stop_modes	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
 grant	api_reader@public.trips	test/api-reader-base-tables-0336.db.test.ts > api_reader reads every one of them, as itself
 grant	api_reader@public.trips	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
-grant	api_reader@public.vbb_transit_delays	test/api-reader-parity-0345.db.test.ts > api_reader reads every one of them, as itself, and runs the function
+grant	api_reader@public.vbb_transit_delays	test/api-reader-parity-0345.db.test.ts > api_reader reads every one of them, as itself
 grant	api_reader@public.vbb_transit_delays	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
-grant	api_reader@public.vbn_transit_delays	test/api-reader-parity-0345.db.test.ts > api_reader reads every one of them, as itself, and runs the function
+grant	api_reader@public.vbn_transit_delays	test/api-reader-parity-0345.db.test.ts > api_reader reads every one of them, as itself
 grant	api_reader@public.vbn_transit_delays	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
-grant	api_reader@public.vrn_transit_delays	test/api-reader-parity-0345.db.test.ts > api_reader reads every one of them, as itself, and runs the function
+grant	api_reader@public.vrn_transit_delays	test/api-reader-parity-0345.db.test.ts > api_reader reads every one of them, as itself
 grant	api_reader@public.vrn_transit_delays	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
 grant	api_reader@public.weather_warnings	test/api-reader-base-tables-0336.db.test.ts > api_reader reads every one of them, as itself
 grant	api_reader@public.weather_warnings	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
-grant	api_reader@public.weather_warnings_en_live	test/api-reader-parity-0345.db.test.ts > api_reader reads every one of them, as itself, and runs the function
-grant	api_reader@public.weather_warnings_en_live	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
 partitioned	domains.train_board_departures	test/train-board.db.test.ts > is a tick table on the daily schedule: partitioned by day on observed_at, with a retention row and no default partition
 policy	domains.train_board_departures.train_board_departures_live_insert	test/train-board.db.test.ts > viafrei_live_ingestor (0315) appends a board of db_timetables with the fixed attribution and licence, and can read, change or remove none; api_access and viafrei_ingestor append none
 policy	domains.train_board_departures.train_board_departures_read	test/train-board.db.test.ts > contract.train_board serves each station's newest fetch only, to api_reader
@@ -4278,3 +4258,5 @@ trigger	public.gbfs_vehicles.gbfs_vehicles_ingestor_owner	test/ingestor-remainin
 trigger	public.gbfs_vehicles.gbfs_vehicles_ingestor_feed	test/ingestor-remaining-targets-0450.db.test.ts > the guards stand: of the owner on every partition too, a later one included, of the feed once a statement
 trigger	public.station_equipment_ticks.station_equipment_ticks_ingestor_feed	test/ingestor-remaining-targets-0450.db.test.ts > the guards stand: of the owner on every partition too, a later one included, of the feed once a statement
 trigger	public.road_weather_forecast.road_weather_forecast_ingestor_feed	test/ingestor-remaining-targets-0450.db.test.ts > the guards stand: of the owner on every partition too, a later one included, of the feed once a statement
+grant	viafrei_ingestor@public.db_stations	test/ingestor-reads-station-lifts-0451.db.test.ts > the ingestor reads the two lists whole and writes none of them
+grant	viafrei_ingestor@public.tmc_locations	test/ingestor-reads-station-lifts-0451.db.test.ts > the ingestor reads the two lists whole and writes none of them

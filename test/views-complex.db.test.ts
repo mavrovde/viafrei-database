@@ -65,7 +65,6 @@ describe.skipIf(url === undefined)("the joined and aggregating views", () => {
   it("public.transit_punctuality_area_live: the last half hour of DELFI delays per nation, Land, city and Kreis, untimed trips apart", () => check("public.transit_punctuality_area_live"));
   it("public.transit_punctuality_live: per Land, the trips with a DELFI delay in the last half hour and the late ones", () => check("public.transit_punctuality_live"));
   it("public.transit_stop_modes: per stop family, its modes and lines from live trips, routes and stops", () => check("public.transit_stop_modes"));
-  it("public.weather_warnings_area_live: every live warning with its English text, when there is one", () => check("public.weather_warnings_area_live"));
 
   it("every case has its literal test", () => {
     const src = readFileSync(new URL(import.meta.url), "utf8");

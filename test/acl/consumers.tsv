@@ -111,7 +111,6 @@ viafrei_mcp	public.vbn_transit_delays	select	mcp: declared reads
 viafrei_mcp	public.watch_events	select	mcp: declared reads
 viafrei_mcp	public.watches	select	mcp: declared reads
 viafrei_mcp	public.weather_warnings_live	select	mcp: declared reads
-viafrei_mcp	public.weather_warnings_en_live	select	mcp: declared reads
 viafrei_mcp	control.data_status	select	mcp: declared reads
 viafrei_mcp	public.db_facilities	select:equipment_no,kind,station_no	mcp: declared column reads
 viafrei_mcp	public.fuel_price_latest	select:is_open,observed_at,price,product,source_feed,source_publisher,source_run_id,station_id,updated_at	mcp: declared column reads
