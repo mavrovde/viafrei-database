@@ -11,6 +11,13 @@ own format (a version heading linking the comparison, entries linking their
 commits) under the Keep a Changelog section names; a released section is not
 edited by hand.
 
+## [0.41.0](https://github.com/mavrovde/viafrei-database/compare/v0.40.1...v0.41.0) (2026-12-25)
+
+
+### Added
+
+* the ingestor may write the low-emission zones ([#265](https://github.com/mavrovde/viafrei-database/issues/265)) ([48498f6](https://github.com/mavrovde/viafrei-database/commit/48498f6788b502a553c58adac1ee2148a2fe3527))
+
 ## [0.40.1](https://github.com/mavrovde/viafrei-database/compare/v0.40.0...v0.40.1) (2026-12-25)
 
 
