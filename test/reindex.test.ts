@@ -169,7 +169,11 @@ function world(w: World): { pool: pg.Pool; sent: string[] } {
     }
     return { rows: [] };
   };
-  return { pool: { connect: () => Promise.resolve({ query, on: (_: string, lost: (e: Error) => void) => lost(new Error("connection terminated")), release: () => undefined }) } as unknown as pg.Pool, sent };
+  return { pool: { connect: () => Promise.resolve({ query, on: (_: string, lost: (e: Error) => void) => lost(new Error("connection terminated")), release: () => {
+    sent.push("released");
+    // A connection that is cut ends the statement it runs.
+    cancel(new Error("Connection terminated"));
+  } }) } as unknown as pg.Pool, sent };
 }
 
 const opts = (o: Partial<ReindexOpts> = {}): ReindexOpts => ({
@@ -217,7 +221,7 @@ describe("the run", () => {
         "✓ reindex: 1 of 1 bloated index(es) to rebuild, 0 failed, 0 foreign leftover(s) (dry run: nothing changed; --apply to act)",
       ],
     });
-    expect(w.sent).toEqual([]);
+    expect(w.sent).toEqual(["released"]);
   });
 
   it("rebuilds the largest gain first, each marked before and unmarked after, its former comment back", async () => {
@@ -327,11 +331,14 @@ describe("the run", () => {
     expect(changes(p.sent).at(-1)).toBe('comment on index "public"."a" is null');
   });
 
-  it("waits for the rebuild's own end when the cancel cannot be sent, and still gives way", async () => {
-    const w = world({ indexes: [idx("a")], busy: [null, null, "a dump is running"], cancelFails: true, reindex: () => new Promise((_, reject) => setTimeout(() => reject(new Error("canceling statement due to statement timeout")), 80)) });
+  it("cuts the rebuild's connection when the cancel cannot be sent, once, and gives way without waiting for the time limit", async () => {
+    // It never ends by itself.
+    const w = world({ indexes: [idx("a")], busy: [null, null, "a dump is running"], cancelFails: true, reindex: hangs });
     const r = await reindex(w.pool, opts());
     expect([r.exitCode, r.lines[1]]).toEqual([75, "⚠ reindex stops at public.a: a dump is running"]);
     expect(w.sent.filter((s) => s.startsWith("select pg_cancel_backend"))).toHaveLength(1);
+    // The rebuild's connection and, at the end, the run's own: a connection released twice throws.
+    expect(w.sent.filter((s) => s === "released")).toHaveLength(2);
   });
 
   it("ends with the rebuild, before its first wait or during it, not with the next look", async () => {
