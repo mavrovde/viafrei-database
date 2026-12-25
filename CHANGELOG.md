@@ -11,6 +11,23 @@ own format (a version heading linking the comparison, entries linking their
 commits) under the Keep a Changelog section names; a released section is not
 edited by hand.
 
+## [0.43.0](https://github.com/mavrovde/viafrei-database/compare/v0.42.0...v0.43.0) (2026-12-25)
+
+
+### Added
+
+* **db:** first step to tables by domain: lifts, road works and lorry rules (0451 to 0454) ([#270](https://github.com/mavrovde/viafrei-database/issues/270)) ([95b4fb5](https://github.com/mavrovde/viafrei-database/commit/95b4fb52581dc42c2c02b93505e6c4efbaa0cadb))
+
+
+### Fixed
+
+* **register:** thirteen charging feeds carry the licence their offers name, and DWD warnings the note on their borders (0455) ([#272](https://github.com/mavrovde/viafrei-database/issues/272)) ([c1ee82d](https://github.com/mavrovde/viafrei-database/commit/c1ee82dd2a7bf1439885f3ad67458a145c9be2d2))
+
+
+### Documentation
+
+* **migrations:** 0452 leaves no way back to a platform release before 2.6.107, which writes the dropped tables ([95b4fb5](https://github.com/mavrovde/viafrei-database/commit/95b4fb52581dc42c2c02b93505e6c4efbaa0cadb))
+
 ## [0.42.0](https://github.com/mavrovde/viafrei-database/compare/v0.41.0...v0.42.0) (2026-12-25)
 
 
