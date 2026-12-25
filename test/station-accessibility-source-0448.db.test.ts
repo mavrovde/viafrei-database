@@ -14,7 +14,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { requireDatabase } from "./charging-status-fixture.js";
-import { migratedSuite, noSnapshotMisses, reapply, reapplyKeepsAndRebuildsInvalid, takesItsIndex } from "./no-transaction-index.js";
+import { migratedSuite, noSnapshotMisses, reapplyKeepsAndRebuildsInvalid, reapplyRebuildsAnother, takesItsIndex } from "./no-transaction-index.js";
 
 const url = process.env["TEST_DATABASE_URL"];
 requireDatabase(url, "0448 station accessibility by source", "0448");
@@ -91,13 +91,7 @@ describe.skipIf(url === undefined)("0448 station accessibility by source", () =>
   });
 
   it("an index of its name with another definition, or INVALID with its own, is built again", async () => {
-    await t.pool.query(`drop index public.${NAME}`);
-    await t.pool.query(`create index ${NAME} on public.station_accessibility (source_feed) where closed_at is null`);
-    await reapply(t, service(), FILE);
-    expect(await indexRow()).toEqual(AT_HEAD);
-    await t.pool.query("update pg_index set indisvalid = false where indexrelid = $1::regclass", [`public.${NAME}`]);
-    await reapply(t, service(), FILE);
-    expect(await indexRow()).toEqual(AT_HEAD);
+    await reapplyRebuildsAnother(t, service(), FILE, { index: NAME, other: `create index ${NAME} on public.station_accessibility (source_feed) where closed_at is null`, indexRow, def: DEF });
   });
 
   it("run again keeps it, outside a transaction; an INVALID index of its name is built again", async () => {
