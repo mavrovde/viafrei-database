@@ -73,11 +73,9 @@ const NOT_WRITTEN: Readonly<Record<string, string>> = {
   fuel_price_latest: "of a writer of its own (viafrei-ingestor #245)",
   fuel_stations: "of a writer of its own (viafrei-ingestor #245)",
   lez_feed_places: "written by migrations alone",
-  parkapi_stray_latch: "the platform's own notes",
   parking_facility_refusals: "the platform's own notes",
   parking_sites: "drawn from the car parks",
   weather_warnings: "the ingestor keeps warnings in domains",
-  weather_warnings_en: "the ingestor keeps warnings in domains",
 };
 
 type History = { table: string; owned: boolean; copied: string[]; hashed: Record<string, string> };

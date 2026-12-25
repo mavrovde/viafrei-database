@@ -425,8 +425,8 @@ describe.skipIf(url === undefined)("the weather domains", () => {
     });
   });
 
-  it("leaves the old tables, the English join and the readers' area view as the baseline made them, but for the stations' checks of their source, which 0433 drops or opens", async () => {
-    for (const table of ["weather_warnings", "weather_warnings_en", "road_weather_stations", "road_weather_forecast"]) {
+  it("leaves the old tables as the baseline made them, but for the stations' checks of their source, which 0433 drops or opens", async () => {
+    for (const table of ["weather_warnings", "road_weather_stations", "road_weather_forecast"]) {
       const a = await t.baselineAgreement(table);
       expect(a.baseline.columns.length, table).toBeGreaterThan(5);
       const named = (d: string): boolean => /^road_weather_stations_(source|position_source) /.test(d);
@@ -434,11 +434,5 @@ describe.skipIf(url === undefined)("the weather domains", () => {
       const rest = (x: typeof a.baseline): typeof a.baseline => ({ ...x, constraints: x.constraints.filter((d) => !named(d)) });
       expect(rest(a.catalogue), table).toEqual(rest(a.baseline));
     }
-    const g = await t.pool.query<{ r: string; ok: boolean }>(
-      `select 'area' as r, to_regclass('public.weather_warnings_area_live') is not null and to_regprocedure('public.weather_warning_english(bigint)') is not null as ok`,
-    );
-    // Its reader, the digest, is gone with its role (0413); the view and the English join stay.
-    expect(g.rows).toEqual([{ r: "area", ok: true }]);
-    expect((await t.pool.query("select * from public.weather_warnings_area_live limit 0")).fields.map((f) => f.name)).toContain("en_headline");
   });
 });

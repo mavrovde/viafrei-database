@@ -4,7 +4,7 @@
  * retention job, the passkey cap and counter, the restart and run-now
  * guards, the frozen slugs, the per-session watch limit and its NOTIFY, and
  * vf_ledger_mask, vf_page_key, mcp_usage_traffic_class,
- * transit_odbl_departs_at, weather_warning_english, tick_brin_autosummarize.
+ * transit_odbl_departs_at, tick_brin_autosummarize.
  *
  *   TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/empty npm run test:db
  */
@@ -229,35 +229,6 @@ describe.skipIf(url === undefined)("the console's guards and the small functions
       );
       // noon local minus twelve hours: 22:00 UTC the day before under CEST, 23:00 under CET — 3 h later is 01:00 or 02:00 UTC
       expect(r).toEqual({ spring: "2026-03-29 01:00:00+00", autumn: "2026-10-25 02:00:00+00", past_midnight: "2026-06-01 23:00:00+00", utc: "2026-06-01 00:00:00+00" });
-    });
-
-    it("weather_warning_english: the English twin of a live German warning by its sending time, validity, cell and event; none when one differs", async () => {
-      await t.planted(async (c) => {
-        await c.query("set local session_replication_role = replica");
-        const de = await one<{ id: string }>(
-          c,
-          `insert into weather_warnings (source_feed, source_id, identifier, warncell_id, version, level, official_sha256, valid_from, valid_to, published_at, area_sha256, raw)
-           values ('dwd', 'dwd', 'id1', '805315000', 1, 2, repeat('a', 64), '2026-01-01 07:00Z', '2026-01-01 12:00Z', '2026-01-01 06:00Z', repeat('b', 64), '{"properties":{"EC_II":"51"}}') returning id::text`,
-        );
-        let n = 0;
-        const en = (ii: string, cell: string, sent = "2026-01-01 06:00Z", hash = "1".repeat(64)): Promise<pg.QueryResult> =>
-          c.query(
-            `insert into weather_warnings_en (source_feed, source_id, identifier, base_identifier, language, sent_at, valid_from, valid_to, warncell_ids, raw, headline, description, instruction, content_sha256)
-             values ('dwd_en', 'dwd', $5, 'b', 'en', $1, '2026-01-01 07:00Z', '2026-01-01 12:00Z', $2, jsonb_build_object('eventCodes', jsonb_build_object('II', $3::text)), 'Wind gusts', 'Gusts up to 60 km/h', 'Secure loose objects', $4)`,
-            [sent, [cell], ii, hash, `en${String(++n)}`],
-          );
-        await en("52", "805315000", undefined, "e".repeat(64));
-        await en("51", "805315001", undefined, "c".repeat(64));
-        await en("51", "805315000", "2026-01-01 05:00Z", "d".repeat(64));
-        const none = await rows(c, "select * from weather_warning_english($1)", [de.id]);
-        expect(none).toEqual([]);
-        await en("51", "805315000");
-        expect(await rows(c, "select * from weather_warning_english($1)", [de.id])).toEqual([
-          { en_headline: "Wind gusts", en_description: "Gusts up to 60 km/h", en_instruction: "Secure loose objects", en_sha256: "1".repeat(64) },
-        ]);
-        await c.query("update weather_warnings set deleted_at = now() where id = $1", [de.id]);
-        expect(await rows(c, "select * from weather_warning_english($1)", [de.id])).toEqual([]);
-      });
     });
 
     it("tick_brin_autosummarize turns autosummarize on for a partition's BRIN indexes once, and counts them", async () => {

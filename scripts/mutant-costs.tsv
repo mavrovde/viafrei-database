@@ -279,9 +279,7 @@
 18.5	db: 0343 moves the Autobahn messages to transit too
 21.2	db: 0343 ranks tripupdates after the catch-all
 20.5	db: 0345 grants the domains road weather forecast
-21.6	db: 0345 grants weather_warnings_en
 21.3	db: 0345 leaves gtfs_untimed_trips ungranted
-20.4	db: 0345 leaves weather_warning_english unexecutable
 20.7	db: 0345 lets api_reader write the VBB ticks
 22.5	db: 0346 indexes the deleted open rows
 21.3	db: 0346 keeps an INVALID index of its name
@@ -1171,10 +1169,6 @@
 20.0	ops: ops_audit lets another column change with the address
 20.1	ops: ops_audit may be deleted
 20.7	ops: passkeys hold eleven
-20.4	ops: the English twin ignores the cell
-19.6	ops: the English twin ignores the event
-20.8	ops: the English twin ignores the sending time
-20.9	ops: the English twin of a deleted warning
 21.1	ops: the mask misses IPv6
 21.2	ops: the mask takes a five-digit hex group for an address
 21.7	ops: the mask takes a six-digit hex run for an address
@@ -1529,8 +1523,4 @@
 21.1	views: public.vbn_transit_delays shows nothing
 20.7	views: public.vbn_transit_delays_live shows what it should leave out
 21.2	views: public.vrn_transit_delays_live shows what it should leave out
-20.6	views: public.weather_warnings_area_live shows a deleted warning
-21.6	views: public.weather_warnings_area_live shows a warning with no English
-20.2	views: public.weather_warnings_area_live shows the German headline as the English
-20.8	views: public.weather_warnings_en_live shows what it should leave out
 20.6	views: public.weather_warnings_live shows what it should leave out

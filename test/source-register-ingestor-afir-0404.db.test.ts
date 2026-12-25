@@ -6,6 +6,7 @@
  *    scripts/afir-ingestor-licences.ts from a viafrei-ingestor checkout) each have one row keyed by the family, its
  *    attribution and licence label the config's word for word; the 15 held families (class B) have none, and the
  *    configs' held set is exactly the families source_rules rule 1 holds;
+ *    thirteen shown rows are held to what 0455 made of them since;
  *  - use classes by the ruling's class: A and C consumer; D companies all three; D private persons consumer;
  *  - with the catalogue as the ingestor writes it (one licence id shared by fifteen families), contract_sources joins
  *    each shown family to its own row through feed_source_links: register id, attribution and licence code are the
@@ -22,14 +23,19 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parseConfig, type AfirLicence } from "../scripts/afir-ingestor-licences.js";
 import { requireDatabase } from "./charging-status-fixture.js";
+import { NAMED_LICENCES } from "./named-licences-0455.js";
 import { migratedSuite } from "./no-transaction-index.js";
 
 const url = process.env["TEST_DATABASE_URL"];
 requireDatabase(url, "0404 source register ingestor AFIR", "0404");
 
 const SQL = readFileSync(new URL("../db/migrations/0404_source_register_ingestor_afir.sql", import.meta.url), "utf8");
-const CONFIGS = (JSON.parse(readFileSync(new URL("families/afir-ingestor-licences.json", import.meta.url), "utf8")) as { sources: AfirLicence[] })
-  .sources;
+/** The rows 0455 ruled again on 2026-12-25, by feed. */
+const RULED_SINCE = new Map(NAMED_LICENCES.map((n) => [n.id, n]));
+const CONFIGS = (JSON.parse(readFileSync(new URL("families/afir-ingestor-licences.json", import.meta.url), "utf8")) as { sources: AfirLicence[] }).sources.map((s) => {
+  const now = RULED_SINCE.get(s.id);
+  return now === undefined ? s : { ...s, attribution: now.line, label: now.label };
+});
 const SHOWN = CONFIGS.filter((s) => s.display === "show");
 const HELD = CONFIGS.filter((s) => s.display === "held");
 const IDS = CONFIGS.map((s) => s.id);
@@ -38,6 +44,7 @@ const PRIVATE = new Set(["afir_privat_laden_03_stat", "afir_privat_laden_01_dyn"
 const ALL = ["consumer", "non_commercial", "commercial"];
 
 function classesOf(s: AfirLicence): string[] {
+  if (RULED_SINCE.has(s.id)) return ALL;
   if (s.licence_id === "cc0-1.0") return PRIVATE.has(s.id) ? ["consumer"] : ALL;
   if (s.licence_id === "afir-art-20-no-licence" || s.licence_id === "open-data-free-use") return ["consumer"];
   throw new Error(`no ruled class for ${s.id} (${s.licence_id})`);
@@ -130,7 +137,7 @@ describe.skipIf(url === undefined)("0404 source register ingestor AFIR", () => {
       expect(r.attribution_text, s.id).toBe(s.attribution);
       expect(r.licence_label, s.id).toBe(s.label);
       expect(r.use_classes, s.id).toEqual(classesOf(s));
-      expect([r.share_alike, r.source_url, r.verified_on], s.id).toEqual([false, "https://mobilithek.info/", "2026-12-20"]);
+      expect([r.share_alike, r.source_url, r.verified_on], s.id).toEqual([false, "https://mobilithek.info/", RULED_SINCE.has(s.id) ? "2026-12-25" : "2026-12-20"]);
     }
   });
 

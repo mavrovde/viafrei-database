@@ -276,22 +276,6 @@ describe("0201: the engine's schedule, run-now and the source bounds", () => {
     });
   });
 
-  it("the stray latch the seed carried over: parkapi_bw only, one open at most beside closed ones, never cleared before tripped, a reason of 200 at most", async () => {
-    await tx(async (c) => {
-      const latch = (key: string, tripped: string, cleared: string | null, reason = "r"): [string, unknown[]] => [
-        "insert into parkapi_stray_latch (feed_key, tripped_at, reason, cleared_at) values ($1, $2, $3, $4)",
-        [key, tripped, reason, cleared],
-      ];
-      expect(await one(c, "select count(*)::int as n from parkapi_stray_latch")).toEqual({ n: 0 });
-      expect(await attempt(c, latch("parkapi_bw", "2026-10-20T10:00:00Z", "2026-10-21T10:00:00Z"))).toBeNull();
-      expect(await attempt(c, latch("parkapi_bw", "2026-10-22T10:00:00Z", null, "x".repeat(200)))).toBeNull();
-      expect((await attempt(c, latch("parkapi_bw", "2026-10-23T10:00:00Z", null)))?.code).toBe("23505");
-      expect((await attempt(c, latch("parkapi_bw", "2026-10-23T10:00:00Z", "2026-10-22T10:00:00Z")))?.code).toBe("23514");
-      expect((await attempt(c, latch("parkapi_other", "2026-10-23T10:00:00Z", "2026-10-24T10:00:00Z")))?.code).toBe("23514");
-      expect((await attempt(c, latch("parkapi_bw", "2026-10-23T10:00:00Z", "2026-10-24T10:00:00Z", "x".repeat(201))))?.code).toBe("23514");
-    });
-  });
-
   it("viafrei_ops reads source_schedule and source_hosts and writes neither", async () => {
     await tx(async (c) => {
       const r = await col(c, "select has_table_privilege('viafrei_ops', t, p) as v from unnest(array['source_schedule', 'source_hosts']) as t, unnest(array['select', 'insert', 'update', 'delete']) as p order by t, p");

@@ -62,14 +62,17 @@ const KEPT = [
   "public.lorry_long_network_contract_geography", "public.lorry_sevas_contract_geography",
 ];
 
+/** 0452 dropped this table, so its index cannot come back. */
+const TABLE_GONE = "public.weather_warnings_en";
+
 const sql = readFileSync(new URL(`../db/migrations/${FILE}`, import.meta.url), "utf8");
 
 describe.skipIf(url === undefined)("0385 unused indexes dropped", () => {
   const { t, service } = migratedSuite(url ?? "postgresql://x@127.0.0.1/x", "idx0385");
   const present = async (names: string[]): Promise<string[]> =>
     (await t.pool.query<{ n: string }>(`select n from unnest($1::text[]) n where to_regclass(n) is not null order by n collate "C"`, [names])).rows.map((r) => r.n);
-  /** The rollback's create lines, one for each dropped index. */
-  const rollback = sql.split("\n").filter((l) => l.startsWith("--   create index concurrently")).map((l) => l.replace(/^--\s+/, ""));
+  /** The rollback's create lines, one for each dropped index whose table stands. */
+  const rollback = sql.split("\n").filter((l) => l.startsWith("--   create index concurrently") && !l.includes(TABLE_GONE)).map((l) => l.replace(/^--\s+/, ""));
   const NEWEST = `select x.provider, x.id, x.status from (select r.provider, r.id, r.status,
        row_number() over (partition by r.provider order by r.finished_at desc, r.id) rn
        from ingest_runs r where r.finished_at is not null and r.budget_hit is null and coalesce(r.rows, 0) > 0) x
@@ -101,9 +104,9 @@ describe.skipIf(url === undefined)("0385 unused indexes dropped", () => {
               case when g % 3 = 0 then 'error' else 'ok' end, g % 5, case when g % 7 = 0 then 'ceiling' end
          from generate_series(1, 400) g`,
     );
-    expect(rollback).toHaveLength(53);
+    expect(rollback).toHaveLength(52);
     for (const create of rollback) await t.pool.query(create);
-    expect(await present(DROPPED)).toEqual([...DROPPED].sort());
+    expect(await present(DROPPED)).toEqual(DROPPED.filter((n) => !n.includes(TABLE_GONE)).sort());
     await t.pool.query("analyze ingest_runs");
     const before = (await t.pool.query(NEWEST)).rows;
     expect(before.length).toBeGreaterThan(0);

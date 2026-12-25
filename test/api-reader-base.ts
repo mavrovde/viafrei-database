@@ -19,10 +19,9 @@ export const API_READER_BASE: readonly string[] = [
   ].map((t) => `public.${t}`),
 ].sort((a, b) => a.localeCompare(b));
 
-/** The relations 0345 grants api_reader beside 0336's, read by viafrei_mcp for the answers viafrei-api reproduces. */
+/** The relations 0345 grants api_reader beside 0336's, read by viafrei_mcp for the answers viafrei-api reproduces; its seventh, a view, went with 0452. */
 export const API_READER_0345: readonly string[] = [
   "gtfs_untimed_trips", "road_weather_forecast", "road_weather_stations", "vbb_transit_delays", "vbn_transit_delays", "vrn_transit_delays",
-  "weather_warnings_en_live",
 ].map((t) => `public.${t}`);
 
 /** The base tables 0347 grants api_reader SELECT on, behind the answers of the MCP change list viafrei-api carries. */

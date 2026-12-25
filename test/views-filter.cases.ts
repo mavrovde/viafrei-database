@@ -59,7 +59,6 @@ export const VIEW_CASES: readonly ViewCase[] = [
   closed("public.stop_times_live", "public.stop_times", "deleted_at"),
   closed("public.stops_live", "public.stops", "deleted_at"),
   closed("public.trips_live", "public.trips", "deleted_at"),
-  closed("public.weather_warnings_en_live", "public.weather_warnings_en"),
   closed("public.weather_warnings_live", "public.weather_warnings", "deleted_at"),
   {
     view: "public.road_weather_stations_live",
