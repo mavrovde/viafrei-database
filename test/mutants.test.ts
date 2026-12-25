@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseCosts, planShards, shardOf } from "../scripts/mutate-run.js";
-import { BUDGET_S, shardCount } from "../scripts/mutant-scope.js";
+import { BUDGET_S, SETUP_S, shardCount, SLOWEST, SUITE_S, TARGET_S } from "../scripts/mutant-scope.js";
 import { FILE, MUTANTS, TESTS } from "../scripts/mutants.js";
 import { REPO } from "./helpers.js";
 
@@ -176,7 +176,7 @@ describe("the mutant set", () => {
 
 describe("the shards of a full run", () => {
   const costs = parseCosts(readFileSync(join(REPO, "scripts", "mutant-costs.tsv"), "utf8"));
-  const COUNT = shardCount(MUTANTS, costs, { tests: TESTS }, 120) ?? 0;
+  const COUNT = shardCount(MUTANTS, costs, { tests: TESTS }, 250) ?? 0;
   const shards = Array.from({ length: COUNT }, (_, k) => shardOf(MUTANTS, { index: k + 1, count: COUNT }, costs, { tests: TESTS }));
 
   it("lose no mutant and count none twice: the union of the shards is the real list, and none is empty", () => {
@@ -188,11 +188,20 @@ describe("the shards of a full run", () => {
   });
 
   it("each plan fits the budget by the committed cost file, and one shard fewer would not", () => {
-    const dearest = (n: number): number => Math.max(...planShards(MUTANTS, n, costs, { tests: TESTS }).loads);
-    expect(dearest(COUNT)).toBeLessThanOrEqual(BUDGET_S);
-    expect(dearest(COUNT - 1)).toBeGreaterThan(BUDGET_S);
-    // a runner 1.5 times slower still ends within the job's 15 minutes, set-up included
-    expect(BUDGET_S * 1.5 + 105).toBeLessThan(15 * 60);
+    // a shard of one mutant cannot be cut
+    const over = (n: number): number => {
+      const { assign, loads } = planShards(MUTANTS, n, costs, { tests: TESTS });
+      return loads.filter((l, s) => l > BUDGET_S && assign.filter((a) => a === s).length > 1).length;
+    };
+    expect(over(COUNT)).toBe(0);
+    expect(over(COUNT - 1)).toBeGreaterThan(0);
+    // the slowest runner ends at the target, and the dearest mutant alone within the job's 15 minutes
+    expect((BUDGET_S + SUITE_S) * SLOWEST + SETUP_S).toBeLessThanOrEqual(TARGET_S);
+    expect(TARGET_S).toBe(8 * 60);
+    // (a shard of viafrei-mcp 2.18.0 took twice the middle one's time, so twice the plan must fit too)
+    expect((Math.max(...planShards(MUTANTS, COUNT, costs, { tests: TESTS }).loads) + SUITE_S) * 2 + SETUP_S).toBeLessThan(15 * 60);
+    // a matrix holds 256 jobs
+    expect(COUNT).toBeLessThanOrEqual(250);
   });
 
   it("the cost file names no mutant that is not in the list (a renamed one is measured afresh)", () => {

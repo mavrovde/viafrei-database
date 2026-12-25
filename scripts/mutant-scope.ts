@@ -3,9 +3,7 @@
  *
  *   tsx scripts/mutant-scope.ts [--base vA.B.C] [--max N] [--out FILE]
  *
- * Every mutant without --base (a full run, or the first release), when the runner that judges them changed (RUNNER, or a
- * package of RUNNER_PACKAGES in package-lock.json), and when a changed SQL file changes something whose name cannot be
- * read from it (dynamic SQL, `drop owned by`; dynamicOf()). Otherwise the mutants the change since the base can have moved:
+ * Every mutant without --base (a full run, or the first release). Otherwise the mutants the change since the base can have moved:
  *   - its file changed, or it is new or was itself edited (its entry differs from the base's);
  *   - one of its tests changed, or a file of test/ such a test imports or names (a .tsv it reads);
  *   - for a mutant of src/ or scripts/: also a module its tests import from there;
@@ -15,18 +13,23 @@
  * A migration never changes once it is released (rule 4 of the migration lint), so a mutant of an old one with the same
  * tests ends as it did in the release that judged it.
  *
- * NOT seen, and left to the full run of the next X.Y.0, which the release after it asks for (scripts/full-run-green.sh):
+ * The first kind (its file changed, it is new or edited) is always judged. The others are judged as far as one wave of
+ * PARALLEL shards holds them; what it does not hold is left to the full run beside the release (`beside=true`), which the
+ * next release waits for (scripts/full-run-green.sh). So is every mutant when the runner that judges them changed (RUNNER,
+ * or a package of RUNNER_PACKAGES in package-lock.json), and when a changed SQL file changes something whose name cannot
+ * be read from it (dynamic SQL, `drop owned by`; dynamicOf()).
+ *
+ * NOT seen, and left without a word to the full run that every X.Y.0 starts:
  *   - a change of src/ or of the image that hides a mutant of a migration from tests that did not change;
  *   - another version of any package that is not in RUNNER_PACKAGES, of Node or of PostGIS;
  *   - a new caller that goes round an old helper function, whose mutants then change nothing anybody runs;
  *   - a changed table under a view that did not change, for the mutants of that view;
  *   - what an existing function changes when a new migration calls it.
  *
- * The number of shards is the smallest whose dearest plan (scripts/mutant-costs.tsv, planShards) fits FAST_S, as long as
- * they all run at once (PARALLEL, mutation.yml's max-parallel); a bigger set takes PARALLEL shards or as many as BUDGET_S
- * needs. More than --max is a refusal.
+ * The number of shards is the smallest whose plans (scripts/mutant-costs.tsv, planShards) all fit BUDGET_S. More than
+ * --max is a refusal.
  *
- * Writes `mode=`, `shards=` (a JSON list) and `selected=` to $GITHUB_OUTPUT and the names to --out, one a line.
+ * Writes `mode=`, `beside=`, `shards=` (a JSON list) and `selected=` to $GITHUB_OUTPUT and the names to --out, one a line.
  */
 import { execFileSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -34,18 +37,24 @@ import { basename, delimiter, dirname, join, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseCosts, planShards, type Costs, type Mutant } from "./mutate-run.js";
 
+/** The end of a shard on the slowest runner. */
+export const TARGET_S = 8 * 60;
+/** What a job needs before its first control: the machine, PostGIS, psql and npm ci (28 s in the middle, 41 s at most). */
+export const SETUP_S = 40;
+/** What a shard needs beside its plan: the template database (50 s) and the control run from empty (23 s). */
+export const SUITE_S = 73;
 /**
- * What a shard plans at most, in seconds of its mutants and control files: with the 60 s of set-up and the 45 s of a
- * template database and a run from empty it is 10 of the job's 15 minutes. The rest is for a slow runner: 1.5 times
- * the plan still ends in 14.1 minutes.
+ * How much slower the slowest runner is than the middle one, which scripts/mutant-costs.tsv is counted on: 1.45 over the
+ * 56 shards of v0.40.0's run (the fastest 0.7). Fourteen of them ended at their 15 minutes, for they were cut to 10 by
+ * seconds measured on faster runners.
  */
-export const BUDGET_S = 10 * 60 - 60 - 45;
-/** What a shard plans while all of them run at once: a release then waits about 7 minutes for its mutants. */
-export const FAST_S = 5 * 60;
+export const SLOWEST = 1.45;
+/** What a shard plans at most, in seconds of its mutants and control files on the middle runner. */
+export const BUDGET_S = Math.floor((TARGET_S - SETUP_S) / SLOWEST - SUITE_S);
 /** How many shards run at a time (mutation.yml's max-parallel). */
 export const PARALLEL = 14;
 
-/** The files that decide how a mutant is judged: a change of one of them judges every mutant again. */
+/** The files that decide how a mutant is judged: a change of one of them may move any mutant. */
 export const RUNNER = ["scripts/mutate.ts", "scripts/mutate-run.ts", "scripts/mutant-scope.ts", "vitest.config.ts", "vitest.db.config.ts"];
 
 /** The packages that run or judge a mutant: another version of one of them in package-lock.json counts as a changed runner. */
@@ -320,8 +329,11 @@ export type ScopeInput = {
   readonly sql: readonly string[];
 };
 
+/** A mutant the change can have moved; `rank` 0 is always judged, 1 comes before 2 where not all of them fit. */
+export type Moved = { readonly mutant: Mutant; readonly why: string; readonly rank: 0 | 1 | 2 };
+
 /** The mutants the change can have moved, each with the reason, in the list's order. */
-export function scopeOf(input: ScopeInput): Array<{ readonly mutant: Mutant; readonly why: string }> {
+export function scopeOf(input: ScopeInput): Moved[] {
   const { changed, tree, defaults } = input;
   const reached = new Map<string, Set<string>>();
   const reachOf = (t: string): Set<string> => {
@@ -336,19 +348,20 @@ export function scopeOf(input: ScopeInput): Array<{ readonly mutant: Mutant; rea
   const limits = sql.find((s) => /\bconnection\s+limit\b/i.test(uncommented(s.text)));
   const named = new Map<string, Set<string>>();
   const renames = renamesOf(input.sql);
-  const out: Array<{ mutant: Mutant; why: string }> = [];
+  const out: Moved[] = [];
+  type Why = Omit<Moved, "mutant">;
   for (const m of input.mutants) {
     const file = m.file ?? defaults.file;
-    const why = ((): string | null => {
-      if (changed.has(file)) return `${file} changed`;
-      if (!input.known(m)) return "the mutant is new or was edited";
+    const why = ((): Why | null => {
+      if (changed.has(file)) return { why: `${file} changed`, rank: 0 };
+      if (!input.known(m)) return { why: "the mutant is new or was edited", rank: 0 };
       for (const t of m.tests ?? defaults.tests) {
         for (const f of reachOf(t)) {
           if (isSql(file) && !f.startsWith("test/")) continue;
-          if (changed.has(f)) return f === t ? `${t} changed` : `${t} imports ${f}, which changed`;
+          if (changed.has(f)) return f === t ? { why: `${t} changed`, rank: 1 } : { why: `${t} imports ${f}, which changed`, rank: 2 };
           const text = tree.read(f) ?? "";
           const d = f.endsWith(".ts") ? data.find((x) => text.includes(basename(x))) : undefined;
-          if (d !== undefined) return `${f} reads ${d}, which changed`;
+          if (d !== undefined) return { why: `${f} reads ${d}, which changed`, rank: 2 };
         }
       }
       if (isSql(file)) {
@@ -359,24 +372,44 @@ export function scopeOf(input: ScopeInput): Array<{ readonly mutant: Mutant; rea
         const key = of.size > 0 && dynamicOf(statement).open === null ? `${file}\0${statement}` : file;
         const own = named.get(key) ?? withRenames(key === file ? allTouched(text, true) : of, renames);
         named.set(key, own);
-        for (const s of sql) for (const o of own) if (s.touches.has(o)) return `${s.f} touches ${o}`;
+        for (const s of sql) for (const o of own) if (s.touches.has(o)) return { why: `${s.f} touches ${o}`, rank: 1 };
       }
-      if (limits !== undefined && /\bconnection\s+limit\b/i.test(tree.read(file) ?? "")) return `${limits.f} sets a connection limit, and so does ${file}`;
+      if (limits !== undefined && /\bconnection\s+limit\b/i.test(tree.read(file) ?? "")) return { why: `${limits.f} sets a connection limit, and so does ${file}`, rank: 1 };
       return null;
     })();
-    if (why !== null) out.push({ mutant: m, why });
+    if (why !== null) out.push({ mutant: m, ...why });
   }
   return out;
 }
 
-/** The number of shards, as the head of this file says; 0 for no mutant, null when `max` shards do not fit the budget. */
-export function shardCount(mutants: readonly Mutant[], costs: Costs, defaults: { readonly tests: readonly string[] }, max: number, budget: number = BUDGET_S, fast: number = FAST_S): number | null {
+type Defaults = { readonly tests: readonly string[] };
+
+/** The smallest number of shards that all fit the budget; 0 for no mutant, null when `max` shards do not. One mutant alone cannot be cut and always fits. */
+export function shardCount(mutants: readonly Mutant[], costs: Costs, defaults: Defaults, max: number, budget: number = BUDGET_S): number | null {
   if (mutants.length === 0) return 0;
   const top = Math.min(max, mutants.length);
-  const dearest = (n: number): number => Math.max(...planShards(mutants, n, costs, defaults).loads);
-  for (let n = 1; n <= Math.min(PARALLEL, top); n += 1) if (dearest(n) <= fast) return n;
-  for (let n = Math.min(PARALLEL, top); n <= top; n += 1) if (dearest(n) <= budget) return n;
+  for (let n = 1; n <= top; n += 1) {
+    const { assign, loads } = planShards(mutants, n, costs, defaults);
+    const held = loads.map(() => 0);
+    for (const s of assign) held[s] = (held[s] ?? 0) + 1;
+    if (loads.every((l, s) => l <= budget || held[s] === 1)) return n;
+  }
   return null;
+}
+
+/** What a release judges of the mutants its change can have moved: every one of rank 0, and of the others, rank 1 first, as many as one wave of shards holds. */
+export function waveOf(moved: readonly Moved[], costs: Costs, defaults: Defaults, budget: number = BUDGET_S): { readonly judged: readonly Mutant[]; readonly left: number } {
+  const sorted = [...moved].sort((a, b) => a.rank - b.rank).map((m) => m.mutant);
+  const fits = (n: number): boolean => shardCount(sorted.slice(0, n), costs, defaults, PARALLEL, budget) !== null;
+  // The first `held` fit (or must be judged anyway), the first `over` do not.
+  let held = moved.filter((m) => m.rank === 0).length;
+  let over = sorted.length + 1;
+  while (over - held > 1) {
+    const mid = Math.floor((held + over) / 2);
+    if (fits(mid)) held = mid;
+    else over = mid;
+  }
+  return { judged: sorted.slice(0, held), left: sorted.length - held };
 }
 
 const ROOT = join(import.meta.dirname, "..");
@@ -409,7 +442,7 @@ async function baseEntries(base: string): Promise<Set<string>> {
 async function main(argv: readonly string[]): Promise<number> {
   const arg = (name: string): string | undefined => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : undefined);
   const base = arg("--base") ?? "";
-  const max = Number(arg("--max") ?? "120");
+  const max = Number(arg("--max") ?? "250"); // a matrix holds 256 jobs
   if (!Number.isInteger(max) || max < 1 || (base !== "" && !/^v\d+\.\d+\.\d+$/.test(base))) {
     console.log("usage: mutant-scope.ts [--base vA.B.C] [--max N] [--out FILE]");
     return 2;
@@ -426,9 +459,11 @@ async function main(argv: readonly string[]): Promise<number> {
     const what = dynamicOf(read(f) ?? "").open;
     return what === null ? [] : [`${f} changes what cannot be read from it: ${what}`];
   });
-  const whole = base === "" ? "no base" : runner.length > 0 ? `${runner.join(", ")} changed` : (dynamic[0] ?? null);
+  const costs = parseCosts(readFileSync(join(ROOT, "scripts", "mutant-costs.tsv"), "utf8"));
+  // Why the full run must be started beside this release.
+  const beside = [...(runner.length > 0 ? [`${runner.join(", ")} changed`] : []), ...dynamic];
   let selected: readonly Mutant[] = mutants;
-  if (whole === null) {
+  if (base !== "") {
     const known = await baseEntries(base);
     const texts = new Map<string, string | null>();
     const cached = (f: string): string | null => {
@@ -436,23 +471,25 @@ async function main(argv: readonly string[]): Promise<number> {
       return texts.get(f) ?? null;
     };
     const scope = scopeOf({ mutants, defaults, changed, known: (m) => known.has(entry(m)), tree: { read: cached }, sql: git(["ls-files", "db"]).split("\n").filter(isSql).map((f) => cached(f) ?? "") });
-    selected = scope.map((s) => s.mutant);
+    const wave = waveOf(scope, costs, defaults);
+    selected = wave.judged;
+    if (wave.left > 0) beside.push(`${String(wave.left)} of the ${String(scope.length)} mutants the change can have moved are left to it`);
     const by = new Map<string, number>();
     for (const s of scope) by.set(s.why, (by.get(s.why) ?? 0) + 1);
     for (const [why, n] of [...by].sort((a, b) => b[1] - a[1])) console.log(`  ${String(n)}: ${why}`);
   }
-  const costs = parseCosts(readFileSync(join(ROOT, "scripts", "mutant-costs.tsv"), "utf8"));
   const n = shardCount(selected, costs, defaults, max);
   if (n === null) {
     console.log(`✗ refused: ${String(selected.length)} mutants do not fit ${String(max)} shards of ${String(BUDGET_S)} s`);
     return 2;
   }
-  console.log(`${whole === null ? `the change since ${base}` : `every mutant (${whole})`}: ${String(selected.length)} of ${String(mutants.length)} mutants in ${String(n)} shard(s)`);
+  for (const why of beside) console.log(`the full run beside this release is needed: ${why}`);
+  console.log(`${base === "" ? "every mutant" : `the change since ${base}`}: ${String(selected.length)} of ${String(mutants.length)} mutants in ${String(n)} shard(s)`);
   const out = arg("--out");
   if (out !== undefined) writeFileSync(out, selected.map((m) => `${m.name}\n`).join(""));
   const gh = process.env["GITHUB_OUTPUT"];
   if (gh !== undefined && gh !== "") {
-    appendFileSync(gh, `mode=${whole === null ? "changed" : "full"}\nselected=${String(selected.length)}\ncount=${String(n)}\nshards=${JSON.stringify(Array.from({ length: n }, (_, i) => i + 1))}\n`);
+    appendFileSync(gh, `mode=${base === "" ? "full" : "changed"}\nbeside=${String(beside.length > 0)}\nselected=${String(selected.length)}\ncount=${String(n)}\nshards=${JSON.stringify(Array.from({ length: n }, (_, i) => i + 1))}\n`);
   }
   return 0;
 }

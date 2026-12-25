@@ -145,24 +145,31 @@ check job that the build waits for. scripts/mutant-scope.ts lists them: the
 mutant is new or was edited; its file changed; one of its tests changed, or
 something such a test imports or reads; or, for a mutant of a migration, a
 changed SQL file touches what the mutant's own statement touches, under any name
-it had. A change of the mutation runner (its scripts, or vitest, tsx, pg or
-typescript in package-lock.json) judges every mutant, and so does a migration
-that changes something under a name built at run time. All five survivors that ever stopped a
+it had. Those whose own file changed, and the new and edited ones, are always
+judged; the others as far as one wave of fourteen shards holds them, about eight
+minutes. What the wave does not hold is left to the full run beside the release,
+and so is every mutant after a change of the mutation runner (its scripts, or
+vitest, tsx, pg or typescript in package-lock.json) or a migration that changes
+something under a name built at run time. All five survivors that ever stopped a
 release from 0.21.0 to 0.36.0 (0.21.0, 0.26.0 twice, 0.29.0, 0.36.0) are among
 the mutants it lists for that release. The head of that script lists
-what it does not see: for that a `X.Y.0` release starts mutation.yml on its tag
-for every mutant once the image is published. A survivor there is a weak test of
-unchanged code. The run is then red and **the next release is refused**
+what it does not see. A `X.Y.0` release, and any other that left mutants to it,
+starts mutation.yml on its tag for every mutant once the image is published. A
+survivor there is a weak test. The run is then red, or it was never started, and
+**the next release is refused**, whichever published release asked for the run
 (scripts/full-run-green.sh): repair the test on `main`, run
 `gh workflow run mutation.yml --ref main`, and release from that commit or a later
 one once it is green. While the run is still going the release is refused too;
 start it again on its tag afterwards. The shards are cut by cost
 (scripts/mutate-run.ts planShards): scripts/mutant-costs.tsv holds the seconds
-each mutant took in a release, a mutant missing from it costs the median, and
+each mutant took, counted on the middle runner (scripts/next-costs.ts: one runner
+is up to twice as fast as another), a mutant missing from it costs the median of
+its run or suite, and
 the mutants are dealt dearest first to the shard that ends cheapest, a shard
 paying a few seconds of its control run for each test file. test/mutants.test.ts proves the
 shards are disjoint and together the whole set, and that by the committed file
-no shard plans more than 10 of the 15 minutes every job has. At most fourteen
+a shard ends in 8 minutes on the slowest runner, of the 15 every job has; only a
+mutant that is dearer than a whole shard has one of its own and may take longer. At most fourteen
 run at a time. Each shard uploads the seconds it measured; the Mutation check
 writes them into that commit's cost file and uploads it as the artifact
 `mutant-costs`. **After each release, commit that artifact as

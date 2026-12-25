@@ -114,6 +114,25 @@ describe.skipIf(url === undefined)("reindex", () => {
     expect((await run()).lines.at(-1)).toMatch(/^✓ reindex: 0 of 0 /);
   }, 60_000);
 
+  it("judges an index on a text expression by the width of the expression, which the index's own statistics hold", async () => {
+    await pool.query("create index zz_calls_lower on public.zz_calls (lower(ref))");
+    await pool.query("insert into public.zz_calls select g, md5(g::text) || md5((g + 1)::text), null from generate_series(100001, 160000) g");
+    await pool.query("vacuum (analyze) public.zz_calls");
+    await pool.query("reindex index public.zz_calls_lower");
+    const size = (await one<{ n: number }>(pool, "select pg_relation_size('public.zz_calls_lower')::int as n")).n / 1024 / 1024;
+    expect(size).toBeGreaterThan(4);
+    const estimate = async (): Promise<number> => {
+      const said = (await run({ apply: false })).lines.find((l) => l.includes("zz_calls_lower")) ?? "";
+      return Number(/zz_calls_lower: \d+ MB, about (\d+) MB fresh/.exec(said)?.[1]);
+    };
+    // Looked for in the table's statistics there is no width: such an index would be "a column has no statistics" for ever, and its bloat would stay.
+    expect(Math.abs(size - (await estimate()))).toBeLessThanOrEqual(1);
+    // Nor is the table's column of the same name a stand-in: its two bytes would make a sound index look like bloat.
+    await pool.query("alter table public.zz_calls add column lower text default 'x'");
+    await pool.query("analyze public.zz_calls");
+    expect(Math.abs(size - (await estimate()))).toBeLessThanOrEqual(1);
+  }, 60_000);
+
   it("told to stop in the middle, it gives way and leaves no copy and no mark (exit 75); readers and writers never waited", async () => {
     const before = await names();
     const w = await writer();

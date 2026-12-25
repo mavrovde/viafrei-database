@@ -26,7 +26,8 @@
  * TEST_DATABASE_URL (and psql) like `npm run test:db` and cannot pass by being
  * skipped; each such run migrates its own database. Every test file of the
  * mutants must pass unmutated first, or the script exits 2 with no
- * mutant planted (scripts/mutate-run.ts). The set itself is scripts/mutants.ts.
+ * mutant planted (scripts/mutate-run.ts). A mutant's run ends at its first
+ * failing test, which already kills it. The set itself is scripts/mutants.ts.
  */
 import { spawnSync } from "node:child_process";
 import { accessSync, constants, readFileSync, writeFileSync } from "node:fs";
@@ -123,7 +124,7 @@ if (dirty.length > 0) {
 }
 const measured = new Map<string, number>();
 const result = runMutants(selected, { file: FILE, tests: TESTS }, {
-  run: (config, tests, batch) => vitest([...(config === undefined ? [] : ["--config", config]), ...tests], config === undefined ? process.env : { ...process.env, VF_REQUIRE_DB: "1", ...(batch === true ? {} : { VF_DB_TEMPLATE: "0" }) }).status,
+  run: (config, tests, batch) => vitest([...(config === undefined ? [] : ["--config", config]), "--bail=1", ...tests], config === undefined ? process.env : { ...process.env, VF_REQUIRE_DB: "1", ...(batch === true ? {} : { VF_DB_TEMPLATE: "0" }) }).status,
   read: (f) => readFileSync(f, "utf8"),
   write: (f, text) => writeFileSync(f, text),
   log: (line) => console.log(line),

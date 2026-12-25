@@ -280,6 +280,12 @@ export async function reindex(pool: pg.Pool, o: ReindexOpts): Promise<ReindexRes
     const w = await connected(pool);
     let why: string | null = null;
     let failed: unknown = null;
+    let dropped = false;
+    // Its connection is cut, never given back: the GTFS write lock and a cancel that came late die with it.
+    const drop = (): void => {
+      if (!dropped) w.release(true);
+      dropped = true;
+    };
     try {
       // Before the lock is taken: a server that is not told of our death would keep both the build and the lock.
       await w.query(`set client_connection_check_interval = '${String(o.clientCheckS)}s'`);
@@ -305,16 +311,16 @@ export async function reindex(pool: pg.Pool, o: ReindexOpts): Promise<ReindexRes
         await Promise.allSettled([sleep(o.pollMs ?? 10_000, undefined, { signal: wake })]);
         if (isOver(over.signal)) break;
         why = o.signal?.aborted === true ? "it was told to stop" : await busy(own.pid, table).catch((e: unknown) => `the check for a dump, a load or an import failed (${msg(e)})`);
-        // Settled either way: when the cancel cannot be sent, the statement's own time limit ends it.
-        if (why !== null) await Promise.allSettled([c.query("select pg_cancel_backend($1)", [own.pid])]);
+        // When the cancel cannot be sent, the rebuild's connection is cut: the server sees that within clientCheckS and
+        // ends the rebuild, long before the time limit would.
+        if (why !== null) await c.query("select pg_cancel_backend($1)", [own.pid]).catch(drop);
       }
       failed = await run;
       if (failed === null) why = null;
       else if (why === null && (failed as { code?: string }).code === "40P01") why = "a load came to wait for the GTFS write lock";
       else if (why === null && performance.now() >= deadline) why = `its ${String(o.maxMin)} minutes are over`;
     } finally {
-      // The GTFS write lock and a cancel that came late die with the connection.
-      w.release(true);
+      drop();
     }
     try {
       for (const l of await recover(c, table, cleanupMs)) say(l);

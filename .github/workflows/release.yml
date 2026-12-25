@@ -26,8 +26,8 @@
 #   - CI and Security concluded success on that commit, from a push to main
 #     of this repository (scripts/ci-gate.ts), and every required job of them
 #     ran and succeeded, for a skipped job is no evidence (scripts/jobs-passed.sh);
-#   - the full mutation run of the last published X.Y.0, or a newer one on main,
-#     passed (scripts/full-run-green.sh);
+#   - the full mutation run every published release before it asked for, or a
+#     newer one on main, passed (scripts/full-run-green.sh);
 #   - the tag has no published release page yet (a draft is expected).
 # Before the push: :X.Y.Z must not exist yet (a release is never rebuilt or
 # re-tagged; scripts/ghcr-not-released.sh), and the image built from the tag
@@ -37,7 +37,7 @@
 # Then, in this order, so a failure at any step leaves no tag behind:
 #   0. mutants: the mutation check (mutation.yml) on the gate's commit: every
 #      mutant the change since the last PUBLISHED release can have moved
-#      (scripts/mutant-scope.ts), in at most fourteen shards at a time; one
+#      (scripts/mutant-scope.ts) as far as fourteen shards hold them; one
 #      surviving mutant, a mutant whose pattern no longer matches or matches
 #      more than one place, a unit or database run that fails before any mutant
 #      is planted (its control), or a shard that does not finish fails it, and
@@ -58,8 +58,8 @@
 #   4. release-page: the tag's draft release (release-please's, or a new one
 #      for a hand-made tag) gets the image digest and the verify commands in
 #      its notes and is published;
-#   5. full-mutation: a X.Y.0 release then starts mutation.yml on its tag for
-#      every mutant. This release does not wait for it; the next one is refused
+#   5. full-mutation: a X.Y.0 release, and any other whose check left mutants to
+#      it, then starts mutation.yml on its tag for every mutant. This release does not wait for it; the next one is refused
 #      until it is green.
 #
 # One release at a time: every run shares the single concurrency group
@@ -168,8 +168,8 @@ jobs:
           gh api --paginate --slurp "repos/$GH_REPO/actions/runs?head_sha=$SHA&per_page=100" > "$RUNNER_TEMP/runs.json"
           node scripts/ci-gate.ts "$SHA" "$GH_REPO" < "$RUNNER_TEMP/runs.json"
           scripts/jobs-passed.sh "$SHA"
-      # Every mutant was judged after the last X.Y.0 was out; a red run of it stops the next release.
-      - name: The full mutation run of the last X.Y.0 passed
+      # A release leaves mutants to the full run beside it; a red or missing one stops the next release.
+      - name: The full mutation run beside the last releases passed
         if: steps.tag.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -439,12 +439,13 @@ jobs:
           gh api "repos/$GH_REPO/releases/$id" --jq .body | grep -qF "$DIGEST" || { echo "::error::the release notes of $TAG do not carry $DIGEST"; exit 1; }
           echo "published the release page of $TAG with $DIGEST" >> "$GITHUB_STEP_SUMMARY"
 
-  # A new minor or major version: every mutant once, on the tag, after the
-  # image is out. Not again when the check above judged them all already.
+  # A new minor or major version, or a release whose check left mutants to it:
+  # every mutant once, on the tag, after the image is out. Not again when the
+  # check above judged them all already.
   full-mutation:
     name: Start the full mutation run
     needs: [gate, mutants, release-page]
-    if: ${{ !cancelled() && needs.release-page.result == 'success' && endsWith(needs.gate.outputs.version, '.0') && needs.mutants.outputs.mode != 'full' }}
+    if: ${{ !cancelled() && needs.release-page.result == 'success' && (endsWith(needs.gate.outputs.version, '.0') || needs.mutants.outputs.beside == 'true') && needs.mutants.outputs.mode != 'full' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
