@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join, relative } from "node:path";
-import { dynamicOf, renamesOf, runnerPackages, scopeOf, shardCount, statementAt, touchedBy, withRenames, type Tree } from "../scripts/mutant-scope.js";
+import { dynamicOf, renamesOf, runnerPackages, scopeOf, shardCount, statementAt, touchedBy, waveOf, withRenames, type Moved, type Tree } from "../scripts/mutant-scope.js";
 import { FILE, MUTANTS, TESTS } from "../scripts/mutants.js";
 import type { Mutant } from "../scripts/mutate-run.js";
 import { REPO } from "./helpers.js";
@@ -35,6 +35,8 @@ describe("the mutants a change can have moved", () => {
     expect(scope(["test/helper.ts"])).toEqual(["unit: test/plan.test.ts imports test/helper.ts, which changed"]);
     expect(scope(["test/acl/expected.tsv"])).toEqual(["unit: test/helper.ts reads test/acl/expected.tsv, which changed"]);
     expect(scope([], (m) => m.name !== "view")).toEqual(["view: the mutant is new or was edited"]);
+    const ranks = (changed: string[], known = true): number[] => scopeOf({ mutants: [unit, view], defaults: { file: "src/plan.ts", tests: ["test/plan.test.ts"] }, changed: new Set(changed), known: () => known, tree, sql: [] }).map((s) => s.rank);
+    expect([ranks(["src/plan.ts"]), ranks([], false), ranks(["test/plan.test.ts"]), ranks(["db/migrations/0009_new.sql"]), ranks(["test/helper.ts"]), ranks(["test/acl/expected.tsv"])]).toEqual([[0], [0, 0], [1], [1], [2], [2]]);
   });
   it("a module of src moves the mutants of src whose tests import it, and none of a migration", () => {
     expect(scope(["src/deep.ts"])).toEqual(["unit: test/plan.test.ts imports src/deep.ts, which changed"]);
@@ -87,7 +89,7 @@ describe("a new migration against the real list", () => {
   ])("%s selects its mutant", (_n, text, want) => {
     expect(picked(text)).toContain(want);
   });
-  it("what a role owns is not in the file, so dropping or handing it over judges every mutant", () => {
+  it("what a role owns is not in the file, so dropping or handing it over needs the full run", () => {
     for (const sql of ["drop owned by api_reader;", "reassign owned by api_reader to viafrei;", "do $$ begin drop owned by api_reader; end $$;"]) expect(dynamicOf(sql).open, sql).toMatch(/^(?:drop|reassign) owned by api_reader/);
     expect(dynamicOf("-- drop owned by api_reader;\nselect 1;").open).toBeNull();
   });
@@ -130,7 +132,7 @@ describe("a migration whose target cannot be read", () => {
     ["a write under a given name", block("execute format('update %s set n = 1', t);")],
     ["a function the file calls", "create function pg_temp.f(t text) returns void language plpgsql as $x$ begin execute format('drop view %I', t); end $x$;\nselect pg_temp.f('v');"],
     ["psql's gexec", "select 'drop table ' || tablename from pg_tables \\gexec"],
-  ])("%s: every mutant", (_n, sql) => {
+  ])("%s: the full run is needed", (_n, sql) => {
     expect(dynamicOf(sql).open).not.toBeNull();
   });
   it.each([
@@ -189,14 +191,36 @@ describe("the number of shards", () => {
   const list = Array.from({ length: 40 }, (_, i): Mutant => ({ name: `m${String(i)}`, from: "a", to: "b" }));
   const costs = new Map(list.map((m) => [m.name, 10]));
   const d = { tests: ["test/plan.test.ts"] };
-  it("is the fewest that fit the fast plan while all run at once, and none for no mutant", () => {
+  it("is the fewest that fit the budget, none for no mutant, and null when it does not fit", () => {
     expect(shardCount([], costs, d, 50)).toBe(0);
-    expect(shardCount(list, costs, d, 50, 500, 1000)).toBe(1);
-    expect(shardCount(list, costs, d, 50, 500, 110)).toBe(4);
+    expect(shardCount(list, costs, d, 50, 1000)).toBe(1);
+    expect(shardCount(list, costs, d, 50, 110)).toBe(4);
+    expect(shardCount(list, costs, d, 50, 30)).toBe(20);
+    expect(shardCount(list, costs, d, 15, 30)).toBeNull();
   });
-  it("is fourteen, or what the budget needs, for a bigger set, and null when it does not fit", () => {
-    expect(shardCount(list, costs, d, 50, 60, 20)).toBe(14);
-    expect(shardCount(list, costs, d, 50, 30, 20)).toBe(20);
-    expect(shardCount(list, costs, d, 15, 30, 20)).toBeNull();
+  it("a mutant dearer than the budget has a shard of its own", () => {
+    expect(shardCount(list.slice(0, 3), new Map([["m0", 400], ["m1", 10], ["m2", 10]]), d, 50, 50)).toBe(2);
+    expect(shardCount(list.slice(0, 3), costs, d, 50, 5)).toBe(3);
+  });
+});
+
+describe("what a release judges at once", () => {
+  const costs = new Map(Array.from({ length: 60 }, (_, i) => [`m${String(i)}`, 10]));
+  const d = { tests: ["test/plan.test.ts"] };
+  const moved = (ranks: readonly Moved["rank"][]): Moved[] => ranks.map((rank, i) => ({ mutant: { name: `m${String(i)}`, from: "a", to: "b" }, why: "x", rank }));
+  // Fourteen shards of 26 s hold two mutants of 10 s and their control of 6 s each.
+  it("is everything the change can have moved while one wave holds it", () => {
+    const w = waveOf(moved(Array.from({ length: 28 }, () => 2)), costs, d, 26);
+    expect([w.judged.length, w.left]).toEqual([28, 0]);
+    expect(waveOf([], costs, d, 26)).toEqual({ judged: [], left: 0 });
+  });
+  it("is the changed ones first, then those of a changed test or statement, then the rest, and says how many are left", () => {
+    const w = waveOf(moved([...Array.from({ length: 20 }, () => 2 as const), ...Array.from({ length: 10 }, () => 1 as const), ...Array.from({ length: 10 }, () => 0 as const)]), costs, d, 26);
+    expect([w.judged.length, w.left]).toEqual([28, 12]);
+    expect(w.judged.slice(0, 20).map((m) => Number(m.name.slice(1)))).toEqual([30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29]);
+  });
+  it("never leaves a changed one, however many shards they take", () => {
+    const w = waveOf(moved([...Array.from({ length: 40 }, () => 0 as const), 1]), costs, d, 26);
+    expect([w.judged.length, w.left]).toEqual([40, 1]);
   });
 });

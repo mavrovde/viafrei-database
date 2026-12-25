@@ -106,19 +106,23 @@ export type ShardPlan = {
 
 /**
  * The cost-balanced cut. A mutant costs its seconds in `costs`, or, missing
- * there (a new mutant), the median of the file's costs of the listed mutants;
+ * there (a new mutant), the median of the listed mutants of its run, else of its
+ * suite (a database mutant takes thirty times a unit one's seconds), else of all;
  * a control run costs the median of its run's mutants, at most CONTROL_S. Mutants are dealt
  * dearest first (equal costs by position), each to the shard whose load after
  * taking it is least (equal loads to the lowest shard): one cut for a given
  * list and file, on every machine.
  */
 export function planShards(mutants: readonly Mutant[], count: number, costs: Costs, defaults: { readonly tests: readonly string[] }): ShardPlan {
-  const known = mutants.flatMap((m) => {
+  const known = new Map<string, number[]>();
+  const groups = (m: Mutant): string[] => [runKey(m, defaults), m.config ?? "", "all"];
+  for (const m of mutants) {
     const c = costs.get(m.name);
-    return c === undefined ? [] : [c];
-  });
-  const fallback = median(known);
-  const items = mutants.map((m, i) => ({ i, run: runKey(m, defaults), cost: costs.get(m.name) ?? fallback }));
+    if (c !== undefined) for (const g of groups(m)) known.set(g, [...(known.get(g) ?? []), c]);
+  }
+  const fallback = new Map([...known].map(([g, v]) => [g, median(v)] as const));
+  const costOf = (m: Mutant): number => costs.get(m.name) ?? groups(m).map((g) => fallback.get(g)).find((c) => c !== undefined) ?? median([]);
+  const items = mutants.map((m, i) => ({ i, run: runKey(m, defaults), cost: costOf(m) }));
   const byRun = new Map<string, number[]>();
   for (const it of items) byRun.set(it.run, [...(byRun.get(it.run) ?? []), it.cost]);
   const control = new Map([...byRun].map(([k, v]) => [k, Math.min(median(v), CONTROL_S)] as const));
@@ -139,6 +143,29 @@ export function planShards(mutants: readonly Mutant[], count: number, costs: Cos
     }
   }
   return { assign, loads: shards.map((sh) => sh.load) };
+}
+
+/**
+ * The next cost file: the old one with the seconds the shards measured, each counted on the middle runner. A shard's
+ * runner is as slow as its known mutants took longer than the file says, and the middle one is the median shard; the
+ * seconds of a fast and of a slow runner side by side would cut the next shards wrong (1.45 to 0.7 in v0.40.0's run).
+ * A mutant that is no longer listed is left out, one that was not measured keeps the file's seconds, slowed as the median was.
+ */
+export function nextCosts(old: Costs, shards: readonly Costs[], listed: ReadonlySet<string>): Map<string, number> {
+  const slowness = (sh: Costs): number | null => {
+    const known = [...sh].filter(([n]) => (old.get(n) ?? 0) > 0);
+    const before = known.reduce((t, [n]) => t + (old.get(n) ?? 0), 0);
+    return before === 0 ? null : known.reduce((t, [, s]) => t + s, 0) / before;
+  };
+  const speeds = shards.map(slowness);
+  const all = speeds.filter((s) => s !== null && s > 0) as number[];
+  const middle = median(all);
+  const out = new Map([...old].filter(([n]) => listed.has(n)).map(([n, s]) => [n, s * middle] as const));
+  shards.forEach((sh, i) => {
+    const speed = speeds[i] ?? middle;
+    for (const [n, s] of sh) if (listed.has(n)) out.set(n, speed > 0 ? (s * middle) / speed : s);
+  });
+  return out;
 }
 
 /** The mutants of `shard`, in list order, as `planShards` cuts them. */

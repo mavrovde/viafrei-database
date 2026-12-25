@@ -203,7 +203,10 @@ describe("an image only for a confirmed release", () => {
     expect(plant("release", "    needs: [gate, mutants]\n", "    needs: gate\n")).toEqual(["publish does not wait for the mutation check"]);
     expect(plant("release", " && needs.mutants.result == 'success' }}", " }}")).toEqual(["publish runs without a passed mutation check"]);
     expect(plant("release", "      commit: ${{ needs.gate.outputs.commit }}\n\n", "      commit: ${{ github.sha }}\n\n")).toEqual(["the release does not call mutation.yml on the gate's commit"]);
-    expect(plant("release", "endsWith(needs.gate.outputs.version, '.0')", "false")).toEqual(["a X.Y.0 release does not start the full run on its tag"]);
+    expect(plant("release", "endsWith(needs.gate.outputs.version, '.0')", "false")).toEqual(["a X.Y.0 release, or one that left mutants to it, does not start the full run on its tag"]);
+    expect(plant("release", "needs.mutants.outputs.beside == 'true'", "false")).toEqual(["a X.Y.0 release, or one that left mutants to it, does not start the full run on its tag"]);
+    expect(plant("mutation", "        value: ${{ jobs.plan.outputs.beside }}\n", "        value: false\n")).toEqual(["the plan's word that mutants are left does not reach the release"]);
+    expect(plant("mutation", "      beside: ${{ steps.scope.outputs.beside }}\n", "")).toEqual(["the plan's word that mutants are left does not reach the release"]);
     expect(plant("mutation", '--from "$RUNNER_TEMP/mutant-selection.txt" --shard', "--only lint --shard")).toEqual(["a shard does not run its whole slice of the selection"]);
     expect(plant("mutation", '"$SHARD/$COUNT"', '"$SHARD/13"')).toEqual(["a shard does not run its whole slice of the selection"]);
     expect(plant("mutation", "        shard: ${{ fromJSON(needs.plan.outputs.shards) }}\n", "        shard: [1, 2, 3]\n")).toEqual(["the matrix is not the plan's shards, as many at a time as the plan counts on"]);
@@ -458,7 +461,8 @@ export function mutantsFaults(release: string, mutation: string): string[] {
   else if (["failure", "skipped", "cancelled"].some((r) => evalIf(jobIf(release, "publish"), { ...PUBLISH_CTX, "needs.mutants.result": r }))) faults.push("publish runs without a passed mutation check");
   if (!job(release, "mutants").endsWith("\n    needs: gate\n    if: needs.gate.outputs.publish == 'true'\n    permissions:\n      contents: read\n    uses: ./.github/workflows/mutation.yml\n    with:\n      commit: ${{ needs.gate.outputs.commit }}\n")) faults.push("the release does not call mutation.yml on the gate's commit");
   const full = job(release, "full-mutation");
-  if (!full.includes("\n    needs: [gate, mutants, release-page]\n    if: ${{ !cancelled() && needs.release-page.result == 'success' && endsWith(needs.gate.outputs.version, '.0') && needs.mutants.outputs.mode != 'full' }}\n") || !full.includes('\n        run: gh workflow run mutation.yml --ref "$TAG"\n')) faults.push("a X.Y.0 release does not start the full run on its tag");
+  if (!full.includes("\n    needs: [gate, mutants, release-page]\n    if: ${{ !cancelled() && needs.release-page.result == 'success' && (endsWith(needs.gate.outputs.version, '.0') || needs.mutants.outputs.beside == 'true') && needs.mutants.outputs.mode != 'full' }}\n") || !full.includes('\n        run: gh workflow run mutation.yml --ref "$TAG"\n')) faults.push("a X.Y.0 release, or one that left mutants to it, does not start the full run on its tag");
+  if (!mutation.includes("        value: ${{ jobs.plan.outputs.beside }}\n") || !plan.includes("\n      beside: ${{ steps.scope.outputs.beside }}\n")) faults.push("the plan's word that mutants are left does not reach the release");
   // Each shard runs its whole slice, k of n; the shards and their count are one answer of the plan, so the slices are the whole selection (test/mutants.test.ts).
   if (!/\n {6}- name: Every mutant of the shard\n {8}env:\n {10}TEST_DATABASE_URL: \S+\n {10}SHARD: \$\{\{ matrix\.shard \}\}\n {10}COUNT: \$\{\{ needs\.plan\.outputs\.count \}\}\n {8}run: npm run mutate -- --from "\$RUNNER_TEMP\/mutant-selection\.txt" --shard "\$SHARD\/\$COUNT" --costs-out "mutant-costs-\$SHARD\.tsv"\n/.test(shards)) faults.push("a shard does not run its whole slice of the selection");
   if (!shards.includes(`\n    strategy:\n      fail-fast: false\n      max-parallel: ${String(PARALLEL)}\n      matrix:\n        shard: \${{ fromJSON(needs.plan.outputs.shards) }}\n    services:\n`)) faults.push("the matrix is not the plan's shards, as many at a time as the plan counts on");
@@ -812,7 +816,7 @@ describe("scripts/same-tree.sh", () => {
 });
 
 describe("scripts/full-run-green.sh", () => {
-  // A repository with main: v0.40.0 (with mutation.yml), a repair, v0.41.0; v0.39.0 below it has no mutation.yml.
+  // A repository with main: v0.40.0 (with mutant-scope.ts), a repair, v0.40.1, v0.41.0; v0.39.0 below them judged every mutant itself.
   const dir = mkdtempSync(join(tmpdir(), "vf-full-"));
   const git = (...a: string[]): string => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.org", ...a], { cwd: dir, encoding: "utf8" }).trim();
   git("init", "-q");
@@ -822,15 +826,17 @@ describe("scripts/full-run-green.sh", () => {
     return git("rev-parse", "HEAD");
   };
   const v39 = commit("v0.39.0");
-  execFileSync("mkdir", ["-p", join(dir, ".github", "workflows")]);
-  writeFileSync(join(dir, ".github", "workflows", "mutation.yml"), "name: Mutation\n");
+  execFileSync("mkdir", ["-p", join(dir, "scripts")]);
+  writeFileSync(join(dir, "scripts", "mutant-scope.ts"), "export {};\n");
   git("add", ".");
   const v40 = commit("v0.40.0");
   const repair = commit("repair");
+  const v401 = commit("v0.40.1");
   commit("v0.41.0");
-  const run = (published: string[], runs: string, tag = "v0.41.0", jobs?: string): number => {
+  /** `jobs` are those of the release run of every release, `patch` of v0.40.1's where they differ. */
+  const run = (published: string[], runs: string, tag = "v0.41.0", jobs?: string, patch = jobs): number => {
     const bin = mkdtempSync(join(tmpdir(), "vf-gh-"));
-    writeFileSync(join(bin, "gh"), `#!/usr/bin/env bash\ncase "$*" in\n  *repos/o/r/releases*) printf '%s\\n' '${published.join("\n")}' ;;\n  *workflows/mutation.yml/runs*) printf '%s\\n' '${runs}' ;;\n  *workflows/release.yml/runs*) echo 9 ;;\n${jobs === undefined ? "" : `  *runs/9/jobs*) printf '%s\\n' '${jobs}' ;;\n`}  *) exit 1 ;;\nesac\n`, { mode: 0o755 });
+    writeFileSync(join(bin, "gh"), `#!/usr/bin/env bash\ncase "$*" in\n  *repos/o/r/releases*) printf '%s\\n' '${published.join("\n")}' ;;\n  *workflows/mutation.yml/runs*) printf '%s\\n' '${runs}' ;;\n  *workflows/release.yml/runs*branch=v0.40.1*) echo 8 ;;\n  *workflows/release.yml/runs*) echo 9 ;;\n${patch === undefined ? "" : `  *runs/8/jobs*) printf '%s\\n' '${patch}' ;;\n`}${jobs === undefined ? "" : `  *runs/9/jobs*) printf '%s\\n' '${jobs}' ;;\n`}  *) exit 1 ;;\nesac\n`, { mode: 0o755 });
     try {
       execFileSync(join(REPO, "scripts", "full-run-green.sh"), [tag], { cwd: dir, env: { PATH: process.env["PATH"] ?? "", GH_REPO: "o/r", GH_BIN: join(bin, "gh") }, stdio: "ignore" });
       return 0;
@@ -852,12 +858,24 @@ describe("scripts/full-run-green.sh", () => {
     expect(run(PUB, `${red}\n2026-01-03T00:00:00Z ${v39} completed success`)).toBe(1);
   });
   it("without a full run: passes only when that release judged every mutant itself", () => {
-    expect(run(["v0.39.0"], "", "v0.40.0")).toBe(0); // before mutation.yml: its own shards ran them all
+    expect(run(["v0.39.0"], "", "v0.40.0")).toBe(0); // before mutant-scope.ts: its own shards ran them all
     expect(run([], "", "v0.39.0")).toBe(0);
     expect(run(PUB, "", "v0.41.0", "success Mutants / Mutation check\nskipped Start the full mutation run")).toBe(0);
     expect(run(PUB, "", "v0.41.0", "success Mutants / Mutation check\nsuccess Start the full mutation run")).toBe(1);
     expect(run(PUB, "", "v0.41.0", "success Mutants / Mutation check\nfailure Start the full mutation run")).toBe(1);
     expect(run(PUB, "", "v0.41.0")).toBe(1);
+  });
+  it("a release between two X.Y.0 that left mutants to a full run is asked for it, and one that left none sends the question on", () => {
+    const none = "success Mutants / Mutation check\nskipped Start the full mutation run";
+    const left = "success Mutants / Mutation check\nsuccess Start the full mutation run";
+    const all = ["v0.40.1", ...PUB];
+    expect(run(all, "", "v0.41.0", none, left)).toBe(1);
+    expect(run(all, `2026-01-01T00:00:00Z ${v401} completed success`, "v0.41.0", left, left)).toBe(0);
+    // a green run of the release before it does not hold for what it left
+    expect(run(all, `2026-01-01T00:00:00Z ${v40} completed success`, "v0.41.0", left, left)).toBe(1);
+    expect(run(all, `2026-01-01T00:00:00Z ${v40} completed success`, "v0.41.0", left, none)).toBe(0);
+    expect(run(all, "", "v0.41.0", left, none)).toBe(1);
+    expect(run(all, "", "v0.41.0", none, none)).toBe(0);
   });
   it("a patch between two X.Y.0 does not hide the run, and a wrong call is refused", () => {
     expect(run(["v0.40.1", ...PUB], `2026-01-01T00:00:00Z ${v40} completed failure`)).toBe(1);

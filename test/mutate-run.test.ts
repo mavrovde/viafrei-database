@@ -11,6 +11,7 @@ import {
   mutantFiles,
   parseCosts,
   parseShard,
+  nextCosts,
   planShards,
   RESTORE_SIGNALS,
   restoreOnSignals,
@@ -185,6 +186,26 @@ describe("the shards of the set", () => {
     expect(planShards(list, 3, costs, T)).toEqual(p);
     // No cost known at all: every mutant costs 1, dealt by position.
     expect(planShards(list, 2, new Map(), T).assign).toEqual([0, 1, 0, 1]);
+  });
+
+  it("a new mutant costs what its own run costs, else its suite, before what the whole list does", () => {
+    const db = (name: string, run: string): Mutant => ({ ...unit(name, run), config: "db" });
+    const list = [unit("u1"), unit("u2"), unit("u3"), db("d1", "x"), db("d2", "y"), db("new", "x"), db("other", "z")];
+    const costs = new Map([["u1", 1], ["u2", 1], ["u3", 1], ["d1", 30], ["d2", 90]]);
+    // units 3, their control 1; d1 and new 60, d2 90, other 60 (the suite's median); three controls of the suite
+    expect(planShards(list, 1, costs, T).loads).toEqual([3 + 1 + 60 + 90 + 60 + 3 * CONTROL_S]);
+  });
+
+  it("the next cost file counts every shard on the middle runner, and forgets a mutant that is gone", () => {
+    const old = new Map([["a", 10], ["b", 10], ["c", 10], ["gone", 5], ["unmeasured", 10]]);
+    const listed = new Set(["a", "b", "c", "n", "unmeasured"]);
+    // a runner twice as slow as the file, the middle one 1.5 times, a fast one as the file says
+    const next = nextCosts(old, [new Map([["a", 20], ["n", 40], ["gone", 10]]), new Map([["b", 15]]), new Map([["c", 10]])], listed);
+    expect([...next].sort()).toEqual([["a", 15], ["b", 15], ["c", 15], ["n", 30], ["unmeasured", 15]]);
+    // nothing to compare with: the seconds as they are
+    expect([...nextCosts(new Map(), [new Map([["a", 7]])], listed)]).toEqual([["a", 7]]);
+    // one mutant that grew does not hide in its shard's speed when the others did not
+    expect(nextCosts(new Map([["a", 10], ["b", 90]]), [new Map([["a", 30], ["b", 90]])], new Set(["a", "b"])).get("a")).toBe(30);
   });
 
   it("reads and writes the cost file, and refuses a line it cannot read", () => {
