@@ -337,7 +337,8 @@ describe.skipIf(url === undefined)("0438 to 0441 ingestor takeover", () => {
     it("the ingestor reads which motorway a point is on, and says of a rest area whether it is managed", async () => {
       await planted(async (c) => {
         expect(await as(c, ID, "select cid, tabcd, lcd, road_number, pos_off_lcd, geom from public.tmc_locations limit 0")).toEqual([]);
-        await expect(as(c, ID, "select name from public.tmc_locations limit 0")).rejects.toMatchObject({ code: "42501" });
+        // every column since 0451
+        expect(await as(c, ID, "select name from public.tmc_locations limit 0")).toEqual([]);
         await as(c, ID, `insert into public.parking_facilities (source_feed, external_id, kind, geom, attribution_id, managed) values ('${ID}', 'a', 'rest_area', ${AT}, 'x', true), ('${ID}', 'b', 'rest_area', ${AT}, 'x', default)`);
         expect(await q(c, "select external_id e, managed m from public.parking_facilities order by 1")).toEqual([{ e: "a", m: true }, { e: "b", m: null }]);
       });

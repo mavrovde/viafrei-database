@@ -700,9 +700,6 @@ public.osm_streets	osm_streets_land_known	CHECK (((land IS NULL) OR (land = ANY 
 public.osm_streets	osm_streets_lo_band	CHECK (((cls <= 4) = (geom_lo IS NOT NULL)))	{"cls":"-1"}
 public.osm_streets	osm_streets_source_is_osm	CHECK ((source_id = 'osm_streets'::text))	{"source_id":""}
 public.osm_streets	osm_streets_way	CHECK ((osm_type = 'way'::text))	{"osm_type":""}
-public.parkapi_stray_latch	parkapi_stray_latch_cleared	CHECK (((cleared_at IS NULL) OR (cleared_at >= tripped_at)))	{"tripped_at":"2026-01-02 00:00:00+00","cleared_at":"2026-01-01 00:00:00+00"}
-public.parkapi_stray_latch	parkapi_stray_latch_feed_key_check	CHECK ((feed_key = 'parkapi_bw'::text))	{"feed_key":""}
-public.parkapi_stray_latch	parkapi_stray_latch_reason_check	CHECK (((reason IS NULL) OR (length(reason) <= 200)))	{"reason":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}
 public.parking_facilities	parking_facilities_attribution	CHECK (((attribution_id <> ''::text) AND (attribution_id !~~ '%\\_pending'::text)))	{"attribution_id":""}
 public.parking_facilities	parking_facilities_capacity	CHECK (((COALESCE(capacity_total, 0) >= 0) AND (COALESCE(capacity_truck, 0) >= 0) AND (COALESCE(capacity_disabled, 0) >= 0)))	{"capacity_total":"-1"}
 public.parking_facilities	parking_facilities_facilities_absent_vocabulary	CHECK ((facilities_absent <@ ARRAY['toilet'::text, 'accessible_toilet'::text, 'shower'::text, 'restaurant'::text, 'snack'::text, 'cafe'::text, 'shop'::text, 'fuel'::text, 'charging'::text, 'drinking_water'::text, 'picnic'::text, 'playground'::text, 'wifi'::text, 'security'::text]))	{"facilities_absent":"{zz-not-allowed}"}
@@ -925,10 +922,6 @@ public.weather_warnings	weather_warnings_hash	CHECK ((official_sha256 ~ '^[0-9a-
 public.weather_warnings	weather_warnings_level	CHECK (((level >= 0) AND (level <= 4)))	{"level":"-1"}
 public.weather_warnings	weather_warnings_level_source	CHECK (((level_source IS NULL) OR (level_source = ANY (ARRAY['published'::text, 'derived_from_severity'::text]))))	{"level_source":""}
 public.weather_warnings	weather_warnings_window	CHECK (((valid_to IS NULL) OR (valid_to >= valid_from)))	{"valid_from":"2026-01-02 00:00:00+00","valid_to":"2026-01-01 00:00:00+00"}
-public.weather_warnings_en	weather_warnings_en_attribution	CHECK (((source_id <> ''::text) AND (source_id !~~ '%\\_pending'::text)))	{"source_id":""}
-public.weather_warnings_en	weather_warnings_en_closed_reason	CHECK (((closed_at IS NULL) OR (closed_reason = ANY (ARRAY['withdrawn'::text, 'superseded'::text]))))	{"closed_at":"2026-01-01 00:00:00+00","closed_reason":"zz-not-allowed"}
-public.weather_warnings_en	weather_warnings_en_hash	CHECK ((content_sha256 ~ '^[0-9a-f]{64}$'::text))	{"content_sha256":""}
-public.weather_warnings_en	weather_warnings_en_window	CHECK (((valid_to IS NULL) OR (valid_from IS NULL) OR (valid_to >= valid_from)))	{"valid_from":"2026-01-02 00:00:00+00","valid_to":"2026-01-01 00:00:00+00"}
 public.worker_boots	worker_boots_config_holds_no_subscription_id	CHECK (((config)::text !~ '[0-9]{19}'::text))	{"config":"{\"a\": \"1234567890123456789\"}"}
 public.worker_boots	worker_boots_config_is_an_object	CHECK ((jsonb_typeof(config) = 'object'::text))	{"config":"\"x\""}
 public.worker_boots	worker_boots_config_is_flat	CHECK ((NOT jsonb_path_exists(config, '$.*?(@.type() == "object" || @.type() == "array")'::jsonpath)))	{"config":"{\"a\": {\"b\": 1}}"}

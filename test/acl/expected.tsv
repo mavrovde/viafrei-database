@@ -40,7 +40,6 @@ api_reader	column	public.source_facts.source_id	SELECT
 api_reader	column	public.source_facts.updated_at	SELECT
 api_reader	function	public.charging_point_status_held_since()	EXECUTE
 api_reader	function	public.contract_stop_place_of(ref text)	EXECUTE
-api_reader	function	public.weather_warning_english(german_id bigint)	EXECUTE
 api_reader	relation	contract.address	SELECT
 api_reader	relation	contract.admin_region	SELECT
 api_reader	relation	contract.call_observation	SELECT
@@ -245,7 +244,6 @@ api_reader	relation	public.vbb_transit_delays	SELECT
 api_reader	relation	public.vbn_transit_delays	SELECT
 api_reader	relation	public.vrn_transit_delays	SELECT
 api_reader	relation	public.weather_warnings	SELECT
-api_reader	relation	public.weather_warnings_en_live	SELECT
 api_reader	schema	contract	USAGE
 api_reader	schema	control	USAGE
 api_reader	schema	domains	USAGE
@@ -388,6 +386,7 @@ viafrei_ingestor	relation	public.city_traffic_pulls	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.city_traffic_segments	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.city_traffic_state	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.connect_transit_delays	INSERT,SELECT
+viafrei_ingestor	relation	public.db_stations	SELECT
 viafrei_ingestor	relation	public.delfi_service_alerts	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.delfi_siri_et_calls	INSERT,SELECT
 viafrei_ingestor	relation	public.delfi_siri_et_calls_latest	DELETE,INSERT,SELECT,UPDATE
@@ -448,6 +447,7 @@ viafrei_ingestor	relation	public.stop_access_odbl	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.street_bay_state	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.street_bay_ticks	INSERT,SELECT
 viafrei_ingestor	relation	public.street_bays	INSERT,SELECT,UPDATE
+viafrei_ingestor	relation	public.tmc_locations	SELECT
 viafrei_ingestor	relation	public.traffic_count_latest	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.traffic_count_profiles	DELETE,INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.traffic_count_sites	INSERT,SELECT,UPDATE
@@ -654,7 +654,6 @@ viafrei_mcp	function	control.hold(p_provider text, p_reason text)	EXECUTE
 viafrei_mcp	function	control.want(p_provider text)	EXECUTE
 viafrei_mcp	function	public.charging_point_status_held_since()	EXECUTE
 viafrei_mcp	function	public.fuel_warm_cadence(p_city_population_min integer, p_city_radius_min_m double precision, p_city_radius_max_m double precision, p_city_radius_per_sqrt_thousand_m double precision, p_motorway_corridor_m double precision, p_failure_threshold integer, p_days integer)	EXECUTE
-viafrei_mcp	function	public.weather_warning_english(german_id bigint)	EXECUTE
 viafrei_mcp	relation	control.data_status	SELECT
 viafrei_mcp	relation	public.ags_regions	SELECT
 viafrei_mcp	relation	public.autobahn_events	SELECT
@@ -767,7 +766,6 @@ viafrei_mcp	relation	public.vbn_transit_delays	SELECT
 viafrei_mcp	relation	public.vrn_transit_delays	SELECT
 viafrei_mcp	relation	public.watch_events	SELECT
 viafrei_mcp	relation	public.watches	SELECT
-viafrei_mcp	relation	public.weather_warnings_en_live	SELECT
 viafrei_mcp	relation	public.weather_warnings_live	SELECT
 viafrei_mcp	relation	public.worker_boots	DELETE
 viafrei_mcp	schema	control	USAGE

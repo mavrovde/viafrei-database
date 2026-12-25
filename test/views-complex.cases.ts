@@ -608,23 +608,4 @@ export const COMPLEX_CASES: readonly ComplexCase[] = [
       ["the child's name over the parent's", "COALESCE(p.name, f.child_name) AS name", "f.child_name AS name"],
     ],
   },
-  {
-    view: "public.weather_warnings_area_live",
-    seed: [
-      ["public.weather_warnings", { identifier: "'w1'", warncell_id: "'105315000'", headline: "'DE'", published_at: T(0), valid_from: T(0), valid_to: T(60), raw: `'{"properties":{"EC_II":"31"}}'` }],
-      ["public.weather_warnings", { identifier: "'w2'", warncell_id: "'105315000'", headline: "'DE2'", published_at: T(0), valid_from: T(0), valid_to: T(60), raw: `'{"properties":{"EC_II":"40"}}'` }],
-      ["public.weather_warnings", { identifier: "'w3'", warncell_id: "'105315000'", headline: "'DE3'", published_at: T(0), valid_from: T(0), valid_to: T(60), raw: "'{}'", deleted_at: "now()" }],
-      ["public.weather_warnings_en", { identifier: "'e1'", base_identifier: "'w1'", language: "'en'", headline: "'EN'", sent_at: T(0), valid_from: T(0), valid_to: T(60), warncell_ids: "'{105315000}'", raw: `'{"eventCodes":{"II":"31"}}'` }],
-    ],
-    query: "select identifier, headline, en_headline from public.weather_warnings_area_live order by 1",
-    expect: [
-      { identifier: "w1", headline: "DE", en_headline: "EN" },
-      { identifier: "w2", headline: "DE2", en_headline: null },
-    ],
-    mutants: [
-      ["a warning with no English", "LEFT JOIN LATERAL public.weather_warning_english(w.id)", "JOIN LATERAL public.weather_warning_english(w.id)"],
-      ["a deleted warning", "FROM (public.weather_warnings_live w", "FROM (public.weather_warnings w"],
-      ["the German headline as the English", "    en.en_headline,\n", "    w.headline AS en_headline,\n"],
-    ],
-  },
 ];

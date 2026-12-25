@@ -70,6 +70,23 @@ export async function reapplyKeepsAndRebuildsInvalid(
   await t.pool.query(o.unplant);
 }
 
+/** The re-run of a `-- no-transaction:` index file builds its index again where one of its name has another definition (`other` creates it), or its own and INVALID. */
+export async function reapplyRebuildsAnother(
+  t: DomainDb,
+  svc: DatabaseService,
+  file: string,
+  o: { index: string; other: string; indexRow: () => Promise<unknown[]>; def: string },
+): Promise<void> {
+  const atHead = [{ def: o.def, valid: true }];
+  await t.pool.query(`drop index public.${o.index}`);
+  await t.pool.query(o.other);
+  await reapply(t, svc, file);
+  expect(await o.indexRow()).toEqual(atHead);
+  await t.pool.query("update pg_index set indisvalid = false where indexrelid = $1::regclass", [`public.${o.index}`]);
+  await reapply(t, svc, file);
+  expect(await o.indexRow()).toEqual(atHead);
+}
+
 /**
  * Waits until no snapshot can still miss the rows transaction `xid` wrote (#149). VACUUM marks a page all-visible
  * only when each row's inserter is older than the oldest snapshot of the database, and it does not wait for one.

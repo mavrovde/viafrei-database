@@ -116,7 +116,7 @@ describe.skipIf(url === undefined)("0353 and 0413 viafrei_digest", () => {
       "grant usage on schema public, control to viafrei_digest",
       "grant select on public.place_slugs, public.energy_page_keys, public.energy_page_key_heads to viafrei_digest",
       "grant select (kind, generation) on public.energy_page_key_heads to viafrei_digest",
-      "grant execute on function public.weather_warning_english(bigint) to viafrei_digest",
+      "grant execute on function public.gtfs_derived_refresh(text) to viafrei_digest",
       "alter default privileges in schema public grant select on tables to viafrei_digest",
       "create policy energy_page_keys_digest_read on public.energy_page_keys as permissive for select to viafrei_digest using (true)",
       "create policy energy_page_key_heads_digest_read on public.energy_page_key_heads as permissive for select to viafrei_digest using (true)",

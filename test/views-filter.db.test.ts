@@ -125,7 +125,6 @@ describe.skipIf(url === undefined)("the filter views", () => {
   it("public.stop_times_live: returns the row it is for and none it leaves out", () => check("public.stop_times_live"));
   it("public.stops_live: returns the row it is for and none it leaves out", () => check("public.stops_live"));
   it("public.trips_live: returns the row it is for and none it leaves out", () => check("public.trips_live"));
-  it("public.weather_warnings_en_live: returns the row it is for and none it leaves out", () => check("public.weather_warnings_en_live"));
   it("public.weather_warnings_live: returns the row it is for and none it leaves out", () => check("public.weather_warnings_live"));
   it("public.road_weather_stations_live: returns the row it is for and none it leaves out", () => check("public.road_weather_stations_live"));
   it("public.road_context_live: returns the row it is for and none it leaves out", () => check("public.road_context_live"));

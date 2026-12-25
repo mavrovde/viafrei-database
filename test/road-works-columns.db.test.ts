@@ -42,12 +42,15 @@ const ADDED: Readonly<Record<string, string>> = {
   closure_ends_at: "timestamp with time zone",
   last_seen_at: "timestamp with time zone",
 };
+/** 0453: what the old tables of the city road works had and this one lacked; not in the merged view, which nobody reads. */
+const SHARED: Readonly<Record<string, string>> = { road_number: "text", cause: "text", source_publisher: "text", provider_updated_at: "timestamp with time zone" };
 const WRITABLE: Readonly<Record<string, string>> = {
   title: "text",
   description: "text",
   starts_at: "timestamptz",
   ends_at: "timestamptz",
   ...ADDED,
+  ...SHARED,
 };
 
 type Row = { external_id: string; geom_wkt?: string | null } & Record<string, unknown>;
@@ -88,18 +91,22 @@ describe.skipIf(url === undefined)("domains.road_works reader columns", () => {
     closure_starts_at: "2026-11-15T20:00:00Z",
     closure_ends_at: "2026-11-16T05:00:00Z",
     last_seen_at: "2026-11-14T08:00:00Z",
+    road_number: "L 40",
+    cause: "Neubau einer Leitung",
+    source_publisher: "Stadt Teststadt",
+    provider_updated_at: "2026-11-12T09:00:00Z",
   };
 
   it("is applied", async () => {
     expect((await t.pool.query("select 1 from schema_migrations where version = 298 and name = '0298_domain_road_works_reader_columns.sql'")).rowCount).toBe(1);
   });
 
-  it("keeps the system columns and the baseline's domain columns, then the added ones, and a generated anchor last", async () => {
+  it("keeps the system columns and the baseline's domain columns, then the added ones, a generated anchor, and the four of 0453", async () => {
     const cols = await t.columnsOf("road_works");
-    expect(cols.map((x) => x.column_name)).toEqual([...SYSTEM, ...BASE, ...Object.keys(ADDED), "anchor"]);
+    expect(cols.map((x) => x.column_name)).toEqual([...SYSTEM, ...BASE, ...Object.keys(ADDED), "anchor", ...Object.keys(SHARED)]);
     expect(cols.slice(0, SYSTEM.length)).toEqual((await t.columnsOf("speed_cameras")).slice(0, SYSTEM.length));
-    for (const x of cols.filter((c) => c.column_name in ADDED)) {
-      expect(x.data_type, x.column_name).toBe(ADDED[x.column_name]);
+    for (const x of cols.filter((c) => c.column_name in ADDED || c.column_name in SHARED)) {
+      expect(x.data_type, x.column_name).toBe(ADDED[x.column_name] ?? SHARED[x.column_name]);
       expect(WRITER_TYPES.has(x.data_type), x.column_name).toBe(true);
       expect(x.is_nullable, x.column_name).toBe("YES");
       expect(x.column_default, x.column_name).toBeNull();

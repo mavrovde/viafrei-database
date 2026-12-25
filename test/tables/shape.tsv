@@ -655,6 +655,10 @@ domains.road_works	column	closure_starts_at	timestamp with time zone
 domains.road_works	column	closure_ends_at	timestamp with time zone
 domains.road_works	column	last_seen_at	timestamp with time zone
 domains.road_works	column	anchor	public.geometry(Point,4326) generated public.st_closestpoint(geom, public.st_centroid(geom))
+domains.road_works	column	road_number	text
+domains.road_works	column	cause	text
+domains.road_works	column	source_publisher	text
+domains.road_works	column	provider_updated_at	timestamp with time zone
 domains.road_works	constraint	road_works_owner_key	u UNIQUE (source_id, feed, external_id)
 domains.road_works	constraint	road_works_pkey	p PRIMARY KEY (id)
 domains.road_works	index	road_works_anchor	CREATE INDEX road_works_anchor ON domains.road_works USING gist (anchor) WHERE (closed_at IS NULL)
@@ -2828,6 +2832,7 @@ public.lorry_city	index	lorry_city_contract_geography	CREATE INDEX lorry_city_co
 public.lorry_city	index	lorry_city_geom_open	CREATE INDEX lorry_city_geom_open ON public.lorry_city USING gist (geom) WHERE (closed_at IS NULL)
 public.lorry_city	index	lorry_city_key	CREATE UNIQUE INDEX lorry_city_key ON public.lorry_city USING btree (source_feed, feature_key)
 public.lorry_city	index	lorry_city_pkey	CREATE UNIQUE INDEX lorry_city_pkey ON public.lorry_city USING btree (id)
+public.lorry_city	index	lorry_city_road_open	CREATE INDEX lorry_city_road_open ON public.lorry_city USING btree (road) WHERE ((closed_at IS NULL) AND (road IS NOT NULL))
 public.lorry_hb	column	id	bigint not null identity always
 public.lorry_hb	column	source_feed	text not null
 public.lorry_hb	column	feature_key	text not null
@@ -3461,14 +3466,6 @@ public.osm_streets	constraint	osm_streets_pkey	p PRIMARY KEY (id)
 public.osm_streets	index	osm_streets_open_land	CREATE INDEX osm_streets_open_land ON public.osm_streets USING btree (land, last_seen_at) WHERE (closed_at IS NULL)
 public.osm_streets	index	osm_streets_osm_type_osm_id_key	CREATE UNIQUE INDEX osm_streets_osm_type_osm_id_key ON public.osm_streets USING btree (osm_type, osm_id)
 public.osm_streets	index	osm_streets_pkey	CREATE UNIQUE INDEX osm_streets_pkey ON public.osm_streets USING btree (id)
-public.parkapi_stray_latch	column	feed_key	text not null
-public.parkapi_stray_latch	column	tripped_at	timestamp with time zone not null
-public.parkapi_stray_latch	column	reason	text
-public.parkapi_stray_latch	column	set_at	timestamp with time zone not null default now()
-public.parkapi_stray_latch	column	cleared_at	timestamp with time zone
-public.parkapi_stray_latch	constraint	parkapi_stray_latch_pkey	p PRIMARY KEY (feed_key, tripped_at)
-public.parkapi_stray_latch	index	parkapi_stray_latch_open	CREATE UNIQUE INDEX parkapi_stray_latch_open ON public.parkapi_stray_latch USING btree (feed_key) WHERE (cleared_at IS NULL)
-public.parkapi_stray_latch	index	parkapi_stray_latch_pkey	CREATE UNIQUE INDEX parkapi_stray_latch_pkey ON public.parkapi_stray_latch USING btree (feed_key, tripped_at)
 public.parking_facilities	column	id	bigint not null default nextval('public.parking_facilities_id_seq'::regclass)
 public.parking_facilities	column	source_feed	text not null
 public.parking_facilities	column	external_id	text not null
@@ -4234,10 +4231,15 @@ public.station_equipment	column	source_run_id	bigint
 public.station_equipment	column	provider_updated_at	timestamp with time zone
 public.station_equipment	column	created_at	timestamp with time zone not null default now()
 public.station_equipment	column	updated_at	timestamp with time zone not null default now()
+public.station_equipment	column	station_no	text
+public.station_equipment	column	operator	text
+public.station_equipment	column	geom	public.geography(Point,4326)
 public.station_equipment	constraint	station_equipment_pkey	p PRIMARY KEY (equipment_id)
 public.station_equipment	index	station_equipment_dhid_open	CREATE INDEX station_equipment_dhid_open ON public.station_equipment USING btree ("substring"(stop_place_id, '^(?:dhid:)?([a-z]{2}:[0-9]{5}:[0-9]+)'::text)) WHERE (closed_at IS NULL)
 public.station_equipment	index	station_equipment_eva_open	CREATE INDEX station_equipment_eva_open ON public.station_equipment USING btree (eva_no) WHERE (closed_at IS NULL)
+public.station_equipment	index	station_equipment_geom_open	CREATE INDEX station_equipment_geom_open ON public.station_equipment USING gist (geom) WHERE ((closed_at IS NULL) AND (geom IS NOT NULL))
 public.station_equipment	index	station_equipment_pkey	CREATE UNIQUE INDEX station_equipment_pkey ON public.station_equipment USING btree (equipment_id)
+public.station_equipment	index	station_equipment_station_open	CREATE INDEX station_equipment_station_open ON public.station_equipment USING btree (station_no) WHERE ((closed_at IS NULL) AND (station_no IS NOT NULL))
 public.station_equipment	index	station_equipment_stop_place_open	CREATE INDEX station_equipment_stop_place_open ON public.station_equipment USING btree (stop_place_id) WHERE ((closed_at IS NULL) AND (stop_place_id IS NOT NULL))
 public.station_equipment_state	column	equipment_id	text not null
 public.station_equipment_state	column	status	text not null
@@ -4253,6 +4255,7 @@ public.station_equipment_state	column	source_run_id	bigint
 public.station_equipment_state	column	provider_updated_at	timestamp with time zone
 public.station_equipment_state	column	created_at	timestamp with time zone not null default now()
 public.station_equipment_state	column	updated_at	timestamp with time zone not null default now()
+public.station_equipment_state	column	resume_at	timestamp with time zone
 public.station_equipment_state	constraint	station_equipment_state_pkey	p PRIMARY KEY (equipment_id)
 public.station_equipment_state	index	station_equipment_state_feed_seen	CREATE INDEX station_equipment_state_feed_seen ON public.station_equipment_state USING btree (source_feed, last_seen_at DESC)
 public.station_equipment_state	index	station_equipment_state_inactive	CREATE INDEX station_equipment_state_inactive ON public.station_equipment_state USING btree (equipment_id) WHERE (state = 'inactive'::text)
@@ -4685,37 +4688,6 @@ public.weather_warnings	index	weather_warnings_live_key	CREATE INDEX weather_war
 public.weather_warnings	index	weather_warnings_live_land	CREATE INDEX weather_warnings_live_land ON public.weather_warnings USING btree (substr(warncell_id, 2, 2)) WHERE ((closed_at IS NULL) AND (deleted_at IS NULL))
 public.weather_warnings	index	weather_warnings_pkey	CREATE UNIQUE INDEX weather_warnings_pkey ON public.weather_warnings USING btree (id)
 public.weather_warnings	index	weather_warnings_version_key	CREATE UNIQUE INDEX weather_warnings_version_key ON public.weather_warnings USING btree (source_feed, identifier, warncell_id, version)
-public.weather_warnings_en	column	id	bigint not null identity always
-public.weather_warnings_en	column	source_feed	text not null
-public.weather_warnings_en	column	source_id	text not null
-public.weather_warnings_en	column	identifier	text not null
-public.weather_warnings_en	column	base_identifier	text not null
-public.weather_warnings_en	column	msg_type	text
-public.weather_warnings_en	column	language	text not null
-public.weather_warnings_en	column	event	text
-public.weather_warnings_en	column	event_code	smallint
-public.weather_warnings_en	column	headline	text
-public.weather_warnings_en	column	description	text
-public.weather_warnings_en	column	instruction	text
-public.weather_warnings_en	column	content_sha256	text not null
-public.weather_warnings_en	column	sent_at	timestamp with time zone
-public.weather_warnings_en	column	valid_from	timestamp with time zone
-public.weather_warnings_en	column	valid_to	timestamp with time zone
-public.weather_warnings_en	column	warncell_ids	text[] not null default '{}'::text[]
-public.weather_warnings_en	column	raw	jsonb not null
-public.weather_warnings_en	column	source_publisher	text
-public.weather_warnings_en	column	source_run_id	bigint
-public.weather_warnings_en	column	provider_updated_at	timestamp with time zone
-public.weather_warnings_en	column	first_seen_at	timestamp with time zone not null default now()
-public.weather_warnings_en	column	last_seen_at	timestamp with time zone not null default now()
-public.weather_warnings_en	column	closed_at	timestamp with time zone
-public.weather_warnings_en	column	closed_reason	text
-public.weather_warnings_en	column	created_at	timestamp with time zone not null default now()
-public.weather_warnings_en	column	updated_at	timestamp with time zone not null default now()
-public.weather_warnings_en	constraint	weather_warnings_en_pkey	p PRIMARY KEY (id)
-public.weather_warnings_en	index	weather_warnings_en_live_key	CREATE UNIQUE INDEX weather_warnings_en_live_key ON public.weather_warnings_en USING btree (source_feed, identifier, content_sha256) WHERE (closed_at IS NULL)
-public.weather_warnings_en	index	weather_warnings_en_live_sent	CREATE INDEX weather_warnings_en_live_sent ON public.weather_warnings_en USING btree (sent_at, valid_from) WHERE (closed_at IS NULL)
-public.weather_warnings_en	index	weather_warnings_en_pkey	CREATE UNIQUE INDEX weather_warnings_en_pkey ON public.weather_warnings_en USING btree (id)
 public.worker_boots	column	id	bigint not null identity always
 public.worker_boots	column	worker	text not null
 public.worker_boots	column	worker_version	text not null
