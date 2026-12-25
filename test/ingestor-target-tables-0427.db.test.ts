@@ -2,7 +2,7 @@
  * 0427: the tables the ingestor may write, described as data, and the road events among them.
  *
  *  - every row of ingestor.target_tables is true of the catalogue: table, columns, unique key, rights held, guard (but the OpenStreetMap tables of 0447, whose owner is a Land), history;
- *  - every table of schema public the ingestor may write has a row, but the histories;
+ *  - every table of schema public the ingestor may write has a row, but the histories and what a trigger derives;
  *  - the ingestor writes road events, stretches, ticks and record types of its own source once the feed is its own, and nobody else's;
  *  - it deletes stretches through ingestor.clear_event_locations alone, those of its own events;
  *  - a new source needs facts that let everybody see it; the platform's writers run no new trigger;
@@ -35,9 +35,10 @@ const ID = "vf0427_new";
 const OTHER = "vf0427_other";
 const but = (changes: Readonly<Record<string, Json | undefined>>): Facts => changed(factsOf(ID), changes);
 
-/** Tables of schema public the ingestor may write and no source may name: the histories. */
+/** Tables of schema public the ingestor may write and no source may name: the histories, and the zones' pairs, which a trigger draws (0449). */
 const NOT_TARGETS = [
   "public.hh_roadwork_versions",
+  "public.lez_zone_overlaps",
   "public.lez_zone_versions",
   "public.opendata_roadwork_versions",
   "public.road_context_feature_versions",

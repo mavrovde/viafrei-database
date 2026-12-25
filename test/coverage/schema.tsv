@@ -4254,3 +4254,6 @@ function	public.feed_versions_forget()	test/ingestor-takeover-0438.db.test.ts > 
 function	public.ops_requests_source_guard()	test/ingestor-takeover-0438.db.test.ts > PUBLIC may execute no SECURITY DEFINER function of ours, but for two that only read what is public
 function	public.runtime_config_source_bounds()	test/ingestor-takeover-0438.db.test.ts > PUBLIC may execute no SECURITY DEFINER function of ours, but for two that only read what is public
 grant	viafrei_translate@public.translation_cache	test/ingestor-takeover-0438.db.test.ts > removes the translations nobody has read for a time, and changes no text
+grant	viafrei_ingestor@public.lez_zones	test/lez-ingestor-writes-0449.db.test.ts > grants select, insert and update on the zones, and select, insert and delete on their derived pairs
+grant	viafrei_ingestor@public.lez_zone_overlaps	test/lez-ingestor-writes-0449.db.test.ts > grants select, insert and update on the zones, and select, insert and delete on their derived pairs
+trigger	public.lez_zones.lez_zones_ingestor_owner	test/lez-ingestor-writes-0449.db.test.ts > runs 0416's guard of the owner for each row, before it is written
