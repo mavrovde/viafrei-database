@@ -20,8 +20,8 @@ describe.skipIf(url === undefined)("reindex", () => {
   const t = new DomainDb(url ?? "postgresql://x@127.0.0.1/x", "reindex");
   let pool: pg.Pool;
 
-  const run = (o: Partial<ReindexOpts> = {}): Promise<ReindexResult> =>
-    reindex(pool, {
+  const run = (o: Partial<ReindexOpts> = {}, on: pg.Pool = pool): Promise<ReindexResult> =>
+    reindex(on, {
       tables: ["public.zz_calls"],
       uniqueTables: ["public.zz_calls"],
       clientCheckS: 1,
@@ -38,6 +38,27 @@ describe.skipIf(url === undefined)("reindex", () => {
       free: () => Promise.resolve(1e13),
       ...o,
     });
+  /** The pool with every connection handed out kept: the run's own first, then the rebuild's. */
+  const watchedPool = (): { taken: pg.PoolClient[]; watched: pg.Pool } => {
+    const taken: pg.PoolClient[] = [];
+    const watched = { connect: async () => { const c = await pool.connect(); taken.push(c); return c; } } as unknown as pg.Pool;
+    return { taken, watched };
+  };
+  /** Cut as a killed process or a lost network cuts it: no goodbye to the server. */
+  const cut = (c: pg.PoolClient | undefined): void => {
+    (c as unknown as { connection: { stream: { destroy: () => void } } }).connection.stream.destroy();
+  };
+  /** How many sessions hold the GTFS write lock in this database, asked until it is none or ten seconds are over. */
+  const lockHeld = async (): Promise<number> =>
+    (await one<{ n: number }>(pool, "select count(*)::int as n from pg_locks where locktype = 'advisory' and objid = $1 and classid = 0 and database = (select oid from pg_database where datname = current_database())", [GTFS_WRITE_LOCK])).n;
+  const lockFreed = async (): Promise<number> => {
+    let n = 1;
+    for (let i = 0; i < 100 && n > 0; i++) {
+      await new Promise((r) => setTimeout(r, 100));
+      n = await lockHeld();
+    }
+    return n;
+  };
   type Row = { name: string; valid: boolean; node: string; comment: string | null };
   const indexes = (): Promise<Row[]> =>
     rows<Row>(
@@ -224,24 +245,60 @@ describe.skipIf(url === undefined)("reindex", () => {
 
   it("when this process is gone the server ends the rebuild and gives the GTFS write lock back, long before the time limit", async () => {
     const w = await writer();
-    const taken: pg.PoolClient[] = [];
-    const watched = { connect: async () => { const c = await pool.connect(); taken.push(c); return c; } } as unknown as pg.Pool;
-    const going = reindex(watched, { tables: ["public.zz_calls"], uniqueTables: [], clientCheckS: 1, bloatPct: 50, minMb: 1, maxMin: 5, cleanupMin: 1, reserveGb: 1, diskPath: "/", yieldRuns: ["gtfs_*"], yieldTables: ["zz_osm_*"], apply: true, pollMs: 60_000, free: () => Promise.resolve(1e13) });
+    const { taken, watched } = watchedPool();
+    const going = run({ uniqueTables: [], maxMin: 5, pollMs: 60_000 }, watched);
     await waiting();
-    const held = "select count(*)::int as n from pg_locks where locktype = 'advisory' and objid = $1 and classid = 0 and database = (select oid from pg_database where datname = current_database())";
-    expect(await one(pool, held, [GTFS_WRITE_LOCK])).toEqual({ n: 1 });
-    // Cut as a killed process cuts it: no goodbye to the server.
-    (taken[1] as unknown as { connection: { stream: { destroy: () => void } } }).connection.stream.destroy();
-    let n = 1;
-    for (let i = 0; i < 100 && n > 0; i++) {
-      await new Promise((r) => setTimeout(r, 100));
-      n = (await one<{ n: number }>(pool, held, [GTFS_WRITE_LOCK])).n;
-    }
-    expect(n).toBe(0);
+    expect(await lockHeld()).toBe(1);
+    cut(taken[1]);
+    expect(await lockFreed()).toBe(0);
     await w.end();
     const r = await going;
     expect(r.exitCode, r.lines.join("\n")).toBe(1);
     expect((await names()).filter((x) => x.includes("_cc"))).toEqual([]);
+  }, 60_000);
+
+  it("a cancel that is refused: the rebuild's connection is cut, the server ends it, and the same run removes the copy", async () => {
+    const before = await names();
+    const w = await writer();
+    const { taken, watched } = watchedPool();
+    const stop = new AbortController();
+    const going = run({ signal: stop.signal, maxMin: 5 }, watched);
+    await waiting();
+    const c = taken[0] as unknown as { query: (sql: string, p?: unknown[]) => Promise<unknown> };
+    const ask = c.query.bind(c);
+    let refused = 0;
+    c.query = (sql, p) => (sql.includes("pg_cancel_backend") ? (refused++, Promise.reject(new Error("permission denied to cancel query"))) : ask(sql, p));
+    stop.abort();
+    // The writer it waits for is still open: what ends the rebuild is the server, which sees the cut connection.
+    expect(await lockFreed()).toBe(0);
+    await w.end();
+    const r = await going;
+    expect(refused).toBe(1);
+    expect(r.exitCode, r.lines.join("\n")).toBe(75);
+    expect(r.lines).toContainEqual(expect.stringMatching(/^✓ removed public\.zz_calls_ref_ccnew/));
+    expect(r.lines).toContain("⚠ reindex stops at public.zz_calls_ref: it was told to stop");
+    expect(await names()).toEqual(before);
+    expect((await indexes()).find((i) => i.name === "zz_calls_ref")?.comment).toBe("the calls' own\nindex");
+  }, 60_000);
+
+  it("the run's own connection is lost: the rebuild is ended, its mark and copy stay, and the next run removes the copy before it rebuilds", async () => {
+    const w = await writer();
+    const { taken, watched } = watchedPool();
+    const going = run({ maxMin: 5 }, watched);
+    await waiting();
+    cut(taken[0]);
+    expect(await lockFreed()).toBe(0);
+    await w.end();
+    const r = await going;
+    expect(r.exitCode, r.lines.join("\n")).toBe(1);
+    expect(r.lines).toContainEqual(expect.stringMatching(/^✗ public\.zz_calls_ref: the clean-up after it did not end/));
+    const left = await indexes();
+    expect(left.find((i) => i.name === "zz_calls_ref_ccnew")?.valid).toBe(false);
+    expect(left.find((i) => i.name === "zz_calls_ref")?.comment).toMatch(new RegExp(`^${MARK}`));
+    const next = await run();
+    expect(next.exitCode, next.lines.join("\n")).toBe(0);
+    expect(next.lines[0]).toMatch(/^✓ removed public\.zz_calls_ref_ccnew/);
+    expect(await names()).toEqual(["zz_calls_at", "zz_calls_pkey", "zz_calls_ref"]);
   }, 60_000);
 
   it("the server's side of the disk check is readable: its kernel, its mounts and the device of its data directory", async () => {

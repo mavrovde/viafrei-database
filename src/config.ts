@@ -92,7 +92,7 @@ function reindexSettings(env: NodeJS.ProcessEnv): ReindexSettings {
     cleanupMin: int(env, "VF_DB_REINDEX_CLEANUP_MIN", 30, 1, 1440),
     reserveGb: int(env, "VF_DB_REINDEX_RESERVE_GB", 20, 1, 100_000),
     diskPath: opt(env, "VF_DB_REINDEX_DISK_PATH"),
-    yieldRuns: list(env, "VF_DB_REINDEX_YIELD_RUNS", ["delfi_static", "gtfs_*", "connect_gtfs_*", "osm_*", "osm-*"], NAMES, "names with * for any characters"),
+    yieldRuns: list(env, "VF_DB_REINDEX_YIELD_RUNS", ["delfi_static", "gtfs_*", "connect_gtfs", "connect_gtfs_roll", "connect_static", "osm_*", "osm-*"], NAMES, "names with * for any characters"),
     yieldTables: list(env, "VF_DB_REINDEX_YIELD_TABLES", ["osm_*", "stop_times", "trips", "gtfs_*"], NAMES, "names with * for any characters"),
   };
 }

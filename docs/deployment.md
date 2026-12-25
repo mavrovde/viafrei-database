@@ -37,7 +37,7 @@ versioning and how to verify the signature are in the README's
 | `VF_DB_REINDEX_RESERVE_GB` | 20 | The disk that must stay free beside the index being built |
 | `VF_DB_REINDEX_MAX_MIN` | 60 | The time limit of a run, 1 to 1440 minutes. A rebuild still going then is ended and its copy removed |
 | `VF_DB_REINDEX_CLEANUP_MIN` | 30 | How long removing a copy may take; it waits for every session that uses the table, a dump too. Give the job a deadline above the sum of both limits |
-| `VF_DB_REINDEX_YIELD_RUNS` | `delfi_static,gtfs_*,connect_gtfs_*,osm_*,osm-*` | `reindex` gives way to an open run of these names in `ingest_runs` or `ingestor.runs` (`*` for any characters) |
+| `VF_DB_REINDEX_YIELD_RUNS` | `delfi_static,gtfs_*,connect_gtfs,connect_gtfs_roll,connect_static,osm_*,osm-*` | `reindex` gives way to an open run of these names in `ingest_runs` or `ingestor.runs` (`*` for any characters). Name the loads that fill whole tables, never a feed that is read every minute (`connect_gtfs_rt`): its runs are open so often that no rebuild would ever end |
 | `VF_DB_REINDEX_YIELD_TABLES` | `osm_*,stop_times,trips,gtfs_*` | It gives way to a session that writes one of these tables too: an import that records its run only at the end shows there |
 | `VF_DB_REPORT_DEAD_FACTOR` | 2 | `report` names a table with this many times the dead rows at which its own autovacuum starts, 1 to 1000 |
 | `VF_DB_REPORT_DEAD_MIN` | 100000 | ... and at least this many |
