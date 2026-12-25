@@ -40,6 +40,8 @@ describe("the CLI", () => {
     [["partitions", "retain", "--force"], "partitions retain takes only --apply"],
     [["partitions", "retain", "--apply", "--apply"], "partitions retain takes only --apply"],
     [["reclaim", "--now"], "reclaim takes only --dry-run"],
+    [["reindex", "--now"], "reindex takes only --apply"],
+    [["reindex", "--apply", "--apply"], "reindex takes only --apply"],
     [["partitions", "ensure", "--days"], "partitions ensure takes --days N, and one of --days-back B or --from YYYY-MM-DD"],
     [["partitions", "ensure", "--days", "1", "--days", "2"], "partitions ensure takes --days N"],
     [["partitions", "ensure", "--back", "2"], "partitions ensure takes --days N"],
@@ -56,6 +58,7 @@ describe("the CLI", () => {
     [["analyze"], "analyze takes exactly one table name"],
     [["analyze", "a", "b"], "analyze takes exactly one table name"],
     [["check", "x"], "check takes no argument"],
+    [["report", "x"], "report takes no argument"],
     [["head", "x"], "head takes no argument"],
     [["lint", "--root"], "--root needs a directory"],
     [["version", "x"], "version takes no argument"],
@@ -64,7 +67,7 @@ describe("the CLI", () => {
     expect(err.join("")).toContain(msg);
   });
 
-  it.each([[["check"]], [["partitions", "ensure", "--days", "0"]], [["partitions", "retain", "--apply"]], [["reclaim", "--dry-run"]], [["migrate", "--dry-run"]]])("passes %j's usage check and then refuses it without DATABASE_URL, exit 2", async (argv) => {
+  it.each([[["check"]], [["partitions", "ensure", "--days", "0"]], [["partitions", "retain", "--apply"]], [["reclaim", "--dry-run"]], [["reindex", "--apply"]], [["migrate", "--dry-run"]]])("passes %j's usage check and then refuses it without DATABASE_URL, exit 2", async (argv) => {
     expect(await main(argv)).toBe(2);
     expect(err.join("")).toContain("DATABASE_URL");
     expect(err.join("")).not.toContain("usage:");

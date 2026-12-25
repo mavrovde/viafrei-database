@@ -6,6 +6,8 @@
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DROP_LOCK_TIMEOUT_MS } from "./retain.js";
+import type { ReindexSettings } from "./reindex.js";
+import type { ReportSettings } from "./report.js";
 import { roleLimitSettings, type RoleLimitSetting } from "./roles.js";
 
 /** The repository (or image) root: this file lives one level below it, in src/ or dist/. */
@@ -31,8 +33,12 @@ export type Config = {
   readonly lockAttempts: number;
   readonly lockPauseS: number;
   readonly partitionDays: number;
-  /** How long `partitions retain` waits for each lock of a drop. */
+  /** How long `partitions retain` waits for a lock of a drop. */
   readonly retainLockTimeoutMs: number;
+  /** What `reindex` looks at and what it gives way to (VF_DB_REINDEX_*). */
+  readonly reindex: ReindexSettings;
+  /** From when `report` names a table or an index (VF_DB_REPORT_*). */
+  readonly report: ReportSettings;
   readonly readyPort: number;
   readonly httpPort: number;
   readonly bind: string;
@@ -59,6 +65,37 @@ const opt = (env: NodeJS.ProcessEnv, key: string): string | null => {
   const v = env[key]?.trim();
   return v === undefined || v === "" ? null : v;
 };
+
+/** A comma-separated list, each name once and of the given form; `fallback` when the key is unset. */
+function list(env: NodeJS.ProcessEnv, key: string, fallback: readonly string[], form: RegExp, what: string): string[] {
+  const raw = opt(env, key);
+  if (raw === null) return [...fallback];
+  const names = raw.split(",").map((n) => n.trim());
+  if (names.some((n) => !form.test(n))) throw new ConfigError(`${key} must be a comma-separated list of ${what}`);
+  return [...new Set(names)];
+}
+
+const NAMES = /^[a-z0-9_*-]+$/;
+
+function reindexSettings(env: NodeJS.ProcessEnv): ReindexSettings {
+  const tables = (key: string): string[] => {
+    const names = list(env, key, [], /^[a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*)?$/, "tables, table or schema.table");
+    return [...new Set(names.map((t) => (t.includes(".") ? t : `public.${t}`)))];
+  };
+  return {
+    tables: tables("VF_DB_REINDEX_TABLES"),
+    uniqueTables: tables("VF_DB_REINDEX_UNIQUE_TABLES"),
+    clientCheckS: int(env, "VF_DB_REINDEX_CLIENT_CHECK_S", 10, 1, 600),
+    bloatPct: int(env, "VF_DB_REINDEX_BLOAT_PCT", 50, 10, 99),
+    minMb: int(env, "VF_DB_REINDEX_MIN_MB", 100, 1, 1_000_000),
+    maxMin: int(env, "VF_DB_REINDEX_MAX_MIN", 60, 1, 1440),
+    cleanupMin: int(env, "VF_DB_REINDEX_CLEANUP_MIN", 30, 1, 1440),
+    reserveGb: int(env, "VF_DB_REINDEX_RESERVE_GB", 20, 1, 100_000),
+    diskPath: opt(env, "VF_DB_REINDEX_DISK_PATH"),
+    yieldRuns: list(env, "VF_DB_REINDEX_YIELD_RUNS", ["delfi_static", "gtfs_*", "connect_gtfs_*", "osm_*", "osm-*"], NAMES, "names with * for any characters"),
+    yieldTables: list(env, "VF_DB_REINDEX_YIELD_TABLES", ["osm_*", "stop_times", "trips", "gtfs_*"], NAMES, "names with * for any characters"),
+  };
+}
 
 /** Where the image's schema lives; read without a database (the `version` verb). */
 export function schemaDirs(env: NodeJS.ProcessEnv = process.env, root: string = APP_ROOT): { migrationsDir: string; baselineDir: string } {
@@ -96,6 +133,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, mode: "serve" |
     partitionDays: int(env, "VF_DB_PARTITION_DAYS", mode === "serve" ? 30 : 7, 0, 400),
     // From 100 ms: 0 would switch PostgreSQL's limit off, and a wait without one holds up every reader behind it.
     retainLockTimeoutMs: int(env, "VF_DB_RETAIN_LOCK_TIMEOUT_MS", DROP_LOCK_TIMEOUT_MS, 100, 60_000),
+    reindex: reindexSettings(env),
+    report: {
+      deadFactor: int(env, "VF_DB_REPORT_DEAD_FACTOR", 2, 1, 1000),
+      deadMin: int(env, "VF_DB_REPORT_DEAD_MIN", 100_000, 1, 1_000_000_000),
+      freezePct: int(env, "VF_DB_REPORT_FREEZE_PCT", 150, 100, 1000),
+      unusedDays: int(env, "VF_DB_REPORT_UNUSED_DAYS", 30, 1, 3650),
+      unusedMb: int(env, "VF_DB_REPORT_UNUSED_MB", 100, 1, 1_000_000),
+    },
     readyPort,
     httpPort,
     bind: opt(env, "VF_DB_BIND") ?? "0.0.0.0",

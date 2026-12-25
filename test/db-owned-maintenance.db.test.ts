@@ -222,7 +222,7 @@ describe.skipIf(url === undefined)("0322 and the maintenance commands", () => {
   describe("3 — partitions retain", () => {
     const T = utcDay(new Date());
     /** A line without the times a drop's line ends with. */
-    const untimed = (l: string): string => l.replace(/(, detached concurrently in \d+ ms)?, waited \d+ ms for its locks$/, "");
+    const untimed = (l: string): string => l.replace(/(, detached concurrently in \d+ ms)?, waited \d+ ms for the locks on the table and its day$/, "");
     const d = (n: number): string => addDays(T, -n);
     const rel = (table: string, n: number): string => `${table}_${d(n).replaceAll("-", "")}`;
     const exists = async (r: string): Promise<boolean> => (await one<{ e: boolean }>(t.pool, "select to_regclass($1) is not null as e", [`public.${r}`])).e;
@@ -322,7 +322,7 @@ describe.skipIf(url === undefined)("0322 and the maintenance commands", () => {
         ]);
         // Every drop says how long it waited; a concurrent detach has a time of its own.
         for (const l of r.lines.filter((y) => y.startsWith("✓ dropped"))) {
-          expect(l).toMatch(l.includes("(no archive)") ? /\(no archive\), detached concurrently in \d+ ms, waited \d+ ms for its locks$/ : /\((dump recorded|detached leftover)\), waited \d+ ms for its locks$/);
+          expect(l).toMatch(l.includes("(no archive)") ? /\(no archive\), detached concurrently in \d+ ms, waited \d+ ms for the locks on the table and its day$/ : /\((dump recorded|detached leftover)\), waited \d+ ms for the locks on the table and its day$/);
         }
         expect(r.lines.at(-1)).toMatch(/^✗ partitions retain: 5 dropped, 1 failed, \d+ kept, 2 held$/);
       } finally {
@@ -352,6 +352,32 @@ describe.skipIf(url === undefined)("0322 and the maintenance commands", () => {
       ]);
       // A day partition the maker keeps three days back, empty, is left; with a row it would go.
       expect(await one(t.pool, `select count(*)::int as n from public.${rel("transit_delays", 2)}`)).toEqual({ n: 0 });
+    });
+
+    it("schema domains: past its window a board day is dropped with its rows, an empty archived day too, one with a row stays; the jam history, kept days and public's ledger are untouched", async () => {
+      const day = (table: string, n: number): Promise<unknown> => t.pool.query(`create table domains.${rel(table, n)} partition of domains.${table} for values from ('${d(n)}') to ('${d(n - 1)}')`);
+      const there = async (r: string): Promise<boolean> => (await one<{ e: boolean }>(t.pool, "select to_regclass($1) is not null as e", [`domains.${r}`])).e;
+      for (const n of [10, 20]) await day("train_board_departures", n);
+      for (const n of [20, 21]) await day("parking_occupancy", n);
+      await day("road_weather_forecast", 9);
+      await t.pool.query(`insert into domains.train_board_departures (eva, observed_at, planned_at) select '8000105', x, x from (values ('${d(20)} 12:00+00'::timestamptz), ('${d(10)} 12:00+00')) v(x)`);
+      await t.pool.query(`insert into domains.parking_occupancy (source_id, external_id, observed_at) values ('test_park', 'p1', '${d(21)} 12:00+00')`);
+      const ledger = "select count(*)::int as n, count(dropped_at)::int as gone from partition_archives";
+      const before = await one(t.pool, ledger);
+      const jam = await one(t.pool, "select 'public.autobahn_jam_hours'::regclass::oid::text as o, (select count(*)::int from public.autobahn_jam_hours) as n");
+
+      const r = await retain(t.pool, { apply: true });
+      expect(r.lines.filter((l) => l.includes("domains.")).map(untimed)).toEqual([
+        `– domains.${rel("parking_occupancy", 21)}: past its 14 days and holds rows; nobody dumps schema domains, so it stays`,
+        `✓ dropped domains.${rel("parking_occupancy", 20)} (empty, nothing to archive)`,
+        `✓ dropped domains.${rel("road_weather_forecast", 9)} (no archive)`,
+        `✓ dropped domains.${rel("train_board_departures", 20)} (no archive)`,
+      ]);
+      expect([await there(rel("parking_occupancy", 21)), await there(rel("parking_occupancy", 20)), await there(rel("train_board_departures", 20)), await there(rel("train_board_departures", 10))]).toEqual([true, false, false, true]);
+      expect(await one(t.pool, "select count(*)::int as n from domains.train_board_departures")).toEqual({ n: 1 });
+      expect(await one(t.pool, ledger)).toEqual(before);
+      expect(await one(t.pool, "select 'public.autobahn_jam_hours'::regclass::oid::text as o, (select count(*)::int from public.autobahn_jam_hours) as n")).toEqual(jam);
+      expect(await rows(t.pool, "select 1 from partition_retention where table_name = 'autobahn_jam_hours'")).toEqual([]);
     });
 
     it("refuses a run over nothing: partition_retention reaching no day partition is exit 1, not a pass", async () => {

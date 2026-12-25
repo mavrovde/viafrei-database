@@ -14,6 +14,7 @@ import { refusals } from "../src/reclaim.js";
 const at = (iso: string): Date => new Date(iso);
 const day = (d: string): { lo: Date; hi: Date } => ({ lo: at(`${d}T00:00:00Z`), hi: at(`${addDays(d, 1)}T00:00:00Z`) });
 const part = (parent: string, d: string, o: Partial<Retained> = {}): Retained => ({
+  schema: "public",
   parent,
   partition: `${parent}_${d.replaceAll("-", "")}`,
   keepDays: 1,
@@ -102,13 +103,23 @@ describe("planRetain", () => {
     const p = planRetain(
       [],
       [
-        { table: "transit_delays", relation: "transit_delays_20261110", keepDays: 1 },
-        { table: "transit_delays", relation: "transit_delays_20261118", keepDays: 1 },
-        { table: "transit_delays", relation: "transit_delays_20261332", keepDays: 1 },
+        { schema: "public", table: "transit_delays", relation: "transit_delays_20261110", keepDays: 1 },
+        { schema: "public", table: "transit_delays", relation: "transit_delays_20261118", keepDays: 1 },
+        { schema: "public", table: "transit_delays", relation: "transit_delays_20261332", keepDays: 1 },
       ],
       now,
     );
-    expect(p.steps).toEqual([{ kind: "drop-leftover", l: { table: "transit_delays", relation: "transit_delays_20261110", keepDays: 1 }, day: "2026-11-10" }]);
+    expect(p.steps).toEqual([{ kind: "drop-leftover", l: { schema: "public", table: "transit_delays", relation: "transit_delays_20261110", keepDays: 1 }, day: "2026-11-10" }]);
+  });
+
+  it("another schema's archived day has no dump to wait for: an empty one past its window goes, one with a row stays and is named, the ledger is not asked", () => {
+    const dom = (d: string, o: Partial<Retained> = {}): Retained => part("parking_occupancy", d, { schema: "domains", keepDays: 14, archive: true, hasRow: false, ...o });
+    const gone = dom("2026-11-01", { ledger: "dropped" });
+    const p = planRetain([gone, dom("2026-11-02", { hasRow: true }), dom("2026-11-06"), dom("2026-11-17", { keepDays: 1 }), dom("2026-11-15", { keepDays: 1 })], [], now);
+    expect(p.steps.map((x) => (x.kind === "drop-leftover" ? "" : `${x.kind} ${x.r.partition}`))).toEqual(["drop-archived parking_occupancy_20261101", "drop-archived parking_occupancy_20261115"]);
+    expect(p.lines).toEqual(["– domains.parking_occupancy_20261102: past its 14 days and holds rows; nobody dumps schema domains, so it stays"]);
+    // 6 November is inside its 14 days; 17 November is empty and inside the maker's three days back.
+    expect([p.kept, p.held]).toEqual([2, 0]);
   });
 
   // A text guard only: the behaviour is proved by day 7 in db-owned-maintenance.db.test.ts.
@@ -174,14 +185,14 @@ describe("dropStamped", () => {
 
   it("takes each lock by a statement of its own under the limit given, the parent's before the day's, and counts those waits alone", async () => {
     const sent: string[] = [];
-    const waited = await dropStamped(timed(sent, { 'lock table only public."fuel_prices" ': 60, "select count": 200, "drop table": 200 }), "fuel_prices_20261110", "fuel_prices", "2026-11-10", true, 750);
+    const waited = await dropStamped(timed(sent, { 'lock table only "public"."fuel_prices" ': 60, "select count": 200, "drop table": 200 }), "fuel_prices_20261110", "fuel_prices", "2026-11-10", true, 750);
     expect(sent.filter((s) => /^(set|lock|alter|drop)/.test(s))).toEqual([
       "set local lock_timeout = 750",
-      'lock table only public."fuel_prices_20261110" in share mode',
-      'lock table only public."fuel_prices" in access exclusive mode',
-      'lock table only public."fuel_prices_20261110" in access exclusive mode',
-      'alter table public."fuel_prices" detach partition public."fuel_prices_20261110"',
-      'drop table public."fuel_prices_20261110"',
+      'lock table only "public"."fuel_prices_20261110" in share mode',
+      'lock table only "public"."fuel_prices" in access exclusive mode',
+      'lock table only "public"."fuel_prices_20261110" in access exclusive mode',
+      'alter table "public"."fuel_prices" detach partition "public"."fuel_prices_20261110"',
+      'drop table "public"."fuel_prices_20261110"',
     ]);
     expect(waited).toBeGreaterThanOrEqual(55);
     expect(waited).toBeLessThan(200);
@@ -196,10 +207,24 @@ describe("dropStamped", () => {
     await expect(dropStamped(refusing("42P01"), "a_20261110", "a", "2026-11-10", false, 400)).rejects.toThrow(/^no$/);
   });
 
+  it("another schema's archived day: dropped in that schema when empty, held when a row came, the archive ledger never touched", async () => {
+    const world = (n: string): { sent: string[]; pool: pg.Pool } => {
+      const sent: string[] = [];
+      return { sent, pool: { connect: () => Promise.resolve({ query: (sql: string) => (sent.push(sql), Promise.resolve({ rows: sql.startsWith("select count") ? [{ n }] : [] })), release: () => undefined }) } as unknown as pg.Pool };
+    };
+    const empty = world("0");
+    await dropStamped(empty.pool, "a_20261110", "a", "2026-11-10", true, 400, "domains");
+    expect(empty.sent).toContain('drop table "domains"."a_20261110"');
+    expect(empty.sent.join("\n")).not.toMatch(/partition_archives|"public"/);
+    const filled = world("3");
+    await expect(dropStamped(filled.pool, "a_20261110", "a", "2026-11-10", true, 400, "domains")).rejects.toThrow("HELD — it holds 3 row(s) by now, and nobody dumps schema domains; it stays");
+    expect(filled.sent.join("\n")).not.toMatch(/drop table|detach/);
+  });
+
   it("without a limit given waits 3 s at most for each lock, and a day already detached locks itself alone", async () => {
     const sent: string[] = [];
     await dropStamped(timed(sent, {}), "transit_delays_20261110", "transit_delays", "2026-11-10", false);
-    expect(sent.filter((s) => /^(set|lock)/.test(s))).toEqual(["set local lock_timeout = 3000", 'lock table only public."transit_delays_20261110" in access exclusive mode']);
+    expect(sent.filter((s) => /^(set|lock)/.test(s))).toEqual(["set local lock_timeout = 3000", 'lock table only "public"."transit_delays_20261110" in access exclusive mode']);
   });
 });
 
@@ -208,14 +233,14 @@ describe("the limit of retain's lock waits", () => {
     const sent: string[] = [];
     const query = (sql: string): Promise<{ rows: unknown[] }> => {
       sent.push(sql);
-      return Promise.resolve({ rows: sql === SCAN_SQL ? [part("transit_delays", "2126-11-19")] : sql === LEFTOVER_SQL ? [{ table: "transit_delays", relation: "transit_delays_20261110", keepDays: 1 }] : [] });
+      return Promise.resolve({ rows: sql === SCAN_SQL ? [part("transit_delays", "2126-11-19")] : sql === LEFTOVER_SQL ? [{ schema: "public", table: "transit_delays", relation: "transit_delays_20261110", keepDays: 1 }] : [] });
     };
     const pool = { query, connect: () => Promise.resolve({ query, release: () => undefined }) } as unknown as pg.Pool;
     const log = { info: () => undefined, warn: () => undefined, error: () => undefined };
     const s = new DatabaseService({ config: loadConfig({ DATABASE_URL: "postgresql://x@127.0.0.1/x", VF_DB_RETAIN_LOCK_TIMEOUT_MS: "750" }), log, pool, files: [] });
     const r = await s.retainPartitions("cli", true);
     expect(sent).toContain("set local lock_timeout = 750");
-    expect(r.lines).toContainEqual(expect.stringMatching(/^✓ dropped transit_delays_20261110 \(detached leftover\), waited \d+ ms for its locks$/));
+    expect(r.lines).toContainEqual(expect.stringMatching(/^✓ dropped transit_delays_20261110 \(detached leftover\), waited \d+ ms for the locks on the table and its day$/));
   });
 
   const limit = (v?: string): number => loadConfig({ DATABASE_URL: "postgresql://x@127.0.0.1/x", ...(v === undefined ? {} : { VF_DB_RETAIN_LOCK_TIMEOUT_MS: v }) }).retainLockTimeoutMs;
