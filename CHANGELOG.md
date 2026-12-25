@@ -11,6 +11,18 @@ own format (a version heading linking the comparison, entries linking their
 commits) under the Keep a Changelog section names; a released section is not
 edited by hand.
 
+## [0.42.0](https://github.com/mavrovde/viafrei-database/compare/v0.41.0...v0.42.0) (2026-12-25)
+
+
+### Added
+
+* the ingestor may write the remaining shared tables (0450), a deadlock is retried ([#267](https://github.com/mavrovde/viafrei-database/issues/267)) ([c195950](https://github.com/mavrovde/viafrei-database/commit/c195950f85db79e0e40f945485b7805533fb90f4))
+
+
+### Documentation
+
+* **migrations:** 0450 waits for the writers of live calls, whose transactions take up to a minute; a migrate from the command line needs DB_MIGRATE_LOCK_ATTEMPTS=10 ([c195950](https://github.com/mavrovde/viafrei-database/commit/c195950f85db79e0e40f945485b7805533fb90f4))
+
 ## [0.41.0](https://github.com/mavrovde/viafrei-database/compare/v0.40.1...v0.41.0) (2026-12-25)
 
 
