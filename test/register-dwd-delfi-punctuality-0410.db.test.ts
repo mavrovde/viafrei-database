@@ -131,6 +131,8 @@ describe.skipIf(url === undefined)("0410 register dwd warnings and delfi punctua
         );
       }
       await c.query("delete from public.feed_source_links where source_id = any($1)", [ROWS]);
+      // the notes 0455 gave two of them since go first
+      await c.query("delete from public.source_register_notes where source_id = any($1)", [ROWS]);
       await c.query("delete from public.source_register where source_id = any($1)", [ROWS]);
       return domains(c);
     });
