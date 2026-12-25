@@ -43,6 +43,10 @@ JOBS_FAIL=1 run report; r=$?; [[ $r = 0 ]] && grep -q 'title=' "$T/calls"; check
 LIST_FAILS=1 run report; r=$?; [[ $r = 1 ]] && ! grep -q 'title=' "$T/calls"; check "open issues that cannot be read: red, no second issue" $?
 WRITE_FAILS=1 run report; [[ $? = 1 ]]; check "an issue GitHub refuses is red" $?
 OPEN=41 WRITE_FAILS=1 run report; [[ $? = 1 ]]; check "a comment GitHub refuses is red" $?
+run clear; r=$?; [[ $r = 0 ]] && grep -q 'issues?state=open&creator=github-actions%5Bbot%5D' "$T/calls" && ! grep -q -- ' -f ' "$T/calls"; check "no open issue: a release goes on, and nothing is written" $?
+OPEN=$'41\n' run clear; r=$?; [[ $r = 1 ]] && grep -q 'issue #41 is open' "$T/out"; check "an open one: refused, with its number" $?
+LIST_FAILS=1 run clear; r=$?; [[ $r = 1 ]] && grep -q 'could not be read' "$T/out"; check "open issues that cannot be read: refused, and it says so" $?
+OPEN='{"message":"x"}' run clear; r=$?; [[ $r = 1 ]] && grep -q 'could not be read' "$T/out"; check "an answer that is no number: refused" $?
 run other; [[ $? = 2 && ! -s $T/calls ]]; check "another word is a wrong call" $?
 
 echo "mutation-night.test.sh: $pass passed, $fail failed"

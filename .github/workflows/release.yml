@@ -26,6 +26,8 @@
 #   - CI and Security concluded success on that commit, from a push to main
 #     of this repository (scripts/ci-gate.ts), and every required job of them
 #     ran and succeeded, for a skipped job is no evidence (scripts/jobs-passed.sh);
+#   - no issue of a red nightly mutation run is open (scripts/mutation-night.sh
+#     clear): no release goes out over a known survivor;
 #   - the tag has no published release page yet (a draft is expected).
 # Before the push: :X.Y.Z must not exist yet (a release is never rebuilt or
 # re-tagged; scripts/ghcr-not-released.sh), and the image built from the tag
@@ -94,6 +96,7 @@ jobs:
     permissions:
       contents: read
       actions: read # the workflow runs on the tagged commit (scripts/ci-gate.ts)
+      issues: read # the issue of a red night
     outputs:
       publish: ${{ steps.tag.outputs.publish }}
       version: ${{ steps.tag.outputs.version }}
@@ -164,6 +167,12 @@ jobs:
           gh api --paginate --slurp "repos/$GH_REPO/actions/runs?head_sha=$SHA&per_page=100" > "$RUNNER_TEMP/runs.json"
           node scripts/ci-gate.ts "$SHA" "$GH_REPO" < "$RUNNER_TEMP/runs.json"
           scripts/jobs-passed.sh "$SHA"
+      - name: No red night is open
+        if: steps.tag.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: scripts/mutation-night.sh clear
       - name: The schema head of the tree
         id: head
         if: steps.tag.outputs.publish == 'true'

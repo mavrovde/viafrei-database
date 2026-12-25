@@ -6,7 +6,7 @@
 #   - mutation-nightly.yml calls it once a night on main (mode full): every
 #     mutant. A survivor there is a weak test of unchanged code; the night opens
 #     an issue, and the test is repaired on main. No release starts that run or
-#     waits for it.
+#     waits for it, and none goes on while that issue is open.
 # A shard runs against an empty PostGIS of its own, makes its unmutated controls
 # first and uploads the seconds it measured; the fan-in writes them into the
 # next cost file, the artifact mutant-costs, which is committed after the
