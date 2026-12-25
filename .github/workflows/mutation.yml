@@ -31,6 +31,12 @@ on:
       beside:
         description: true when the run of every mutant must be started beside this release
         value: ${{ jobs.plan.outputs.beside }}
+      selected:
+        description: how many mutants were judged
+        value: ${{ jobs.plan.outputs.selected }}
+      left:
+        description: how many the change can have moved are left to the run beside this release
+        value: ${{ jobs.plan.outputs.left }}
   workflow_dispatch:
 
 permissions:
@@ -44,6 +50,8 @@ jobs:
     outputs:
       mode: ${{ steps.scope.outputs.mode }}
       beside: ${{ steps.scope.outputs.beside }}
+      selected: ${{ steps.scope.outputs.selected }}
+      left: ${{ steps.scope.outputs.left }}
       count: ${{ steps.scope.outputs.count }}
       shards: ${{ steps.scope.outputs.shards }}
     steps:

@@ -190,8 +190,10 @@ jobs:
           (( head > 0 )) || { echo "::error::the tree carries no schema version"; exit 1; }
           echo "head=$head" >> "$GITHUB_OUTPUT"
 
-  # The mutants this change can have moved, every one of them judged before
-  # anything is built (mutation.yml, called; its Mutation check is its result).
+  # The mutants this change can have moved, judged before anything is built as far
+  # as one wave of fourteen shards holds them (mutation.yml, called; its Mutation
+  # check is its result). The others are left to the full run beside the release
+  # (full-mutation, below), and the release page says how many.
   mutants:
     name: Mutants
     needs: gate
@@ -388,7 +390,7 @@ jobs:
 
   release-page:
     name: Publish the release page
-    needs: [gate, publish, tag]
+    needs: [gate, mutants, publish, tag]
     if: ${{ !cancelled() && needs.publish.result == 'success' && needs.tag.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -405,7 +407,10 @@ jobs:
           COMMIT: ${{ needs.gate.outputs.commit }}
           HIGHEST: ${{ needs.gate.outputs.highest }}
           HIGHEST_IN_MINOR: ${{ needs.gate.outputs.highest_in_minor }}
+          JUDGED: ${{ needs.mutants.outputs.selected }}
+          LEFT: ${{ needs.mutants.outputs.left }}
         run: |
+          [[ $JUDGED =~ ^[0-9]+$ && $LEFT =~ ^[0-9]+$ ]] || { echo "::error::the mutation check does not say how many mutants it judged ('$JUDGED') and left ('$LEFT')"; exit 1; }
           find_releases() { gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"$TAG\") | \"\(.id) \(.draft)\""; }
           found=$(find_releases)
           if [[ -z $found ]]; then
@@ -427,6 +432,8 @@ jobs:
             printf '%s\n\n## Container image\n\n' "$body"
             printf '\x60%s@%s\x60\n\n' "$IMAGE" "$DIGEST" # \x60 is a backquote
             printf 'Tags %s, for linux/amd64, built from %s.\n\n' "$tags" "$COMMIT"
+            printf '## Mutation tests\n\n%s mutants judged before the image was built, none survived. ' "$JUDGED"
+            if (( LEFT > 0 )); then printf '%s more that this change can have moved are left to the full run started beside this release.\n\n' "$LEFT"; else printf 'None that this change is known to have moved is left for later.\n\n'; fi
             printf '## Verify\n\n```sh\n'
             printf "cosign verify %s@%s \\\\\n  --certificate-identity-regexp '%s' \\\\\n  --certificate-oidc-issuer %s \\\\\n  --certificate-github-workflow-sha %s\n" "$IMAGE" "$DIGEST" "$IDENTITY" "$ISSUER" "$COMMIT"
             printf "gh attestation verify oci://%s@%s --repo %s \\\\\n  --signer-workflow %s/.github/workflows/release.yml \\\\\n  --source-ref %s --source-digest %s\n" "$IMAGE" "$DIGEST" "$GH_REPO" "$GH_REPO" "$GITHUB_REF" "$COMMIT"

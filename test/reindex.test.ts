@@ -113,9 +113,15 @@ describe("reindex: the settings", () => {
       cleanupMin: 30,
       reserveGb: 20,
       diskPath: null,
-      yieldRuns: ["delfi_static", "gtfs_*", "connect_gtfs_*", "osm_*", "osm-*"],
+      yieldRuns: ["delfi_static", "gtfs_*", "connect_gtfs", "connect_gtfs_roll", "connect_static", "osm_*", "osm-*"],
       yieldTables: ["osm_*", "stop_times", "trips", "gtfs_*"],
     });
+  });
+
+  it("give way to the loads of the timetables, not to the live feeds read every minute", () => {
+    const yields = new RegExp(patternOf(cfg({}).yieldRuns));
+    for (const load of ["delfi_static", "gtfs_roll", "connect_gtfs", "connect_gtfs_roll", "connect_static", "osm_streets", "osm-berlin"]) expect(yields.test(load), load).toBe(true);
+    for (const live of ["connect_gtfs_rt", "delfi_rt_tu", "vbb_rt"]) expect(yields.test(live), live).toBe(false);
   });
 
   it("take a table with or without its schema, each once, and refuse anything else by the key's name", () => {
