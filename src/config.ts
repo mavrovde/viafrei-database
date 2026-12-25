@@ -7,6 +7,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DROP_LOCK_TIMEOUT_MS } from "./retain.js";
 import type { ReindexSettings } from "./reindex.js";
+import type { ReportSettings } from "./report.js";
 import { roleLimitSettings, type RoleLimitSetting } from "./roles.js";
 
 /** The repository (or image) root: this file lives one level below it, in src/ or dist/. */
@@ -36,6 +37,8 @@ export type Config = {
   readonly retainLockTimeoutMs: number;
   /** What `reindex` looks at and what it gives way to (VF_DB_REINDEX_*). */
   readonly reindex: ReindexSettings;
+  /** From when `report` names a table or an index (VF_DB_REPORT_*). */
+  readonly report: ReportSettings;
   readonly readyPort: number;
   readonly httpPort: number;
   readonly bind: string;
@@ -131,6 +134,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, mode: "serve" |
     // From 100 ms: 0 would switch PostgreSQL's limit off, and a wait without one holds up every reader behind it.
     retainLockTimeoutMs: int(env, "VF_DB_RETAIN_LOCK_TIMEOUT_MS", DROP_LOCK_TIMEOUT_MS, 100, 60_000),
     reindex: reindexSettings(env),
+    report: {
+      deadFactor: int(env, "VF_DB_REPORT_DEAD_FACTOR", 2, 1, 1000),
+      deadMin: int(env, "VF_DB_REPORT_DEAD_MIN", 100_000, 1, 1_000_000_000),
+      freezePct: int(env, "VF_DB_REPORT_FREEZE_PCT", 150, 100, 1000),
+      unusedDays: int(env, "VF_DB_REPORT_UNUSED_DAYS", 30, 1, 3650),
+      unusedMb: int(env, "VF_DB_REPORT_UNUSED_MB", 100, 1, 1_000_000),
+    },
     readyPort,
     httpPort,
     bind: opt(env, "VF_DB_BIND") ?? "0.0.0.0",

@@ -960,6 +960,12 @@ export const MUTANTS: readonly Mutant[] = [
   { name: "reindex: the outermost mount is taken for the path's own", file: at("src", "disk.ts"), tests: ["test/disk.test.ts"], from: "at.length >= best.at.length", to: "at.length < best.at.length" },
   { name: "db: reindex does not see a migration", config: DB, file: at("src", "reindex.ts"), tests: ["test/reindex.db.test.ts"], from: "select 'a migration is running'\n  from pg_locks l\n where", to: "select 'a migration is running'\n  from pg_locks l\n where false and" },
   { name: "db: reindex outlives its process", config: DB, file: at("src", "reindex.ts"), tests: ["test/reindex.db.test.ts"], from: "client_connection_check_interval = '${String(o.clientCheckS)}s'", to: "client_connection_check_interval = 0" },
+  // #64: the report of what the upkeep leaves behind.
+  { name: "report: a table's own autovacuum setting is not asked", file: at("src", "report.ts"), tests: ["test/report.test.ts"], from: "t.dead >= o.deadFactor * t.allowed", to: "t.dead >= o.deadFactor" },
+  { name: "report: an old transaction id is not seen", file: at("src", "report.ts"), tests: ["test/report.test.ts"], from: "if (t.age >= (o.freezePct / 100) * t.ageMax)", to: "if (t.age < 0)" },
+  { name: "report: a lagging table is a pass", file: at("src", "report.ts"), tests: ["test/report.test.ts"], from: "exitCode: lag === 0 ? 0 : 4", to: "exitCode: 0" },
+  { name: "report: a scanned index is named", file: at("src", "report.ts"), tests: ["test/report.test.ts"], from: "(i.days !== null && i.days < o.unusedDays)", to: "(i.days !== null && i.days < 0)" },
+  { name: "report: a read of nothing is a pass", file: at("src", "report.ts"), tests: ["test/report.test.ts"], from: "if (tables.length === 0) return", to: "if (tables.length < 0) return" },
   { name: "db: 0440 retain asks no source", config: DB, file: at("src", "retain.ts"), tests: ["test/ingestor-takeover-0438.db.test.ts"], from: "greatest(r.keep_days, (select ceil", to: "greatest(r.keep_days, (select 0 * ceil" },
   { name: "db: 0440 retain keeps fewer days than the policy", config: DB, file: at("src", "retain.ts"), tests: ["test/ingestor-takeover-0438.db.test.ts"], from: "then greatest(r.keep_days, (select", to: "then coalesce((select" },
   { name: "db: 0440 retain rounds down", config: DB, file: at("src", "retain.ts"), tests: ["test/ingestor-takeover-0438.db.test.ts"], from: "(select ceil(max(", to: "(select floor(max(" },

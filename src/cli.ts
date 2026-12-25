@@ -12,6 +12,7 @@
  *   reclaim [--dry-run]        VACUUM (FULL, ANALYZE) of stop_times and trips once the GTFS prune is done
  *   reindex [--apply]          rebuild the bloated indexes of the tables VF_DB_REINDEX_TABLES names, one at a time,
  *                              concurrently (dry run without --apply)
+ *   report                     the tables whose vacuum lags and the indexes nobody scans; changes nothing
  *   roles settings             the role settings (ALTER ROLE ... IN DATABASE) for this database
  *   roles passwords            the role passwords from VF_DB_ROLE_DIR, outside serve
  *   analyze <table>            ANALYZE one table
@@ -44,7 +45,7 @@ import { fsIo, lint } from "./lint/check-migrations.js";
 import { AllowListError, createAccessPolicy } from "./server/access.js";
 import { interfaceHandler, readinessHandler } from "./server/http.js";
 
-export const USAGE = `usage: viafrei-db [serve | migrate [--dry-run] | partitions ensure [--days N] [--days-back B | --from YYYY-MM-DD] | partitions retain [--apply] | reclaim [--dry-run] | reindex [--apply] | roles settings | roles passwords | analyze <table> | check | status | head | lint [--root DIR] | export-migrations | version | ledger-compare <file|-> | test-fixtures install | test-fixtures seed FILE]`;
+export const USAGE = `usage: viafrei-db [serve | migrate [--dry-run] | partitions ensure [--days N] [--days-back B | --from YYYY-MM-DD] | partitions retain [--apply] | reclaim [--dry-run] | reindex [--apply] | report | roles settings | roles passwords | analyze <table> | check | status | head | lint [--root DIR] | export-migrations | version | ledger-compare <file|-> | test-fixtures install | test-fixtures seed FILE]`;
 
 const print = (l: string): void => void process.stdout.write(`${l}\n`);
 const printErr = (l: string): void => void process.stderr.write(`${l}\n`);
@@ -129,6 +130,7 @@ export async function main(argv: readonly string[]): Promise<number> {
       case "head":
       case "reclaim":
       case "reindex":
+      case "report":
         return await oneShot(verb, rest);
       default:
         return usage(`unknown verb '${verb}'`);
@@ -158,7 +160,7 @@ async function oneShot(verb: string, rest: readonly string[]): Promise<number> {
   const reindexApply = rest.length === 1 && rest[0] === "--apply";
   if (verb === "reindex" && rest.length > 0 && !reindexApply) return usage("reindex takes only --apply");
   if (verb === "analyze" && rest.length !== 1) return usage("analyze takes exactly one table name");
-  if ((verb === "check" || verb === "status" || verb === "head") && rest.length > 0) return usage(`${verb} takes no argument`);
+  if ((verb === "check" || verb === "status" || verb === "head" || verb === "report") && rest.length > 0) return usage(`${verb} takes no argument`);
   if (verb === "roles" && (rest.length !== 1 || (rest[0] !== "settings" && rest[0] !== "passwords"))) return usage("roles takes one sub-verb: settings or passwords");
   let days = DEFAULT_CLI_DAYS;
   let back: Back = null;
@@ -210,6 +212,8 @@ async function oneShot(verb: string, rest: readonly string[]): Promise<number> {
             ? await svc.reclaim("cli", rest.includes("--dry-run"))
           : verb === "reindex"
             ? await untilTold((signal) => svc.reindex("cli", reindexApply, signal))
+          : verb === "report"
+            ? await svc.report("cli")
           : verb === "roles"
             ? rest[0] === "settings"
               ? await svc.applySettings("cli")

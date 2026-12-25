@@ -39,6 +39,11 @@ versioning and how to verify the signature are in the README's
 | `VF_DB_REINDEX_CLEANUP_MIN` | 30 | How long removing a copy may take; it waits for every session that uses the table, a dump too. Give the job a deadline above the sum of both limits |
 | `VF_DB_REINDEX_YIELD_RUNS` | `delfi_static,gtfs_*,connect_gtfs_*,osm_*,osm-*` | `reindex` gives way to an open run of these names in `ingest_runs` or `ingestor.runs` (`*` for any characters) |
 | `VF_DB_REINDEX_YIELD_TABLES` | `osm_*,stop_times,trips,gtfs_*` | It gives way to a session that writes one of these tables too: an import that records its run only at the end shows there |
+| `VF_DB_REPORT_DEAD_FACTOR` | 2 | `report` names a table with this many times the dead rows at which its own autovacuum starts, 1 to 1000 |
+| `VF_DB_REPORT_DEAD_MIN` | 100000 | ... and at least this many |
+| `VF_DB_REPORT_FREEZE_PCT` | 150 | It names a table whose oldest transaction id is older than this share of `autovacuum_freeze_max_age`, 100 to 1000 per cent |
+| `VF_DB_REPORT_UNUSED_DAYS` | 30 | It names an index without a scan for this many days |
+| `VF_DB_REPORT_UNUSED_MB` | 100 | ... of at least this size |
 | `VF_DB_RECHECK_S` | 30 | How often `serve` re-reads the ledger for `/ready` |
 | `VF_DB_ROLE_CONNLIMIT_API_READER` | unset = 16 | `api_reader`'s CONNECTION LIMIT, set after every migrate and by `roles settings`. Unset applies the default and resets a limit raised by hand, so a deployment that raises it carries the setting on EVERY deploy. A whole number from 1; the sum of the five roles' limits (92 with every default) must fit `max_connections` less the reserved connections, or the run fails and no limit changes. The role is the cluster's: size it for every pod that can hold a pool at once (a rollout runs two). A lowered limit refuses new sessions beyond it and ends none that are open |
 | `VF_DB_ROLE_CONNLIMIT_API_ACCESS` | unset = 8 | `api_access`'s CONNECTION LIMIT, the same way and in the same all-or-nothing step |
