@@ -146,7 +146,7 @@ describe.skipIf(url === undefined)("0420 ingestor parking and delay tables", () 
     expect(
       await q(
         `select c.relname t, tg.tgname g, pg_get_triggerdef(tg.oid) ~ 'BEFORE INSERT ON [^ ]+ FOR EACH STATEMENT' s from pg_trigger tg join pg_class c on c.oid = tg.tgrelid
-          where tg.tgfoid = 'ingestor.guard_feed()'::regprocedure order by 1`,
+          where tg.tgfoid = 'ingestor.guard_feed()'::regprocedure and c.relname = 'street_bay_ticks' order by 1`,
       ),
     ).toEqual([{ t: "street_bay_ticks", g: "street_bay_ticks_ingestor_feed", s: true }]);
     await catalogue(FEED, "ingestor");

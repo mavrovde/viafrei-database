@@ -98,6 +98,7 @@ domainSuite({
   tables: TABLES,
   refusals: REFUSALS,
   old: ["gbfs_systems", "gbfs_stations", "gbfs_vehicles"],
+  oldAdded: { gbfs_systems: ["closed_at"] },
   extra: (t, h, catalogue) => {
     it("has the system columns of speed_cameras, then the domain columns, each in a type a writer declares", catalogue.columns);
     it("has the constraints and indexes of the convention, and each table its own", catalogue.shape);
