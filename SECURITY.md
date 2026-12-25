@@ -47,7 +47,7 @@ Each check, and what starts it:
 | the running image from outside: the allow-list, a wrong Host, no root, a read-only file system | CI | every pull request and every push to `main`; the published digest again in the release |
 | OpenSSF Scorecard | Scorecard | on a branch-protection change |
 
-No workflow has a schedule. A new advisory against an unchanged tree is a
+The nightly mutation run alone has a schedule. A new advisory against an unchanged tree is a
 Dependabot alert; one in the image fails Trivy in the next pull request, a
 release's own included. The headers and the cookie of the interface are held
 word for word by test/http.test.ts and test/auth.test.ts. The CI, Security and

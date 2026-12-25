@@ -180,7 +180,6 @@ describe("an image only for a confirmed release", () => {
     expect(gate).toContain('[[ $pkg == "$version" ]]');
     expect(gate).toContain('git merge-base --is-ancestor "$TAG^{commit}" origin/main');
     expect(gate).toContain('node scripts/ci-gate.ts "$SHA" "$GH_REPO" < "$RUNNER_TEMP/runs.json"\n          scripts/jobs-passed.sh "$SHA"\n');
-    expect(gate).toContain("\n        if: steps.tag.outputs.publish == 'true'\n        env:\n          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n          GH_REPO: ${{ github.repository }}\n        run: scripts/full-run-green.sh \"$TAG\"\n");
   });
 
   it("publishes nothing unless the gate said so, and verifies only what it published", () => {
@@ -192,7 +191,7 @@ describe("an image only for a confirmed release", () => {
     for (const r of ["success", "skipped", "failure"]) expect(evalIf(jobIf(release, "publish"), { ...PUBLISH_CTX, "needs.gate.outputs.publish": "false", "needs.mutants.result": r }), r).toBe(false);
   });
 
-  it("judges the change's mutants on the gate's commit before anything is built, and every mutant after a X.Y.0", () => {
+  it("judges the change's mutants on the gate's commit before anything is built", () => {
     expect(mutantsFaults(release, mutation)).toEqual([]);
     const plant = (where: "release" | "mutation", from: string | RegExp, to: string): string[] => {
       const t = where === "release" ? release : mutation;
@@ -203,23 +202,19 @@ describe("an image only for a confirmed release", () => {
     expect(plant("release", "    needs: [gate, mutants]\n", "    needs: gate\n")).toEqual(["publish does not wait for the mutation check"]);
     expect(plant("release", " && needs.mutants.result == 'success' }}", " }}")).toEqual(["publish runs without a passed mutation check"]);
     expect(plant("release", "      commit: ${{ needs.gate.outputs.commit }}\n\n", "      commit: ${{ github.sha }}\n\n")).toEqual(["the release does not call mutation.yml on the gate's commit"]);
-    expect(plant("release", "endsWith(needs.gate.outputs.version, '.0')", "false")).toEqual(["a X.Y.0 release, or one that left mutants to it, does not start the full run on its tag"]);
-    expect(plant("release", "needs.mutants.outputs.beside == 'true'", "false")).toEqual(["a X.Y.0 release, or one that left mutants to it, does not start the full run on its tag"]);
-    expect(plant("mutation", "        value: ${{ jobs.plan.outputs.beside }}\n", "        value: false\n")).toEqual(["the plan's word that mutants are left does not reach the release"]);
-    expect(plant("mutation", "      beside: ${{ steps.scope.outputs.beside }}\n", "")).toEqual(["the plan's word that mutants are left does not reach the release"]);
     expect(plant("mutation", "        value: ${{ jobs.plan.outputs.left }}\n", "        value: 0\n")).toEqual(["how many mutants are left does not reach the release"]);
     expect(plant("mutation", "      selected: ${{ steps.scope.outputs.selected }}\n", "")).toEqual(["how many mutants are selected does not reach the release"]);
     expect(plant("mutation", '--from "$RUNNER_TEMP/mutant-selection.txt" --shard', "--only lint --shard")).toEqual(["a shard does not run its whole slice of the selection"]);
     expect(plant("mutation", '"$SHARD/$COUNT"', '"$SHARD/13"')).toEqual(["a shard does not run its whole slice of the selection"]);
     expect(plant("mutation", "        shard: ${{ fromJSON(needs.plan.outputs.shards) }}\n", "        shard: [1, 2, 3]\n")).toEqual(["the matrix is not the plan's shards, as many at a time as the plan counts on"]);
-    expect(plant("mutation", "      max-parallel: 14\n", "      max-parallel: 20\n")).toEqual(["the matrix is not the plan's shards, as many at a time as the plan counts on"]);
+    expect(plant("mutation", "commit && 14 || 8 }}\n", "commit && 20 || 8 }}\n")).toEqual(["the matrix is not the plan's shards, as many at a time as the plan counts on"]);
     expect(plant("mutation", "    if: needs.plan.outputs.count != '0'\n    runs-on", "    if: false\n    runs-on")).toEqual(["the shards do not run on every plan with a mutant"]);
     expect(plant("mutation", "    if: ${{ always() }}\n", "")).toEqual(["the fan-in does not always run after the plan and the shards"]);
     expect(plant("mutation", "    needs: [plan, shards]\n", "    needs: plan\n")).toEqual(["the fan-in does not always run after the plan and the shards"]);
     expect(plant("mutation", /(\n {2}shards:\n[^]*?\n {4}timeout-minutes: 15\n)/, "$1    continue-on-error: true\n")).toEqual(["the mutation check may fail without failing the release"]);
     expect(plant("mutation", "select(.draft == false and .prerelease == false)", "select(true)")).toEqual(["the selection is not counted from the last published release"]);
-    // No pull request, push or schedule runs a mutant.
-    expect([...(/\non:\n([^]*?)\n(?=[a-z])/.exec(mutation)?.[1] ?? "").matchAll(/^ {2}([a-z_]+):/gm)].map((m) => m[1])).toEqual(["workflow_call", "workflow_dispatch"]);
+    // Only a release and the nightly run call it.
+    expect([...(/\non:\n([^]*?)\n(?=[a-z])/.exec(mutation)?.[1] ?? "").matchAll(/^ {2}([a-z_]+):/gm)].map((m) => m[1])).toEqual(["workflow_call"]);
     for (const n of workflows.filter((w) => w !== "mutation.yml")) expect(readFileSync(join(WF, n), "utf8"), n).not.toContain("npm run mutate");
   });
 
@@ -274,8 +269,8 @@ describe("an image only for a confirmed release", () => {
     expect(t).toContain("DIGEST: ${{ needs.publish.outputs.digest }}");
     expect(t).toContain('[[ $got == "$DIGEST" ]]');
     expect(t.indexOf('scripts/ghcr-not-released.sh "$IMAGE" "$VERSION"')).toBeLessThan(t.indexOf("imagetools create"));
-    // The release page is published after the tag job; only the full mutation run is started after it.
-    expect(jobNamesById(release)).toEqual(["gate", "mutants", "publish", "verify", "tag", "release-page", "full-mutation"]);
+    // The release page is published after the tag job, and nothing follows it.
+    expect(jobNamesById(release)).toEqual(["gate", "mutants", "publish", "verify", "tag", "release-page"]);
     expect(job(release, "release-page")).toContain("\n    needs: [gate, mutants, publish, tag]\n    if: ${{ !cancelled() && needs.publish.result == 'success' && needs.tag.result == 'success' }}\n");
   });
 
@@ -340,9 +335,8 @@ describe("an image only for a confirmed release", () => {
 describe("permissions", () => {
   it("are read-only for the workflow and every job but publish, tag and release-page", () => {
     expect(release).toMatch(/\npermissions:\n {2}contents: read\n\n/);
-    expect(permissions(job(release, "gate"))).toEqual(["contents: read", "actions: read"]);
+    expect(permissions(job(release, "gate"))).toEqual(["contents: read", "actions: read", "issues: read"]);
     expect(permissions(job(release, "mutants"))).toEqual(["contents: read"]);
-    expect(permissions(job(release, "full-mutation"))).toEqual(["actions: write"]);
     // the called workflow and its jobs read alone
     expect(mutation).toMatch(/\npermissions:\n {2}contents: read\n\n/);
     expect(mutation).not.toMatch(/: write/);
@@ -452,7 +446,7 @@ export function runStep(script: string, vars: Record<string, string>): number {
   }
 }
 
-/** The mutation check: the plan's mutants on the gate's commit, gating publish, never optional, and the full run after a X.Y.0. */
+/** The mutation check: the plan's mutants on the gate's commit, gating publish, never optional. */
 export function mutantsFaults(release: string, mutation: string): string[] {
   const plan = job(mutation, "plan");
   const shards = job(mutation, "shards");
@@ -462,15 +456,12 @@ export function mutantsFaults(release: string, mutation: string): string[] {
   // publish runs on !cancelled(), so its if: alone must refuse a mutation check that did not pass
   else if (["failure", "skipped", "cancelled"].some((r) => evalIf(jobIf(release, "publish"), { ...PUBLISH_CTX, "needs.mutants.result": r }))) faults.push("publish runs without a passed mutation check");
   if (!job(release, "mutants").endsWith("\n    needs: gate\n    if: needs.gate.outputs.publish == 'true'\n    permissions:\n      contents: read\n    uses: ./.github/workflows/mutation.yml\n    with:\n      commit: ${{ needs.gate.outputs.commit }}\n")) faults.push("the release does not call mutation.yml on the gate's commit");
-  const full = job(release, "full-mutation");
-  if (!full.includes("\n    needs: [gate, mutants, release-page]\n    if: ${{ !cancelled() && needs.release-page.result == 'success' && (endsWith(needs.gate.outputs.version, '.0') || needs.mutants.outputs.beside == 'true') && needs.mutants.outputs.mode != 'full' }}\n") || !full.includes('\n        run: gh workflow run mutation.yml --ref "$TAG"\n')) faults.push("a X.Y.0 release, or one that left mutants to it, does not start the full run on its tag");
-  if (!mutation.includes("        value: ${{ jobs.plan.outputs.beside }}\n") || !plan.includes("\n      beside: ${{ steps.scope.outputs.beside }}\n")) faults.push("the plan's word that mutants are left does not reach the release");
   for (const n of ["selected", "left"]) {
     if (!mutation.includes(`        value: \${{ jobs.plan.outputs.${n} }}\n`) || !plan.includes(`\n      ${n}: \${{ steps.scope.outputs.${n} }}\n`)) faults.push(`how many mutants are ${n} does not reach the release`);
   }
   // Each shard runs its whole slice, k of n; the shards and their count are one answer of the plan, so the slices are the whole selection (test/mutants.test.ts).
   if (!/\n {6}- name: Every mutant of the shard\n {8}env:\n {10}TEST_DATABASE_URL: \S+\n {10}SHARD: \$\{\{ matrix\.shard \}\}\n {10}COUNT: \$\{\{ needs\.plan\.outputs\.count \}\}\n {8}run: npm run mutate -- --from "\$RUNNER_TEMP\/mutant-selection\.txt" --shard "\$SHARD\/\$COUNT" --costs-out "mutant-costs-\$SHARD\.tsv"\n/.test(shards)) faults.push("a shard does not run its whole slice of the selection");
-  if (!shards.includes(`\n    strategy:\n      fail-fast: false\n      max-parallel: ${String(PARALLEL)}\n      matrix:\n        shard: \${{ fromJSON(needs.plan.outputs.shards) }}\n    services:\n`)) faults.push("the matrix is not the plan's shards, as many at a time as the plan counts on");
+  if (!shards.includes(`\n    strategy:\n      fail-fast: false\n      max-parallel: \${{ inputs.commit && ${String(PARALLEL)} || 8 }}\n      matrix:\n        shard: \${{ fromJSON(needs.plan.outputs.shards) }}\n    services:\n`)) faults.push("the matrix is not the plan's shards, as many at a time as the plan counts on");
   if (!shards.includes("\n    needs: plan\n    if: needs.plan.outputs.count != '0'\n")) faults.push("the shards do not run on every plan with a mutant");
   if (!fanIn.includes("\n    needs: [plan, shards]\n    if: ${{ always() }}\n")) faults.push("the fan-in does not always run after the plan and the shards");
   if (mutation.includes("continue-on-error")) faults.push("the mutation check may fail without failing the release");
@@ -641,8 +632,8 @@ export function releasePageFaults(release: string): string[] {
   if (notes < 0 || patch < notes) faults.push("the draft is published without the notes");
   if (!j.includes('-F draft=false -f make_latest="$HIGHEST"')) faults.push("the page is published without saying whether it is the latest");
   for (const want of ['"$IMAGE" "$DIGEST" "$IDENTITY" "$ISSUER" "$COMMIT"', '--source-ref %s --source-digest %s', "--type spdxjson"]) if (!j.includes(want)) faults.push(`the notes lack ${want}`);
-  if (!j.includes("\n          JUDGED: ${{ needs.mutants.outputs.selected }}\n          LEFT: ${{ needs.mutants.outputs.left }}\n") || !j.includes("[[ $JUDGED =~ ^[0-9]+$ && $LEFT =~ ^[0-9]+$ ]] || {") || !/if \(\( LEFT > 0 \)\); then printf '%s more .* left to the full run .*' "\$LEFT"; else /.test(j)) {
-    faults.push("the notes do not say how many mutants are left to the full run");
+  if (!j.includes("\n          JUDGED: ${{ needs.mutants.outputs.selected }}\n          LEFT: ${{ needs.mutants.outputs.left }}\n") || !j.includes("[[ $JUDGED =~ ^[0-9]+$ && $LEFT =~ ^[0-9]+$ ]] || {") || !/if \(\( LEFT > 0 \)\); then printf '%s more .* left to the nightly run .*' "\$LEFT"; else /.test(j)) {
+    faults.push("the notes do not say how many mutants are left to the nightly run");
   }
   if (!j.includes('[[ $got == "$id false" ]] || {') || !j.includes('grep -qF "$DIGEST"')) faults.push("the published page is not read back");
   return faults;
@@ -715,8 +706,8 @@ export function shardScriptFaults(scripts: Record<string, string>): string[] {
 export function triggerFaults(security: string, wf: (name: string) => string): string[] {
   const faults: string[] = [];
   const on = (text: string): string => /\non:\n([^]*?)\n(?=[a-z])/.exec(text)?.[1] ?? "";
-  if (!security.includes("No workflow has a schedule.")) faults.push("SECURITY.md does not say that no workflow has a schedule");
-  for (const n of workflows) if (on(wf(n)).includes("schedule:")) faults.push(`${n} has a schedule`);
+  if (!security.includes("The nightly mutation run alone has a schedule.")) faults.push("SECURITY.md does not say which workflow has a schedule");
+  for (const n of workflows) if (n !== "mutation-nightly.yml" && on(wf(n)).includes("schedule:")) faults.push(`${n} has a schedule`);
   for (const n of ["ci.yml", "security.yml"]) if (!/\n {2}pull_request:\n {4}branches: \[main\]\n/.test(`\n${on(wf(n))}\n`) || !/push:\n\s+branches: \[main\]/.test(on(wf(n)))) faults.push(`${n} no longer runs on pull requests into main alone and pushes to main`);
   const sc = on(wf("scorecard.yml"));
   if (!sc.includes("branch_protection_rule:") || sc.includes("push:") || sc.includes("pull_request:")) faults.push("scorecard.yml no longer runs on a branch-protection change only");
@@ -823,75 +814,44 @@ describe("scripts/same-tree.sh", () => {
   });
 });
 
-describe("scripts/full-run-green.sh", () => {
-  // A repository with main: v0.40.0 (with mutant-scope.ts), a repair, v0.40.1, v0.41.0; v0.39.0 below them judged every mutant itself.
-  const dir = mkdtempSync(join(tmpdir(), "vf-full-"));
-  const git = (...a: string[]): string => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.org", ...a], { cwd: dir, encoding: "utf8" }).trim();
-  git("init", "-q");
-  const commit = (tag: string): string => {
-    git("commit", "-q", "--allow-empty", "-m", tag);
-    git("tag", tag);
-    return git("rev-parse", "HEAD");
-  };
-  const v39 = commit("v0.39.0");
-  execFileSync("mkdir", ["-p", join(dir, "scripts")]);
-  writeFileSync(join(dir, "scripts", "mutant-scope.ts"), "export {};\n");
-  git("add", ".");
-  const v40 = commit("v0.40.0");
-  const repair = commit("repair");
-  const v401 = commit("v0.40.1");
-  commit("v0.41.0");
-  /** `jobs` are those of the release run of every release, `patch` of v0.40.1's where they differ. */
-  const run = (published: string[], runs: string, tag = "v0.41.0", jobs?: string, patch = jobs): number => {
-    const bin = mkdtempSync(join(tmpdir(), "vf-gh-"));
-    writeFileSync(join(bin, "gh"), `#!/usr/bin/env bash\ncase "$*" in\n  *repos/o/r/releases*) printf '%s\\n' '${published.join("\n")}' ;;\n  *workflows/mutation.yml/runs*) printf '%s\\n' '${runs}' ;;\n  *workflows/release.yml/runs*branch=v0.40.1*) echo 8 ;;\n  *workflows/release.yml/runs*) echo 9 ;;\n${patch === undefined ? "" : `  *runs/8/jobs*) printf '%s\\n' '${patch}' ;;\n`}${jobs === undefined ? "" : `  *runs/9/jobs*) printf '%s\\n' '${jobs}' ;;\n`}  *) exit 1 ;;\nesac\n`, { mode: 0o755 });
-    try {
-      execFileSync(join(REPO, "scripts", "full-run-green.sh"), [tag], { cwd: dir, env: { PATH: process.env["PATH"] ?? "", GH_REPO: "o/r", GH_BIN: join(bin, "gh") }, stdio: "ignore" });
-      return 0;
-    } catch (e) {
-      return (e as { status?: number }).status ?? -1;
-    }
-  };
-  const PUB = ["v0.40.0", "v0.39.0"];
-  it("passes on a green full run of the last X.Y.0, and refuses a red, cancelled or unfinished one", () => {
-    expect(run(PUB, `2026-01-01T00:00:00Z ${v40} completed success`)).toBe(0);
-    for (const bad of ["completed failure", "completed cancelled", "completed timed_out", "in_progress null", "queued null"]) expect(run(PUB, `2026-01-01T00:00:00Z ${v40} ${bad}`), bad).toBe(1);
+/** Every mutant once a night: by one schedule and by hand, left out when the commit passed, its red reported by the one job that may write issues. */
+export function nightFaults(wf: (name: string) => string): string[] {
+  const faults: string[] = [];
+  const night = wf("mutation-nightly.yml");
+  if (!night.includes('\non:\n  schedule:\n    - cron: "37 23 * 1-3,11,12 *" # UTC, November to March\n    - cron: "37 22 * 4-10 *" # UTC, April to October\n  workflow_dispatch:\n\npermissions:\n  contents: read\n')) faults.push("it does not run once a night and by hand alone");
+  if (!job(night, "question").includes('\n        run: scripts/mutation-night.sh needed | tee -a "$GITHUB_OUTPUT"\n')) faults.push("it does not ask whether main has changed");
+  if (!job(night, "mutation").includes("\n    needs: question\n    if: needs.question.outputs.needed == 'true'\n    permissions:\n      contents: read\n    uses: ./.github/workflows/mutation.yml\n")) faults.push("it does not judge every mutant when it must");
+  const report = job(night, "report");
+  if (!report.includes("\n    needs: [question, mutation]\n    if: ${{ always() && github.ref == 'refs/heads/main' && (needs.question.result != 'success' || (needs.question.outputs.needed == 'true' && needs.mutation.result != 'success')) }}\n") || !report.includes("\n        run: scripts/mutation-night.sh report\n")) faults.push("a red night opens no issue");
+  if ((night.match(/: write/g) ?? []).length !== 1 || !permissions(report).includes("issues: write")) faults.push("more than the report may write");
+  if (!job(wf("release.yml"), "gate").includes("\n        if: steps.tag.outputs.publish == 'true'\n        env:\n          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n          GH_REPO: ${{ github.repository }}\n        run: scripts/mutation-night.sh clear\n")) faults.push("the release gate does not refuse over a red night");
+  for (const n of workflows) if (/gh workflow run mutation/.test(wf(n).replace(/^ *#.*$/gm, ""))) faults.push(`${n} starts the run of every mutant`);
+  return faults;
+}
+
+describe("mutation-nightly.yml", () => {
+  const wf = (n: string): string => readFileSync(join(WF, n), "utf8");
+  it("judges every mutant once a night, reports a red one, and no other workflow starts it", () => {
+    expect(nightFaults(wf)).toEqual([]);
+    const plant = (name: string, from: string, to: string): string[] => {
+      expect(wf(name), from).toContain(from);
+      return nightFaults((n) => (n === name ? wf(n).replace(from, () => to) : wf(n)));
+    };
+    const N = "mutation-nightly.yml";
+    expect(plant(N, "* 4-10 *", "* * *")).toEqual(["it does not run once a night and by hand alone"]);
+    expect(plant(N, "mutation-night.sh needed", "mutation-night.sh other")).toEqual(["it does not ask whether main has changed"]);
+    expect(plant(N, "outputs.needed == 'true'\n", "outputs.needed == 'false'\n")).toEqual(["it does not judge every mutant when it must"]);
+    expect(plant(N, "always() && github.ref", "success() && github.ref")).toEqual(["a red night opens no issue"]);
+    // A cancelled night is told of too.
+    expect(plant(N, "always() && github.ref", "!cancelled() && github.ref")).toEqual(["a red night opens no issue"]);
+    expect(plant(N, "mutation-night.sh report", "mutation-night.sh needed")).toEqual(["a red night opens no issue"]);
+    expect(plant(N, "      actions: read # the jobs", "      actions: write # the jobs")).toEqual(["more than the report may write"]);
+    expect(plant("release.yml", "mutation-night.sh clear", "mutation-night.sh needed")).toEqual(["the release gate does not refuse over a red night"]);
+    expect(plant("release.yml", "\n  release-page:\n", '\n  full:\n    steps:\n      - run: gh workflow run mutation-nightly.yml --ref "$TAG"\n  release-page:\n')).toEqual(["release.yml starts the run of every mutant"]);
   });
-  it("the newest full run between that release and this one decides, so a repair on main opens the way", () => {
-    const red = `2026-01-01T00:00:00Z ${v40} completed failure`;
-    expect(run(PUB, `${red}\n2026-01-02T00:00:00Z ${repair} completed success`)).toBe(0);
-    expect(run(PUB, `2026-01-02T00:00:00Z ${repair} completed failure\n2026-01-01T00:00:00Z ${v40} completed success`)).toBe(1);
-    // a green run of a commit outside the range proves nothing
-    expect(run(PUB, `${red}\n2026-01-03T00:00:00Z ${"d".repeat(40)} completed success`)).toBe(1);
-    expect(run(PUB, `${red}\n2026-01-03T00:00:00Z ${v39} completed success`)).toBe(1);
-  });
-  it("without a full run: passes only when that release judged every mutant itself", () => {
-    expect(run(["v0.39.0"], "", "v0.40.0")).toBe(0); // before mutant-scope.ts: its own shards ran them all
-    expect(run([], "", "v0.39.0")).toBe(0);
-    expect(run(PUB, "", "v0.41.0", "success Mutants / Mutation check\nskipped Start the full mutation run")).toBe(0);
-    expect(run(PUB, "", "v0.41.0", "success Mutants / Mutation check\nsuccess Start the full mutation run")).toBe(1);
-    expect(run(PUB, "", "v0.41.0", "success Mutants / Mutation check\nfailure Start the full mutation run")).toBe(1);
-    expect(run(PUB, "", "v0.41.0")).toBe(1);
-  });
-  it("a release between two X.Y.0 that left mutants to a full run is asked for it, and one that left none sends the question on", () => {
-    const none = "success Mutants / Mutation check\nskipped Start the full mutation run";
-    const left = "success Mutants / Mutation check\nsuccess Start the full mutation run";
-    const all = ["v0.40.1", ...PUB];
-    expect(run(all, "", "v0.41.0", none, left)).toBe(1);
-    expect(run(all, `2026-01-01T00:00:00Z ${v401} completed success`, "v0.41.0", left, left)).toBe(0);
-    // a green run of the release before it does not hold for what it left
-    expect(run(all, `2026-01-01T00:00:00Z ${v40} completed success`, "v0.41.0", left, left)).toBe(1);
-    expect(run(all, `2026-01-01T00:00:00Z ${v40} completed success`, "v0.41.0", left, none)).toBe(0);
-    expect(run(all, "", "v0.41.0", left, none)).toBe(1);
-    expect(run(all, "", "v0.41.0", none, none)).toBe(0);
-  });
-  it("a patch between two X.Y.0 does not hide the run, and a wrong call is refused", () => {
-    expect(run(["v0.40.1", ...PUB], `2026-01-01T00:00:00Z ${v40} completed failure`)).toBe(1);
-    expect(run(PUB, "", "main")).toBe(2);
-  });
-  it("release.yml names the job the script asks about", () => {
-    expect(jobNames(release)).toContain("Start the full mutation run");
-    expect(`${jobNames(release)[1] ?? ""} / ${jobNames(mutation)[2] ?? ""}`).toBe("Mutants / Mutation check");
+  it("its script passes its self-test", () => {
+    const out = execFileSync("bash", [join(REPO, "scripts", "mutation-night.test.sh")], { encoding: "utf8" });
+    expect(out).toMatch(/^mutation-night\.test\.sh: \d+ passed, 0 failed\n$/);
   });
 });
 
@@ -1022,7 +982,7 @@ describe("the release-please path", () => {
     expect(releasePageFaults(release.replace('grep -qF "$DIGEST"', "true"))).toEqual(["the published page is not read back"]);
     expect(releasePageFaults(release.replace(' -f make_latest="$HIGHEST"', ""))).toEqual(["the page is published without saying whether it is the latest"]);
     for (const [from, to] of [["LEFT: ${{ needs.mutants.outputs.left }}", "LEFT: 0"], ["if (( LEFT > 0 )); then", "if false; then"]] as const) {
-      expect(releasePageFaults(release.replace(from, to)), from).toEqual(["the notes do not say how many mutants are left to the full run"]);
+      expect(releasePageFaults(release.replace(from, to)), from).toEqual(["the notes do not say how many mutants are left to the nightly run"]);
     }
   });
 });
@@ -1360,8 +1320,8 @@ export function timeoutFaults(text: string, max = 15): string[] {
 describe("every job ends within 15 minutes", () => {
   it("every job of every workflow carries timeout-minutes of at most 15", () => {
     for (const n of workflows) expect(timeoutFaults(readFileSync(join(WF, n), "utf8")), n).toEqual([]);
-    // the gate reads every job: release.yml has seven, one of them a reusable call
-    expect(jobNamesById(release)).toHaveLength(7);
+    // the gate reads every job: release.yml has six, one of them a reusable call
+    expect(jobNamesById(release)).toHaveLength(6);
   });
 
   it("names a job with no timeout, one over 15 and one that is not a number, and passes a reusable call", () => {

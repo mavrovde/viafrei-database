@@ -3,41 +3,32 @@
 #     the change since the last PUBLISHED release can have moved
 #     (scripts/mutant-scope.ts), so every changed line has its mutants judged
 #     before the image exists; what one wave of shards does not hold is left;
-#   - release.yml starts it on the tag of a X.Y.0 release, and of any other that
-#     left mutants to it (output beside), once that is published (mode full):
-#     every mutant. A survivor there is a weak test of unchanged
-#     code; the run is red, names it, and the next release is refused
-#     (scripts/full-run-green.sh) until the test is repaired on main and a full
-#     run there is green (gh workflow run mutation.yml --ref main).
+#   - mutation-nightly.yml calls it once a night on main (mode full): every
+#     mutant. A survivor there is a weak test of unchanged code; the night opens
+#     an issue, and the test is repaired on main. No release starts that run or
+#     waits for it, and none goes on while that issue is open.
 # A shard runs against an empty PostGIS of its own, makes its unmutated controls
 # first and uploads the seconds it measured; the fan-in writes them into the
 # next cost file, the artifact mutant-costs, which is committed after the
-# release. At most fourteen shards run at a time: the account's runners are
-# shared with the other repositories. fail-fast is off, so one run reports
-# every survivor. No pull request, push or schedule runs it.
+# release. At most fourteen shards run at a time for a release and eight at night:
+# the account's runners are shared with the other repositories. fail-fast is off,
+# so one run reports every survivor. No pull request or push runs it.
 name: Mutation
 
 on:
   workflow_call:
     inputs:
       commit:
-        description: the commit to judge (40 hex), the release gate's
+        description: the commit to judge (40 hex), the release gate's; none for every mutant of the ref
         type: string
-        required: true
+        required: false
     outputs:
-      mode:
-        description: changed, or full when every mutant was judged
-        value: ${{ jobs.plan.outputs.mode }}
-      beside:
-        description: true when the run of every mutant must be started beside this release
-        value: ${{ jobs.plan.outputs.beside }}
       selected:
         description: how many mutants were judged
         value: ${{ jobs.plan.outputs.selected }}
       left:
-        description: how many the change can have moved are left to the run beside this release
+        description: how many the change can have moved are left to the nightly run
         value: ${{ jobs.plan.outputs.left }}
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -48,8 +39,6 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
-      mode: ${{ steps.scope.outputs.mode }}
-      beside: ${{ steps.scope.outputs.beside }}
       selected: ${{ steps.scope.outputs.selected }}
       left: ${{ steps.scope.outputs.left }}
       count: ${{ steps.scope.outputs.count }}
@@ -96,7 +85,7 @@ jobs:
     timeout-minutes: 15
     strategy:
       fail-fast: false
-      max-parallel: 14
+      max-parallel: ${{ inputs.commit && 14 || 8 }}
       matrix:
         shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     services:
