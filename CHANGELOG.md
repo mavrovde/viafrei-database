@@ -11,6 +11,13 @@ own format (a version heading linking the comparison, entries linking their
 commits) under the Keep a Changelog section names; a released section is not
 edited by hand.
 
+## [0.40.1](https://github.com/mavrovde/viafrei-database/compare/v0.40.0...v0.40.1) (2026-12-25)
+
+
+### Fixed
+
+* a release judges what it changed within its time, and a rebuild whose cancel fails is cut ([#263](https://github.com/mavrovde/viafrei-database/issues/263)) ([7861b2c](https://github.com/mavrovde/viafrei-database/commit/7861b2c11629790868657926a8fe94255543139d))
+
 ## [0.40.0](https://github.com/mavrovde/viafrei-database/compare/v0.39.0...v0.40.0) (2026-12-25)
 
 
