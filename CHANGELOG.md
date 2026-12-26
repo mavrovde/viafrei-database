@@ -11,6 +11,18 @@ own format (a version heading linking the comparison, entries linking their
 commits) under the Keep a Changelog section names; a released section is not
 edited by hand.
 
+## [0.44.0](https://github.com/mavrovde/viafrei-database/compare/v0.43.0...v0.44.0) (2026-12-26)
+
+
+### Added
+
+* **db:** the API reads the former addresses of charging pages (0456) ([#277](https://github.com/mavrovde/viafrei-database/issues/277)) ([b05cb27](https://github.com/mavrovde/viafrei-database/commit/b05cb2790148b9f300029ec5204121510f68be4b))
+
+
+### Build and CI
+
+* the full mutation run goes every night, not at the release ([#273](https://github.com/mavrovde/viafrei-database/issues/273)) ([b37d8f1](https://github.com/mavrovde/viafrei-database/commit/b37d8f1d616b0ce0c819eda747f82b562e088073))
+
 ## [0.43.0](https://github.com/mavrovde/viafrei-database/compare/v0.42.0...v0.43.0) (2026-12-25)
 
 
