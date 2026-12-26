@@ -217,6 +217,7 @@ const SUPERSEDED: Readonly<Record<string, string>> = {
   "VIEW control.data_status": "0417_dwd_warnings_follow_ingestor.sql",
   "TABLE public.city_traffic_pulls": "0423_source_facts_tables.sql",
   "TABLE public.city_traffic_segments": "0423_source_facts_tables.sql",
+  "TABLE public.energy_page_slug_history": "0456_api_reader_former_page_addresses.sql",
 };
 
 /**
