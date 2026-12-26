@@ -88,14 +88,14 @@ describe("the policy table", () => {
     const want = expectedPolicies().map(policyLine);
     expect(held.filter((k) => !want.includes(k))).toEqual([]);
     expect(want.filter((k) => !held.includes(k))).toEqual([]);
-    expect(want.length).toBe(124); // 0439 +1 on charging_point_status; 0434 -24 with eight domain tables; 0413 -2, energy_page_keys_digest_read and energy_page_key_heads_digest_read; 0405 +5, 0406 +12, 0407 +6, 0408 +14, 0409 +9 on the new domain tables; 0390 +8 on the public charging tables, 0392 -5 with the domain charging tables, 0394 +3 on feed_runs and +2 on charging_feed_register, 0397 +3 on transit_punctuality
+    expect(want.length).toBe(126); // 0439 +1 on charging_point_status; 0434 -24 with eight domain tables; 0413 -2, energy_page_keys_digest_read and energy_page_key_heads_digest_read; 0405 +5, 0406 +12, 0407 +6, 0408 +14, 0409 +9 on the new domain tables; 0390 +8 on the public charging tables, 0392 -5 with the domain charging tables, 0394 +3 on feed_runs and +2 on charging_feed_register, 0397 +3 on transit_punctuality, 0456 +2 on energy_page_slug_history
   });
 
   it("every role that can read or write a row-level secured table is its owner, a superuser, BYPASSRLS, or named by a policy for that command", async () => {
     const tables = await db.pool.query<{ n: string }>(
       "select count(*) n from pg_class c join pg_namespace s on s.oid = c.relnamespace where s.nspname in ('public', 'domains') and c.relrowsecurity and c.relkind in ('r', 'p')",
     );
-    expect(Number(tables.rows[0]?.n)).toBe(45); // 0405 +2, 0406 +4, 0407 +2, 0408 +5, 0409 +3 domain tables; 0390 +3 public charging tables, 0392 -2 domain ones, 0394 feed_runs and charging_feed_register, 0397 transit_punctuality
+    expect(Number(tables.rows[0]?.n)).toBe(46); // 0405 +2, 0406 +4, 0407 +2, 0408 +5, 0409 +3 domain tables; 0390 +3 public charging tables, 0392 -2 domain ones, 0394 feed_runs and charging_feed_register, 0397 transit_punctuality, 0456 energy_page_slug_history
     const stray = await db.pool.query<{ stray: string }>(RLS_UNCOVERED_SQL);
     expect(stray.rows.map((r) => r.stray)).toEqual([]);
   });
