@@ -89,7 +89,7 @@ export const API_READER_0435: readonly string[] = ["public.lorry_city", "public.
 /** 0437: the answers the API's processes keep for each other. */
 export const API_READER_0437: readonly string[] = ["live.kept_answers"];
 
-/** 0456: the former page addresses of the charging sites and the fuel stations. */
+/** 0456: the former page addresses, only through row-level security (the charging rows). */
 export const API_READER_0456: readonly string[] = ["public.energy_page_slug_history"];
 
 /** Every relation outside contract that api_reader reads: 0336's, 0345's, 0347's, 0350's, 0354's, 0363's, 0367's, 0370's, 0371's, 0373's, 0396's, 0397's, 0398's, 0402's, 0412's, 0415's, 0424's, 0435's, 0437's and 0456's. */

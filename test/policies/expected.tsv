@@ -121,6 +121,8 @@ public.energy_page_key_heads	energy_page_key_heads_api_charging_only	ALL	api_rea
 public.energy_page_key_heads	energy_page_key_heads_api_read	SELECT	api_reader	PERMISSIVE	true	-
 public.energy_page_keys	energy_page_keys_api_charging_only	ALL	api_reader	RESTRICTIVE	(kind = 'charging'::text)	-
 public.energy_page_keys	energy_page_keys_api_read	SELECT	api_reader	PERMISSIVE	true	-
+public.energy_page_slug_history	energy_page_slug_history_api_charging_only	ALL	api_reader	RESTRICTIVE	(kind = 'charging'::text)	-
+public.energy_page_slug_history	energy_page_slug_history_api_read	SELECT	api_reader	PERMISSIVE	true	-
 public.feed_runs	feed_runs_ingestor_insert	INSERT	viafrei_ingestor	PERMISSIVE	-	((feed_key = current_setting('viafrei.source_id'::text, true)) AND (EXISTS ( SELECT 1 FROM charging_feed_register r WHERE ((r.feed_key = feed_runs.feed_key) AND (r.writer = 'ingestor'::text)))))
 public.feed_runs	feed_runs_ingestor_own	SELECT	viafrei_ingestor	RESTRICTIVE	((feed_key = current_setting('viafrei.source_id'::text, true)) AND (EXISTS ( SELECT 1 FROM charging_feed_register r WHERE ((r.feed_key = feed_runs.feed_key) AND (r.writer = 'ingestor'::text)))))	-
 public.feed_runs	feed_runs_read	SELECT	public	PERMISSIVE	true	-
