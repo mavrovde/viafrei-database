@@ -89,5 +89,8 @@ export const API_READER_0435: readonly string[] = ["public.lorry_city", "public.
 /** 0437: the answers the API's processes keep for each other. */
 export const API_READER_0437: readonly string[] = ["live.kept_answers"];
 
-/** Every relation outside contract that api_reader reads: 0336's, 0345's, 0347's, 0350's, 0354's, 0363's, 0367's, 0370's, 0371's, 0373's, 0396's, 0397's, 0398's, 0402's, 0412's, 0415's, 0424's, 0435's and 0437's. */
-export const API_READER_RELATIONS: readonly string[] = [...API_READER_BASE, ...API_READER_0345, ...API_READER_0347, ...API_READER_0350, ...API_READER_0354, ...API_READER_0363, ...API_READER_0367, ...API_READER_0370, ...API_READER_0371, ...API_READER_0373, ...API_READER_0396, ...API_READER_0397, ...API_READER_0398, ...API_READER_0402, ...API_READER_0412, ...API_READER_0415, ...API_READER_0424, ...API_READER_0435, ...API_READER_0437].sort((a, b) => a.localeCompare(b));
+/** 0456: the former page addresses of the charging sites and the fuel stations. */
+export const API_READER_0456: readonly string[] = ["public.energy_page_slug_history"];
+
+/** Every relation outside contract that api_reader reads: 0336's, 0345's, 0347's, 0350's, 0354's, 0363's, 0367's, 0370's, 0371's, 0373's, 0396's, 0397's, 0398's, 0402's, 0412's, 0415's, 0424's, 0435's, 0437's and 0456's. */
+export const API_READER_RELATIONS: readonly string[] = [...API_READER_BASE, ...API_READER_0345, ...API_READER_0347, ...API_READER_0350, ...API_READER_0354, ...API_READER_0363, ...API_READER_0367, ...API_READER_0370, ...API_READER_0371, ...API_READER_0373, ...API_READER_0396, ...API_READER_0397, ...API_READER_0398, ...API_READER_0402, ...API_READER_0412, ...API_READER_0415, ...API_READER_0424, ...API_READER_0435, ...API_READER_0437, ...API_READER_0456].sort((a, b) => a.localeCompare(b));

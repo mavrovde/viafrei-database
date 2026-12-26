@@ -4260,3 +4260,5 @@ trigger	public.station_equipment_ticks.station_equipment_ticks_ingestor_feed	tes
 trigger	public.road_weather_forecast.road_weather_forecast_ingestor_feed	test/ingestor-remaining-targets-0450.db.test.ts > the guards stand: of the owner on every partition too, a later one included, of the feed once a statement
 grant	viafrei_ingestor@public.db_stations	test/ingestor-reads-station-lifts-0451.db.test.ts > the ingestor reads the two lists whole and writes none of them
 grant	viafrei_ingestor@public.tmc_locations	test/ingestor-reads-station-lifts-0451.db.test.ts > the ingestor reads the two lists whole and writes none of them
+grant	api_reader@public.energy_page_slug_history	test/api-reader-former-page-addresses-0456.db.test.ts > api_reader reads the row a former address belonged to, of either kind
+grant	api_reader@public.energy_page_slug_history	test/roles-grants.db.test.ts > api_reader: every privilege it holds is a row, every row is held
