@@ -140,6 +140,7 @@ api_reader	relation	public.driving_rule_facts	SELECT
 api_reader	relation	public.driving_rule_topics	SELECT
 api_reader	relation	public.energy_page_key_heads	SELECT
 api_reader	relation	public.energy_page_keys	SELECT
+api_reader	relation	public.energy_page_slug_history	SELECT
 api_reader	relation	public.energy_page_slugs	SELECT
 api_reader	relation	public.feed_catalog	SELECT
 api_reader	relation	public.feed_checks	SELECT
