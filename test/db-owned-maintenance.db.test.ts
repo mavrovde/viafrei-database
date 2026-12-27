@@ -26,7 +26,7 @@ import { mkdtempSync, mkdirSync, readdirSync, rmSync, symlinkSync } from "node:f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { loadConfig } from "../src/config.js";
 import { DatabaseService } from "../src/service.js";
 import { addDays, retain, utcDay } from "../src/retain.js";
@@ -221,6 +221,14 @@ describe.skipIf(url === undefined)("0322 and the maintenance commands", () => {
 
   describe("3 — partitions retain", () => {
     const T = utcDay(new Date());
+    // The clock stands still at noon of T: the planted days count from T, and a run that passed midnight UTC between planting
+    // and pruning found one more day due (the night run of 27 December 2026).
+    beforeAll(() => {
+      vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${T}T12:00:00Z`) });
+    });
+    afterAll(() => {
+      vi.useRealTimers();
+    });
     /** A line without the times a drop's line ends with. */
     const untimed = (l: string): string => l.replace(/(, detached concurrently in \d+ ms)?, waited \d+ ms for the locks on the table and its day$/, "");
     const d = (n: number): string => addDays(T, -n);
