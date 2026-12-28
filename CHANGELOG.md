@@ -11,6 +11,13 @@ own format (a version heading linking the comparison, entries linking their
 commits) under the Keep a Changelog section names; a released section is not
 edited by hand.
 
+## [0.45.0](https://github.com/mavrovde/viafrei-database/compare/v0.44.0...v0.45.0) (2026-12-28)
+
+
+### Added
+
+* **db:** the API reads the earlier page addresses of exits, stops and filling stations (0457) ([#286](https://github.com/mavrovde/viafrei-database/issues/286)) ([86f8c68](https://github.com/mavrovde/viafrei-database/commit/86f8c68e04bf7c3479a33a193f1671e539295086))
+
 ## [0.44.0](https://github.com/mavrovde/viafrei-database/compare/v0.43.0...v0.44.0) (2026-12-26)
 
 
