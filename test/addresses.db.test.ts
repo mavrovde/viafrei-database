@@ -13,7 +13,7 @@ import { requireDb, rows, url } from "./schema-db.js";
 
 requireDb("addresses");
 
-const S: AddressSettings = { sharePct: 50, freeRows: 5, minRemain: 1, sourceMaxAgeH: 48, waitDays: 14, sameSiteM: 500, copyRadiusM: 60, lockTimeoutMs: 300, statementTimeoutS: 60 };
+const S: AddressSettings = { sharePct: 50, freeRows: 5, freeSharePct: 50, minRemain: 1, sourceMaxAgeH: 48, waitDays: 14, sameSiteM: 500, copyRadiusM: 60, lockTimeoutMs: 300, statementTimeoutS: 60 };
 const T0 = new Date("2026-12-01T12:00:00Z");
 const day = (n: number, h = 0): Date => new Date(T0.getTime() + n * 86_400_000 + h * 3_600_000);
 
@@ -94,7 +94,7 @@ describe.skipIf(url === undefined)("addresses", () => {
 
   it("puts the address of a closed site into the history with its day, and leaves it out of the list", async () => {
     await site("op", "1", { street: "Ring" });
-    await site("op", "2", { street: "Weg" });
+    await site("op", "2", { street: "Weg", lon: 10.1 });
     await good(day(0));
     await close("op", "1", day(0, 1));
     await read(day(0, 2), "op");
@@ -106,7 +106,7 @@ describe.skipIf(url === undefined)("addresses", () => {
   });
 
   it("dates a vanished row by the run, and one whose points are closed too", async () => {
-    for (const i of ["1", "2", "3"]) await site("op", i);
+    for (const i of ["1", "2", "3", "4"]) await site("op", i);
     await good(day(0));
     await pool.query("delete from charging_points where site_id = '1'; delete from charging_sites where site_id = '1'; update charging_points set closed_at = now() where site_id = '2'");
     await good(day(0, 3));
@@ -119,7 +119,7 @@ describe.skipIf(url === undefined)("addresses", () => {
     await good(day(0));
     const was = await now();
     await close("op", "1", day(0, 1));
-    expect((await good(day(0, 2)))[1]).toBe("– charging op: 1 row(s) keep their address: the source was not read since they were closed");
+    expect((await good(day(0, 2)))[1]).toBe("– charging op: 1 row(s) keep their address: no complete read of the source since they went");
     expect([await now(), await before(), await list()]).toEqual([was, {}, ["op/2"]]);
     expect((await good(day(9)))[1]).toContain("no complete read of the source within 48 h");
     expect(await now()).toEqual(was);
@@ -139,6 +139,116 @@ describe.skipIf(url === undefined)("addresses", () => {
     expect(Object.keys(await now())).toHaveLength(2);
   });
 
+  it("does not take a complete read from before for one after the row went missing", async () => {
+    await site("op", "1");
+    await site("op", "2");
+    await good(day(0));
+    await read(day(0, 1), "op");
+    await pool.query("delete from charging_points where site_id = '1'; delete from charging_sites where site_id = '1'");
+    await pool.query("insert into feed_runs (feed_key, started_at, finished_at, status) values ('op', $1, $1, 'degraded')", [day(0, 2)]);
+    expect((await good(day(0, 3)))[1]).toBe("– charging op: 1 row(s) keep their address: no complete read of the source since they went");
+    expect(Object.keys(await now())).toHaveLength(2);
+    await pool.query("insert into feed_runs (feed_key, started_at, finished_at, status) values ('op', $1, $1, 'skipped')", [day(0, 5)]);
+    await read(day(0, 4), "op");
+    await good(day(0, 6));
+    expect(await before()).toEqual({ "lade-ulm-1": ["op/1", day(0, 6).toISOString()] });
+  });
+
+  it("holds a source that loses a few in every run", async () => {
+    for (let i = 0; i < 12; i += 1) await site("op", String(i));
+    await good(day(0));
+    for (const [n, h] of [[3, 1], [6, 2]] as const) {
+      await pool.query("delete from charging_points where site_id::int < $1", [n]);
+      await good(day(0, h));
+    }
+    await pool.query("delete from charging_points where site_id::int < 7");
+    const r = await run(day(0, 3));
+    expect([r.exitCode, Object.keys(await now()).length]).toEqual([4, 6]);
+    expect(r.lines[1]).toContain("1 of its 12 addresses would retire, 7 within 14 days are more than 50 %");
+  });
+
+  describe("an address and its owner", () => {
+    it("is not given to another site while its earlier owner has a page: that one keeps its key", async () => {
+      await site("op", "a", { street: "Ring" });
+      await site("op", "b", { street: "Ring", lon: 10.1 });
+      await good(day(0));
+      const was = await now();
+      // b leaves for another name, so a reads alone and takes the bare address; then a leaves, too, and b comes back.
+      await pool.query("update charging_sites set street = 'Weg' where site_id = 'b'");
+      await good(day(1));
+      expect((await now())["op/a"]).toBe("lade-ulm-ring");
+      await pool.query("update charging_sites set street = case site_id when 'a' then 'Platz' else 'Ring' end");
+      await good(day(1, 12));
+      expect(await now()).toEqual({ "op/a": "lade-ulm-platz", "op/b": was["op/b"] });
+      expect((await before())["lade-ulm-ring"]?.[0]).toBe("op/a");
+      await good(day(1.9));
+      expect((await now())["op/b"]).toBe(was["op/b"]);
+    });
+    it("is not given away in the run its owner leaves it", async () => {
+      await site("op", "a", { street: "Ring" });
+      await site("op", "b", { street: "Weg", lon: 10.1 });
+      await good(day(0));
+      await pool.query("update charging_sites set street = case site_id when 'a' then 'Weg' else 'Ring' end");
+      await good(day(1));
+      const n = await now();
+      expect(n["op/a"]).toMatch(/^lade-ulm-weg-[a-z]{4}$/);
+      expect(n["op/b"]).toMatch(/^lade-ulm-ring-[a-z]{4}$/);
+      expect(Object.fromEntries(Object.entries(await before()).map(([s, v]) => [s, v[0]]))).toEqual({ "lade-ulm-ring": "op/a", "lade-ulm-weg": "op/b" });
+    });
+    it("is free once its owner has been gone for the wait", async () => {
+      await site("op", "a", { street: "Ring" });
+      await site("hub", "z", { street: "Weg" });
+      await site("op", "o", { lon: 10.3 });
+      await good(day(0));
+      await close("op", "a", day(0, 1));
+      await site("hub", "b", { street: "Ring", lon: 10.1 });
+      await read(day(0, 2), "op");
+      await good(day(0, 3));
+      expect((await now())["hub/b"]).toMatch(/^lade-ulm-ring-[a-z]{4}$/);
+      await read(day(14, 1), "op", "hub");
+      await good(day(14, 0.5));
+      expect((await now())["hub/b"]).toMatch(/^lade-ulm-ring-[a-z]{4}$/);
+      await good(day(14, 1));
+      expect((await now())["hub/b"]).toBe("lade-ulm-ring");
+      expect(Object.values(await before()).map((v) => v[0])).toEqual(["hub/b"]);
+    });
+    it("goes at once to the record its source cut the site anew into, with the earlier ones", async () => {
+      await site("op", "a", { street: "Ring", operator: "Alt" });
+      await good(day(0));
+      await pool.query("update charging_sites set operator = 'Lade'");
+      await good(day(1));
+      await close("op", "a", day(1, 1));
+      await site("op", "n", { street: "Ring" });
+      await site("hub", "h", { street: "Ring" });
+      await read(day(1, 2), "op");
+      expect((await good(day(1, 3)))[1]).toContain("2 handed to another site");
+      expect((await now())["op/n"]).toMatch(/^lade-ulm-ring-[a-z]{4}$/);
+      expect((await before())["alt-ulm-ring"]?.[0]).toBe("op/n");
+      expect((await before())["lade-ulm-ring"]?.[0]).toBe("op/n");
+    });
+    it("does not take another operator's site at the place for the same station, unless the points went there", async () => {
+      await site("op", "a", { street: "Ring" });
+      await site("op", "n", { operator: "Neu", street: "Ring" });
+      await good(day(0));
+      await close("op", "a", day(0, 1));
+      await read(day(0, 2), "op");
+      await good(day(0, 3));
+      expect(await before()).toEqual({ "lade-ulm-ring": ["op/a", day(0, 1).toISOString()] });
+      await pool.query("delete from charging_points where site_id = 'a'");
+      await good(day(0, 4));
+      expect(await before()).toEqual({ "lade-ulm-ring": ["op/n", day(0, 1).toISOString()] });
+    });
+    it("goes to that record bare where nobody else reads the same", async () => {
+      await site("op", "a", { street: "Ring" });
+      await good(day(0));
+      await close("op", "a", day(0, 1));
+      await site("op", "n", { street: "Ring" });
+      await read(day(0, 2), "op");
+      await good(day(0, 3));
+      expect([await now(), await before()]).toEqual([{ "op/n": "lade-ulm-ring" }, {}]);
+    });
+  });
+
   it("holds a source that lost too much at once: its addresses stay to the letter, and the run says so", async () => {
     for (let i = 0; i < 12; i += 1) await site("op", String(i));
     for (let i = 0; i < 12; i += 1) await site("hub", `h${String(i)}`);
@@ -147,7 +257,7 @@ describe.skipIf(url === undefined)("addresses", () => {
     await pool.query("delete from charging_points where source_feed = 'op' and site_id::int < 7; delete from charging_sites where source_feed = 'op' and site_id::int < 7");
     const r = await run(day(0, 1));
     expect(r.exitCode).toBe(4);
-    expect(r.lines[1]).toContain("⚠ charging op: HELD — 7 of its 12 addresses would retire, more than 50 % at once");
+    expect(r.lines[1]).toContain("⚠ charging op: HELD — 7 of its 12 addresses would retire, 7 within 14 days are more than 50 %");
     expect([await now(), await before()]).toEqual([was, {}]);
   });
 
@@ -164,25 +274,29 @@ describe.skipIf(url === undefined)("addresses", () => {
   it("with --recover alone gives a closed site no table names an address of the one it had, unless somebody has it", async () => {
     await site("op", "1", { street: "Ring" });
     await good(day(0));
-    await site("op", "2", { street: "Weg", closed: day(1) });
-    await site("op", "3", { street: "Ring", closed: day(1, 1) });
-    await site("op", "4", { street: "Alt", closed: day(1) });
+    await site("op", "2", { street: "Weg", lon: 10.1, closed: day(1) });
+    await site("op", "3", { street: "Ring", lon: 10.2, closed: day(1, 1) });
+    await site("op", "4", { street: "Alt", lon: 10.3, closed: day(1) });
     await pool.query("update charging_sites set name = 'privat' where site_id = '4'");
-    await site("op", "5", { street: "Frueher", closed: day(-1) });
+    await site("op", "5", { street: "Frueher", lon: 10.4, closed: day(-1) });
+    for (const [i, street, lon, closed] of [["6", "Neu", 10.5, true], ["7n", "Neu", 10.5, false], ["8", "Hof", 10.6, true], ["7", "Hof", 10.6, false], ["8b", "Hof", 10.7, false], ["9", "Leer", 10.8, true]] as const) await site("op", i, { street, lon, closed: closed ? day(1) : null });
+    await pool.query("delete from charging_points where site_id in ('6', '8', '9')");
     await good(day(1, 1.5));
     expect(await before()).toEqual({});
-    expect((await good(day(1, 2), { recover: true }))[1]).toContain("2 of closed sites found again");
+    expect((await good(day(1, 2), { recover: true }))[1]).toContain("3 of closed sites found again, 1 handed");
     const b = await before();
     expect(b["lade-ulm-weg"]).toEqual(["op/2", day(1).toISOString()]);
     expect(Object.entries(b).filter(([, v]) => v[0] === "op/3")[0]?.[0]).toMatch(/^lade-ulm-ring-[a-z]{4}$/);
-    expect(Object.keys(b)).toHaveLength(2);
-    expect(await now()).toEqual({ "op/1": "lade-ulm-ring" });
+    // 6 was cut anew into 7, which has its address; 8, which another page reads like, had a key; 9 never had a point.
+    expect(Object.keys(b)).toHaveLength(3);
+    expect(Object.entries(b).filter(([, v]) => v[0] === "op/7").map(([s]) => s)).toEqual([expect.stringMatching(/^lade-ulm-hof-[a-z]{4}$/)]);
+    expect(await now()).toMatchObject({ "op/1": "lade-ulm-ring", "op/7n": "lade-ulm-neu" });
   });
 
   describe("the hand-over", () => {
     /** op/1 leaves; what `hub` holds is planted by the test. */
     const gone = async (at = day(0, 1)): Promise<void> => {
-      await site("op", "0");
+      await site("op", "0", { lon: 10.3 });
       await site("op", "1", { street: "Ring", evse: "DE*ABC*E1" });
       await good(day(0));
       await close("op", "1", at);
@@ -202,6 +316,44 @@ describe.skipIf(url === undefined)("addresses", () => {
       expect(await before()).toEqual({ "lade-ulm-ring": ["hub/h1", day(0, 1).toISOString()] });
       expect((await good(day(14, 2)))[1]).toContain("0 handed to another site");
     });
+    it("waits for a site that was renamed long ago and closed yesterday", async () => {
+      await site("op", "0", { lon: 10.3 });
+      await site("op", "1", { street: "Alt", evse: "DE*ABC*E1" });
+      await good(day(0));
+      await pool.query("update charging_sites set street = 'Ring' where site_id = '1'");
+      await good(day(1));
+      await site("hub", "h1", { evse: "DE*ABC*E1", street: "Platz", lon: 10.0001 });
+      await close("op", "1", day(20));
+      await read(day(20, 1), "op", "hub");
+      await good(day(21));
+      expect(Object.values(await before()).map((v) => v[0])).toEqual(["op/1", "op/1"]);
+      await read(day(34), "op", "hub");
+      expect((await good(day(34)))[1]).toContain("2 handed to another site");
+    });
+    it("waits again when the site that got the address closes itself", async () => {
+      await gone();
+      await site("hub", "h1", { evse: "DE*ABC*E1", street: "Platz", lon: 10.0001 });
+      await site("hub", "h0", { street: "Eck", lon: 10.3 });
+      await site("reg", "r1", { evse: "DE*ABC*E1", street: "Tor", lon: 10.0002 });
+      await read(day(15), "op", "hub", "reg");
+      await good(day(15, 1));
+      expect(await owner()).toBe("hub/h1");
+      await close("hub", "h1", day(16));
+      await read(day(16, 1), "op", "hub", "reg");
+      await good(day(16, 2));
+      expect(await owner()).toBe("hub/h1");
+      await read(day(30), "op", "hub", "reg");
+      await good(day(30, 1));
+      expect(await owner()).toBe("reg/r1");
+    });
+    it("prefers the record its source cut the site anew into to one with the same official id", async () => {
+      await gone();
+      await site("hub", "h1", { evse: "DE*ABC*E1", street: "Platz", lon: 10.0001 });
+      await site("op", "n", { street: "Tor" });
+      await read(day(15), "op", "hub");
+      await good(day(15, 1));
+      expect(await owner()).toBe("op/n");
+    });
     it("does not wait where the source has ended, whose addresses all go while no neighbour's moves", async () => {
       await site("op", "1", { street: "Ring", evse: "DE*ABC*E1" });
       await site("op", "2", { street: "Weg" });
@@ -211,6 +363,8 @@ describe.skipIf(url === undefined)("addresses", () => {
       await pool.query("update charging_feed_register set answers_until = $1 where feed_key = 'op'", [day(1)]);
       await good(day(1));
       expect(await now()).toEqual({ "hub/h1": was["hub/h1"] });
+      // Its sites are in no list any more, and hide no copy.
+      expect(await list()).toEqual(["hub/h1"]);
       expect(await before()).toEqual({ [was["op/1"] as string]: ["hub/h1", day(1).toISOString()], [was["op/2"] as string]: ["op/2", day(1).toISOString()] });
     });
     it.each<[string, Site]>([
@@ -232,14 +386,15 @@ describe.skipIf(url === undefined)("addresses", () => {
       await good(day(15, 1));
       expect([await owner(), await list()]).toEqual(["hub/h1", ["hub/h1", "op/0"]]);
     });
-    it("comes back to the site that opens again", async () => {
+    it("stays with the site that got it when the first one opens again, which gets a key", async () => {
       await gone();
       await site("hub", "h1", { evse: "DE*ABC*E1", street: "Platz" });
       await read(day(15), "op", "hub");
       await good(day(15, 1));
       await pool.query("update charging_sites set closed_at = null");
       await good(day(15, 2));
-      expect([(await now())["op/1"], await before()]).toEqual(["lade-ulm-ring", {}]);
+      expect((await now())["op/1"]).toMatch(/^lade-ulm-ring-[a-z]{4}$/);
+      expect(await owner()).toBe("hub/h1");
     });
   });
 
@@ -275,13 +430,13 @@ describe.skipIf(url === undefined)("addresses", () => {
   });
 
   describe("beside others", () => {
-    const beside = async (sql: string, values: unknown[] = []): Promise<AddressResult> => {
+    const beside = async (sql: string, values: unknown[] = [], apply = true): Promise<AddressResult> => {
       await site("op", "1");
       const c = await pool.connect();
       try {
         await c.query("begin");
         await c.query(sql, values);
-        return await run(day(0));
+        return await run(day(0), { apply });
       } finally {
         await c.query("rollback");
         c.release();
@@ -300,6 +455,10 @@ describe.skipIf(url === undefined)("addresses", () => {
       const r = await beside("lock table energy_page_slugs in row exclusive mode");
       expect([r.exitCode, r.lines[1]]).toEqual([75, "⚠ charging: left as it was: canceling statement due to lock timeout"]);
       expect(await now()).toEqual({});
+    });
+    it("waits so on a dry run too, which writes before it rolls back", async () => {
+      const r = await beside("lock table energy_page_slug_history in row exclusive mode", [], false);
+      expect([r.exitCode, r.lines[1]]).toEqual([75, "⚠ charging: left as it was: canceling statement due to lock timeout"]);
     });
     it("fails with the reason when a statement does", async () => {
       await pool.query("alter table energy_page_key_heads rename to zz_heads");

@@ -97,8 +97,9 @@ export type PageSlugRow = { readonly identity: string; readonly description: str
  * another row's slug (a description that happens to end in those letters) lengthens that row's key until every slug
  * of the kind is distinct. A row no key length can separate (identical sha-256 letters, ~never) is left out: it keeps
  * its keyed slug, and the key's index refuses the collision as it always did.
+ * An address `taken` for a row (somebody else's, see src/addresses.ts) is not given to it: it gets a key, or a longer one.
  */
-export function canonicalPageSlugs(rows: readonly PageSlugRow[]): Map<string, string> {
+export function canonicalPageSlugs(rows: readonly PageSlugRow[], taken: (slug: string, identity: string) => boolean = () => false): Map<string, string> {
   const groups = new Map<string, string[]>();
   for (const r of rows) {
     const g = groups.get(r.description);
@@ -149,6 +150,12 @@ export function canonicalPageSlugs(rows: readonly PageSlugRow[]): Map<string, st
     }
     // a slug two rows reach (of two groups, never of one): lengthen every keyed row among them (two bare slugs never meet)
     let grew = false;
+    for (const [m, slug] of out) {
+      if (!taken(slug, m)) continue;
+      const len = lens.get(m);
+      lens.set(m, len === undefined || len === null ? PAGE_KEY_MIN : fits(len + 1));
+      grew = true;
+    }
     for (const ms of owners.values()) {
       if (ms.length < 2) continue;
       for (const m of ms) {

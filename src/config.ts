@@ -147,6 +147,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, mode: "serve" |
     addresses: {
       sharePct: int(env, "VF_DB_ADDRESSES_SHARE_PCT", 10, 1, 100),
       freeRows: int(env, "VF_DB_ADDRESSES_FREE_ROWS", 20, 0, 100_000),
+      freeSharePct: int(env, "VF_DB_ADDRESSES_FREE_SHARE_PCT", 25, 0, 100),
       minRemain: int(env, "VF_DB_ADDRESSES_MIN_REMAIN", 1, 0, 100_000),
       sourceMaxAgeH: int(env, "VF_DB_ADDRESSES_SOURCE_MAX_AGE_H", 48, 1, 2160),
       waitDays: int(env, "VF_DB_ADDRESSES_WAIT_DAYS", 14, 0, 365),

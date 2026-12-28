@@ -7,8 +7,14 @@
  * THE ADDRESS follows the name (src/page-slug.ts), computed over every row with
  * a page, of every source, shown or not: a page keeps its address when another
  * source goes dark. A changed address leaves the earlier one in the history,
- * naming the row, so the reader leads there in one step. An address some row
- * carries again leaves the history: the present owner wins.
+ * naming the row, so the reader leads there in one step.
+ *
+ * AN ADDRESS HAS ONE OWNER, now or earlier: nobody else gets it while its owner
+ * has a page, or has been gone for less than `waitDays`; the other row keeps or
+ * gets its key. The one exception is a site its source cut anew: the old record
+ * closed, another one of the same source open at the same coordinate. That is
+ * the same station, so the new record takes the address at once; unless it names
+ * another operator while the old one still has charge points of its own.
  *
  * AN ADDRESS IS NEVER DROPPED. A row that leaves the list (closed, vanished, no
  * open charge point left, or its source ended by charging_feed_register's
@@ -21,24 +27,30 @@
  * part of a usual run; and a site whose addresses were handed over has none
  * of its own either, so a second --recover would give it another.
  *
- * HANDED OVER. Once a charging site is gone for `waitDays`, or its source has
- * ended, its earlier addresses are given to an open site that holds the same
- * official id (the EVSE id, separators ignored) within `sameSiteM`: the history
- * row names that site from then on, so the reader leads there. Before that it
- * stays the site's own, because sources drop entries by mistake.
+ * HANDED OVER. The earlier addresses of a charging site that is gone are given
+ * to an open site; the history row names that one from then on, so the reader
+ * leads there. To the same source's site at the same coordinate at once: it was
+ * cut anew. Else, once the site is gone for `waitDays` (its newest address
+ * counts) or its source has ended, to a site that holds the same official id
+ * (the EVSE id, separators ignored) within `sameSiteM`. Before that they stay
+ * its own, because sources drop entries by mistake. A site that comes back
+ * after its addresses were handed over gets a new one.
  *
  * WHAT RETIRES NOTHING. The addresses of a source stay as they are when it has
- * no complete read within `sourceMaxAgeH`, or none after the row was closed; and
- * when the rows it lost within `waitDays` are more than `freeRows` and more than
- * `sharePct` of its addresses, or it would keep fewer than `minRemain`: that
- * read was not whole. A source without recorded reads (the fuel prices') loses
- * no address. A kind whose list would shrink by more than `sharePct` is left
- * alone altogether.
+ * no complete read within `sourceMaxAgeH`; none after the row was closed, or,
+ * for a row without such a day, when its latest read was not complete; and when
+ * what it lost within `waitDays`, in this run and earlier ones, is more than
+ * `sharePct` of its addresses, or it would keep fewer than `minRemain`: such a
+ * read was not whole. `freeRows` may always go, of a small source no more than
+ * `freeSharePct` of its addresses, but one. A source without recorded reads
+ * (the fuel prices') loses no address. A kind whose list would shrink by more
+ * than `sharePct` is left alone altogether.
  *
- * LOCKS. One run of a kind at a time (the main application's own lock, so its
- * job and this one exclude each other). The rows are read first; then, for the
- * second or two of the writes, the migrate lock is shared and the two address
- * tables are locked against writers, the history first. Readers never wait.
+ * LOCKS, in a dry run too. One run of a kind at a time (the main application's
+ * own lock, so its job and this one exclude each other). The rows are read
+ * first; then, for the second or two of the writes, the migrate lock is shared
+ * and the two address tables are locked against writers, the history first.
+ * Readers never wait.
  *
  * Exit: 0 done, 1 failed, 4 a source or a list was held back and wants a look,
  * 75 another run, a migration or a lock was in the way (the next run goes on).
@@ -50,8 +62,10 @@ import { canonicalPageSlugs, pageDescription, type PageSlugRow } from "./page-sl
 export type AddressSettings = {
   /** The largest share of a source's addresses one run retires, and of a list it may shrink by. */
   readonly sharePct: number;
-  /** So many rows of a source may always go, whatever their share. */
+  /** So many rows of a source may always go, whatever their share ... */
   readonly freeRows: number;
+  /** ... but of a small source no more than this share of its addresses, and one. */
+  readonly freeSharePct: number;
   /** The fewest addresses a source keeps, unless it has ended. */
   readonly minRemain: number;
   /** How old a source's last complete read may be. */
@@ -73,7 +87,8 @@ export const KINDS: readonly Kind[] = ["fuel", "charging"];
 export type Row = { readonly feed: string; readonly item: string; readonly operator: string | null; readonly name: string | null; readonly city: string | null; readonly street: string | null };
 /** A row of the table that has no page any more, with what its own record says; `record` false: it is not there. */
 export type Lost = Row & { readonly record: boolean; readonly closed: Date | null };
-export type Source = { readonly read: Date | null; readonly ended: boolean };
+/** `read`: its last complete read; `whole`: no broken or held one came after it. `lately`: how many of its rows went within the wait. */
+export type Source = { readonly read: Date | null; readonly whole: boolean; readonly ended: boolean; readonly lately: number };
 
 const DAY_MS = 86_400_000;
 export const idOf = (r: { readonly feed: string; readonly item: string }): string => `${r.feed}\t${r.item}`;
@@ -86,33 +101,49 @@ export function descriptionOf(r: Row): string {
   return pageDescription([r.operator !== null && r.operator.trim() !== "" ? r.operator : r.name, r.city, r.street]);
 }
 
-function assign(kind: Kind, rows: readonly { readonly id: string; readonly description: string }[]): Map<string, string> {
-  const ids = new Map<string, string>();
-  const input: PageSlugRow[] = rows.map((r) => {
-    const identity = identityOf(kind, split(r.id));
-    ids.set(identity, r.id);
-    return { identity, description: r.description };
-  });
-  return new Map([...canonicalPageSlugs(input)].map(([identity, slug]) => [ids.get(identity) as string, slug]));
-}
+/** Whether an address belongs to somebody else than the row `feed \t item`. */
+export type Taken = (slug: string, id: string) => boolean;
 
 /**
- * Every row's address, by `feed \t item`. `kept` are rows held back, with the address each has: they count as
- * neighbours like an open row, and keep that address to the letter. One whose record no longer gives it counts as a
- * row described by the address itself, so nobody else takes it.
+ * Every row's address, by `feed \t item`. `kept` are rows held back, with the address each has: one whose record
+ * still gives it counts as a neighbour like an open row, and each keeps its address to the letter.
  */
-export function addressesOf(kind: Kind, rows: readonly Row[], kept: readonly { readonly row: Lost; readonly slug: string }[] = []): Map<string, string> {
-  const open = rows.map((r) => ({ id: idOf(r), description: descriptionOf(r) }));
-  const fixed = new Set(kept.filter((k) => !k.row.record).map((k) => idOf(k.row)));
-  for (;;) {
-    const out = assign(kind, [...open, ...kept.map((k) => ({ id: idOf(k.row), description: fixed.has(idOf(k.row)) ? k.slug : descriptionOf(k.row) }))]);
-    const off = kept.filter((k) => !fixed.has(idOf(k.row)) && out.get(idOf(k.row)) !== k.slug);
-    if (off.length === 0) {
-      for (const k of kept) out.set(idOf(k.row), k.slug);
-      return out;
-    }
-    for (const k of off) fixed.add(idOf(k.row));
+export function addressesOf(kind: Kind, rows: readonly Row[], kept: readonly { readonly row: Lost; readonly slug: string }[] = [], taken: Taken = () => false): Map<string, string> {
+  const theirs = new Map(kept.map((k) => [k.slug, idOf(k.row)]));
+  const all = [...rows, ...kept.filter((k) => k.row.record && `${k.slug}-`.startsWith(`${descriptionOf(k.row)}-`)).map((k) => k.row)];
+  const ids = new Map(all.map((r) => [identityOf(kind, r), idOf(r)]));
+  const input: PageSlugRow[] = all.map((r) => ({ identity: identityOf(kind, r), description: descriptionOf(r) }));
+  const slugs = canonicalPageSlugs(input, (slug, identity) => {
+    const id = ids.get(identity) as string;
+    return (theirs.get(slug) ?? id) !== id || taken(slug, id);
+  });
+  const out = new Map([...slugs].map(([identity, slug]) => [ids.get(identity) as string, slug]));
+  for (const k of kept) out.set(idOf(k.row), k.slug);
+  return out;
+}
+
+/** An address and whose it is: held now (`retired` null), or earlier, until that day. */
+export type Owned = { readonly feed: string; readonly item: string; readonly slug: string; readonly retired: Date | null };
+
+/**
+ * Who owns which address: pure. It is free for a row that is the station of its owner cut anew (`anew`, the owner's
+ * `feed \t item` to the open records at its place), and for everybody once the owner, gone (not `present`), has been so
+ * since `before`; the newest day of any of its addresses counts.
+ */
+export function takenBy(owned: readonly Owned[], present: (id: string) => boolean, anew: ReadonlyMap<string, ReadonlySet<string>>, before: Date): Taken {
+  const owner = new Map<string, string>();
+  const newest = new Map<string, number>();
+  for (const o of owned) {
+    const id = idOf(o);
+    owner.set(o.slug, id);
+    newest.set(id, Math.max(newest.get(id) ?? 0, o.retired === null ? Infinity : o.retired.getTime()));
   }
+  return (slug, id) => {
+    const whose = owner.get(slug);
+    if (whose === undefined || whose === id) return false;
+    if (present(whose)) return true;
+    return anew.get(whose)?.has(id) !== true && (newest.get(whose) as number) > before.getTime();
+  };
 }
 
 export type Judged = {
@@ -126,7 +157,7 @@ export type Judged = {
 };
 
 /** Which of the lost rows may go: pure, so every guard is a unit test. `open` and `had`: addresses a source has now, and had. */
-export function judgeLost(o: { readonly kind: Kind; readonly lost: readonly Lost[]; readonly open: ReadonlyMap<string, number>; readonly had: ReadonlyMap<string, number>; readonly sources: ReadonlyMap<string, Source>; readonly at: Date }, s: Pick<AddressSettings, "sharePct" | "freeRows" | "minRemain" | "sourceMaxAgeH" | "waitDays">): Judged {
+export function judgeLost(o: { readonly kind: Kind; readonly lost: readonly Lost[]; readonly open: ReadonlyMap<string, number>; readonly had: ReadonlyMap<string, number>; readonly sources: ReadonlyMap<string, Source>; readonly at: Date }, s: Pick<AddressSettings, "sharePct" | "freeRows" | "freeSharePct" | "minRemain" | "sourceMaxAgeH" | "waitDays">): Judged {
   const retire: { row: Lost; at: Date }[] = [];
   const keep: Lost[] = [];
   const lines: string[] = [];
@@ -153,21 +184,24 @@ export function judgeLost(o: { readonly kind: Kind; readonly lost: readonly Lost
       lines.push(`– ${name}: ${String(rows.length)} row(s) without a page keep their address: no complete read of the source within ${String(s.sourceMaxAgeH)} h`);
       continue;
     }
-    const isUnread = (r: Lost): boolean => r.closed !== null && r.closed > read;
+    const isUnread = (r: Lost): boolean => (r.closed === null ? src?.whole !== true : r.closed > read);
     const unread = rows.filter(isUnread);
-    if (unread.length > 0) lines.push(`– ${name}: ${String(unread.length)} row(s) keep their address: the source was not read since they were closed`);
+    if (unread.length > 0) lines.push(`– ${name}: ${String(unread.length)} row(s) keep their address: no complete read of the source since they went`);
     keep.push(...unread);
     const known = rows.filter((r) => !isUnread(r));
     // What has been gone for longer than the wait has been confirmed by the reads since: it is not this read's doing.
     const isFresh = (r: Lost): boolean => r.closed === null || o.at.getTime() - r.closed.getTime() <= s.waitDays * DAY_MS;
     const fresh = known.filter(isFresh);
-    const had = o.had.get(feed) ?? 0;
+    const lately = src?.lately ?? 0;
+    const had = (o.had.get(feed) ?? 0) + lately;
+    const went = fresh.length + lately;
+    const mayGo = Math.min(s.freeRows, Math.max(1, Math.floor((had * s.freeSharePct) / 100)));
     const tooFew = (o.open.get(feed) ?? 0) < s.minRemain;
     const why =
       tooFew
         ? `it would keep fewer than ${String(s.minRemain)}`
-        : fresh.length > s.freeRows && fresh.length * 100 > s.sharePct * had
-          ? `more than ${String(s.sharePct)} % at once`
+        : fresh.length > 0 && went > mayGo && went * 100 > s.sharePct * had
+          ? `${String(went)} within ${String(s.waitDays)} days are more than ${String(s.sharePct)} %`
           : null;
     if (why === null) go(known);
     else {
@@ -197,7 +231,7 @@ const MCS = "'{mcs}'::text[]";
 
 const CREATE = `create temporary table address_build (
   ord integer primary key, source_feed text, item_id text not null, brand_operator text, name text, street text, city text, day text, slug text,
-  listed boolean not null, place text) on commit drop`;
+  listed boolean not null, place text, x double precision, y double precision) on commit drop`;
 
 const DAY = `to_char(coalesce(s.updated_at, s.created_at) at time zone 'Europe/Berlin', 'YYYY-MM-DD')`;
 
@@ -205,15 +239,17 @@ const DAY = `to_char(coalesce(s.updated_at, s.created_at) at time zone 'Europe/B
  * Every row with a page, in the order of its key. A charging site has one when it is open, may be shown and has such
  * a point. It is LISTED when it stands for its place (one source, one coordinate: the smallest id not hidden), is no
  * register site the operator's own site stands for (charging_site_twin_claims, 0331), and is no copy: a site every
- * point of which a better-ranked source holds within $1 metres. The others keep their address and are in no list.
+ * point of which a better-ranked source holds within $1 metres. The others keep their address and are in no list. A
+ * source that has ended by $2 is in no list and hides nobody; its sites are here because other rows read the same.
  */
 export const BUILD: Readonly<Record<Kind, string>> = {
   fuel: `insert into address_build
-  select row_number() over (order by vf_page_key('fuel:' || s.id), s.id)::int, null, s.id, s.brand, s.name, s.street, s.city, ${DAY}, null, true, null
+  select row_number() over (order by vf_page_key('fuel:' || s.id), s.id)::int, null, s.id, s.brand, s.name, s.street, s.city, ${DAY}, null, true, null, null, null
     from public.fuel_stations s where s.deleted_at is null`,
   charging: `insert into address_build
   with reg as materialized (
-    select r.feed_key, r.site_rank, r.twin_radius_m is not null as is_register from public.charging_feed_register r where r.role = 'site'
+    select r.feed_key, r.site_rank, r.twin_radius_m is not null as is_register, coalesce(r.answers_until <= $2::timestamptz, false) as ended
+      from public.charging_feed_register r where r.role = 'site'
   ), page as materialized (
     select s.source_feed, s.site_id, s.operator, s.name, s.street, s.city, s.geom, ${DAY} as day
       from public.charging_sites s
@@ -223,12 +259,12 @@ export const BUILD: Readonly<Record<Kind, string>> = {
       from public.charging_site_twin_claims c
       join reg r on r.feed_key = c.register_feed and r.is_register
       join page t on t.source_feed = c.twin_feed and t.site_id = c.twin_site_id
-     where not exists (select 1 from reg o where o.feed_key = c.twin_feed and o.is_register)
+     where not exists (select 1 from reg o where o.feed_key = c.twin_feed and (o.is_register or o.ended))
      group by 1, 2
   ), pt as materialized (
     select p.source_feed, p.site_id, p.point_key, r.site_rank, s.geom, ${EVSE("p")} as evse, ${UUID("p")} as uuid
       from public.charging_points p
-      join reg r on r.feed_key = p.source_feed
+      join reg r on r.feed_key = p.source_feed and not r.ended
       join public.charging_sites s on s.source_feed = p.source_feed and s.site_id = p.site_id
      where ${openPoint("p")} and ${openSite("s")} and (p.evse_id is not null or p.provider_point_id is not null)
   ), copied as materialized (
@@ -247,16 +283,25 @@ export const BUILD: Readonly<Record<Kind, string>> = {
       left join twin t on t.register_feed = s.source_feed and t.register_site_id = s.site_id
   ), placed as (
     select m.*, coalesce(min(m.site_id) filter (where not m.hidden) over w, min(m.site_id) over w) as place
-      from marked m window w as (partition by m.source_feed, ST_X(m.geom::geometry), ST_Y(m.geom::geometry))
+      from (select k.*, ST_X(k.geom::geometry) as x, ST_Y(k.geom::geometry) as y from marked k) m window w as (partition by m.source_feed, m.x, m.y)
   )
   select row_number() over (order by vf_page_key('charging:' || s.source_feed || ':' || s.site_id), s.source_feed, s.site_id)::int,
-         s.source_feed, s.site_id, s.operator, s.name, s.street, s.city, s.day, null, s.site_id = s.place and not s.hidden, s.place
+         s.source_feed, s.site_id, s.operator, s.name, s.street, s.city, s.day, null,
+         s.site_id = s.place and not s.hidden and not exists (select 1 from reg o where o.feed_key = s.source_feed and o.ended), s.place, s.x, s.y
     from placed s`,
 };
 
 const ROWS = `select ord, coalesce(source_feed, '') as feed, item_id as item, brand_operator as operator, name, city, street from address_build order by ord`;
 const SLUGS = `update address_build b set slug = u.slug from unnest($1::int[], $2::text[]) as u(ord, slug) where b.ord = u.ord`;
-const HELD = `select source_feed as feed, item_id as item, slug from public.energy_page_slugs where kind = $1::text`;
+const OWNED = `select source_feed as feed, item_id as item, slug, null::timestamptz as retired from public.energy_page_slugs where kind = $1::text
+  union all select source_feed, item_id, slug, retired_at from public.energy_page_slug_history where kind = $1::text`;
+/** The open record `b` its source cut the closed site `s` anew into: at the same coordinate, of the same operator or with the points that were its own. */
+const CUT_ANEW = `coalesce(s.closed_at, s.deleted_at) is not null
+      join address_build b on b.source_feed = s.source_feed and b.x = ST_X(s.geom::geometry) and b.y = ST_Y(s.geom::geometry)
+       and (b.brand_operator is not distinct from s.operator or not exists (select 1 from public.charging_points p where p.source_feed = s.source_feed and p.site_id = s.site_id))`;
+/** The closed sites among $1 (sources), $2 (ids), each with the open records it was cut anew into. */
+const ANEW = `select u.feed, u.item, b.item_id as by from unnest($1::text[], $2::text[]) as u(feed, item)
+  join public.charging_sites s on s.source_feed = u.feed and s.site_id = u.item and ${CUT_ANEW}`;
 
 /** What the records of rows without a page say ($1 sources, $2 ids). */
 const RECORDS: Readonly<Record<Kind, string>> = {
@@ -266,19 +311,22 @@ const RECORDS: Readonly<Record<Kind, string>> = {
     from unnest($1::text[], $2::text[]) as u(feed, item) left join public.charging_sites s on s.source_feed = u.feed and s.site_id = u.item`,
 };
 
-/** The charging sources with their end, and every source's last complete read that is no older than $2 hours at $1. */
-const SOURCES = `select coalesce(r.feed_key, f.feed_key) as feed, f.read, coalesce(r.answers_until <= $1::timestamptz, false) as ended
+/**
+ * The charging sources with their end, and every source's last complete read that is no older than $2 hours at $1, and
+ * whether a broken, partly or held one came after it. A run that was skipped read nothing.
+ */
+const SOURCES = `select coalesce(r.feed_key, f.feed_key) as feed, f.read, coalesce(f.read = f.latest, false) as whole, coalesce(r.answers_until <= $1::timestamptz, false) as ended
   from (select feed_key, answers_until from public.charging_feed_register where role = 'site') r
-  full join (select feed_key, max(finished_at) as read from public.feed_runs
-              where status in ('ok', 'unchanged') and started_at > $1::timestamptz - make_interval(hours => $2::int) group by feed_key) f on f.feed_key = r.feed_key`;
+  full join (select feed_key, max(finished_at) filter (where status in ('ok', 'unchanged')) as read, max(finished_at) as latest from public.feed_runs
+              where status <> 'skipped' and started_at > $1::timestamptz - make_interval(hours => $2::int) group by feed_key) f on f.feed_key = r.feed_key`;
 
 /** Closed sites that may be shown and no table names an address of, closed since this table gives addresses. */
-const NAMELESS = `select s.source_feed as feed, s.site_id as item, s.operator, s.name, s.city, s.street, true as record, coalesce(s.closed_at, s.deleted_at) as closed
+const NAMELESS = `select s.source_feed as feed, s.site_id as item, s.operator, s.name, s.city, s.street, true as record, coalesce(s.closed_at, s.deleted_at) as closed,
+       exists (select 1 from public.charging_points p where p.source_feed = s.source_feed and p.site_id = s.site_id and ${free("p")}) as points
   from public.charging_sites s
  where coalesce(s.closed_at, s.deleted_at) >= (select least((select min(assigned_at) from public.energy_page_slugs where kind = 'charging'),
                                                             (select min(retired_at) from public.energy_page_slug_history where kind = 'charging')))
    and not s.access_private and ${free("s")}
-   and exists (select 1 from public.charging_points p where p.source_feed = s.source_feed and p.site_id = s.site_id and ${free("p")})
    and not exists (select 1 from public.energy_page_slugs c where c.kind = 'charging' and c.source_feed = s.source_feed and c.item_id = s.site_id)
    and not exists (select 1 from public.energy_page_slug_history h where h.kind = 'charging' and h.source_feed = s.source_feed and h.item_id = s.site_id)`;
 
@@ -294,30 +342,35 @@ const RECOVER = `insert into public.energy_page_slug_history (kind, source_feed,
   on conflict (kind, slug) do nothing`;
 
 /**
- * The earlier addresses of sites that are gone ($1 now, $2 the wait in days), given to the open site with the same
- * official id within $3 metres: a listed one first, or the one that stands for its place, then the one with most of
- * the ids, then the best-ranked source's.
+ * The earlier addresses of sites that are gone, given to an open one: its source's at the same coordinate, at once and
+ * first; else, when its newest address ended $2 days before $1 or its source has ended, one with the same official id
+ * within $3 metres. Of these a listed one first, or the one that stands for its place, then the one with most of the
+ * ids, then the best-ranked source's.
  */
-const HAND_OVER = `with lost as materialized (
-    select distinct h.source_feed, h.item_id from public.energy_page_slug_history h
-      left join public.charging_feed_register r on r.feed_key = h.source_feed and r.role = 'site'
-     where h.kind = 'charging' and (h.retired_at <= $1::timestamptz - make_interval(days => $2::int) or r.answers_until <= $1::timestamptz)
-       and not exists (select 1 from public.energy_page_slugs c where c.kind = 'charging' and c.source_feed = h.source_feed and c.item_id = h.item_id)
+const HAND_OVER = `with gone as materialized (
+    select h.source_feed, h.item_id, max(h.retired_at) <= $1::timestamptz - make_interval(days => $2::int)
+             or coalesce((select r.answers_until <= $1::timestamptz from public.charging_feed_register r where r.feed_key = h.source_feed and r.role = 'site'), false) as free
+      from public.energy_page_slug_history h
+     where h.kind = 'charging' and not exists (select 1 from public.energy_page_slugs c where c.kind = 'charging' and c.source_feed = h.source_feed and c.item_id = h.item_id)
+     group by 1, 2
   ), ids as materialized (
-    select l.source_feed, l.item_id, ${EVSE("p")} as evse, p.geom from lost l
-      join public.charging_points p on p.source_feed = l.source_feed and p.site_id = l.item_id where p.evse_id is not null
+    select l.source_feed, l.item_id, ${EVSE("p")} as evse, p.geom from gone l
+      join public.charging_points p on p.source_feed = l.source_feed and p.site_id = l.item_id where l.free and p.evse_id is not null
   ), found as (
-    select i.source_feed, i.item_id, b.source_feed as to_feed, coalesce(rep.item_id, b.item_id) as to_item, b.listed or rep.item_id is not null as listed, r.site_rank, count(distinct i.evse) as n
-      from ids i
+    select l.source_feed, l.item_id, b.source_feed as by_feed, b.item_id as by_item, true as anew, 0 as n from gone l
+      join public.charging_sites s on s.source_feed = l.source_feed and s.site_id = l.item_id and ${CUT_ANEW}
+    union all
+    select i.source_feed, i.item_id, q.source_feed, q.site_id, false, count(distinct i.evse) from ids i
       join public.charging_points q on q.evse_id is not null and ${EVSE("q")} = i.evse and ${openPoint("q")} and ST_DWithin(q.geom, i.geom, $3::float8)
-      join address_build b on b.source_feed = q.source_feed and b.item_id = q.site_id
+     group by 1, 2, 3, 4
+  ), heir as (
+    select distinct on (f.source_feed, f.item_id) f.source_feed, f.item_id, b.source_feed as to_feed, coalesce(rep.item_id, b.item_id) as to_item
+      from found f
+      join address_build b on b.source_feed = f.by_feed and b.item_id = f.by_item
       join public.energy_page_slugs c on c.kind = 'charging' and c.source_feed = b.source_feed and c.item_id = b.item_id
       left join address_build rep on rep.source_feed = b.source_feed and rep.item_id = b.place and rep.listed
       left join public.charging_feed_register r on r.feed_key = b.source_feed and r.role = 'site'
-     group by 1, 2, 3, 4, 5, 6
-  ), heir as (
-    select distinct on (source_feed, item_id) source_feed, item_id, to_feed, to_item from found
-     order by source_feed, item_id, listed desc, n desc, site_rank nulls last, to_feed, to_item
+     order by f.source_feed, f.item_id, f.anew desc, b.listed or rep.item_id is not null desc, f.n desc, r.site_rank nulls last, to_feed, to_item
   )
   update public.energy_page_slug_history h set source_feed = x.to_feed, item_id = x.to_item
     from heir x where h.kind = 'charging' and h.source_feed = x.source_feed and h.item_id = x.item_id`;
@@ -365,16 +418,18 @@ async function refresh(c: pg.ClientBase, kind: Kind, at: Date, s: AddressSetting
   await c.query("select pg_advisory_unlock_shared($1::bigint)", [MIGRATE_LOCK_KEY]);
   if ((await c.query<{ ok: boolean }>(`select pg_try_advisory_xact_lock(hashtext('energy_page_keys:' || $1::text)) as ok`, [kind])).rows[0]?.ok !== true) throw new LeftAlone("another run holds it", 75);
   await c.query(CREATE);
-  await c.query(BUILD[kind], kind === "charging" ? [s.copyRadiusM] : []);
+  await c.query(BUILD[kind], kind === "charging" ? [s.copyRadiusM, at] : []);
   const rows = (await c.query<Row & { ord: number }>(ROWS)).rows;
 
-  if (apply) {
-    await shared(c, "pg_try_advisory_xact_lock_shared($1::bigint)");
-    // This order everywhere: the history first (0457 takes them so).
-    for (const t of ["energy_page_slug_history", "energy_page_slugs"]) await c.query(`lock table public.${t} in share row exclusive mode`);
-  }
-  const held = new Map((await c.query<{ feed: string; item: string; slug: string }>(HELD, [kind])).rows.map((r) => [idOf(r), r.slug]));
-  const sources = new Map((await c.query<Source & { feed: string }>(SOURCES, [at, s.sourceMaxAgeH])).rows.map((r) => [r.feed, r]));
+  // A dry run writes and rolls back, so it takes them too. This order everywhere: the history first (0457 takes them so).
+  await shared(c, "pg_try_advisory_xact_lock_shared($1::bigint)");
+  for (const t of ["energy_page_slug_history", "energy_page_slugs"]) await c.query(`lock table public.${t} in share row exclusive mode`);
+  const owned = (await c.query<Owned>(OWNED, [kind])).rows;
+  const held = new Map(owned.filter((o) => o.retired === null).map((o) => [idOf(o), o.slug]));
+  const before = new Date(at.getTime() - s.waitDays * DAY_MS);
+  const lately = new Set(owned.filter((o) => o.retired !== null && o.retired > before).map(idOf).filter((id) => !held.has(id)));
+  const went = count([...lately].map(split));
+  const sources = new Map((await c.query<Source & { feed: string }>(SOURCES, [at, s.sourceMaxAgeH])).rows.map((r) => [r.feed, { ...r, lately: went.get(r.feed) ?? 0 }]));
   const ended = (feed: string): boolean => sources.get(feed)?.ended === true;
 
   const paged = new Set(rows.filter((r) => !ended(r.feed)).map(idOf));
@@ -383,7 +438,15 @@ async function refresh(c: pg.ClientBase, kind: Kind, at: Date, s: AddressSetting
   const verdict = judgeLost({ kind, lost, open: count([...paged].map(split)), had: count([...held.keys()].map(split)), sources, at }, s);
 
   const kept = verdict.keep.map((row) => ({ row, slug: held.get(idOf(row)) as string }));
-  const all = addressesOf(kind, rows, kept);
+  const stays = new Set(kept.map((k) => idOf(k.row)));
+  const day = new Map(verdict.retire.map((r) => [idOf(r.row), r.at]));
+  const present = (id: string): boolean => paged.has(id) || stays.has(id);
+  const anew = new Map<string, Set<string>>();
+  const cutAnew = async (rs: readonly { readonly feed: string; readonly item: string }[]): Promise<void> => {
+    for (const r of (await c.query<{ feed: string; item: string; by: string }>(ANEW, columns(rs, (x) => x.feed, (x) => x.item))).rows) anew.set(idOf(r), (anew.get(idOf(r)) ?? new Set()).add(idOf({ feed: r.feed, item: r.by })));
+  };
+  if (kind === "charging") await cutAnew([...new Set(owned.map(idOf))].filter((id) => !present(id)).map(split));
+  const all = addressesOf(kind, rows, kept, takenBy(owned.map((o) => ({ ...o, retired: o.retired ?? day.get(idOf(o)) ?? null })), present, anew, before));
   await c.query(SLUGS, columns(rows.filter((r) => all.has(idOf(r))), (r) => r.ord, (r) => all.get(idOf(r))));
   // An ended source's rows count as neighbours, so no other address moves with its end; their own addresses go.
   const next = new Map([...all].filter(([id]) => !ended(split(id).feed)));
@@ -402,11 +465,16 @@ async function refresh(c: pg.ClientBase, kind: Kind, at: Date, s: AddressSetting
   let recovered = 0;
   let handed = 0;
   if (kind === "charging") {
-    const nameless = recover ? (await c.query<Lost & { closed: Date }>(NAMELESS)).rows : [];
+    const nameless = recover ? (await c.query<Lost & { closed: Date; points: boolean }>(NAMELESS)).rows : [];
+    await cutAnew(nameless);
+    const ownerOf = new Map([...next].map(([id, slug]) => [slug, id]));
     const theirs = nameless.length === 0 ? new Map<string, string>() : addressesOf(kind, [...rows, ...nameless], kept);
     const back = nameless.flatMap((r) => {
       const slug = theirs.get(idOf(r));
-      return slug === undefined || current.has(slug) ? [] : [{ ...r, slug }];
+      const by = anew.get(idOf(r));
+      // Without a point it had a page only if they moved to the site it was cut into; and that one has the address already where nobody else reads so.
+      if (slug === undefined || current.has(slug) || (by === undefined ? !r.points : by.has(ownerOf.get(descriptionOf(r)) ?? ""))) return [];
+      return [{ ...r, slug }];
     });
     recovered = (await c.query(RECOVER, [kind, ...columns(back, (r) => r.feed, (r) => r.item, (r) => r.slug, (r) => r.closed)])).rowCount ?? 0;
     handed = (await c.query(HAND_OVER, [at, s.waitDays, s.sameSiteM])).rowCount ?? 0;
