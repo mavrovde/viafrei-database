@@ -1,7 +1,8 @@
 -- The addresses of motorway exits and stops may be kept beside those of charging sites and
 -- fuel stations: public.energy_page_slugs (the current ones) and
 -- public.energy_page_slug_history (the earlier ones) take the kinds exit and stop, and
--- viafrei-api's role api_reader may select the earlier addresses of both.
+-- viafrei-api's role api_reader may select the earlier addresses of both, and those of the
+-- fuel stations.
 --
 -- What a row of the new kinds holds:
 --   exit   slug = the road and the page's part under it ('a7/exit-138-nesselwang'): the part
@@ -15,9 +16,13 @@
 -- ended (retired_at), and stays there after the object's own row is gone. Which row moves
 -- when is the writer's rule, not the database's.
 --
--- The earlier addresses of fuel stations stay closed to api_reader: 0456 leaves them out until
--- a data-steward ruling, and none has been made. The policy keeps its name, by which 0456
--- would make it again; it now names what it keeps out.
+-- The earlier addresses of fuel stations were left out by 0456 until a data-steward ruling. It
+-- was made on 2026-12-28: the API may look up ONE former fuel address, named in full, and
+-- answer with the station's present address alone. A policy cannot say "one row", so a test of
+-- viafrei-api holds that exactly one of its statements reads these rows, by the primary key.
+-- energy_page_keys and energy_page_key_heads stay as they are, their charging rows alone. The
+-- policy keeps its name, by which 0456 would make it again; it names the kinds it lets
+-- through, so that a kind added later stays closed until it is named here.
 --
 -- Locks: ACCESS EXCLUSIVE on both tables while the checks are read over their rows, about a
 -- second; past lock_timeout the file fails holding nothing and is run again. Applied again,
@@ -51,7 +56,7 @@ alter table public.energy_page_slugs
       or (kind = 'exit' and length(slug) <= 90 and slug ~ '^a[0-9]{1,3}/exit(-[a-z0-9]+)+$')
       or (kind = 'stop' and slug ~ '^[a-z]{2}-[0-9]{5}-[A-Za-z0-9_.-]{1,60}$'));
 
-alter policy energy_page_slug_history_api_charging_only on public.energy_page_slug_history using (kind <> 'fuel');
+alter policy energy_page_slug_history_api_charging_only on public.energy_page_slug_history using (kind in ('charging', 'fuel', 'exit', 'stop'));
 
 comment on table public.energy_page_slugs is 'The current address of every fuel station, charging site, motorway exit and stop page, by kind: for the first two the description alone, or with the shortest distinguishing key where descriptions collide; for an exit the road and the page''s part under it; for a stop its key. One address of a kind has one owner.';
 

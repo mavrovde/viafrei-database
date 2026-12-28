@@ -3,7 +3,8 @@
  *
  *  - both tables take the two new kinds and refuse any other;
  *  - an address has its kind's shape, and the rule of the old kinds is unchanged;
- *  - api_reader reads the earlier addresses of every kind but fuel, and still writes none;
+ *  - api_reader reads the earlier addresses of the four kinds, and still writes none; of the page lists it still reads the
+ *    charging rows alone;
  *  - a closed object's last address stays readable after its current row is gone;
  *  - the file applied again, its ledger row deleted, is a no-op.
  *
@@ -79,7 +80,7 @@ describe.skipIf(url === undefined)("0457 page addresses of exits and stops", () 
     });
   });
 
-  it("api_reader reads the earlier addresses of every kind but fuel, a closed object's last one too, and writes none", async () => {
+  it("api_reader reads the earlier addresses of the four kinds, a closed object's last one too, and writes none", async () => {
     await t.planted(async (c) => {
       await c.query(CURRENT, ["charging", "made_up_feed", "site-1", "made-up-closed"]);
       await c.query(
@@ -94,9 +95,27 @@ describe.skipIf(url === undefined)("0457 page addresses of exits and stops", () 
       expect(read.rows).toEqual([
         { kind: "charging", slug: "made-up-closed", item_id: "site-1" },
         { kind: "exit", slug: "a7/exit-1-made-up", item_id: "exit-1" },
+        { kind: "fuel", slug: "made-up-fuel", item_id: "station-1" },
         { kind: "stop", slug: "de-05315-1", item_id: "stop-1" },
       ]);
       await expect(c.query(FORMER, ["exit", "made_up_feed", "exit-2", "a7/exit-2-made-up"])).rejects.toMatchObject({ code: "42501" });
+    });
+  });
+
+  it("the page lists stay closed to api_reader but for their charging rows, and a kind added later to the history too", async () => {
+    await t.planted(async (c) => {
+      const said = await c.query<{ t: string; q: string }>(
+        `select tablename t, qual q from pg_policies where schemaname = 'public' and permissive = 'RESTRICTIVE' and 'api_reader' = any(roles)
+            and tablename in ('energy_page_keys', 'energy_page_key_heads') order by 1`,
+      );
+      expect(said.rows).toEqual([
+        { t: "energy_page_key_heads", q: "(kind = 'charging'::text)" },
+        { t: "energy_page_keys", q: "(kind = 'charging'::text)" },
+      ]);
+      await c.query("alter table public.energy_page_slug_history drop constraint energy_page_slug_history_kind_check");
+      await c.query(FORMER, ["later", "made_up_feed", "later-1", "made-up-later"]);
+      await c.query("set local role api_reader");
+      expect((await c.query("select 1 from public.energy_page_slug_history where slug = 'made-up-later'")).rowCount).toBe(0);
     });
   });
 
