@@ -24,14 +24,20 @@
 -- policy keeps its name, by which 0456 would make it again; it names the kinds it lets
 -- through, so that a kind added later stays closed until it is named here.
 --
--- Locks: ACCESS EXCLUSIVE on both tables while the checks are read over their rows, about a
--- second; past lock_timeout the file fails holding nothing and is run again. Applied again,
+-- energy_page_slug_history_item: the earlier addresses of one object, the newest first. The
+-- API asks for the last address of a closed charging site, and for the day a site whose row is
+-- gone lost its last one; the table's key (kind, slug) serves neither, so each read took the
+-- whole table, some 31 000 rows. A row here is written once and moves only with its address.
+--
+-- Locks: ACCESS EXCLUSIVE on both tables while the checks are read over their rows and the
+-- index is built, about a second; past lock_timeout the file fails holding nothing and is run again. Applied again,
 -- it ends in the same state.
 --
 -- The old checks refuse to come back while a row of a new kind is there.
 --
 -- rollback:
 --   begin; set local lock_timeout = '1500ms';
+--   drop index if exists public.energy_page_slug_history_item;
 --   alter policy energy_page_slug_history_api_charging_only on public.energy_page_slug_history using (kind = 'charging');
 --   alter table public.energy_page_slug_history drop constraint energy_page_slug_history_kind_check,
 --     add constraint energy_page_slug_history_kind_check check (kind = any (array['fuel', 'charging']));
@@ -46,6 +52,8 @@ set local lock_timeout = '1500ms';
 alter table public.energy_page_slug_history
   drop constraint if exists energy_page_slug_history_kind_check,
   add constraint energy_page_slug_history_kind_check check (kind in ('fuel', 'charging', 'exit', 'stop'));
+
+create index if not exists energy_page_slug_history_item on public.energy_page_slug_history (kind, source_feed, item_id, retired_at desc);
 
 alter table public.energy_page_slugs
   drop constraint if exists energy_page_slugs_kind_check,

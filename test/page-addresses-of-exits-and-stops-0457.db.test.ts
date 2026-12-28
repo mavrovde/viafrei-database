@@ -6,6 +6,7 @@
  *  - api_reader reads the earlier addresses of the four kinds, and still writes none; of the page lists it still reads the
  *    charging rows alone;
  *  - a closed object's last address stays readable after its current row is gone;
+ *  - the earlier addresses of one object are read from an index, the newest first, and the way back drops it;
  *  - the file applied again, its ledger row deleted, is a no-op.
  *
  *   TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/empty npm run test:db
@@ -116,6 +117,39 @@ describe.skipIf(url === undefined)("0457 page addresses of exits and stops", () 
       await c.query(FORMER, ["later", "made_up_feed", "later-1", "made-up-later"]);
       await c.query("set local role api_reader");
       expect((await c.query("select 1 from public.energy_page_slug_history where slug = 'made-up-later'")).rowCount).toBe(0);
+    });
+  });
+
+  it("the last address of an object is one index entry, without a sort", async () => {
+    await t.planted(async (c) => {
+      await c.query(
+        `insert into public.energy_page_slug_history (kind, source_feed, item_id, slug, retired_at)
+         select 'charging', 'made_up_feed', 'site-' || g, 'made-up-' || g, now() - g * interval '1 minute' from generate_series(1, 5000) g`,
+      );
+      await c.query("analyze public.energy_page_slug_history");
+      const plan = await c.query<{ "QUERY PLAN": string }>(
+        "explain select slug from public.energy_page_slug_history where kind = 'charging' and source_feed = 'made_up_feed' and item_id = 'site-7' order by retired_at desc limit 1",
+      );
+      const said = plan.rows.map((r) => r["QUERY PLAN"]).join("\n");
+      expect(said).toContain("Index Scan using energy_page_slug_history_item");
+      expect(said).not.toContain("Sort");
+    });
+  });
+
+  it("the way back in the file's head restores what 0456 left", async () => {
+    const { readFileSync } = await import("node:fs");
+    const head = readFileSync(new URL("../db/migrations/0457_page_addresses_of_exits_and_stops.sql", import.meta.url), "utf8");
+    const back = [...head.slice(head.indexOf("-- rollback:"), head.indexOf("set local lock_timeout = '1500ms';\n\nalter")).matchAll(/^-- {3}(.*)$/gmu)].map((m) => m[1] ?? "").filter((l) => !/^(?:begin;|commit;)/u.test(l));
+    expect(back.length).toBeGreaterThan(5);
+    await t.planted(async (c) => {
+      await c.query(back.join("\n"));
+      const left = await c.query<{ checks: string; policy: string; idx: string | null; ledger: number }>(
+        `select (select string_agg(pg_get_constraintdef(oid), ' ' order by conname) from pg_constraint where conname like 'energy_page_slug%kind_check') checks,
+                (select pg_get_expr(polqual, polrelid) from pg_policy where polname = 'energy_page_slug_history_api_charging_only') policy,
+                to_regclass('public.energy_page_slug_history_item')::text idx, (select count(*)::int from schema_migrations where version = 457) ledger`,
+      );
+      expect(left.rows[0]?.checks).not.toContain("exit");
+      expect(left.rows[0]).toMatchObject({ policy: "(kind = 'charging'::text)", idx: null, ledger: 0 });
     });
   });
 
