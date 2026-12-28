@@ -6,6 +6,7 @@
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DROP_LOCK_TIMEOUT_MS } from "./retain.js";
+import type { AddressSettings } from "./addresses.js";
 import type { ReindexSettings } from "./reindex.js";
 import type { ReportSettings } from "./report.js";
 import { roleLimitSettings, type RoleLimitSetting } from "./roles.js";
@@ -39,6 +40,8 @@ export type Config = {
   readonly reindex: ReindexSettings;
   /** From when `report` names a table or an index (VF_DB_REPORT_*). */
   readonly report: ReportSettings;
+  /** The guards and distances of `addresses` (VF_DB_ADDRESSES_*). */
+  readonly addresses: AddressSettings;
   readonly readyPort: number;
   readonly httpPort: number;
   readonly bind: string;
@@ -140,6 +143,17 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, mode: "serve" |
       freezePct: int(env, "VF_DB_REPORT_FREEZE_PCT", 150, 100, 1000),
       unusedDays: int(env, "VF_DB_REPORT_UNUSED_DAYS", 30, 1, 3650),
       unusedMb: int(env, "VF_DB_REPORT_UNUSED_MB", 100, 1, 1_000_000),
+    },
+    addresses: {
+      sharePct: int(env, "VF_DB_ADDRESSES_SHARE_PCT", 10, 1, 100),
+      freeRows: int(env, "VF_DB_ADDRESSES_FREE_ROWS", 20, 0, 100_000),
+      minRemain: int(env, "VF_DB_ADDRESSES_MIN_REMAIN", 1, 0, 100_000),
+      sourceMaxAgeH: int(env, "VF_DB_ADDRESSES_SOURCE_MAX_AGE_H", 48, 1, 2160),
+      waitDays: int(env, "VF_DB_ADDRESSES_WAIT_DAYS", 14, 0, 365),
+      sameSiteM: int(env, "VF_DB_ADDRESSES_SAME_SITE_M", 500, 1, 10_000),
+      copyRadiusM: int(env, "VF_DB_ADDRESSES_COPY_RADIUS_M", 60, 1, 1000),
+      lockTimeoutMs: int(env, "VF_DB_ADDRESSES_LOCK_TIMEOUT_MS", 3000, 100, 60_000),
+      statementTimeoutS: int(env, "VF_DB_ADDRESSES_STATEMENT_TIMEOUT_S", 120, 1, 3600),
     },
     readyPort,
     httpPort,

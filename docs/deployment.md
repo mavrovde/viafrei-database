@@ -44,6 +44,15 @@ versioning and how to verify the signature are in the README's
 | `VF_DB_REPORT_FREEZE_PCT` | 150 | It names a table whose oldest transaction id is older than this share of `autovacuum_freeze_max_age`, 100 to 1000 per cent |
 | `VF_DB_REPORT_UNUSED_DAYS` | 30 | It names an index without a scan for this many days |
 | `VF_DB_REPORT_UNUSED_MB` | 100 | ... of at least this size |
+| `VF_DB_ADDRESSES_SHARE_PCT` | 10 | `addresses` holds back a source that would lose more than this share of its addresses at once, and leaves a page list alone that would shrink by more, 1 to 100 per cent |
+| `VF_DB_ADDRESSES_FREE_ROWS` | 20 | ... but so many addresses of a source may always go, whatever their share |
+| `VF_DB_ADDRESSES_MIN_REMAIN` | 1 | The fewest addresses a source keeps, unless the register says that it has ended |
+| `VF_DB_ADDRESSES_SOURCE_MAX_AGE_H` | 48 | A source whose last complete read (`feed_runs`, `ok` or `unchanged`) is older loses no address, 1 to 2160 hours. Keep it above the longest interval of a charging source |
+| `VF_DB_ADDRESSES_WAIT_DAYS` | 14 | How long a missing site is waited for: after that its earlier addresses may lead to another site, and its loss no longer counts towards the share. Set it to the wait of viafrei-api, or the two disagree on when a page is gone |
+| `VF_DB_ADDRESSES_SAME_SITE_M` | 500 | How far apart two sites with the same EVSE id may be to be one station. Some sources publish ids that are not theirs |
+| `VF_DB_ADDRESSES_COPY_RADIUS_M` | 60 | How far around a site a better-ranked source's copy of its points is looked for, for the page list. It is the radius of the site page's own read |
+| `VF_DB_ADDRESSES_LOCK_TIMEOUT_MS` | 3000 | How long it waits for a lock, 100 to 60000 |
+| `VF_DB_ADDRESSES_STATEMENT_TIMEOUT_S` | 120 | The limit of each statement, 1 to 3600 |
 | `VF_DB_RECHECK_S` | 30 | How often `serve` re-reads the ledger for `/ready` |
 | `VF_DB_ROLE_CONNLIMIT_API_READER` | unset = 16 | `api_reader`'s CONNECTION LIMIT, set after every migrate and by `roles settings`. Unset applies the default and resets a limit raised by hand, so a deployment that raises it carries the setting on EVERY deploy. A whole number from 1; the sum of the five roles' limits (92 with every default) must fit `max_connections` less the reserved connections, or the run fails and no limit changes. The role is the cluster's: size it for every pod that can hold a pool at once (a rollout runs two). A lowered limit refuses new sessions beyond it and ends none that are open |
 | `VF_DB_ROLE_CONNLIMIT_API_ACCESS` | unset = 8 | `api_access`'s CONNECTION LIMIT, the same way and in the same all-or-nothing step |

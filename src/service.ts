@@ -32,6 +32,7 @@ import { retain } from "./retain.js";
 import { reclaim } from "./reclaim.js";
 import { reindex } from "./reindex.js";
 import { report } from "./report.js";
+import { addresses } from "./addresses.js";
 import type { Config } from "./config.js";
 import type { Logger } from "./log.js";
 import { MIGRATE_LOCK_KEY } from "./locks.js";
@@ -39,7 +40,7 @@ import { MIGRATE_LOCK_KEY } from "./locks.js";
 export { MIGRATE_LOCK_KEY };
 
 export type RunRecord = {
-  readonly action: "migrate" | "partitions" | "analyze" | "check" | "roles" | "reclaim" | "reindex" | "report";
+  readonly action: "migrate" | "partitions" | "analyze" | "check" | "roles" | "reclaim" | "reindex" | "report" | "addresses";
   readonly subject: string;
   readonly trigger: "boot" | "owner" | "schedule" | "cli";
   readonly startedAt: Date;
@@ -224,6 +225,11 @@ export class DatabaseService {
   /** `report`: the tables whose vacuum lags and the indexes nobody scans; it changes nothing (src/report.ts). */
   report(trigger: RunRecord["trigger"]): Promise<RunRecord> {
     return this.exclusive("report", "-", trigger, () => report(this.pool, this.d.config.report));
+  }
+
+  /** `addresses`: the page addresses of fuel stations and charging sites, the earlier ones and the page lists (src/addresses.ts). */
+  addresses(trigger: RunRecord["trigger"], apply: boolean, recover = false): Promise<RunRecord> {
+    return this.exclusive("addresses", `${recover ? "recover " : ""}${apply ? "apply" : "dry-run"}`, trigger, () => addresses(this.pool, { ...this.d.config.addresses, apply, recover, now: this.now() }));
   }
 
   applyRoles(trigger: RunRecord["trigger"]): Promise<RunRecord> {

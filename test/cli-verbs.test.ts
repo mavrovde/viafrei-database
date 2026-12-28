@@ -64,6 +64,10 @@ vi.mock("../src/service.js", () => ({
       state.calls.push(`reindex ${trigger} ${String(apply)} ${signal.aborted ? "told to stop" : "goes on"}`);
       return Promise.resolve(state.rec);
     }
+    addresses(trigger: string, apply: boolean, recover: boolean): Promise<Rec> {
+      state.calls.push(`addresses ${trigger} ${String(apply)} ${String(recover)}`);
+      return Promise.resolve(state.rec);
+    }
     report(trigger: string): Promise<Rec> {
       state.calls.push(`report ${trigger}`);
       return Promise.resolve(state.rec);
@@ -136,6 +140,10 @@ describe("the one-shot verbs", () => {
     [["reclaim", "--dry-run"], "reclaim cli true"],
     [["reindex"], "reindex cli false goes on"],
     [["reindex", "--apply"], "reindex cli true goes on"],
+    [["addresses"], "addresses cli false false"],
+    [["addresses", "--apply"], "addresses cli true false"],
+    [["addresses", "--recover"], "addresses cli false true"],
+    [["addresses", "--recover", "--apply"], "addresses cli true true"],
     [["report"], "report cli"],
     [["roles", "settings"], "settings cli"],
     [["analyze", "fuel_prices"], "analyze fuel_prices cli"],
