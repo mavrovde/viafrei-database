@@ -2189,6 +2189,7 @@ public.energy_page_slug_history	column	source_feed	text not null
 public.energy_page_slug_history	column	item_id	text not null
 public.energy_page_slug_history	column	retired_at	timestamp with time zone not null
 public.energy_page_slug_history	constraint	energy_page_slug_history_pkey	p PRIMARY KEY (kind, slug)
+public.energy_page_slug_history	index	energy_page_slug_history_item	CREATE INDEX energy_page_slug_history_item ON public.energy_page_slug_history USING btree (kind, source_feed, item_id, retired_at DESC)
 public.energy_page_slug_history	index	energy_page_slug_history_pkey	CREATE UNIQUE INDEX energy_page_slug_history_pkey ON public.energy_page_slug_history USING btree (kind, slug)
 public.energy_page_slugs	column	kind	text not null
 public.energy_page_slugs	column	source_feed	text not null

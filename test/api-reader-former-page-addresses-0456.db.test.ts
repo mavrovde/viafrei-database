@@ -1,7 +1,7 @@
 /**
- * 0456: api_reader reads the former page addresses of the charging sites, not those of the fuel stations.
+ * 0456: api_reader reads the former page addresses of the charging sites; since 0457 those of the fuel stations too.
  *
- *  - it reads the charging rows as itself, and no fuel row, by kind, by address or by count;
+ *  - it reads the rows as itself, the fuel rows by 0457's policy;
  *  - the owner, who writes the table, is under no policy;
  *  - it writes none, and no other reader role gains the table;
  *  - the file applied again, its ledger row deleted, is a no-op.
@@ -22,7 +22,7 @@ requireDatabase(url, "0456 former page addresses", "0456");
 describe.skipIf(url === undefined)("0456 former page addresses", () => {
   const { t } = migratedSuite(url ?? "postgresql://x@127.0.0.1/x", "addresses0456");
 
-  it("api_reader reads the charging row a former address belonged to, and no fuel row", async () => {
+  it("api_reader reads the rows a former address belonged to", async () => {
     await t.planted(async (c) => {
       await c.query(
         `insert into public.energy_page_slug_history (kind, slug, source_feed, item_id, retired_at)
@@ -31,9 +31,13 @@ describe.skipIf(url === undefined)("0456 former page addresses", () => {
       const both = "select kind, source_feed, item_id from public.energy_page_slug_history where slug like 'old-%-street-1' order by kind";
       expect((await c.query(both)).rowCount).toBe(2);
       await c.query("set local role api_reader");
-      expect((await c.query(both)).rows).toEqual([{ kind: "charging", source_feed: "made_up_feed", item_id: "site-1" }]);
-      expect((await c.query("select 1 from public.energy_page_slug_history where kind = 'fuel'")).rowCount).toBe(0);
-      expect((await c.query("select count(*)::int n from public.energy_page_slug_history where slug = 'old-fuel-street-1'")).rows).toEqual([{ n: 0 }]);
+      expect((await c.query(both)).rows).toEqual([
+        { kind: "charging", source_feed: "made_up_feed", item_id: "site-1" },
+        { kind: "fuel", source_feed: "", item_id: "station-1" },
+      ]);
+      // It narrows what the other policy lets through, and lets nothing through itself.
+      const narrows = "select polpermissive p from pg_policy where polname = 'energy_page_slug_history_api_charging_only' and polrelid = 'public.energy_page_slug_history'::regclass";
+      expect((await c.query(narrows)).rows).toEqual([{ p: false }]);
     });
   });
 
