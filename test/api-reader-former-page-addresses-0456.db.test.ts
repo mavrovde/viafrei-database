@@ -38,6 +38,9 @@ describe.skipIf(url === undefined)("0456 former page addresses", () => {
       // It narrows what the other policy lets through, and lets nothing through itself.
       const narrows = "select polpermissive p from pg_policy where polname = 'energy_page_slug_history_api_charging_only' and polrelid = 'public.energy_page_slug_history'::regclass";
       expect((await c.query(narrows)).rows).toEqual([{ p: false }]);
+      // Since 0457 the policies let every kind of today through, so the rows alone no longer show that the policies are in force.
+      const secured = "select relrowsecurity s from pg_class where oid = 'public.energy_page_slug_history'::regclass";
+      expect((await c.query(secured)).rows).toEqual([{ s: true }]);
     });
   });
 
