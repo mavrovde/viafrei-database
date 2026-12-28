@@ -492,6 +492,7 @@ viafrei_live_ingestor	column	public.fuel_station_watch.asked_at	INSERT,UPDATE
 viafrei_live_ingestor	column	public.fuel_station_watch.consecutive_errors	UPDATE
 viafrei_live_ingestor	column	public.fuel_station_watch.last_error	UPDATE
 viafrei_live_ingestor	column	public.fuel_station_watch.last_polled_at	UPDATE
+viafrei_live_ingestor	column	public.fuel_station_watch.missing_since	INSERT,UPDATE
 viafrei_live_ingestor	column	public.fuel_station_watch.priority	INSERT,UPDATE
 viafrei_live_ingestor	column	public.fuel_station_watch.reason	INSERT
 viafrei_live_ingestor	column	public.fuel_station_watch.refresh_interval_s	INSERT,UPDATE
@@ -500,6 +501,9 @@ viafrei_live_ingestor	column	public.fuel_station_watch.tier	INSERT,UPDATE
 viafrei_live_ingestor	column	public.fuel_stations.brand	INSERT,UPDATE
 viafrei_live_ingestor	column	public.fuel_stations.city	INSERT,UPDATE
 viafrei_live_ingestor	column	public.fuel_stations.created_at	INSERT
+viafrei_live_ingestor	column	public.fuel_stations.deleted_at	UPDATE
+viafrei_live_ingestor	column	public.fuel_stations.deleted_reason	UPDATE
+viafrei_live_ingestor	column	public.fuel_stations.deleted_run_id	UPDATE
 viafrei_live_ingestor	column	public.fuel_stations.first_seen_at	INSERT
 viafrei_live_ingestor	column	public.fuel_stations.geom	INSERT,UPDATE
 viafrei_live_ingestor	column	public.fuel_stations.house_no	INSERT,UPDATE

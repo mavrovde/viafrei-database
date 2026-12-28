@@ -2408,6 +2408,7 @@ public.fuel_station_watch	column	sample_stratum	text
 public.fuel_station_watch	column	sample_role	text
 public.fuel_station_watch	column	city_tier	smallint
 public.fuel_station_watch	column	city_ags	text
+public.fuel_station_watch	column	missing_since	timestamp with time zone
 public.fuel_station_watch	constraint	fuel_station_watch_pkey	p PRIMARY KEY (station_id)
 public.fuel_station_watch	constraint	fuel_station_watch_sample_draw_id_fkey	f FOREIGN KEY (sample_draw_id) REFERENCES public.fuel_sample_draws(id) ON DELETE SET NULL
 public.fuel_station_watch	constraint	fuel_station_watch_station_id_fkey	f FOREIGN KEY (station_id) REFERENCES public.fuel_stations(id) ON DELETE CASCADE

@@ -1,0 +1,14 @@
+[
+  { "file": "db/migrations/0458_fuel_station_missing_since.sql", "tests": ["test/fuel-station-missing-since-0458.db.test.ts"], "db": true, "mutants": [
+    ["db: 0458 every station is missing from the start","add column if not exists missing_since timestamptz;","add column if not exists missing_since timestamptz default now();"],
+    ["db: 0458 the first word needs a watch row","grant insert (missing_since), update (missing_since)","grant update (missing_since)"],
+    ["db: 0458 the first word is never taken back","grant insert (missing_since), update (missing_since)","grant insert (missing_since)"],
+    ["db: 0458 the live ingestor writes the whole watch row","grant insert (missing_since), update (missing_since) on","grant insert, update on"],
+    ["db: 0458 the live ingestor cannot say why a station went","\ngrant update (deleted_at, deleted_reason, deleted_run_id) on public.fuel_stations to","\ngrant update (deleted_at, deleted_run_id) on public.fuel_stations to"],
+    ["db: 0458 the live ingestor writes the whole station","\ngrant update (deleted_at, deleted_reason, deleted_run_id) on public.fuel_stations to","\ngrant update on public.fuel_stations to"],
+    ["db: 0458 the live ingestor deletes a station","\ngrant update (deleted_at, deleted_reason, deleted_run_id) on public.fuel_stations to","\ngrant delete, update (deleted_at, deleted_reason, deleted_run_id) on public.fuel_stations to"],
+    ["db: 0458 another server withdraws a station too","deleted_run_id) on public.fuel_stations to viafrei_live_ingestor;","deleted_run_id) on public.fuel_stations to viafrei_live_ingestor, viafrei_mcp;"],
+    ["db: 0458 the way back leaves the right to withdraw","--   revoke update (deleted_at, deleted_reason, deleted_run_id) on","--   revoke update (deleted_at) on"],
+    ["db: 0458 the way back leaves the column","--   alter table public.fuel_station_watch drop column if exists missing_since;","--   select 1;"]
+  ] }
+]
