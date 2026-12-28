@@ -16,7 +16,7 @@
  * One action at a time in this process (`busy`), and one migrate at a time
  * across processes: a session advisory lock held on a pg connection for the
  * length of the run (`MIGRATE_LOCK_KEY`). A second replica that cannot take it
- * reports "another migrate is running" (exit 75) and applies nothing.
+ * reports that another one is running (exit 75) and applies nothing.
  */
 import pg from "pg";
 import type { MigrationFile } from "./migrations/files.js";
@@ -32,6 +32,7 @@ import { retain } from "./retain.js";
 import { reclaim } from "./reclaim.js";
 import { reindex } from "./reindex.js";
 import { report } from "./report.js";
+import { addresses } from "./addresses.js";
 import type { Config } from "./config.js";
 import type { Logger } from "./log.js";
 import { MIGRATE_LOCK_KEY } from "./locks.js";
@@ -39,7 +40,7 @@ import { MIGRATE_LOCK_KEY } from "./locks.js";
 export { MIGRATE_LOCK_KEY };
 
 export type RunRecord = {
-  readonly action: "migrate" | "partitions" | "analyze" | "check" | "roles" | "reclaim" | "reindex" | "report";
+  readonly action: "migrate" | "partitions" | "analyze" | "check" | "roles" | "reclaim" | "reindex" | "report" | "addresses";
   readonly subject: string;
   readonly trigger: "boot" | "owner" | "schedule" | "cli";
   readonly startedAt: Date;
@@ -160,7 +161,7 @@ export class DatabaseService {
       const lockClient = await this.pool.connect();
       try {
         const got = (await lockClient.query<{ ok: boolean }>("select pg_try_advisory_lock($1::bigint) as ok", [MIGRATE_LOCK_KEY])).rows[0]?.ok === true;
-        if (!got) return { ok: false, lines: ["✗ another migrate is running against this database (advisory lock held) — nothing applied"], exitCode: 75 };
+        if (!got) return { ok: false, lines: ["✗ another migrate, or for a second or two `addresses`, is running against this database (advisory lock held) — nothing applied; run it again"], exitCode: 75 };
         let r: MigrateResult;
         try {
           r = await migrate({
@@ -224,6 +225,11 @@ export class DatabaseService {
   /** `report`: the tables whose vacuum lags and the indexes nobody scans; it changes nothing (src/report.ts). */
   report(trigger: RunRecord["trigger"]): Promise<RunRecord> {
     return this.exclusive("report", "-", trigger, () => report(this.pool, this.d.config.report));
+  }
+
+  /** `addresses`: the page addresses of fuel stations and charging sites, the earlier ones and the page lists (src/addresses.ts). */
+  addresses(trigger: RunRecord["trigger"], apply: boolean, recover = false): Promise<RunRecord> {
+    return this.exclusive("addresses", `${recover ? "recover " : ""}${apply ? "apply" : "dry-run"}`, trigger, () => addresses(this.pool, { ...this.d.config.addresses, apply, recover, now: this.now() }));
   }
 
   applyRoles(trigger: RunRecord["trigger"]): Promise<RunRecord> {

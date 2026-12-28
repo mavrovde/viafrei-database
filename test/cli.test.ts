@@ -59,6 +59,8 @@ describe("the CLI", () => {
     [["analyze", "a", "b"], "analyze takes exactly one table name"],
     [["check", "x"], "check takes no argument"],
     [["report", "x"], "report takes no argument"],
+    [["addresses", "--dry-run"], "addresses takes only --recover and --apply"],
+    [["addresses", "--apply", "--apply"], "addresses takes only --recover and --apply"],
     [["head", "x"], "head takes no argument"],
     [["lint", "--root"], "--root needs a directory"],
     [["version", "x"], "version takes no argument"],

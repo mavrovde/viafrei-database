@@ -4,6 +4,7 @@
  * read the whole set (test/mutants.test.ts): every pattern is found exactly
  * once in its file, so the bug lands where its name says.
  */
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { SCHEMA_BEHAVIOUR_MUTANTS } from "./mutants-schema-behaviour.js";
 import type { Mutant } from "./mutate-run.js";
@@ -14,6 +15,10 @@ export const TESTS = ["test/plan.test.ts", "test/service.test.ts", "test/http.te
 
 const DB = "vitest.db.config.ts";
 const at = (...p: string[]): string => join(ROOT, ...p);
+type Group = { readonly file: string; readonly tests: readonly string[]; readonly db: boolean; readonly mutants: readonly (readonly [name: string, from: string, to: string])[] };
+/** The mutants of one table of scripts/mutant-tables: groups of [name, from, to], with the file and the tests of a group said once. */
+const table = (name: string): Mutant[] =>
+  (JSON.parse(readFileSync(at("scripts", "mutant-tables", name), "utf8")) as Group[]).flatMap((g) => g.mutants.map(([mutant, from, to]) => ({ name: mutant, file: at(g.file), tests: g.tests, from, to, ...(g.db ? { config: DB } : {}) })));
 const GATE = join(ROOT, "scripts", "coverage-schema.ts");
 const GATE_TESTS = ["test/coverage-schema.test.ts"];
 const API_TESTS = ["test/api-schemas.db.test.ts"];
@@ -967,6 +972,8 @@ export const MUTANTS: readonly Mutant[] = [
   { name: "report: a lagging table is a pass", file: at("src", "report.ts"), tests: ["test/report.test.ts"], from: "exitCode: lag === 0 ? 0 : 4", to: "exitCode: 0" },
   { name: "report: a scanned index is named", file: at("src", "report.ts"), tests: ["test/report.test.ts"], from: "(i.days !== null && i.days < o.unusedDays)", to: "(i.days !== null && i.days < 0)" },
   { name: "report: a read of nothing is a pass", file: at("src", "report.ts"), tests: ["test/report.test.ts"], from: "if (tables.length === 0) return", to: "if (tables.length < 0) return" },
+  // #64: the page addresses.
+  ...table("addresses.json"),
   { name: "db: 0440 retain asks no source", config: DB, file: at("src", "retain.ts"), tests: ["test/ingestor-takeover-0438.db.test.ts"], from: "greatest(r.keep_days, (select ceil", to: "greatest(r.keep_days, (select 0 * ceil" },
   { name: "db: 0440 retain keeps fewer days than the policy", config: DB, file: at("src", "retain.ts"), tests: ["test/ingestor-takeover-0438.db.test.ts"], from: "then greatest(r.keep_days, (select", to: "then coalesce((select" },
   { name: "db: 0440 retain rounds down", config: DB, file: at("src", "retain.ts"), tests: ["test/ingestor-takeover-0438.db.test.ts"], from: "(select ceil(max(", to: "(select floor(max(" },
@@ -1087,6 +1094,7 @@ export const MUTANTS: readonly Mutant[] = [
   { name: "db: 0457 builds no index of an object's addresses", config: DB, file: at("db", "migrations", "0457_page_addresses_of_exits_and_stops.sql"), tests: ["test/page-addresses-of-exits-and-stops-0457.db.test.ts"], from: "create index if not exists energy_page_slug_history_item on public.energy_page_slug_history (kind, source_feed, item_id, retired_at desc);\n", to: "" },
   { name: "db: 0457 indexes an object's addresses without their day", config: DB, file: at("db", "migrations", "0457_page_addresses_of_exits_and_stops.sql"), tests: ["test/page-addresses-of-exits-and-stops-0457.db.test.ts"], from: "(kind, source_feed, item_id, retired_at desc)", to: "(kind, source_feed, item_id)" },
   { name: "db: 0457 the way back leaves the index", config: DB, file: at("db", "migrations", "0457_page_addresses_of_exits_and_stops.sql"), tests: ["test/page-addresses-of-exits-and-stops-0457.db.test.ts"], from: "--   drop index if exists public.energy_page_slug_history_item;\n", to: "" },
+  ...table("fuel-missing-since.json"),
   { name: "lint: two ids may become one neutral id", file: at("src", "lint", "check-migrations.ts"), tests: ["test/private-source-ids.test.ts"], from: "    if ((to.get(x) ?? y) !== y || (from.get(y) ?? x) !== x) return false;\n", to: "" },
   { name: "settings.sql leaves out 0321's owner work_mem, so a re-run keeps the baseline's", file: at("db", "roles", "settings.sql"), tests: ["test/roles.test.ts", "test/memory-bound.test.ts"], from: "DO $$ BEGIN EXECUTE format('ALTER ROLE CURRENT_USER IN DATABASE %I SET work_mem TO ''32MB''', current_database()); END $$;\n", to: "" },
   { name: "roles: api_reader's password is fatal", file: at("src", "roles.ts"), tests: ["test/roles.test.ts"], from: '{ role: "api_reader", sqlFile: "api-reader-role-password.sql", fatal: false }', to: '{ role: "api_reader", sqlFile: "api-reader-role-password.sql", fatal: true }' },
