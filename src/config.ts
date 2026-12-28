@@ -152,6 +152,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, mode: "serve" |
       sourceMaxAgeH: int(env, "VF_DB_ADDRESSES_SOURCE_MAX_AGE_H", 48, 1, 2160),
       waitDays: int(env, "VF_DB_ADDRESSES_WAIT_DAYS", 14, 0, 365),
       sameSiteM: int(env, "VF_DB_ADDRESSES_SAME_SITE_M", 500, 1, 10_000),
+      anewH: int(env, "VF_DB_ADDRESSES_ANEW_H", 24, 0, 8760),
+      recoverNameSites: int(env, "VF_DB_ADDRESSES_RECOVER_NAME_SITES", 3, 1, 100_000),
       copyRadiusM: int(env, "VF_DB_ADDRESSES_COPY_RADIUS_M", 60, 1, 1000),
       lockTimeoutMs: int(env, "VF_DB_ADDRESSES_LOCK_TIMEOUT_MS", 3000, 100, 60_000),
       statementTimeoutS: int(env, "VF_DB_ADDRESSES_STATEMENT_TIMEOUT_S", 120, 1, 3600),

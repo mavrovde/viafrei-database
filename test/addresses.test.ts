@@ -55,23 +55,19 @@ describe("addressesOf", () => {
 
 describe("takenBy", () => {
   const own = (item: string, slug: string, retired: Date | null): { feed: string; item: string; slug: string; retired: Date | null } => ({ feed: "a", item, slug, retired });
-  const none = new Map<string, ReadonlySet<string>>();
   const before = ago(14 * 24);
   it("leaves an address to its owner, and one nobody owns to anybody", () => {
-    const f = takenBy([own("1", "x", null)], () => true, none, before);
+    const f = takenBy([own("1", "x", null)], () => true, before);
     expect([f("x", "a\t1"), f("x", "a\t2"), f("y", "a\t2")]).toEqual([false, true, false]);
   });
   it("keeps the earlier address of a row that has a page, however old", () => {
-    expect(takenBy([own("1", "x", ago(9999)), own("1", "y", null)], (id) => id === "a\t1", none, before)("x", "a\t2")).toBe(true);
+    expect(takenBy([own("1", "x", ago(9999)), own("1", "y", null)], (id) => id === "a\t1", before)("x", "a\t2")).toBe(true);
+    // It is back and has no address yet.
+    expect(takenBy([own("1", "x", ago(9999))], (id) => id === "a\t1", before)("x", "a\t2")).toBe(true);
   });
   it("frees the addresses of a gone row by its newest one", () => {
-    const gone = (...days: number[]): boolean => takenBy(days.map((d, i) => own("1", `x${String(i)}`, ago(d * 24))), () => false, none, before)("x0", "a\t2");
+    const gone = (...days: number[]): boolean => takenBy(days.map((d, i) => own("1", `x${String(i)}`, ago(d * 24))), () => false, before)("x0", "a\t2");
     expect([gone(13), gone(14), gone(30, 1), gone(1, 30), gone(30, 20)]).toEqual([true, false, true, true, false]);
-  });
-  it("gives the address of a station cut anew to its new record at once, and to no other", () => {
-    const f = takenBy([own("1", "x", ago(1))], () => false, new Map([["a\t1", new Set(["a\t2"])]]), before);
-    expect([f("x", "a\t2"), f("x", "a\t3")]).toEqual([false, true]);
-    expect(takenBy([own("1", "x", ago(1))], () => true, new Map([["a\t1", new Set(["a\t2"])]]), before)("x", "a\t2")).toBe(true);
   });
 });
 
@@ -157,10 +153,10 @@ describe("listTooShort", () => {
 describe("the settings of addresses", () => {
   const load = (o: Record<string, string>): ReturnType<typeof loadConfig>["addresses"] => loadConfig({ DATABASE_URL: "postgresql://x@127.0.0.1/x", ...o }).addresses;
   it("has a value for each, and takes another one", () => {
-    expect(load({})).toEqual({ sharePct: 10, freeRows: 20, freeSharePct: 25, minRemain: 1, sourceMaxAgeH: 48, waitDays: 14, sameSiteM: 500, copyRadiusM: 60, lockTimeoutMs: 3000, statementTimeoutS: 120 });
-    expect(load({ VF_DB_ADDRESSES_SHARE_PCT: "5", VF_DB_ADDRESSES_FREE_ROWS: "0", VF_DB_ADDRESSES_FREE_SHARE_PCT: "0", VF_DB_ADDRESSES_MIN_REMAIN: "0", VF_DB_ADDRESSES_SOURCE_MAX_AGE_H: "24", VF_DB_ADDRESSES_WAIT_DAYS: "7", VF_DB_ADDRESSES_SAME_SITE_M: "100", VF_DB_ADDRESSES_COPY_RADIUS_M: "50", VF_DB_ADDRESSES_LOCK_TIMEOUT_MS: "500", VF_DB_ADDRESSES_STATEMENT_TIMEOUT_S: "60" })).toEqual({ sharePct: 5, freeRows: 0, freeSharePct: 0, minRemain: 0, sourceMaxAgeH: 24, waitDays: 7, sameSiteM: 100, copyRadiusM: 50, lockTimeoutMs: 500, statementTimeoutS: 60 });
+    expect(load({})).toEqual({ sharePct: 10, freeRows: 20, freeSharePct: 25, minRemain: 1, sourceMaxAgeH: 48, waitDays: 14, sameSiteM: 500, anewH: 24, recoverNameSites: 3, copyRadiusM: 60, lockTimeoutMs: 3000, statementTimeoutS: 120 });
+    expect(load({ VF_DB_ADDRESSES_SHARE_PCT: "5", VF_DB_ADDRESSES_FREE_ROWS: "0", VF_DB_ADDRESSES_FREE_SHARE_PCT: "0", VF_DB_ADDRESSES_MIN_REMAIN: "0", VF_DB_ADDRESSES_SOURCE_MAX_AGE_H: "24", VF_DB_ADDRESSES_WAIT_DAYS: "7", VF_DB_ADDRESSES_SAME_SITE_M: "100", VF_DB_ADDRESSES_ANEW_H: "0", VF_DB_ADDRESSES_RECOVER_NAME_SITES: "9", VF_DB_ADDRESSES_COPY_RADIUS_M: "50", VF_DB_ADDRESSES_LOCK_TIMEOUT_MS: "500", VF_DB_ADDRESSES_STATEMENT_TIMEOUT_S: "60" })).toEqual({ sharePct: 5, freeRows: 0, freeSharePct: 0, minRemain: 0, sourceMaxAgeH: 24, waitDays: 7, sameSiteM: 100, anewH: 0, recoverNameSites: 9, copyRadiusM: 50, lockTimeoutMs: 500, statementTimeoutS: 60 });
   });
   it("refuses a value that would switch a guard off", () => {
-    for (const [k, v] of [["SHARE_PCT", "0"], ["SHARE_PCT", "101"], ["SOURCE_MAX_AGE_H", "0"], ["WAIT_DAYS", "366"], ["SAME_SITE_M", "0"], ["COPY_RADIUS_M", "0"], ["LOCK_TIMEOUT_MS", "0"], ["STATEMENT_TIMEOUT_S", "0"], ["FREE_ROWS", "x"], ["FREE_SHARE_PCT", "101"], ["MIN_REMAIN", "-1"]] as const) expect(() => load({ [`VF_DB_ADDRESSES_${k}`]: v }), k).toThrow(ConfigError);
+    for (const [k, v] of [["SHARE_PCT", "0"], ["SHARE_PCT", "101"], ["SOURCE_MAX_AGE_H", "0"], ["WAIT_DAYS", "366"], ["SAME_SITE_M", "0"], ["COPY_RADIUS_M", "0"], ["ANEW_H", "-1"], ["RECOVER_NAME_SITES", "0"], ["LOCK_TIMEOUT_MS", "0"], ["STATEMENT_TIMEOUT_S", "0"], ["FREE_ROWS", "x"], ["FREE_SHARE_PCT", "101"], ["MIN_REMAIN", "-1"]] as const) expect(() => load({ [`VF_DB_ADDRESSES_${k}`]: v }), k).toThrow(ConfigError);
   });
 });

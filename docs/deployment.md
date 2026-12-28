@@ -51,6 +51,8 @@ versioning and how to verify the signature are in the README's
 | `VF_DB_ADDRESSES_SOURCE_MAX_AGE_H` | 48 | A source whose last complete read (`feed_runs`, `ok` or `unchanged`) is older loses no address, 1 to 2160 hours. Keep it above the longest interval of a charging source |
 | `VF_DB_ADDRESSES_WAIT_DAYS` | 14 | How long a missing site is waited for: after that its earlier addresses are free and may lead to another site, and its loss no longer counts towards the share. Set it to the wait of viafrei-api, or the two disagree on when a page is gone |
 | `VF_DB_ADDRESSES_SAME_SITE_M` | 500 | How far apart two sites with the same EVSE id may be to be one station. Some sources publish ids that are not theirs |
+| `VF_DB_ADDRESSES_ANEW_H` | 24 | How many hours before a site's closing the record its source cut it anew into may have been written. An older record at the same place is a neighbour, which gets the address only after the wait |
+| `VF_DB_ADDRESSES_RECOVER_NAME_SITES` | 3 | `addresses --recover` gives an address with a name no open site has only when more than so many sites carry it, 1 or more: it may be a person's |
 | `VF_DB_ADDRESSES_COPY_RADIUS_M` | 60 | How far around a site a better-ranked source's copy of its points is looked for, for the page list. It is the radius of the site page's own read |
 | `VF_DB_ADDRESSES_LOCK_TIMEOUT_MS` | 3000 | How long it waits for a lock, 100 to 60000 |
 | `VF_DB_ADDRESSES_STATEMENT_TIMEOUT_S` | 120 | The limit of each statement, 1 to 3600 |
@@ -189,6 +191,28 @@ spec:
 
 Route the interface through your ingress with the same allow-list at the
 edge, so a refused address never reaches the pod. Never route port 8080.
+
+## Taking over the page addresses
+
+The day `addresses` takes over from the platform's own job:
+
+1. Stop the platform's job. Both take the same lock, so an overlap does no harm.
+2. `addresses --recover`: read the counts. How many closed sites get an address
+   back, how many are left out for their name, how many are handed over. Then
+   once with `--apply`.
+3. Schedule `addresses --apply`.
+
+What to expect:
+
+- An address no table names, such as one of a site left out by `--recover`, is
+  answered with 404, not 410.
+- The addresses `--recover` gives back count as lost on the day the site closed.
+  A source that lost many within `VF_DB_ADDRESSES_WAIT_DAYS` is therefore held
+  (exit 4) as soon as it loses one more, until those days are over. In December
+  2026 that is `afir_road_stat`: 129 sites, 20.4 %, on 23 December, so until
+  about 6 January 2027. It needs no action if its reads are whole.
+- Exit 75 of a migration or of this job means that one met the other: run it
+  again.
 
 ## Unique indexes of a table that is upserted
 

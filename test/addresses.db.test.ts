@@ -13,7 +13,7 @@ import { requireDb, rows, url } from "./schema-db.js";
 
 requireDb("addresses");
 
-const S: AddressSettings = { sharePct: 50, freeRows: 5, freeSharePct: 50, minRemain: 1, sourceMaxAgeH: 48, waitDays: 14, sameSiteM: 500, copyRadiusM: 60, lockTimeoutMs: 300, statementTimeoutS: 60 };
+const S: AddressSettings = { sharePct: 50, freeRows: 5, freeSharePct: 50, minRemain: 1, sourceMaxAgeH: 48, waitDays: 14, sameSiteM: 500, anewH: 24, recoverNameSites: 3, copyRadiusM: 60, lockTimeoutMs: 300, statementTimeoutS: 60 };
 const T0 = new Date("2026-12-01T12:00:00Z");
 const day = (n: number, h = 0): Date => new Date(T0.getTime() + n * 86_400_000 + h * 3_600_000);
 
@@ -29,10 +29,11 @@ describe.skipIf(url === undefined)("addresses", () => {
   };
   /** A complete read of the sources at `at`. */
   const read = (at: Date, ...feeds: string[]): Promise<unknown> => pool.query("insert into feed_runs (feed_key, started_at, finished_at, status) select f, $1::timestamptz - interval '1 minute', $1, 'ok' from unnest($2::text[]) f", [at, feeds]);
-  type Site = { operator?: string; street?: string; evse?: string | null; lon?: number; closed?: Date | null; plug?: string; uuid?: string | null };
+  /** `made`: when the row was first written; before all days here unless said. */
+  type Site = { operator?: string; name?: string; made?: Date; street?: string; city?: string; evse?: string | null; lon?: number; closed?: Date | null; plug?: string; uuid?: string | null };
   const site = async (feed: string, id: string, o: Site = {}): Promise<void> => {
     const geom = `ST_SetSRID(ST_MakePoint(${String(o.lon ?? 10)}, 48.4), 4326)::geography`;
-    await pool.query(`insert into charging_sites (source_feed, site_id, operator, street, city, geom, closed_at, updated_at) values ($1, $2, $3, $4, 'Ulm', ${geom}, $5, '2026-11-30T10:00:00Z')`, [feed, id, o.operator ?? "Lade", o.street ?? id, o.closed ?? null]);
+    await pool.query(`insert into charging_sites (source_feed, site_id, operator, street, city, geom, closed_at, updated_at, name, created_at) values ($1, $2, $3, $4, $6, ${geom}, $5, '2026-11-30T10:00:00Z', $7, $8)`, [feed, id, o.operator ?? "Lade", o.street ?? id, o.closed ?? null, o.city ?? "Ulm", o.name ?? null, o.made ?? day(-9)]);
     await pool.query(`insert into charging_points (source_feed, point_key, site_id, evse_id, provider_point_id, connector_types, geom) values ($1, $2, $2, $3, $4, array[$5::text], ${geom})`, [feed, id, o.evse ?? null, o.uuid ?? null, o.plug ?? "iec62196T2"]);
   };
   const close = (feed: string, id: string, at: Date): Promise<unknown> => pool.query("update charging_sites set closed_at = $3 where source_feed = $1 and site_id = $2", [feed, id, at]);
@@ -218,7 +219,7 @@ describe.skipIf(url === undefined)("addresses", () => {
       await pool.query("update charging_sites set operator = 'Lade'");
       await good(day(1));
       await close("op", "a", day(1, 1));
-      await site("op", "n", { street: "Ring" });
+      await site("op", "n", { street: "Ring", made: day(0, 2) });
       await site("hub", "h", { street: "Ring" });
       await read(day(1, 2), "op");
       expect((await good(day(1, 3)))[1]).toContain("2 handed to another site");
@@ -228,7 +229,7 @@ describe.skipIf(url === undefined)("addresses", () => {
     });
     it("does not take another operator's site at the place for the same station, unless the points went there", async () => {
       await site("op", "a", { street: "Ring" });
-      await site("op", "n", { operator: "Neu", street: "Ring" });
+      await site("op", "n", { operator: "Neu", street: "Ring", made: day(0) });
       await good(day(0));
       await close("op", "a", day(0, 1));
       await read(day(0, 2), "op");
@@ -242,10 +243,41 @@ describe.skipIf(url === undefined)("addresses", () => {
       await site("op", "a", { street: "Ring" });
       await good(day(0));
       await close("op", "a", day(0, 1));
-      await site("op", "n", { street: "Ring" });
+      await site("op", "n", { street: "Ring", made: day(0, 1) });
       await read(day(0, 2), "op");
       await good(day(0, 3));
       expect([await now(), await before()]).toEqual([{ "op/n": "lade-ulm-ring" }, {}]);
+    });
+    it("stays with a site that comes and goes beside an older neighbour, and goes there after the wait", async () => {
+      await site("op", "a", { street: "Ring" });
+      await site("op", "n", { street: "Tor" });
+      await good(day(0));
+      for (const d of [1, 2, 3, 4]) {
+        await close("op", "a", day(d));
+        await read(day(d, 1), "op");
+        await good(day(d, 2));
+        expect(await before()).toEqual({ "lade-ulm-ring": ["op/a", day(d).toISOString()] });
+        await pool.query("update charging_sites set closed_at = null");
+        await good(day(d, 3));
+        expect([await now(), await before()]).toEqual([{ "op/a": "lade-ulm-ring", "op/n": "lade-ulm-tor" }, {}]);
+      }
+      await close("op", "a", day(5));
+      await read(day(18, 23), "op");
+      await good(day(18, 23));
+      expect((await before())["lade-ulm-ring"]?.[0]).toBe("op/a");
+      await read(day(19), "op");
+      await good(day(19));
+      expect((await before())["lade-ulm-ring"]?.[0]).toBe("op/n");
+    });
+    it("does not go to a new record in another town at the same coordinate", async () => {
+      await site("op", "a", { street: "Ring" });
+      await site("op", "o", { lon: 10.3 });
+      await good(day(0));
+      await close("op", "a", day(0, 1));
+      await site("op", "n", { street: "Tor", city: "Neu-Ulm", made: day(0, 1) });
+      await read(day(15), "op");
+      await good(day(15, 1));
+      expect((await before())["lade-ulm-ring"]?.[0]).toBe("op/a");
     });
   });
 
@@ -279,11 +311,11 @@ describe.skipIf(url === undefined)("addresses", () => {
     await site("op", "4", { street: "Alt", lon: 10.3, closed: day(1) });
     await pool.query("update charging_sites set name = 'privat' where site_id = '4'");
     await site("op", "5", { street: "Frueher", lon: 10.4, closed: day(-1) });
-    for (const [i, street, lon, closed] of [["6", "Neu", 10.5, true], ["7n", "Neu", 10.5, false], ["8", "Hof", 10.6, true], ["7", "Hof", 10.6, false], ["8b", "Hof", 10.7, false], ["9", "Leer", 10.8, true]] as const) await site("op", i, { street, lon, closed: closed ? day(1) : null });
+    for (const [i, street, lon, closed] of [["6", "Neu", 10.5, true], ["7n", "Neu", 10.5, false], ["8", "Hof", 10.6, true], ["7", "Hof", 10.6, false], ["8b", "Hof", 10.7, false], ["9", "Leer", 10.8, true]] as const) await site("op", i, { street, lon, closed: closed ? day(1) : null, made: closed ? day(-9) : day(1) });
     await pool.query("delete from charging_points where site_id in ('6', '8', '9')");
     await good(day(1, 1.5));
     expect(await before()).toEqual({});
-    expect((await good(day(1, 2), { recover: true }))[1]).toContain("3 of closed sites found again, 1 handed");
+    expect((await good(day(1, 2), { recover: true }))[1]).toContain("3 of closed sites found again, 0 left out for their name, 1 handed");
     const b = await before();
     expect(b["lade-ulm-weg"]).toEqual(["op/2", day(1).toISOString()]);
     expect(Object.entries(b).filter(([, v]) => v[0] === "op/3")[0]?.[0]).toMatch(/^lade-ulm-ring-[a-z]{4}$/);
@@ -291,6 +323,47 @@ describe.skipIf(url === undefined)("addresses", () => {
     expect(Object.keys(b)).toHaveLength(3);
     expect(Object.entries(b).filter(([, v]) => v[0] === "op/7").map(([s]) => s)).toEqual([expect.stringMatching(/^lade-ulm-hof-[a-z]{4}$/)]);
     expect(await now()).toMatchObject({ "op/1": "lade-ulm-ring", "op/7n": "lade-ulm-neu" });
+  });
+
+  it("with --recover gives no address with a name only a few closed sites have, and says how many", async () => {
+    await site("op", "0", { street: "Eck", operator: " Bekannt" });
+    await good(day(0));
+    let lon = 10;
+    const closed = (id: string, o: Site): Promise<void> => site("op", id, { street: id, lon: (lon += 0.1), closed: day(1), ...o });
+    await closed("open", { operator: "BEKANNT " });
+    for (const i of ["m1", "m2", "m3", "m4"]) await closed(i, { operator: "Vier" });
+    for (const i of ["f1", "f2", "f3"]) await closed(i, { operator: "Drei" });
+    await closed("site", { operator: " ", name: "Allein" });
+    await closed("none", { operator: "", name: " " });
+    const r = (await good(day(1, 1), { recover: true }))[1] ?? "";
+    expect(r).toContain("6 of closed sites found again, 4 left out for their name, 0 handed");
+    expect(r).not.toMatch(/drei|allein/i);
+    expect(Object.values(await before()).map((v) => v[0]).sort()).toEqual(["op/m1", "op/m2", "op/m3", "op/m4", "op/none", "op/open"]);
+    expect((await good(day(1, 2), { recover: true, recoverNameSites: 2 }))[1]).toContain("3 of closed sites found again, 1 left out for their name");
+  });
+
+  it("with --recover gives no second address to a site whose own is handed over in the same run", async () => {
+    await site("op", "a", { street: "Ring", evse: "DE*ABC*E1" });
+    await site("op", "o", { lon: 10.3 });
+    await good(day(0));
+    await close("op", "a", day(0, 1));
+    await read(day(0, 2), "op");
+    await good(day(0, 3));
+    // What it would be called now is another address, and nobody's.
+    await pool.query("update charging_sites set street = 'Weg' where site_id = 'a'");
+    await site("hub", "h1", { evse: "DE*ABC*E1", street: "Platz", lon: 10.0001 });
+    await read(day(15), "op", "hub");
+    expect((await good(day(15, 1), { recover: true }))[1]).toContain("0 of closed sites found again, 0 left out for their name, 1 handed");
+    expect(await before()).toEqual({ "lade-ulm-ring": ["hub/h1", day(0, 1).toISOString()] });
+  });
+
+  it("with --recover gives a closed site its key back beside the older neighbour that reads like it", async () => {
+    await site("op", "n", { street: "Ring" });
+    await good(day(0));
+    await site("op", "a", { street: "Ring", closed: day(1) });
+    await pool.query("delete from charging_points where site_id = 'a'");
+    expect((await good(day(1, 1), { recover: true }))[1]).toContain("1 of closed sites found again, 0 left out for their name, 0 handed");
+    expect(Object.keys(await before())).toEqual([expect.stringMatching(/^lade-ulm-ring-[a-z]{4}$/)]);
   });
 
   describe("the hand-over", () => {
@@ -346,10 +419,50 @@ describe.skipIf(url === undefined)("addresses", () => {
       await good(day(30, 1));
       expect(await owner()).toBe("reg/r1");
     });
+    it("goes to the true successor on the day it is free, not to a stranger that reads the same", async () => {
+      await gone();
+      await site("hub", "true", { evse: "DEABCE1", street: "Platz", lon: 10.0001 });
+      await site("hub", "stranger", { street: "Ring", lon: 10.05 });
+      await read(day(0, 4), "op", "hub");
+      await good(day(0, 5));
+      const was = await now();
+      expect(was["hub/stranger"]).toMatch(/^lade-ulm-ring-[a-z]{4}$/);
+      await read(day(14, 1), "op", "hub");
+      expect((await good(day(14, 1)))[1]).toContain("0 changed, 0 retired, 0 kept without a page, 1 handed");
+      expect(await now()).toEqual(was);
+      expect(await before()).toEqual({ "lade-ulm-ring": ["hub/true", day(0, 1).toISOString()] });
+    });
+    it("goes to a successor that has its own first address in the same run", async () => {
+      await gone(day(0, 1));
+      await site("hub", "true", { evse: "DEABCE1", street: "Platz", lon: 10.0001 });
+      await site("hub", "stranger", { street: "Ring", lon: 10.05 });
+      await read(day(15), "op", "hub");
+      await good(day(15));
+      expect(await owner()).toBe("hub/true");
+      expect((await now())["hub/stranger"]).toMatch(/^lade-ulm-ring-[a-z]{4}$/);
+    });
+    it("does not go away in the run in which its owner is back, however long that was gone", async () => {
+      await gone();
+      await good(day(0, 3));
+      expect(await owner()).toBe("op/1");
+      await site("hub", "h1", { evse: "DE*ABC*E1", street: "Platz", lon: 10.0001 });
+      await pool.query("update charging_sites set closed_at = null");
+      await read(day(20), "op", "hub");
+      expect((await good(day(20)))[1]).toContain("0 handed");
+      expect([(await now())["op/1"], await before()]).toEqual(["lade-ulm-ring", {}]);
+    });
+    it("prefers the site with the same official id to an older neighbour at the place", async () => {
+      await gone();
+      await site("op", "n", { street: "Tor" });
+      await site("hub", "h1", { evse: "DE*ABC*E1", street: "Platz", lon: 10.0001 });
+      await read(day(15), "op", "hub");
+      await good(day(15, 1));
+      expect(await owner()).toBe("hub/h1");
+    });
     it("prefers the record its source cut the site anew into to one with the same official id", async () => {
       await gone();
       await site("hub", "h1", { evse: "DE*ABC*E1", street: "Platz", lon: 10.0001 });
-      await site("op", "n", { street: "Tor" });
+      await site("op", "n", { street: "Tor", made: day(0, 1) });
       await read(day(15), "op", "hub");
       await good(day(15, 1));
       expect(await owner()).toBe("op/n");
