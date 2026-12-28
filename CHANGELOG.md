@@ -11,6 +11,13 @@ own format (a version heading linking the comparison, entries linking their
 commits) under the Keep a Changelog section names; a released section is not
 edited by hand.
 
+## [0.45.1](https://github.com/mavrovde/viafrei-database/compare/v0.45.0...v0.45.1) (2026-12-28)
+
+
+### Tests
+
+* **0456:** the row security of the former addresses is checked itself ([#288](https://github.com/mavrovde/viafrei-database/issues/288)) ([fede7a8](https://github.com/mavrovde/viafrei-database/commit/fede7a85a234ddc59146365eb279354b181f5e95))
+
 ## [0.45.0](https://github.com/mavrovde/viafrei-database/compare/v0.44.0...v0.45.0) (2026-12-28)
 
 
