@@ -196,10 +196,13 @@ edge, so a refused address never reaches the pod. Never route port 8080.
 
 The day `addresses` takes over from the platform's own job:
 
-1. Stop the platform's job. Both take the same lock, so an overlap does no harm.
+1. Stop the platform's job and keep it stopped: every run of it drops the
+   addresses of closed sites again. The lock both take only keeps them from
+   running at the same moment.
 2. `addresses --recover`: read the counts. How many closed sites get an address
    back, how many are left out for their name, how many are handed over. Then
-   once with `--apply`.
+   once with `--apply`. Once it has succeeded, do not repeat `--recover`: a
+   second run could give a site another address.
 3. Schedule `addresses --apply`.
 
 What to expect:
