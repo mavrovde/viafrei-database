@@ -63,7 +63,7 @@
  */
 import type pg from "pg";
 import { MIGRATE_LOCK_KEY } from "./locks.js";
-import { canonicalPageSlugs, pageDescription, type PageSlugRow } from "./page-slug.js";
+import { canonicalPageSlugs, grouped, pageDescription, type PageSlugRow } from "./page-slug.js";
 
 export type AddressSettings = {
   /** The largest share of a source's addresses one run retires, and of a list it may shrink by. */
@@ -164,63 +164,53 @@ export type Judged = {
   readonly held: number;
 };
 
+type Loss = { readonly kind: Kind; readonly lost: readonly Lost[]; readonly open: ReadonlyMap<string, number>; readonly had: ReadonlyMap<string, number>; readonly sources: ReadonlyMap<string, Source>; readonly at: Date };
+type Guards = Pick<AddressSettings, "sharePct" | "freeRows" | "freeSharePct" | "minRemain" | "sourceMaxAgeH" | "waitDays">;
+
+/** Which of the lost rows of one source may go. */
+function judgeSource(feed: string, rows: readonly Lost[], o: Loss, s: Guards): { readonly go: readonly Lost[]; readonly keep: readonly Lost[]; readonly lines: readonly string[]; readonly held: boolean } {
+  const name = feed === "" ? o.kind : `${o.kind} ${feed}`;
+  const src = o.sources.get(feed);
+  if (src?.ended === true) {
+    return { go: rows, keep: [], lines: [], held: false };
+  }
+  const read = src?.read ?? null;
+  if (read === null || o.at.getTime() - read.getTime() > s.sourceMaxAgeH * 3_600_000) {
+    return { go: [], keep: rows, lines: [`– ${name}: ${String(rows.length)} row(s) without a page keep their address: no complete read of the source within ${String(s.sourceMaxAgeH)} h`], held: false };
+  }
+  const isUnread = (r: Lost): boolean => (r.closed === null ? src?.whole !== true : r.closed > read);
+  const unread = rows.filter(isUnread);
+  const lines = unread.length > 0 ? [`– ${name}: ${String(unread.length)} row(s) keep their address: no complete read of the source since they went`] : [];
+  const known = rows.filter((r) => !isUnread(r));
+  // What has been gone for longer than the wait has been confirmed by the reads since: it is not this read's doing.
+  const isFresh = (r: Lost): boolean => r.closed === null || o.at.getTime() - r.closed.getTime() <= s.waitDays * DAY_MS;
+  const fresh = known.filter(isFresh);
+  const lately = src?.lately ?? 0;
+  const had = (o.had.get(feed) ?? 0) + lately;
+  const went = fresh.length + lately;
+  const mayGo = Math.min(s.freeRows, Math.max(1, Math.floor((had * s.freeSharePct) / 100)));
+  const tooFew = (o.open.get(feed) ?? 0) < s.minRemain;
+  const tooMany = fresh.length > 0 && went > mayGo && went * 100 > s.sharePct * had;
+  if (!tooFew && !tooMany) return { go: known, keep: unread, lines, held: false };
+  const why = tooFew ? `it would keep fewer than ${String(s.minRemain)}` : `${String(went)} within ${String(s.waitDays)} days are more than ${String(s.sharePct)} %`;
+  const stays = tooFew ? known : fresh;
+  return {
+    go: tooFew ? [] : known.filter((r) => !isFresh(r)),
+    keep: [...unread, ...stays],
+    lines: [...lines, `⚠ ${name}: HELD — ${String(stays.length)} of its ${String(had)} addresses would retire, ${why}; they stay until a whole read or somebody has looked`],
+    held: true,
+  };
+}
+
 /** Which of the lost rows may go: pure, so every guard is a unit test. `open` and `had`: addresses a source has now, and had. */
-export function judgeLost(o: { readonly kind: Kind; readonly lost: readonly Lost[]; readonly open: ReadonlyMap<string, number>; readonly had: ReadonlyMap<string, number>; readonly sources: ReadonlyMap<string, Source>; readonly at: Date }, s: Pick<AddressSettings, "sharePct" | "freeRows" | "freeSharePct" | "minRemain" | "sourceMaxAgeH" | "waitDays">): Judged {
-  const retire: { row: Lost; at: Date }[] = [];
-  const keep: Lost[] = [];
-  const lines: string[] = [];
-  let held = 0;
-  const by = new Map<string, Lost[]>();
-  for (const l of o.lost) {
-    const rs = by.get(l.feed);
-    if (rs === undefined) by.set(l.feed, [l]);
-    else rs.push(l);
-  }
-  for (const [feed, rows] of [...by].sort(([a], [b]) => (a < b ? -1 : 1))) {
-    const name = `${o.kind}${feed === "" ? "" : ` ${feed}`}`;
-    const go = (rs: readonly Lost[]): void => {
-      for (const row of rs) retire.push({ row, at: row.closed !== null && row.closed < o.at ? row.closed : o.at });
-    };
-    const src = o.sources.get(feed);
-    if (src?.ended === true) {
-      go(rows);
-      continue;
-    }
-    const read = src?.read ?? null;
-    if (read === null || o.at.getTime() - read.getTime() > s.sourceMaxAgeH * 3_600_000) {
-      keep.push(...rows);
-      lines.push(`– ${name}: ${String(rows.length)} row(s) without a page keep their address: no complete read of the source within ${String(s.sourceMaxAgeH)} h`);
-      continue;
-    }
-    const isUnread = (r: Lost): boolean => (r.closed === null ? src?.whole !== true : r.closed > read);
-    const unread = rows.filter(isUnread);
-    if (unread.length > 0) lines.push(`– ${name}: ${String(unread.length)} row(s) keep their address: no complete read of the source since they went`);
-    keep.push(...unread);
-    const known = rows.filter((r) => !isUnread(r));
-    // What has been gone for longer than the wait has been confirmed by the reads since: it is not this read's doing.
-    const isFresh = (r: Lost): boolean => r.closed === null || o.at.getTime() - r.closed.getTime() <= s.waitDays * DAY_MS;
-    const fresh = known.filter(isFresh);
-    const lately = src?.lately ?? 0;
-    const had = (o.had.get(feed) ?? 0) + lately;
-    const went = fresh.length + lately;
-    const mayGo = Math.min(s.freeRows, Math.max(1, Math.floor((had * s.freeSharePct) / 100)));
-    const tooFew = (o.open.get(feed) ?? 0) < s.minRemain;
-    const why =
-      tooFew
-        ? `it would keep fewer than ${String(s.minRemain)}`
-        : fresh.length > 0 && went > mayGo && went * 100 > s.sharePct * had
-          ? `${String(went)} within ${String(s.waitDays)} days are more than ${String(s.sharePct)} %`
-          : null;
-    if (why === null) go(known);
-    else {
-      held += 1;
-      const stays = tooFew ? known : fresh;
-      if (!tooFew) go(known.filter((r) => !isFresh(r)));
-      keep.push(...stays);
-      lines.push(`⚠ ${name}: HELD — ${String(stays.length)} of its ${String(had)} addresses would retire, ${why}; they stay until a whole read or somebody has looked`);
-    }
-  }
-  return { retire, keep, lines, held };
+export function judgeLost(o: Loss, s: Guards): Judged {
+  const all = [...grouped(o.lost, (l) => l.feed)].sort(([a], [b]) => (a < b ? -1 : 1)).map(([feed, rows]) => judgeSource(feed, rows, o, s));
+  return {
+    retire: all.flatMap((j) => j.go).map((row) => ({ row, at: row.closed !== null && row.closed < o.at ? row.closed : o.at })),
+    keep: all.flatMap((j) => j.keep),
+    lines: all.flatMap((j) => j.lines),
+    held: all.filter((j) => j.held).length,
+  };
 }
 
 /** Whether a list of `total` in place of one of `before` is too short to be believed. */
@@ -434,6 +424,45 @@ async function shared(c: pg.ClientBase, lock: string): Promise<void> {
   if ((await c.query<{ ok: boolean }>(`select ${lock} as ok`, [MIGRATE_LOCK_KEY])).rows[0]?.ok !== true) throw new LeftAlone("a migration is running", 75);
 }
 
+type Nameless = Lost & { readonly closed: Date; readonly points: boolean; readonly known: boolean };
+
+/** The closed sites no table names an address of, each with the one it had, where nobody has it. */
+async function recoverable(c: pg.ClientBase, o: { readonly nameless: readonly Nameless[]; readonly rows: readonly Row[]; readonly kept: readonly { readonly row: Lost; readonly slug: string }[]; readonly next: ReadonlyMap<string, string>; readonly anewH: number }): Promise<(Nameless & { readonly slug: string })[]> {
+  const station = new Map<string, Set<string>>();
+  for (const r of (await c.query<{ feed: string; item: string; by: string; anew: boolean }>(STATION, [...columns(o.nameless, (r) => r.feed, (r) => r.item), o.anewH])).rows) {
+    const by = station.get(idOf(r)) ?? new Set();
+    station.set(idOf(r), r.anew ? by.add(idOf({ feed: r.feed, item: r.by })) : by);
+  }
+  const ownerOf = new Map([...o.next].map(([id, slug]) => [slug, id]));
+  const theirs = addressesOf("charging", [...o.rows, ...o.nameless], o.kept);
+  return o.nameless.flatMap((r) => {
+    const slug = theirs.get(idOf(r));
+    const by = station.get(idOf(r));
+    // Without a point it had a page only if they moved to the same station's other record; and one cut anew has the address already where nobody else reads so.
+    if (slug === undefined || ownerOf.has(slug) || (by === undefined ? !r.points : by.has(ownerOf.get(descriptionOf(r)) ?? ""))) return [];
+    return [{ ...r, slug }];
+  });
+}
+
+/** Writes the kind's list as a new generation, unless it is the one that stands or a dry run. */
+async function publish(c: pg.ClientBase, o: { readonly kind: Kind; readonly at: Date; readonly sharePct: number; readonly apply: boolean; readonly t0: number }): Promise<{ readonly total: number; readonly now: string }> {
+  await c.query(LISTED);
+  const sum = (await c.query<{ total: number; md5: string; feeds: Record<string, number> }>(SUMMARY)).rows[0] as { total: number; md5: string; feeds: Record<string, number> };
+  const head = (await c.query<{ generation: string; md5: string; total: number }>(HEAD, [o.kind])).rows[0];
+  if (head !== undefined && listTooShort(sum.total, head.total, o.sharePct)) throw new LeftAlone(`the list would shrink from ${String(head.total)} to ${String(sum.total)} pages, more than ${String(o.sharePct)} %: nothing of the kind was changed`, 4);
+  if (head?.md5 === sum.md5) {
+    await c.query(TOUCH, [o.kind, o.at]);
+    return { total: sum.total, now: "unchanged" };
+  }
+  // A sequence is not rolled back: a dry run takes no number.
+  if (!o.apply) return { total: sum.total, now: "to write" };
+  const generation = (await c.query<{ g: string }>("select nextval('public.energy_page_key_generation')::text as g")).rows[0]?.g as string;
+  await c.query(COPY, [o.kind, generation]);
+  await c.query(FLIP, [o.kind, generation, sum.total, JSON.stringify(sum.feeds), sum.md5, o.at, Math.round(performance.now() - o.t0)]);
+  await c.query(PRUNE, [o.kind, [generation, ...(head === undefined ? [] : [head.generation])]]);
+  return { total: sum.total, now: "written" };
+}
+
 async function refresh(c: pg.ClientBase, kind: Kind, at: Date, s: AddressSettings, apply: boolean, recover: boolean): Promise<{ lines: string[]; held: number }> {
   const t0 = performance.now();
   // Asked, not held, while the rows are read: a migration need not wait for that.
@@ -472,7 +501,7 @@ async function refresh(c: pg.ClientBase, kind: Kind, at: Date, s: AddressSetting
   const handOver = async (): Promise<number> => (kind === "charging" ? ((await c.query(HAND_OVER, [at, s.waitDays, s.sameSiteM, s.anewH])).rowCount ?? 0) : 0);
 
   // Asked before the hand-over: a site whose addresses are given away has none either, and must not get another.
-  const nameless = kind === "charging" && recover ? (await c.query<Lost & { closed: Date; points: boolean; known: boolean }>(NAMELESS, [s.recoverNameSites])).rows : [];
+  const nameless = kind === "charging" && recover ? (await c.query<Nameless>(NAMELESS, [s.recoverNameSites])).rows : [];
   // A successor owns the address before any is given: a stranger that reads the same would take it on the day it is free.
   let handed = await handOver();
   const owned = await owners();
@@ -492,47 +521,28 @@ async function refresh(c: pg.ClientBase, kind: Kind, at: Date, s: AddressSetting
   let recovered = 0;
   let unnamed = 0;
   if (nameless.length > 0) {
-    const station = new Map<string, Set<string>>();
-    for (const r of (await c.query<{ feed: string; item: string; by: string; anew: boolean }>(STATION, [...columns(nameless, (r) => r.feed, (r) => r.item), s.anewH])).rows) {
-      const by = station.get(idOf(r)) ?? new Set();
-      station.set(idOf(r), r.anew ? by.add(idOf({ feed: r.feed, item: r.by })) : by);
-    }
-    const ownerOf = new Map([...next].map(([id, slug]) => [slug, id]));
-    const theirs = addressesOf(kind, [...rows, ...nameless], kept);
-    const back = nameless.flatMap((r) => {
-      const slug = theirs.get(idOf(r));
-      const by = station.get(idOf(r));
-      // Without a point it had a page only if they moved to the same station's other record; and one cut anew has the address already where nobody else reads so.
-      if (slug === undefined || current.has(slug) || (by === undefined ? !r.points : by.has(ownerOf.get(descriptionOf(r)) ?? ""))) return [];
-      return [{ ...r, slug }];
-    });
+    const back = await recoverable(c, { nameless, rows, kept, next, anewH: s.anewH });
     const named = back.filter((r) => r.known);
     unnamed = back.length - named.length;
     recovered = (await c.query(RECOVER, [kind, ...columns(named, (r) => r.feed, (r) => r.item, (r) => r.slug, (r) => r.closed)])).rowCount ?? 0;
     handed += await handOver();
   }
 
-  await c.query(LISTED);
-  const sum = (await c.query<{ total: number; md5: string; feeds: Record<string, number> }>(SUMMARY)).rows[0] as { total: number; md5: string; feeds: Record<string, number> };
-  const head = (await c.query<{ generation: string; md5: string; total: number }>(HEAD, [kind])).rows[0];
-  if (head !== undefined && listTooShort(sum.total, head.total, s.sharePct)) throw new LeftAlone(`the list would shrink from ${String(head.total)} to ${String(sum.total)} pages, more than ${String(s.sharePct)} %: nothing of the kind was changed`, 4);
-  const same = head?.md5 === sum.md5;
-  if (same) await c.query(TOUCH, [kind, at]);
-  else if (apply) {
-    // A sequence is not rolled back: a dry run takes no number.
-    const generation = (await c.query<{ g: string }>("select nextval('public.energy_page_key_generation')::text as g")).rows[0]?.g as string;
-    await c.query(COPY, [kind, generation]);
-    await c.query(FLIP, [kind, generation, sum.total, JSON.stringify(sum.feeds), sum.md5, at, Math.round(performance.now() - t0)]);
-    await c.query(PRUNE, [kind, [generation, ...(head === undefined ? [] : [head.generation])]]);
-  }
+  const list = await publish(c, { kind, at, sharePct: s.sharePct, apply, t0 });
   const n = String;
   return {
     held: verdict.held,
     lines: [
       ...verdict.lines,
-      `✓ ${kind}: ${n(next.size)} addresses; ${n(put.length - renamed.length)} new, ${n(renamed.length)} changed, ${n(left.length)} retired, ${n(kept.length)} kept without a page, ${recover ? `${n(recovered)} of closed sites found again, ${n(unnamed)} left out for their name, ` : ""}${n(handed)} handed to another site; list of ${n(sum.total)} ${same ? "unchanged" : apply ? "written" : "to write"} (${n(Math.round(performance.now() - t0))} ms)`,
+      `✓ ${kind}: ${n(next.size)} addresses; ${n(put.length - renamed.length)} new, ${n(renamed.length)} changed, ${n(left.length)} retired, ${n(kept.length)} kept without a page, ${recover ? `${n(recovered)} of closed sites found again, ${n(unnamed)} left out for their name, ` : ""}${n(handed)} handed to another site; list of ${n(list.total)} ${list.now} (${n(Math.round(performance.now() - t0))} ms)`,
     ],
   };
+}
+
+/** 75 where another one was in the way (a lock not given in time too), 4 where somebody should look, else 1. */
+function exitCodeOf(e: unknown): number {
+  if (e instanceof LeftAlone) return e.exitCode;
+  return (e as { code?: string }).code === "55P03" ? 75 : 1;
 }
 
 export async function addresses(pool: pg.Pool, o: AddressSettings & { readonly apply: boolean; readonly recover?: boolean; readonly now?: Date }): Promise<AddressResult> {
@@ -551,7 +561,7 @@ export async function addresses(pool: pg.Pool, o: AddressSettings & { readonly a
       if (r.held > 0) codes.add(4);
     } catch (e) {
       await c.query("rollback").catch(() => undefined);
-      const code = e instanceof LeftAlone ? e.exitCode : (e as { code?: string }).code === "55P03" ? 75 : 1;
+      const code = exitCodeOf(e);
       codes.add(code);
       lines.push(`${code === 1 ? "✗" : "⚠"} ${kind}: left as it was: ${(e as Error).message.slice(0, 300)}`);
     } finally {

@@ -1,6 +1,7 @@
 /** The address job's rules that need no database (src/addresses.ts): who may leave, and what a kept address does. */
+import type pg from "pg";
 import { describe, expect, it } from "vitest";
-import { addressesOf, descriptionOf, idOf, identityOf, judgeLost, listTooShort, takenBy, type Lost, type Row, type Source } from "../src/addresses.js";
+import { addresses, addressesOf, descriptionOf, idOf, identityOf, judgeLost, listTooShort, takenBy, type Lost, type Row, type Source } from "../src/addresses.js";
 import { ConfigError, loadConfig } from "../src/config.js";
 import { pageKeyOf } from "../src/page-slug.js";
 
@@ -147,6 +148,17 @@ describe("judgeLost", () => {
 describe("listTooShort", () => {
   it("allows the share and no more", () => {
     expect([listTooShort(90, 100, 10), listTooShort(89, 100, 10), listTooShort(0, 0, 10)]).toEqual([false, true, false]);
+  });
+});
+
+describe("addresses over a connection that breaks", () => {
+  it("fails with the reason, for each kind, and gives the connection back", async () => {
+    let given = 0;
+    const broken = { query: (): Promise<never> => Promise.reject(new Error("Connection terminated unexpectedly")), release: (): void => void (given += 1) };
+    const pool = { connect: () => Promise.resolve(broken) } as unknown as pg.Pool;
+    const r = await addresses(pool, { ...loadConfig({ DATABASE_URL: "postgresql://x@127.0.0.1/x" }).addresses, apply: true });
+    expect(r).toEqual({ ok: false, exitCode: 1, lines: ["fuel", "charging"].map((k) => `✗ ${k}: left as it was: Connection terminated unexpectedly`) });
+    expect(given).toBe(2);
   });
 });
 
