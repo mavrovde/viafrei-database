@@ -2551,6 +2551,7 @@ public.gbfs_vehicles	column	provider_updated_at	timestamp with time zone
 public.gbfs_vehicles	column	created_at	timestamp with time zone not null default now()
 public.gbfs_vehicles	column	updated_at	timestamp with time zone not null default now()
 public.gbfs_vehicles	constraint	gbfs_vehicles_pkey	p PRIMARY KEY (system_id, seq)
+public.gbfs_vehicles	constraint	gbfs_vehicles_source_feed_fkey	f FOREIGN KEY (source_feed) REFERENCES public.feed_catalog(feed_key)
 public.gbfs_vehicles	index	gbfs_vehicles_geom	CREATE INDEX gbfs_vehicles_geom ON public.gbfs_vehicles USING gist (geom)
 public.gbfs_vehicles	index	gbfs_vehicles_pkey	CREATE UNIQUE INDEX gbfs_vehicles_pkey ON public.gbfs_vehicles USING btree (system_id, seq)
 public.growth_weekly	column	week	date not null
@@ -4456,6 +4457,7 @@ public.traffic_count_latest	column	created_at	timestamp with time zone not null 
 public.traffic_count_latest	column	updated_at	timestamp with time zone not null default now()
 public.traffic_count_latest	constraint	traffic_count_latest_pkey	p PRIMARY KEY (site_id, measure)
 public.traffic_count_latest	constraint	traffic_count_latest_site_id_fkey	f FOREIGN KEY (site_id) REFERENCES public.traffic_count_sites(id)
+public.traffic_count_latest	constraint	traffic_count_latest_source_feed_fkey	f FOREIGN KEY (source_feed) REFERENCES public.feed_catalog(feed_key)
 public.traffic_count_latest	index	traffic_count_latest_pkey	CREATE UNIQUE INDEX traffic_count_latest_pkey ON public.traffic_count_latest USING btree (site_id, measure)
 public.traffic_count_profiles	column	site_id	bigint not null
 public.traffic_count_profiles	column	month	date not null
@@ -4473,6 +4475,7 @@ public.traffic_count_profiles	column	created_at	timestamp with time zone not nul
 public.traffic_count_profiles	column	updated_at	timestamp with time zone not null default now()
 public.traffic_count_profiles	constraint	traffic_count_profiles_pkey	p PRIMARY KEY (site_id, month, day_kind, hour)
 public.traffic_count_profiles	constraint	traffic_count_profiles_site_id_fkey	f FOREIGN KEY (site_id) REFERENCES public.traffic_count_sites(id)
+public.traffic_count_profiles	constraint	traffic_count_profiles_source_feed_fkey	f FOREIGN KEY (source_feed) REFERENCES public.feed_catalog(feed_key)
 public.traffic_count_profiles	index	traffic_count_profiles_feed_month	CREATE INDEX traffic_count_profiles_feed_month ON public.traffic_count_profiles USING btree (source_feed, month)
 public.traffic_count_profiles	index	traffic_count_profiles_pkey	CREATE UNIQUE INDEX traffic_count_profiles_pkey ON public.traffic_count_profiles USING btree (site_id, month, day_kind, hour)
 public.traffic_count_sites	column	id	bigint not null default nextval('public.traffic_count_sites_id_seq'::regclass)

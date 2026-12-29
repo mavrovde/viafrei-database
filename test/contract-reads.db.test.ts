@@ -30,6 +30,7 @@ const SEED = [
   `insert into public.gbfs_stations (system_id, station_id, name, capacity, geom, first_seen_at, last_seen_at, source_feed, source_publisher) values
      ('nb-s', 'st1', 'Hauptbahnhof', 12, ${PT(9.18, 48.78)}, now(), now(), 'gbfs_nextbike', 'gbfs_nextbike'),
      ('nb-x', 'st9', 'Refused', 5, ${PT(9.18, 48.78)}, now(), now(), 'gbfs_nextbike', 'gbfs_nextbike')`,
+  `insert into public.feed_catalog (feed_key, provider, display_name, licence_id) values ('gbfs_nextbike', 'p', 'nextbike', 'gbfs_nextbike')`,
   `insert into public.gbfs_vehicles (system_id, seq, form_factor, propulsion, geom, observed_at, source_feed, source_publisher) values
      ('nb-s', 1, 'bicycle', 'electric_assist', ${PT(9.18, 48.78)}, now(), 'gbfs_nextbike', 'gbfs_nextbike')`,
   `insert into public.osm_pois (osm_type, osm_id, name, name_norm, category, category_value, geom, source_id, extract_date, land) values

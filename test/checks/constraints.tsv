@@ -525,7 +525,6 @@ public.gbfs_systems	gbfs_systems_basis_iff_admitted	CHECK ((admitted = (licence_
 public.gbfs_systems	gbfs_systems_licence_basis_known	CHECK ((licence_basis = ANY (ARRAY['stated'::text, 'gbfs_3_default'::text])))	{"licence_basis":""}
 public.gbfs_systems	gbfs_systems_refusal_reasoned	CHECK ((admitted OR (refused_reason IS NOT NULL)))	{"admitted":"false"}
 public.gbfs_systems	gbfs_systems_source_is_publisher	CHECK ((source_feed = publisher))	{"source_feed":"a","publisher":"b"}
-public.gbfs_vehicles	gbfs_vehicles_source_known	CHECK ((source_feed = ANY (ARRAY['gbfs_nextbike'::text, 'gbfs_donkey'::text])))	{"source_feed":""}
 public.growth_weekly	growth_weekly_check	CHECK (((search_state = 'read'::text) = (search_impressions IS NOT NULL)))	{"search_state":"read"}
 public.growth_weekly	growth_weekly_check1	CHECK (((site_state = 'unread'::text) = (people_views IS NULL)))	{"site_state":""}
 public.growth_weekly	growth_weekly_check2	CHECK (((mcp_state = 'read'::text) = (mcp_calls_ext IS NOT NULL)))	{"mcp_state":"read"}
@@ -884,13 +883,11 @@ public.tick_storage_days	tick_storage_days_bytes_check	CHECK ((bytes >= 0))	{"by
 public.tmc_locations	tmc_locations_point	CHECK ((class = 'P'::text))	{"class":""}
 public.tmc_locations	tmc_locations_version_shape	CHECK ((lcl_version ~ '^[0-9]+\\.[0-9]+$'::text))	{"lcl_version":""}
 public.traffic_count_latest	traffic_count_latest_count	CHECK ((vehicles >= 0))	{"vehicles":"-1"}
-public.traffic_count_latest	traffic_count_latest_feed_registered	CHECK ((source_feed = 'hh_verkehrszaehlung'::text))	{"source_feed":""}
 public.traffic_count_latest	traffic_count_latest_interval	CHECK ((interval_end > interval_start))	{"interval_start":"2026-01-02 00:00:00+00","interval_end":"2026-01-01 00:00:00+00"}
 public.traffic_count_latest	traffic_count_latest_measure	CHECK ((measure = ANY (ARRAY['vehicles'::text, 'heavy'::text])))	{"measure":""}
 public.traffic_count_profiles	traffic_count_profiles_counts	CHECK (((vehicles >= 0) AND ((heavy IS NULL) OR (heavy >= 0)) AND ((speed_kmh IS NULL) OR (speed_kmh >= (0)::numeric))))	{"vehicles":"-1"}
 public.traffic_count_profiles	traffic_count_profiles_day_kind	CHECK ((day_kind = ANY (ARRAY['workday'::text, 'saturday'::text, 'sunday_holiday'::text])))	{"day_kind":""}
 public.traffic_count_profiles	traffic_count_profiles_days	CHECK ((days >= 3))	{"days":"2"}
-public.traffic_count_profiles	traffic_count_profiles_feed_registered	CHECK ((source_feed = 'berlin_verkehrsdetektion'::text))	{"source_feed":""}
 public.traffic_count_profiles	traffic_count_profiles_hour	CHECK (((hour >= 0) AND (hour <= 23)))	{"hour":"-1"}
 public.traffic_count_profiles	traffic_count_profiles_month	CHECK ((EXTRACT(day FROM month) = (1)::numeric))	{"month":"2026-01-02 00:00:00+00"}
 public.traffic_count_sites	traffic_count_sites_a_stream	CHECK (((vehicles_stream IS NOT NULL) OR (heavy_stream IS NOT NULL)))	{"name":"x"}
