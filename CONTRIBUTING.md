@@ -16,7 +16,16 @@ psql postgresql://postgres:dev@127.0.0.1:5432/postgres -c 'create database empty
 npm run typecheck && npm run lint && npm test
 TEST_DATABASE_URL=postgresql://postgres:dev@127.0.0.1:5432/empty npm run test:db
 TEST_DATABASE_URL=postgresql://postgres:dev@127.0.0.1:5432/empty npm run coverage
-scripts/image-smoke.sh
+scripts/image-smoke.sh                                   # build, harden, serve, probe
+```
+
+With the same `TEST_DATABASE_URL`:
+
+```bash
+npm run mutate -- --only <text>      # the mutants whose name contains <text>
+npm run mutate -- --shard 2/55       # one shard of the whole set
+npm run coverage:schema              # every catalogue object has its test
+npm run coverage:schema -- --gap     # those that have none
 ```
 
 Every unit test runs in under two seconds. The from-empty integration test is
@@ -24,7 +33,8 @@ the one exception, and says so. `npm run coverage` runs both layers under the
 coverage gate in `vitest.coverage.config.ts`; a figure below its threshold
 fails. Lines and functions are held at 100 %: a statement no test can reach
 carries `/* v8 ignore next */` with its reason on the line above, and a test
-checks that every such comment has one.
+checks that every such comment has one. What CI runs, and the fixtures for tests that plant refused rows:
+[docs/checks.md](docs/checks.md).
 
 ## Writing a migration
 
@@ -123,103 +133,8 @@ them ahead, and `check` and `/ready` require today and tomorrow covered.
 
 ## Releases
 
-A merged release pull request releases by itself (README,
-[Images and versions](README.md#images-and-versions)). One setting is made
-once, and when a release stops on the way one of the cases below applies.
-
-**Setup.** The repository allows GitHub Actions to create pull requests
-(Settings, Actions, General, Workflow permissions: "Allow GitHub Actions to
-create and approve pull requests"), because release-please opens the release
-pull request with the workflow's built-in token; this is low risk here because
-`main` requires 0 approving reviews, so an approval by the token unlocks
-nothing, and `release-please.yml` is the only workflow granted
-`pull-requests: write`. Releases are serialised in one concurrency group: a
-running release is never cancelled, but a release still pending behind it is
-replaced by a newer pending one, so start one release at a time.
-
-**The mutation tally.** After the gate and before anything is built, the
-release runs (mutation.yml), on the tagged commit, every mutant of
-`npm run mutate` that the change since the last published release can have
-moved, in parallel Mutation shard jobs (`--shard k/n`), gathered by the Mutation
-check job that the build waits for. scripts/mutant-scope.ts lists them: the
-mutant is new or was edited; its file changed; one of its tests changed, or
-something such a test imports or reads; or, for a mutant of a migration, a
-changed SQL file touches what the mutant's own statement touches, under any name
-it had. Those whose own file changed, and the new and edited ones, are always
-judged; the others as far as one wave of fourteen shards holds them, about eight
-minutes. What the wave does not hold is left to the nightly run,
-and so is every mutant after a change of the mutation runner (its scripts, or
-vitest, tsx, pg or typescript in package-lock.json) or a migration that changes
-something under a name built at run time. All five survivors that ever stopped a
-release from 0.21.0 to 0.36.0 (0.21.0, 0.26.0 twice, 0.29.0, 0.36.0) are among
-the mutants it lists for that release. The head of that script lists
-what it does not see. Every mutant is judged once a night on `main`
-(mutation-nightly.yml, at most eight shards at a time), unless that commit passed
-already; by hand with `gh workflow run mutation-nightly.yml --ref main`. A
-survivor there is a weak test: the night opens the issue "The nightly mutation run
-is red", or comments it while it is open (scripts/mutation-night.sh), and the test
-is repaired on `main`. No release starts that run or waits for it, but the release
-gate refuses, with its number, while that issue is open: close it with the repair
-and re-run the failed job; no second full run is needed. It refuses too when the
-newest completed run on `main` is older than 48 hours or there is none, and when it
-did not succeed and its report job did not either: start one by hand then, as before
-the first night. The shards are cut by cost
-(scripts/mutate-run.ts planShards): scripts/mutant-costs.tsv holds the seconds
-each mutant took, counted on the middle runner (scripts/next-costs.ts: one runner
-is up to twice as fast as another), a mutant missing from it costs the median of
-its run or suite, and
-the mutants are dealt dearest first to the shard that ends cheapest, a shard
-paying a few seconds of its control run for each test file. test/mutants.test.ts proves the
-shards are disjoint and together the whole set, and that by the committed file
-a shard ends in 8 minutes on the slowest runner, of the 15 every job has; only a
-mutant that is dearer than a whole shard has one of its own and may take longer. At most fourteen
-run at a time. Each shard uploads the seconds it measured; the Mutation check
-writes them into that commit's cost file and uploads it as the artifact
-`mutant-costs`. **After each release, commit that artifact as
-scripts/mutant-costs.tsv.**
-A survivor in any shard, a shard that does not finish, a mutant whose pattern no longer matches
-or matches more than one place (test/mutants.test.ts refuses both first), or a unit or database run that fails before any mutant is planted (each
-test file is run once, unmutated, first) stops the release. That run is
-the tally: there is no separate local run of the full set before a release,
-and no pull request or push runs it. A pull request that adds or changes a
-mutant proves it with `npm run mutate -- --only <text>`. A release stopped by
-a survivor is the last case below: the fault is in the tagged commit.
-
-**When a release stops.** A version tag is never reused, moved or deleted, so
-which recovery applies depends on how far the release got:
-
-- **Nothing published yet** (no `:X.Y.Z` image tag; the gate, the mutation
-  check (a timeout, not a survivor), the build, the push or the verification
-  failed for a reason outside the tagged commit, such as a registry or runner
-  outage): start the release again on its tag,
-  `gh workflow run release.yml --ref vX.Y.Z`. The gate runs again in full. A
-  run on the same tag repeats the same time limit and the same shards,
-  so a mutation shard that times out again on that commit needs a new patch
-  release with a smaller `BUDGET_S` in scripts/mutant-scope.ts (never a `timeout-minutes` over 15, which
-  test/workflows.test.ts refuses); a tag is never reused.
-- **The image is tagged but the release page is not published** (the
-  `release-page` job failed): re-run only the failed job of that run,
-  `gh run rerun <run-id> --failed`. A new run would be refused, because
-  `:X.Y.Z` exists and a release is never re-tagged.
-- **The release-please run could not find the release run** (its tag job
-  failed waiting, or the release run was cancelled while it was pending): if
-  no release run on the tag ran to the end, start it on the tag as in the
-  first case.
-- **The tag job failed before the tag existed** (a check of the release
-  commit, or creating the tag): no release pull request is built until the
-  tag exists, because release-please would otherwise count from bootstrap-sha
-  (the 0.1.0 commit) and list released changes again. Fix the cause and re-run
-  the failed job, `gh run rerun <run-id> --failed`; it creates the tag, starts
-  the release on it and builds the next release pull request.
-- **The tag job failed after the tag existed, before release.yml started**
-  (reading the tag back, or the dispatch): a re-run of the tag job is refused,
-  because the tag exists. Start the release on the tag,
-  `gh workflow run release.yml --ref vX.Y.Z`. The next push to main builds the
-  release pull request, or start it now with
-  `gh workflow run release-please.yml --ref main`.
-- **The fault is in the tagged commit itself** (the version, the schema head
-  or a check of the image is wrong): none of the above; fix it on `main` and
-  release a new patch. The failed tag still counts for `:latest` and `:X.Y`.
+A merged release pull request releases by itself: [docs/releasing.md](docs/releasing.md) says what it publishes, which
+mutants it judges, and what to do when it stops on the way.
 
 ## Code of conduct
 

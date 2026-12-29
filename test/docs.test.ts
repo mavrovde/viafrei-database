@@ -1,7 +1,8 @@
 /**
  * The public documents: every relative link resolves (a heading anchor
- * included), every link into GitHub names a public ViaFrei project, and no
- * document names a project or a host this repository does not publish.
+ * included), every file and npm script a document names exists, every link into
+ * GitHub names a public ViaFrei project, and no document names a project or a
+ * host this repository does not publish.
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -9,9 +10,9 @@ import { describe, expect, it } from "vitest";
 import { REPO } from "./helpers.js";
 
 // A project is named here only once a stranger can see it.
-export const PUBLIC_PROJECTS = ["viafrei-database", "viafrei-mcp", "viafrei-api", "viafrei-web"] as const;
+export const PUBLIC_PROJECTS = ["viafrei-database", "viafrei-mcp", "viafrei-api", "viafrei-web", "viafrei-translator", "viafrei-status"] as const;
 /** Names and words a public document never carries: other projects, and where ViaFrei runs. */
-export const NOT_PUBLIC = /viafrei-(?!database\b|mcp\b|api\b|web\b|db\b)[a-z]+|github\.com\/mavrovde\/(?!viafrei-(?:database|mcp|api|web)\b)[\w.-]+|hetzner|contabo|hostinger|nürnberg|nuremberg|\b(?:admin|status)\.viafrei\.de/i;
+export const NOT_PUBLIC = /viafrei-(?!database\b|mcp\b|api\b|web\b|translator\b|status\b|db\b)[a-z]+|github\.com\/mavrovde\/(?!viafrei-(?:database|mcp|api|web|translator|status)\b)[\w.-]+|hetzner|contabo|hostinger|nürnberg|nuremberg|\badmin\.viafrei\.de/i;
 
 const DOCS = ["README.md", "CONTRIBUTING.md", "SECURITY.md", "CHANGELOG.md", "CODE_OF_CONDUCT.md", ...readdirSync(join(REPO, "docs")).filter((n) => n.endsWith(".md")).map((n) => `docs/${n}`)];
 
@@ -35,7 +36,15 @@ export function links(md: string): string[] {
   return [...text.matchAll(/\]\(([^)\s]+)\)/g)].map((m) => m[1] ?? "");
 }
 
-/** The faults of one document: a relative link to nothing, an anchor that is no heading, a link or a name that is not public. */
+/** The files a Markdown text names in backticks, outside a block of code; a name with a placeholder (NNNN) is none. */
+export function namedFiles(md: string): string[] {
+  const text = md.replace(/```[^]*?```/g, "");
+  return [...text.matchAll(/`([\w.-]+\/[\w./-]*\w)\/?`/g)].map((m) => m[1] ?? "").filter((p) => !p.includes("NNNN"));
+}
+
+const SCRIPTS = Object.keys((JSON.parse(readFileSync(join(REPO, "package.json"), "utf8")) as { scripts: Record<string, string> }).scripts);
+
+/** The faults of one document: a relative link to nothing, a file or a script that does not exist, an anchor that is no heading, a link or a name that is not public. */
 export function docFaults(name: string, md: string, exists: (p: string) => boolean, read: (p: string) => string): string[] {
   const faults: string[] = [];
   for (const l of links(md)) {
@@ -53,6 +62,9 @@ export function docFaults(name: string, md: string, exists: (p: string) => boole
     }
     if (anchor !== undefined && target.endsWith(".md") && !anchors(read(target)).has(anchor)) faults.push(`${name}: links ${l}, and ${target} has no such heading`);
   }
+  // A path counts as one of this repository when its first folder is.
+  for (const f of namedFiles(md)) if (exists(f.split("/")[0] ?? "") && !exists(f)) faults.push(`${name}: names ${f}, which does not exist`);
+  for (const [, script = ""] of md.matchAll(/npm run ([\w:-]+)/g)) if (!SCRIPTS.includes(script)) faults.push(`${name}: names npm run ${script}, which is no script`);
   const bad = NOT_PUBLIC.exec(md);
   if (bad !== null) faults.push(`${name}: names '${bad[0]}', which is not public`);
   return faults;
@@ -76,7 +88,7 @@ describe("the public documents", () => {
     const at = readme.indexOf("\n## The ViaFrei projects\n");
     const table = readme.slice(at, readme.indexOf("\n## ", at + 1));
     const named = [...table.matchAll(/^\| (?:\[([\w-]+)\]|\*\*([\w-]+)\*\*)/gm)].map((m) => m[1] ?? m[2] ?? "");
-    expect(named).toEqual(["viafrei-web", "viafrei-mcp", "viafrei-api", "viafrei-database"]);
+    expect(named).toEqual(["viafrei-web", "viafrei-mcp", "viafrei-api", "viafrei-translator", "viafrei-database", "viafrei-status"]);
   });
 
   it("the check can say no", () => {
@@ -88,6 +100,8 @@ describe("the public documents", () => {
       "README.md: links https://github.com/mavrovde/another-project, which is not a public project",
       "README.md: names 'github.com/mavrovde/another-project', which is not public",
     ]);
+    expect(docFaults("README.md", "`docs/none.md` and `docs/NNNN_x.sql`, `/ready`", (p) => p === "docs", none)).toEqual(["README.md: names docs/none.md, which does not exist"]);
+    expect(docFaults("README.md", "run `npm run none` or `npm run test:db`", yes, none)).toEqual(["README.md: names npm run none, which is no script"]);
     expect(docFaults("README.md", "runs on hetzner", yes, none)).toEqual(["README.md: names 'hetzner', which is not public"]);
     expect(docFaults("README.md", "see viafrei-ingest", yes, none)).toEqual(["README.md: names 'viafrei-ingest', which is not public"]);
     expect(docFaults("README.md", "see viafrei-example", yes, none)).toEqual(["README.md: names 'viafrei-example', which is not public"]);

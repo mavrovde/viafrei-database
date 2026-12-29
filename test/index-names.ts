@@ -17,7 +17,7 @@
  * takes `1` after the label (`_idx1`), the third `2`, in the order they are
  * cloned. So a partition index name is a function of the partition's name and
  * the parent index's shape, and nothing else: deterministic, and documented in
- * README.md (Partitions).
+ * docs/schema.md (Partition index names).
  */
 
 const NAMEDATALEN = 64;
