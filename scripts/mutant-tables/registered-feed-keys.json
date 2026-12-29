@@ -1,0 +1,10 @@
+[
+  { "file": "db/migrations/0459_counts_and_vehicles_of_any_registered_feed.sql", "tests": ["test/registered-feed-keys-0459.db.test.ts"], "db": true, "mutants": [
+    ["db: 0459 the newest counts still name one feed","  drop constraint if exists traffic_count_latest_feed_registered,\n",""],
+    ["db: 0459 the count profiles still name one feed","  drop constraint if exists traffic_count_profiles_feed_registered,\n",""],
+    ["db: 0459 the vehicles still name two feeds","  drop constraint if exists gbfs_vehicles_source_known,\n",""],
+    ["db: 0459 the rows the newest counts hold are not checked","traffic_count_latest_source_feed_fkey foreign key (source_feed) references public.feed_catalog (feed_key);","traffic_count_latest_source_feed_fkey foreign key (source_feed) references public.feed_catalog (feed_key) not valid;"],
+    ["db: 0459 the vehicles of a feed go with its row in the register","gbfs_vehicles_source_feed_fkey foreign key (source_feed) references public.feed_catalog (feed_key);","gbfs_vehicles_source_feed_fkey foreign key (source_feed) references public.feed_catalog (feed_key) on delete cascade;"],
+    ["db: 0459 the way back leaves the vehicles without a check","--   alter table public.gbfs_vehicles drop constraint if exists gbfs_vehicles_source_feed_fkey, add constraint gbfs_vehicles_source_known check (source_feed in ('gbfs_nextbike', 'gbfs_donkey'));","--   select 1;"]
+  ] }
+]

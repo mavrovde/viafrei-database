@@ -219,6 +219,7 @@ const SUPERSEDED: Readonly<Record<string, string>> = {
   "TABLE public.city_traffic_segments": "0423_source_facts_tables.sql",
   "TABLE public.energy_page_slug_history": "0457_page_addresses_of_exits_and_stops.sql",
   "TABLE public.energy_page_slugs": "0457_page_addresses_of_exits_and_stops.sql",
+  "TABLE public.partition_archives": "0461_retention_says_what_it_does.sql",
 };
 
 /**

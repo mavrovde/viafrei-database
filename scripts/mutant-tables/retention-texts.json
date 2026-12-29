@@ -1,0 +1,7 @@
+[
+  { "file": "db/migrations/0461_retention_says_what_it_does.sql", "tests": ["test/retention-texts-0461.db.test.ts"], "db": true, "mutants": [
+    ["db: 0461 the reasons still end in the cold store"," where archive and reason like"," where not archive and reason like"],
+    ["db: 0461 the archive flag still promises a dump","'Protects nothing: a day is dropped without a dump either way. ","'"],
+    ["db: 0461 the way back leaves the reasons","replace(replace(reason, ' days, because ', ' days, then the cold store, because '), ', then dropped', ', then the cold store') where archive;","reason where archive;"]
+  ] }
+]

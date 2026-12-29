@@ -1,0 +1,23 @@
+[
+  { "file": "src/retain.ts", "tests": ["test/retain.test.ts"], "mutants": [
+    ["retain: an archived table's window is a day shorter","addDays(utcDay(now), -keep)","addDays(utcDay(now), 1 - keep)"],
+    ["retain: another table's window is a day shorter","addDays(berlinDay(now), -(keep + 1))","addDays(berlinDay(now), -keep)"],
+    ["retain: the window is not asked","day >= today || day > cutoff || ","day >= today || "],
+    ["retain: today's day may go","day >= today || day > cutoff","day > cutoff"],
+    ["retain: today's detached day may go","day !== null && day < today && ","day !== null && "],
+    ["retain: both calendars are one","r.archive ? archiveCutoff(now, r.keepDays) : noArchiveCutoff(now, r.keepDays)","noArchiveCutoff(now, r.keepDays)"],
+    ["retain: a run has no limit",".slice(0, maxDays)",""],
+    ["retain: the newest days go first","(a.day < b.day ? -1 : a.day > b.day ? 1 : 0)","(a.day < b.day ? 1 : a.day > b.day ? -1 : 0)"],
+    ["retain: the days left are not counted","left: steps.length - oldest.size","left: 0"],
+    ["retain: a day being dumped is dropped all the same",".rows.length > 0) {\n        dumping++;",".rows.length < 0) {\n        dumping++;"],
+    ["retain: a dropped day's ledger row is not stamped","if (schema === \"public\") await c.query(STAMP, [table, day]);",""]
+  ] },
+  { "file": "src/service.ts", "tests": ["test/retain.test.ts"], "mutants": [
+    ["retain: the service keeps the limit of a run to itself",", maxDays: this.d.config.retainMaxDays",""]
+  ] },
+  { "file": "src/retain.ts", "tests": ["test/db-owned-maintenance.db.test.ts"], "db": true, "mutants": [
+    ["db: retain takes no session for a dump","a.application_name = 'pg_dump'","a.application_name = 'pg_dumpall'"],
+    ["db: retain takes every reader for a dump"," and a.application_name = 'pg_dump'",""],
+    ["db: retain reaches a table without a policy","c.relname = r.table_name and c.relkind = 'p'","c.relkind = 'p'"]
+  ] }
+]

@@ -32,7 +32,7 @@ export type RefusalCase = readonly [table: string, row: Row, code: string, word:
 export const TZ = "timestamp with time zone";
 export const ARRAY_DEFAULT = "'[]'::jsonb";
 
-/** The checks of the feeds' names that 0423, 0429, 0430 and 0433 drop. */
+/** The checks of the feeds' names that 0423, 0429, 0430, 0433 and 0459 drop. */
 const NAMED_FEEDS_GONE = new Set([
   "bfrk_stops_feed",
   "bw_detours_source_registered",
@@ -54,8 +54,14 @@ const NAMED_FEEDS_GONE = new Set([
   "station_equipment_state_source_registered",
   "stop_access_odbl_licence",
   "traffic_count_sites_feed_registered",
+  "traffic_count_latest_feed_registered",
+  "traffic_count_profiles_feed_registered",
+  "gbfs_vehicles_source_known",
 ]);
-const withoutNamedFeeds = (baseline: readonly string[]): string[] => baseline.filter((d) => !NAMED_FEEDS_GONE.has(d.split(" ")[0] ?? ""));
+/** The tables whose feeds the register's key judges since 0459. */
+const KEYED_BY_REGISTER = new Set(["traffic_count_latest", "traffic_count_profiles", "gbfs_vehicles"]);
+const withoutNamedFeeds = (table: string, baseline: readonly string[]): string[] =>
+  [...baseline.filter((d) => !NAMED_FEEDS_GONE.has(d.split(" ")[0] ?? "")), ...(KEYED_BY_REGISTER.has(table) ? [`${table}_source_feed_fkey FOREIGN KEY (source_feed) REFERENCES public.feed_catalog(feed_key)`] : [])].sort((a, b) => (a < b ? -1 : 1));
 
 /** The suite; `extra` adds the file's own tests inside the same describe, with the database. */
 export function domainSuite(o: {
@@ -216,7 +222,7 @@ export function domainSuite(o: {
       for (const table of o.old) {
         const a = await t.baselineAgreement(table);
         expect(a.baseline.columns.length, table).toBeGreaterThan(3);
-        expect(a.catalogue, table).toEqual({ columns: [...a.baseline.columns, ...(o.oldAdded?.[table] ?? [])], constraints: withoutNamedFeeds(a.baseline.constraints) });
+        expect(a.catalogue, table).toEqual({ columns: [...a.baseline.columns, ...(o.oldAdded?.[table] ?? [])], constraints: withoutNamedFeeds(table, a.baseline.constraints) });
       }
     });
 

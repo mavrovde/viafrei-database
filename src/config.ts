@@ -5,7 +5,7 @@
  */
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { DROP_LOCK_TIMEOUT_MS } from "./retain.js";
+import { DROP_LOCK_TIMEOUT_MS, RETAIN_MAX_DAYS } from "./retain.js";
 import type { AddressSettings } from "./addresses.js";
 import type { ReindexSettings } from "./reindex.js";
 import type { ReportSettings } from "./report.js";
@@ -36,6 +36,8 @@ export type Config = {
   readonly partitionDays: number;
   /** How long `partitions retain` waits for a lock of a drop. */
   readonly retainLockTimeoutMs: number;
+  /** How many days one `partitions retain` drops at most. */
+  readonly retainMaxDays: number;
   /** What `reindex` looks at and what it gives way to (VF_DB_REINDEX_*). */
   readonly reindex: ReindexSettings;
   /** From when `report` names a table or an index (VF_DB_REPORT_*). */
@@ -92,6 +94,7 @@ function reindexSettings(env: NodeJS.ProcessEnv): ReindexSettings {
     bloatPct: int(env, "VF_DB_REINDEX_BLOAT_PCT", 50, 10, 99),
     minMb: int(env, "VF_DB_REINDEX_MIN_MB", 100, 1, 1_000_000),
     maxMin: int(env, "VF_DB_REINDEX_MAX_MIN", 60, 1, 1440),
+    waitMin: int(env, "VF_DB_REINDEX_WAIT_MIN", 10, 0, 1440),
     cleanupMin: int(env, "VF_DB_REINDEX_CLEANUP_MIN", 30, 1, 1440),
     reserveGb: int(env, "VF_DB_REINDEX_RESERVE_GB", 20, 1, 100_000),
     diskPath: opt(env, "VF_DB_REINDEX_DISK_PATH"),
@@ -136,6 +139,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, mode: "serve" |
     partitionDays: int(env, "VF_DB_PARTITION_DAYS", mode === "serve" ? 30 : 7, 0, 400),
     // From 100 ms: 0 would switch PostgreSQL's limit off, and a wait without one holds up every reader behind it.
     retainLockTimeoutMs: int(env, "VF_DB_RETAIN_LOCK_TIMEOUT_MS", DROP_LOCK_TIMEOUT_MS, 100, 60_000),
+    retainMaxDays: int(env, "VF_DB_RETAIN_MAX_DAYS", RETAIN_MAX_DAYS, 1, 1000),
     reindex: reindexSettings(env),
     report: {
       deadFactor: int(env, "VF_DB_REPORT_DEAD_FACTOR", 2, 1, 1000),

@@ -1,0 +1,11 @@
+[
+  { "file": "db/migrations/0460_refresh_requests_of_any_live_source.sql", "tests": ["test/live-refresh-any-source-0460.db.test.ts"], "db": true, "mutants": [
+    ["db: 0460 a source may be written in any way","check (source ~ '^[a-z][a-z0-9-]{0,63}$')","check (source <> '')"],
+    ["db: 0460 a second value stands beside the id","jsonb_path_query_array(subject, '$.*') = jsonb_build_array(subject_key)","jsonb_path_query_array(subject, '$.*') @> jsonb_build_array(subject_key)"],
+    ["db: 0460 a place is written into the member's name","    and jsonb_path_exists(subject, '$.keyvalue() ? (@.key like_regex \"^[a-z][a-z0-9_]{0,31}$\")', silent => true)\n",""],
+    ["db: 0460 a coordinate is a key","'^[A-Za-z0-9:_-]{1,64}$'","'^[A-Za-z0-9:_.,-]{1,64}$'"],
+    ["db: 0460 a point asked from is a key","!~* '^(pt|cell):'","!~* '^(cell):'"],
+    ["db: 0460 the subject still promises a public id","comment on column live.refresh_requests.subject is 'The subject as the API resolved it: one member,","comment on column live.refresh_requests.subject is 'Its public id only, never a position. The subject as the API resolved it: one member,"],
+    ["db: 0460 the way back leaves the list out",", add constraint refresh_requests_source_check check (source in ('fuel-prices-de', 'train-board-de'));",";"]
+  ] }
+]

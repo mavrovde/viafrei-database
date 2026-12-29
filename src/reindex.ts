@@ -11,10 +11,11 @@
  * an index of many equal keys is judged less bloated than it is, never more.
  * A UNIQUE index is rebuilt only for a table VF_DB_REINDEX_UNIQUE_TABLES names:
  * while one is rebuilt concurrently, two sessions that INSERT ... ON CONFLICT
- * the same new key can fail with a duplicate key they should have resolved, named
- * after the index or its copy (PostgreSQL warns of it in its notes on INSERT). Name a table there only when
- * nothing upserts it during the run: its writer is stopped, or, for the
- * timetable's tables, held out by the GTFS write lock.
+ * the SAME NEW key at the same time can fail with a duplicate key they should have resolved, named
+ * after the index or its copy (PostgreSQL warns of it in its notes on INSERT). Name a table there only when no
+ * two sessions ever do that: nothing upserts it during the run (its writer is stopped, or, for the
+ * timetable's tables, held out by the GTFS write lock), or its key holds the writer's own
+ * source and a source has one run at a time. Such a table may be written all through the rebuild: a test does it.
  * Another access method, or a column without statistics, cannot be judged: such
  * an index is named and left alone. The largest gain goes first.
  *
@@ -24,8 +25,11 @@
  * write lock on a table in VF_DB_REINDEX_YIELD_TABLES (an import that writes
  * its run only at the end shows there), or anybody holding or waiting for the
  * GTFS write lock, which each rebuild holds itself. All of it is asked before
- * each index and every few seconds during a rebuild; the rebuild gives way. It
- * gives way too to SIGTERM and to its time limit, VF_DB_REINDEX_MAX_MIN.
+ * each index and every few seconds during a rebuild; the rebuild gives way.
+ * Before an index it waits for all that to end, VF_DB_REINDEX_WAIT_MIN minutes
+ * at most; then the index is left for the next run and the next index has its
+ * turn, as after a rebuild that gave way. SIGTERM and the time limit of the
+ * whole run, VF_DB_REINDEX_MAX_MIN, end the run, a wait too.
  *
  * DISK. A rebuild writes the new index beside the old one, and sorts on disk.
  * It starts only when the file system of VF_DB_REINDEX_DISK_PATH has room for
@@ -47,8 +51,8 @@
  * somebody else's: it is named, never touched, and its table is left alone.
  *
  * Exit: 0 done or nothing to do, 1 a step failed or the disk is too full,
- * 2 a setting is missing or names the wrong disk, 4 somebody else's leftover was found, 75 it gave way
- * or ran out of time (the next run goes on).
+ * 2 a setting is missing or names the wrong disk, 4 somebody else's leftover was found, 75 an index was left for
+ * the next run: it gave way, was told to stop or ran out of time.
  */
 import { setTimeout as sleep } from "node:timers/promises";
 import pg from "pg";
@@ -71,6 +75,8 @@ export type ReindexSettings = {
   readonly bloatPct: number;
   readonly minMb: number;
   readonly maxMin: number;
+  /** How long one index waits for a dump, a load, an import or a migration to end; 0 = not at all. */
+  readonly waitMin: number;
   readonly cleanupMin: number;
   readonly reserveGb: number;
   readonly diskPath: string | null;
@@ -217,6 +223,8 @@ export type ReindexOpts = ReindexSettings & {
 export type ReindexResult = { readonly ok: boolean; readonly lines: readonly string[]; readonly exitCode: number };
 
 type Table = { readonly label: string; readonly oid: string };
+/** Why an index is not rebuilt now; `ends`: the run stops with it, else the next index has its turn. */
+type Way = { readonly why: string; readonly ends: boolean };
 type Candidate = { readonly table: Table; readonly index: Index; readonly judged: Judged };
 
 const q = (i: Pick<Index, "schema" | "name">): string => `${pg.escapeIdentifier(i.schema)}.${pg.escapeIdentifier(i.name)}`;
@@ -270,13 +278,29 @@ export async function reindex(pool: pg.Pool, o: ReindexOpts): Promise<ReindexRes
   const tables = patternOf(o.yieldTables);
   const c = await connected(pool);
   const busy = async (pid: number, t: Table): Promise<string | null> => (await c.query<{ why: string }>(BUSY_SQL, [pid, t.oid, runs, tables])).rows[0]?.why ?? null;
-  const stopped = async (t: Table): Promise<string | null> => (o.signal?.aborted === true ? "it was told to stop" : performance.now() >= deadline ? `its ${String(o.maxMin)} minutes are over` : await busy(0, t));
+  const over = (): string | null => (o.signal?.aborted === true ? "it was told to stop" : performance.now() >= deadline ? `its ${String(o.maxMin)} minutes are over` : null);
+  /** Waits until nothing is in the way of the table; null then. */
+  const clear = async (t: Table, before: string): Promise<Way | null> => {
+    const until = performance.now() + o.waitMin * 60_000;
+    for (let said = false; ; said = true) {
+      const end = over();
+      if (end !== null) return { why: end, ends: true };
+      const why = await busy(0, t);
+      if (why === null) return null;
+      const left = Math.min(until, deadline) - performance.now();
+      if (performance.now() >= until) return { why, ends: false };
+      if (!said) say(`· ${before} waits, ${String(o.waitMin)} min at most: ${why}`);
+      // Settled either way: a stop wakes it.
+      await Promise.allSettled([sleep(Math.max(1, Math.min(o.pollMs ?? 10_000, left)), undefined, { ...(o.signal === undefined ? {} : { signal: o.signal }) })]);
+    }
+  };
 
   let failures = 0;
   let foreign = 0;
+  let left = 0;
 
-  /** One index; null when it was rebuilt, else why the run stops here. A build's own error is thrown once the copy is gone. */
-  const rebuild = async ({ table, index }: Candidate): Promise<string | null> => {
+  /** One index; null when it was rebuilt, else why not. A build's own error is thrown once the copy is gone. */
+  const rebuild = async ({ table, index }: Candidate): Promise<Way | null> => {
     const w = await connected(pool);
     let why: string | null = null;
     let failed: unknown = null;
@@ -290,7 +314,7 @@ export async function reindex(pool: pg.Pool, o: ReindexOpts): Promise<ReindexRes
       // Before the lock is taken: a server that is not told of our death would keep both the build and the lock.
       await w.query(`set client_connection_check_interval = '${String(o.clientCheckS)}s'`);
       const own = (await w.query<{ pid: number; locked: boolean }>(`select pg_backend_pid() as pid, pg_try_advisory_lock(${String(GTFS_WRITE_LOCK)}) as locked`)).rows[0];
-      if (own?.locked !== true) return "a timetable load holds the GTFS write lock";
+      if (own?.locked !== true) return { why: "a timetable load holds the GTFS write lock", ends: false };
       await w.query(`set lock_timeout = '${LOCK_WAIT}'`);
       await setComment(w, index, `${MARK} ${new Date().toISOString()}${index.comment === null ? "" : `\n${index.comment}`}`);
       // A load that waits for the GTFS write lock holds a snapshot, and the rebuild waits for old snapshots: a deadlock,
@@ -298,18 +322,18 @@ export async function reindex(pool: pg.Pool, o: ReindexOpts): Promise<ReindexRes
       await w.query("set deadlock_timeout = '10ms'");
       // Its waits are for other transactions to end; nobody waits for them, and the time limit ends them.
       await w.query("set lock_timeout = 0");
-      const left = Math.max(1, Math.round(deadline - performance.now()));
-      await w.query(`set statement_timeout = ${String(left)}`);
-      const over = new AbortController();
+      const rest = Math.max(1, Math.round(deadline - performance.now()));
+      await w.query(`set statement_timeout = ${String(rest)}`);
+      const ended = new AbortController();
       const run = w.query(`reindex index concurrently ${q(index)}`).then(
         () => null,
         (e: unknown) => e,
-      ).finally(() => over.abort());
-      const wake = AbortSignal.any([over.signal, ...(o.signal === undefined ? [] : [o.signal])]);
-      while (!isOver(over.signal) && why === null) {
+      ).finally(() => ended.abort());
+      const wake = AbortSignal.any([ended.signal, ...(o.signal === undefined ? [] : [o.signal])]);
+      while (!isOver(ended.signal) && why === null) {
         // Settled either way: the time is up, or the rebuild's end or a stop woke it.
         await Promise.allSettled([sleep(o.pollMs ?? 10_000, undefined, { signal: wake })]);
-        if (isOver(over.signal)) break;
+        if (isOver(ended.signal)) break;
         why = o.signal?.aborted === true ? "it was told to stop" : await busy(own.pid, table).catch((e: unknown) => `the check for a dump, a load or an import failed (${msg(e)})`);
         // When the cancel cannot be sent, the rebuild's connection is cut: the server sees that within clientCheckS and
         // ends the rebuild, long before the time limit would.
@@ -327,10 +351,10 @@ export async function reindex(pool: pg.Pool, o: ReindexOpts): Promise<ReindexRes
     } catch (e) {
       failures++;
       say(`✗ ${label(index)}: the clean-up after it did not end (${msg(e)}); its mark stays, and the next run removes what is left before anything else`);
-      return why ?? "a clean-up is open";
+      return { why: why ?? "a clean-up is open", ends: true };
     }
     if (failed !== null && why === null) throw failed as Error;
-    return why;
+    return why === null ? null : { why, ends: over() !== null };
   };
 
   try {
@@ -361,10 +385,15 @@ export async function reindex(pool: pg.Pool, o: ReindexOpts): Promise<ReindexRes
       }
       const table = { label: name, oid: found.oid };
       if (o.apply) {
-        const why = await stopped(table);
-        if (why !== null) {
-          say(`⚠ reindex stops before ${name}: ${why}`);
+        const way = await clear(table, name);
+        if (way?.ends === true) {
+          say(`⚠ reindex stops before ${name}: ${way.why}`);
           return end(75);
+        }
+        if (way !== null) {
+          left++;
+          say(`⚠ ${name} is left for the next run: ${way.why}`);
+          continue;
         }
         for (const l of await recover(c, table, cleanupMs)) say(l);
       }
@@ -384,15 +413,15 @@ export async function reindex(pool: pg.Pool, o: ReindexOpts): Promise<ReindexRes
     }
     candidates.sort((a, b) => b.index.bytes - b.judged.fresh - (a.index.bytes - a.judged.fresh));
     let rebuilt = 0;
-    let gave: string | null = null;
     for (const k of candidates) {
       const name = label(k.index);
+      let gave: Way | null = null;
       if (!o.apply || o.diskPath === null) {
         say(`· would rebuild ${name}: ${k.judged.why}`);
         continue;
       }
       try {
-        gave = await stopped(k.table);
+        gave = await clear(k.table, name);
         if (gave === null) {
           const need = Math.max(k.index.bytes, 2 * k.judged.fresh) + o.reserveGb * 1024 * MB;
           const free = await (o.free ?? freeAt)(o.diskPath);
@@ -415,13 +444,14 @@ export async function reindex(pool: pg.Pool, o: ReindexOpts): Promise<ReindexRes
         say(`✗ ${name}: ${msg(e)}`);
       }
       if (gave !== null) {
-        say(`⚠ reindex stops at ${name}: ${gave}`);
-        break;
+        left++;
+        say(gave.ends ? `⚠ reindex stops at ${name}: ${gave.why}` : `⚠ ${name} is left for the next run: ${gave.why}`);
+        if (gave.ends) break;
       }
     }
-    const marks = failures > 0 ? "✗" : foreign > 0 || gave !== null ? "⚠" : "✓";
-    say(`${marks} reindex: ${String(o.apply ? rebuilt : candidates.length)} of ${String(candidates.length)} bloated index(es) ${o.apply ? "rebuilt" : "to rebuild"}, ${String(failures)} failed, ${String(foreign)} foreign leftover(s)${o.apply ? "" : " (dry run: nothing changed; --apply to act)"}`);
-    return end(failures > 0 ? 1 : foreign > 0 ? 4 : gave !== null ? 75 : 0);
+    const marks = failures > 0 ? "✗" : foreign > 0 || left > 0 ? "⚠" : "✓";
+    say(`${marks} reindex: ${String(o.apply ? rebuilt : candidates.length)} of ${String(candidates.length)} bloated index(es) ${o.apply ? "rebuilt" : "to rebuild"}, ${String(failures)} failed, ${String(foreign)} foreign leftover(s)${left > 0 ? `, ${String(left)} left for the next run` : ""}${o.apply ? "" : " (dry run: nothing changed; --apply to act)"}`);
+    return end(failures > 0 ? 1 : foreign > 0 ? 4 : left > 0 ? 75 : 0);
   } finally {
     c.release(true);
   }

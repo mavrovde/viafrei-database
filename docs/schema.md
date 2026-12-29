@@ -5,11 +5,10 @@ The migrations are the reference; each names what it changes and why. This page 
 ## What it holds
 
 Real-time ticks are append-only and partitioned by day. Each table keeps its days for the time that
-`partition_retention` states, from one day to four weeks; a day past it is dropped, and where the row says so only
-after the cold store has a checked dump of it. Reference data is what the ticks are about, kept current by the loaders
-and stamped with when it was first and last seen. Every time is stored as `timestamptz` in UTC. Prices are `numeric`,
-never floating point. Places are mostly `geography(Point, 4326)` with a GiST index, and some `geometry`, including
-EPSG:25832.
+`partition_retention` states, from one day to four weeks; a day past it is dropped, and no copy of it is kept.
+Reference data is what the ticks are about, kept current by the loaders and stamped with when it was first and last
+seen. Every time is stored as `timestamptz` in UTC. Prices are `numeric`, never floating point. Places are mostly
+`geography(Point, 4326)` with a GiST index, and some `geometry`, including EPSG:25832.
 
 | Domain | Kind |
 |---|---|
@@ -46,12 +45,15 @@ One login role per service, each granted only what it reads or writes. The migra
 
 ## Refreshes on demand
 
-`live.refresh_requests` and `live.refresh_askers`: one open request per source and subject. Only public ids are stored,
-never a person's position: the sources `fuel-prices-de` (an AGS or a numeric BASt LCL anchor) and `train-board-de` (an
-EVA number) are accepted, each with a check of its subject's form, and `requested_by` is `site`, `mcp` or `dev`
-(debugging). `live_refresh_requested` is notified on insert, `live_refresh_settled` on settle. Rows are kept 30 days in
-any state: `live.prune_refresh_requests(before)` deletes older ones with their askers and refuses a date less than 30
-days ago. No provider data passes through these two tables.
+`live.refresh_requests` and `live.refresh_askers`: one open request per source and subject. Any source id is
+accepted. For every source the subject is one member whose value is the request's key: an id of at most 64 letters,
+digits, `:`, `_` and `-`, so no decimal point, comma or blank, and no second value; a single word, or a place
+written in letters and digits, is not excluded here. `fuel-prices-de` (an AGS or a numeric BASt LCL anchor) and
+`train-board-de` (an EVA number) have a stricter check of their own. That the id of another source is a public one,
+and not a place packed into letters and digits, is for the program that writes the request to see to. `requested_by`
+is `site`, `mcp` or `dev` (debugging). `live_refresh_requested` is notified on insert, `live_refresh_settled` on
+settle. Rows are kept 30 days in any state: `live.prune_refresh_requests(before)` deletes older ones with their
+askers and refuses a date less than 30 days ago. No provider data passes through these two tables.
 
 ## Kept answers
 

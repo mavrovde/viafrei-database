@@ -1478,7 +1478,6 @@ check	public.gbfs_systems.gbfs_systems_basis_iff_admitted	test/checks.db.test.ts
 check	public.gbfs_systems.gbfs_systems_licence_basis_known	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.gbfs_systems.gbfs_systems_refusal_reasoned	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.gbfs_systems.gbfs_systems_source_is_publisher	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
-check	public.gbfs_vehicles.gbfs_vehicles_source_known	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.growth_weekly.growth_weekly_check	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.growth_weekly.growth_weekly_check1	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.growth_weekly.growth_weekly_check2	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
@@ -1797,13 +1796,11 @@ check	public.tick_storage_days.tick_storage_days_bytes_check	test/checks.db.test
 check	public.tmc_locations.tmc_locations_point	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.tmc_locations.tmc_locations_version_shape	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.traffic_count_latest.traffic_count_latest_count	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
-check	public.traffic_count_latest.traffic_count_latest_feed_registered	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.traffic_count_latest.traffic_count_latest_interval	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.traffic_count_latest.traffic_count_latest_measure	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.traffic_count_profiles.traffic_count_profiles_counts	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.traffic_count_profiles.traffic_count_profiles_day_kind	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.traffic_count_profiles.traffic_count_profiles_days	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
-check	public.traffic_count_profiles.traffic_count_profiles_feed_registered	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.traffic_count_profiles.traffic_count_profiles_hour	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.traffic_count_profiles.traffic_count_profiles_month	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.traffic_count_sites.traffic_count_sites_a_stream	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
@@ -3489,10 +3486,12 @@ fixture	vf_test.seed_read_back	test/contract-seed.db.test.ts > a row the contrac
 check	live.refresh_requests.refresh_requests_fuel_subject	test/live-refresh.db.test.ts > stores public ids only: a position, a cell, a station name, an extra field or a key other than the id is refused (privacy ruling R1, R2)
 check	live.refresh_requests.refresh_requests_train_board_subject	test/live-refresh.db.test.ts > stores public ids only: a position, a cell, a station name, an extra field or a key other than the id is refused (privacy ruling R1, R2)
 check	live.refresh_requests.refresh_requests_order	test/live-refresh.db.test.ts > refuses a settled state without settled_at, an open one with it, an unknown state or source, a subject that is no object, a free-text door, an empty reason and a claim before the request
+check	live.refresh_requests.refresh_requests_public_subject	test/live-refresh-any-source-0460.db.test.ts > no subject holds a decimal point, a comma, a blank or a second value beside the id, whatever its source
 check	live.refresh_requests.refresh_requests_reason_check	test/live-refresh.db.test.ts > refuses a settled state without settled_at, an open one with it, an unknown state or source, a subject that is no object, a free-text door, an empty reason and a claim before the request
 check	live.refresh_requests.refresh_requests_requested_by_check	test/live-refresh.db.test.ts > refuses a settled state without settled_at, an open one with it, an unknown state or source, a subject that is no object, a free-text door, an empty reason and a claim before the request
 check	live.refresh_requests.refresh_requests_settled	test/live-refresh.db.test.ts > refuses a settled state without settled_at, an open one with it, an unknown state or source, a subject that is no object, a free-text door, an empty reason and a claim before the request
 check	live.refresh_requests.refresh_requests_source_check	test/live-refresh.db.test.ts > refuses a settled state without settled_at, an open one with it, an unknown state or source, a subject that is no object, a free-text door, an empty reason and a claim before the request
+check	live.refresh_requests.refresh_requests_source_check	test/live-refresh-any-source-0460.db.test.ts > a source is written as an id
 check	live.refresh_requests.refresh_requests_state_check	test/live-refresh.db.test.ts > refuses a settled state without settled_at, an open one with it, an unknown state or source, a subject that is no object, a free-text door, an empty reason and a claim before the request
 check	live.refresh_requests.refresh_requests_subject_check	test/live-refresh.db.test.ts > refuses a settled state without settled_at, an open one with it, an unknown state or source, a subject that is no object, a free-text door, an empty reason and a claim before the request
 check	live.refresh_requests.refresh_requests_subject_key_check	test/live-refresh.db.test.ts > refuses a settled state without settled_at, an open one with it, an unknown state or source, a subject that is no object, a free-text door, an empty reason and a claim before the request
