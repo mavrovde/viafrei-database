@@ -9,13 +9,14 @@
 --                                    id of at most 64 letters, digits, ':', '_' and '-', and is
 --                                    not the form in which a place asked from is written (pt:, cell:)
 --
--- What no subject can hold, whatever its source: a decimal point, a comma or a blank, and a second
--- value beside the id. (reason is free text, and no check here is about it.) A single word, or a place written in letters and digits, is not excluded
--- here: for a source without a check of its own the database cannot tell whether the id is the
--- id of a public thing. That is held where a source is registered (the anchored pattern of its
--- subject in the live ingestor's registry, data steward 2026-12-29) and by viafrei-api, which
--- resolves a place to a public id before it writes. A source whose subject says more than a
--- public id gets a check of its own here, as the two of today have.
+-- What no subject can hold, whatever its source: a decimal point, a comma or a blank, and a
+-- second value beside the id. (reason is free text, and no check here is about it.) A single
+-- word, or a place written in letters and digits, is not excluded here: for a source without a
+-- check of its own the database cannot tell whether the id is the id of a public thing. That is
+-- held where a source is registered (the anchored pattern of its subject in the live ingestor's
+-- registry, data steward 2026-12-29) and by viafrei-api, which resolves a place to a public id
+-- before it writes. A source whose subject says more than a public id gets a check of its own
+-- here, as the two of today have.
 --
 -- Nothing changes for the requests of today. Every row held passes: they obey the two stricter
 -- checks.

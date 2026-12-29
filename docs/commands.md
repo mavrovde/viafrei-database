@@ -56,10 +56,11 @@ Drops the day partitions past their window, in every schema `partition_retention
 tick partition. No day is archived: past its window it goes with its rows, whether or not a dump of it was ever
 recorded.
 
-- **The window** is `keep_days` of the table's row. With `archive = false` it counts whole days before today in Berlin
-  (1 keeps today and yesterday), the day is detached concurrently and a detach left pending or a detached day left
-  behind is finished. With `archive = true` it counts UTC days, and the day is detached and dropped in one transaction.
-  The flag says nothing else any more.
+- **The window** is at least `keep_days` of the table's row; the days of `road_event_ticks` are kept longer where
+  the facts of an enabled source ask for it. With `archive = false` it counts whole days before today in Berlin (1
+  keeps today and yesterday), the day is detached concurrently and a detach left pending or a detached day left
+  behind is finished. With `archive = true` it counts UTC days, and the day is detached and dropped in one
+  transaction. The flag says nothing else any more.
 - **Never dropped**: today's day or a later one, a day of a table without a row in `partition_retention`, a partition
   that is not exactly one UTC day, and an empty day of the last three, which `partitions ensure` would make again.
 - **Limits**: `VF_DB_RETAIN_MAX_DAYS` (default 60) days a run, the oldest first; `VF_DB_RETAIN_LOCK_TIMEOUT_MS` (default
