@@ -1,5 +1,5 @@
 /**
- * 0460: a refresh request of any live source, and what a request can never hold, whatever its source: a decimal
+ * 0460: a refresh request of any live source, and what the subject of a request can never hold, whatever its source: a decimal
  * point, a comma, a blank, a second value beside the public id. The two sources of 0315 keep their stricter checks
  * (test/live-refresh.db.test.ts).
  *
@@ -29,6 +29,9 @@ async function asked(c: pg.PoolClient, source: string, subject: unknown, key: st
   return s;
 }
 const SHAPE = "refresh_requests_public_subject";
+/** What the table and its subject say of themselves. */
+const SAYS = `select obj_description('live.refresh_requests'::regclass, 'pg_class') as "table",
+  col_description('live.refresh_requests'::regclass, (select attnum from pg_attribute where attrelid = 'live.refresh_requests'::regclass and attname = 'subject')) as subject`;
 const HELD = "select conname, pg_get_constraintdef(oid) as def, convalidated from pg_constraint where conrelid = 'live.refresh_requests'::regclass and contype = 'c' order by 1";
 
 describe.skipIf(url === undefined)("0460 refresh requests of any live source", () => {
@@ -42,7 +45,7 @@ describe.skipIf(url === undefined)("0460 refresh requests of any live source", (
     });
   });
 
-  it("no request holds a decimal point, a comma, a blank or a second value beside the id, whatever its source", async () => {
+  it("no subject holds a decimal point, a comma, a blank or a second value beside the id, whatever its source", async () => {
     await t.planted(async (c) => {
       const one = (key: string): Promise<string> => asked(c, "car-parks-de", { at: key }, key);
       for (const key of ["48.137,11.575", "48.137_11.575", "pt:48-137_11-575", "PT:1", "cell:48135:true", "München Hbf", "Marienplatz 1", "a b", "", "x".repeat(65), "a\nb"]) expect([SHAPE, "refresh_requests_subject_key_check"], key).toContain(await one(key));
@@ -68,15 +71,27 @@ describe.skipIf(url === undefined)("0460 refresh requests of any live source", (
     });
   });
 
+  it("the table and its subject promise no more than the check holds, and name who holds the rest", async () => {
+    const said = (await t.pool.query<{ table: string; subject: string }>(SAYS)).rows[0];
+    for (const x of [said?.table, said?.subject]) {
+      expect(x).toMatch(/registry/);
+      expect(x).toMatch(/the API/);
+      expect(x).not.toMatch(/Holds public ids only|never a position/);
+    }
+  });
+
   it("the way back in the file's head puts the list of two sources back; the file applied again is a no-op", async () => {
     const sql = readFileSync(new URL(`../db/migrations/${FILE}`, import.meta.url), "utf8");
     const back = [...sql.slice(sql.indexOf("-- rollback:")).matchAll(/^-- {3}(.*)$/gmu)].map((m) => m[1] ?? "").filter((l) => !/^(?:begin;|commit;)/u.test(l));
-    expect(back).toHaveLength(2);
+    expect(back).toHaveLength(5);
     await t.planted(async (c) => {
       for (const l of back) await c.query(l);
       const { rows } = await c.query<{ conname: string; def: string }>(HELD);
       expect(rows.map((r) => r.conname)).not.toContain(SHAPE);
       expect(rows.find((r) => r.conname === "refresh_requests_source_check")?.def).toBe("CHECK ((source = ANY (ARRAY['fuel-prices-de'::text, 'train-board-de'::text])))");
+      const old = readFileSync(new URL("../db/migrations/0315_live_refresh_requests.sql", import.meta.url), "utf8");
+      const said = (await c.query<{ table: string; subject: string }>(SAYS)).rows[0];
+      for (const x of [said?.table, said?.subject]) expect(old).toContain(`is '${x ?? "none"}';`);
       expect((await c.query("select 1 from schema_migrations where version = 460")).rowCount).toBe(0);
     });
     await rerunIsNoop(t, FILE, HELD);

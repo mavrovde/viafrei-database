@@ -42,6 +42,31 @@ describe("the calendars", () => {
     expect(archiveCutoff(late, 14)).toBe("2026-11-05");
     expect(addDays("2026-03-01", -1)).toBe("2026-02-28");
   });
+
+  it("both windows at the turn of a year and at both clock changes, a minute before and at midnight in Berlin", () => {
+    // now, the newest day a window of 1 day may drop (Berlin), the newest one of 14 days (UTC).
+    const cases = [
+      ["2026-12-31T22:59:00Z", "2026-12-29", "2026-12-17"],
+      ["2026-12-31T23:00:00Z", "2026-12-30", "2026-12-17"],
+      ["2027-01-01T00:00:00Z", "2026-12-30", "2026-12-18"],
+      // The clocks go forward on 29 March 2026: midnight in Berlin is 23:00 UTC before it and 22:00 UTC after it.
+      ["2026-03-28T22:59:00Z", "2026-03-26", "2026-03-14"],
+      ["2026-03-28T23:00:00Z", "2026-03-27", "2026-03-14"],
+      ["2026-03-29T21:59:00Z", "2026-03-27", "2026-03-15"],
+      ["2026-03-29T22:00:00Z", "2026-03-28", "2026-03-15"],
+      // They go back on 25 October 2026.
+      ["2026-10-24T21:59:00Z", "2026-10-22", "2026-10-10"],
+      ["2026-10-24T22:00:00Z", "2026-10-23", "2026-10-10"],
+      ["2026-10-25T22:59:00Z", "2026-10-23", "2026-10-11"],
+      ["2026-10-25T23:00:00Z", "2026-10-24", "2026-10-11"],
+    ] as const;
+    for (const [now, berlin, utc] of cases) {
+      expect([noArchiveCutoff(at(now), 1), archiveCutoff(at(now), 14)], now).toEqual([berlin, utc]);
+      const days = Array.from({ length: 20 }, (_, n) => addDays(now.slice(0, 10), -n));
+      const newest = (o: Partial<Retained>): string | undefined => planRetain(days.map((d) => part("x_ticks", d, o)), [], at(now)).steps[0]?.day;
+      expect([newest({ keepDays: 1 }), newest({ keepDays: 14, archive: true })], now).toEqual([berlin, utc]);
+    }
+  });
 });
 
 describe("planRetain", () => {

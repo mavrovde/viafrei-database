@@ -67,6 +67,9 @@ recorded.
 - **A dump in progress**: a day that a `pg_dump` is reading is named and left for the next run, before any lock is asked
   for. A dump that starts later still cannot lose its day: it holds a lock the drop must wait for, up to the limit.
 - `partition_archives`, the ledger of the former archive, is not asked; a dropped day's row there gets its `dropped_at`.
+- **A restored day**: a day put back from an old dump is past its window, so the next run with `--apply` drops it again,
+  within the hour where the job is hourly. Before a restore, suspend the job or raise `keep_days` of the table's row,
+  and undo that when the day is no longer needed.
 
 Without `--apply` it prints the plan and changes nothing. Exit 0 done, 1 a day could not be dropped (the others were).
 

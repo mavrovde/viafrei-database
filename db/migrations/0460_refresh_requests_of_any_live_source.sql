@@ -9,8 +9,8 @@
 --                                    id of at most 64 letters, digits, ':', '_' and '-', and is
 --                                    not the form in which a place asked from is written (pt:, cell:)
 --
--- What no row can hold, whatever its source: a decimal point, a comma or a blank, and a second
--- value beside the id. A single word, or a place written in letters and digits, is not excluded
+-- What no subject can hold, whatever its source: a decimal point, a comma or a blank, and a second
+-- value beside the id. (reason is free text, and no check here is about it.) A single word, or a place written in letters and digits, is not excluded
 -- here: for a source without a check of its own the database cannot tell whether the id is the
 -- id of a public thing. That is held where a source is registered (the anchored pattern of its
 -- subject in the live ingestor's registry, data steward 2026-12-29) and by viafrei-api, which
@@ -30,6 +30,9 @@
 -- rollback:
 --   begin; set local lock_timeout = '1500ms';
 --   alter table live.refresh_requests drop constraint if exists refresh_requests_public_subject, drop constraint if exists refresh_requests_source_check, add constraint refresh_requests_source_check check (source in ('fuel-prices-de', 'train-board-de'));
+--   comment on table live.refresh_requests is 'One on-demand refresh of a live source, shared by everyone asking about its subject while it is open. Inserted by api_access, claimed and settled by viafrei_live_ingestor. Holds public ids only (data-steward ruling 2026-11-17). Deleted 30 days after created_at by live.prune_refresh_requests.';
+--   comment on column live.refresh_requests.source is 'The source id of the live ingestor''s registry (fuel-prices-de, train-board-de).';
+--   comment on column live.refresh_requests.subject is 'The subject as the API resolved it: its canonical public id only, never a position.';
 --   delete from schema_migrations where version = 460;
 --   commit;
 
@@ -46,3 +49,5 @@ alter table live.refresh_requests
     and subject_key !~* '^(pt|cell):');
 
 comment on column live.refresh_requests.source is 'The source id of the live ingestor''s registry, of any source it has.';
+comment on column live.refresh_requests.subject is 'The subject as the API resolved it: one member, whose value is subject_key. The check holds its form alone: at most 64 letters, digits, '':'', ''_'' and ''-'', not starting with pt: or cell:, so no decimal point, comma or blank. That it is the id of a public thing and not a position is held by the reviewed pattern of the subject in the live ingestor''s registry and by the API; for fuel-prices-de and train-board-de by a check of their own too.';
+comment on table live.refresh_requests is 'One on-demand refresh of a live source, shared by everyone asking about its subject while it is open. Inserted by api_access, claimed and settled by viafrei_live_ingestor. Meant for public ids only (data-steward rulings 2026-11-17 and 2026-12-29); the checks hold the form of a subject, the live ingestor''s registry and the API hold the rest. Deleted 30 days after created_at by live.prune_refresh_requests.';
