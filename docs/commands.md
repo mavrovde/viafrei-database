@@ -95,11 +95,13 @@ Rebuilds the bloated B-tree indexes of the tables in `VF_DB_REINDEX_TABLES`, one
 first, with `REINDEX INDEX CONCURRENTLY`: no reader and no writer of the table waits. An index is rebuilt when
 `VF_DB_REINDEX_BLOAT_PCT` per cent of it or more is bloat (its size against that of a fresh one, estimated
 from its rows, column widths and fill factor), and only when the disk has room. A unique index is rebuilt only
-for a table in `VF_DB_REINDEX_UNIQUE_TABLES`, because an `INSERT … ON CONFLICT` beside its rebuild can fail
-with a false duplicate key.
+for a table in `VF_DB_REINDEX_UNIQUE_TABLES`, because two sessions that `INSERT … ON CONFLICT` the same new key
+beside its rebuild can fail with a false duplicate key.
 
-It never runs beside a dump, a migration, a timetable load or a map import, looks again every ten seconds
-during a rebuild and gives way, as it does at its time limit and on SIGTERM; the half-built copy is removed.
+It never runs beside a dump, a migration, a timetable load or a map import. Before each index it waits for them
+to end, `VF_DB_REINDEX_WAIT_MIN` minutes at most; then that index is left for the next run and the next index
+has its turn. It looks again every ten seconds during a rebuild and gives way, as it does at its time limit and
+on SIGTERM; the half-built copy is removed.
 
 A copy that a killed run left (`<index>_ccnew`, `<index>_ccold`) is known by a mark in its index's comment,
 and the next run removes it first; anybody else's is named and never touched, and its table is left alone.
@@ -108,8 +110,8 @@ Each rebuild prints the size before and after.
 Without `--apply` it prints the plan and changes nothing.
 
 Exit 0 done or nothing to do, 1 a rebuild or its clean-up failed or the disk is too full, 2 a setting is
-missing or names the wrong disk, 4 somebody else's leftover was found, 75 it gave way or ran out of time (the
-next run goes on). Settings: [deployment.md](deployment.md#environment).
+missing or names the wrong disk, 4 somebody else's leftover was found, 75 an index was left for the next run (it
+gave way, was stopped or ran out of time). Settings: [deployment.md](deployment.md#environment).
 
 ## addresses
 

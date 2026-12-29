@@ -1196,7 +1196,6 @@
 0.7	reindex: another's copy does not stop the table
 0.8	reindex: any invalid index is its own
 8.4	reindex: does not cancel
-0.7	reindex: goes on after it gave way
 0.7	reindex: no look between two indexes
 0.9	reindex: the disk is not judged
 0.7	reindex: the disk of the path is taken on trust

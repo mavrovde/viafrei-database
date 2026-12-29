@@ -110,6 +110,7 @@ describe("reindex: the settings", () => {
       bloatPct: 50,
       minMb: 100,
       maxMin: 60,
+      waitMin: 10,
       cleanupMin: 30,
       reserveGb: 20,
       diskPath: null,
@@ -129,7 +130,7 @@ describe("reindex: the settings", () => {
     for (const bad of ["a;b", "a.b.c", "a,", "A"]) expect(() => cfg({ VF_DB_REINDEX_TABLES: bad }), bad).toThrow(/^VF_DB_REINDEX_TABLES must be a comma-separated list of tables/);
     expect(() => cfg({ VF_DB_REINDEX_YIELD_RUNS: "a|b" })).toThrow(/^VF_DB_REINDEX_YIELD_RUNS must be/);
     expect(cfg({ VF_DB_REINDEX_YIELD_TABLES: "x*" }).yieldTables).toEqual(["x*"]);
-    const out = [["BLOAT_PCT", "9"], ["BLOAT_PCT", "100"], ["MIN_MB", "0"], ["MAX_MIN", "0"], ["MAX_MIN", "1441"], ["CLEANUP_MIN", "0"], ["RESERVE_GB", "0"], ["CLIENT_CHECK_S", "0"]] as const;
+    const out = [["BLOAT_PCT", "9"], ["BLOAT_PCT", "100"], ["MIN_MB", "0"], ["MAX_MIN", "0"], ["MAX_MIN", "1441"], ["WAIT_MIN", "1441"], ["CLEANUP_MIN", "0"], ["RESERVE_GB", "0"], ["CLIENT_CHECK_S", "0"]] as const;
     expect(cfg({ VF_DB_REINDEX_UNIQUE_TABLES: "stop_times" }).uniqueTables).toEqual(["public.stop_times"]);
     for (const [k, v] of out) expect(() => cfg({ [`VF_DB_REINDEX_${k}`]: v }), `${k} ${v}`).toThrow(new RegExp(`^VF_DB_REINDEX_${k} must be between`));
   });
@@ -189,6 +190,7 @@ const opts = (o: Partial<ReindexOpts> = {}): ReindexOpts => ({
   bloatPct: 50,
   minMb: 10,
   maxMin: 1,
+  waitMin: 0,
   cleanupMin: 2,
   reserveGb: 1,
   diskPath: "/",
@@ -303,15 +305,15 @@ describe("the run", () => {
     expect(changes(w.sent)).toHaveLength(before);
   });
 
-  it("gives way before the first table, before an index and for the GTFS lock (exit 75); a second run is refused", async () => {
+  it("without a wait it gives way before a table, before an index and for the GTFS lock (exit 75); a second run is refused", async () => {
     const first = world({ indexes: [idx("a")], busy: ["a dump"] });
-    expect(await reindex(first.pool, opts())).toEqual({ ok: false, exitCode: 75, lines: ["⚠ reindex stops before public.t: a dump"] });
+    expect(await reindex(first.pool, opts())).toEqual({ ok: false, exitCode: 75, lines: ["⚠ public.t is left for the next run: a dump", "⚠ reindex: 0 of 0 bloated index(es) rebuilt, 0 failed, 0 foreign leftover(s), 1 left for the next run"] });
     const second = world({ indexes: [idx("a")], busy: [null, "a run"] });
     const s = await reindex(second.pool, opts());
-    expect([s.exitCode, s.lines[0]]).toEqual([75, "⚠ reindex stops at public.a: a run"]);
+    expect([s.exitCode, s.lines[0]]).toEqual([75, "⚠ public.a is left for the next run: a run"]);
     const load = world({ indexes: [idx("a")], busy: [null], gtfs: false });
     const l = await reindex(load.pool, opts());
-    expect([l.exitCode, l.lines[1]]).toEqual([75, "⚠ reindex stops at public.a: a timetable load holds the GTFS write lock"]);
+    expect([l.exitCode, l.lines[1]]).toEqual([75, "⚠ public.a is left for the next run: a timetable load holds the GTFS write lock"]);
     const twice = world({ indexes: [idx("a")], busy: [null], lock: false });
     expect(await reindex(twice.pool, opts())).toEqual({ ok: false, exitCode: 75, lines: ["✗ another reindex is running against this database: nothing rebuilt"] });
     const over = world({ indexes: [idx("a")], busy: [null] });
@@ -319,7 +321,44 @@ describe("the run", () => {
     for (const w of [first, second, load, twice, over]) expect(changes(w.sent)).toEqual([]);
   });
 
-  it("a dump that starts during a rebuild cancels it, the copy goes, and no other index is begun", async () => {
+  it("waits for what is in the way, says so once, and goes on when it has ended", async () => {
+    const w = world({ indexes: [idx("a")], busy: ["a load", "a load", null, "a dump", null] });
+    const live: string[] = [];
+    const r = await reindex(w.pool, opts({ waitMin: 1, log: (l) => live.push(l) }));
+    expect(r.exitCode, r.lines.join("\n")).toBe(0);
+    expect(live).toEqual([
+      "· public.t waits, 1 min at most: a load",
+      "· public.a waits, 1 min at most: a dump",
+      "· rebuilding public.a: 100 MB, about 22 MB fresh, 78 % bloat",
+      "✓ rebuilt public.a: 100 MB before, 100 MB after, in 0 s",
+      "✓ reindex: 1 of 1 bloated index(es) rebuilt, 0 failed, 0 foreign leftover(s)",
+    ]);
+  });
+
+  it("a wait that is over leaves that index for the next run, and the next index has its turn (exit 75)", async () => {
+    const w: World = { indexes: [idx("a"), idx("b")], busy: [null, "a load"] };
+    const p = world(w);
+    // The load ends once the first index was given up.
+    const log = (l: string): void => {
+      if (l.startsWith("⚠ public.a")) w.busy = [null];
+    };
+    const r = await reindex(p.pool, opts({ waitMin: 0.001, log }));
+    expect(r.lines.slice(0, 3)).toEqual(["· public.a waits, 0.001 min at most: a load", "⚠ public.a is left for the next run: a load", "· rebuilding public.b: 100 MB, about 22 MB fresh, 78 % bloat"]);
+    expect([r.exitCode, r.lines.at(-1)]).toEqual([75, "⚠ reindex: 1 of 2 bloated index(es) rebuilt, 0 failed, 0 foreign leftover(s), 1 left for the next run"]);
+    expect(p.sent.filter((s) => s.startsWith("reindex"))).toEqual(['reindex index concurrently "public"."b"']);
+  });
+
+  it("the time limit and a stop end a wait and with it the run, without waiting for the next look", async () => {
+    const late = await reindex(world({ indexes: [idx("a"), idx("b")], busy: [null, "a load"] }).pool, opts({ waitMin: 5, maxMin: 0.001, pollMs: 60_000 }));
+    expect([late.exitCode, late.lines[1]]).toEqual([75, "⚠ reindex stops at public.a: its 0.001 minutes are over"]);
+    expect(late.lines).toHaveLength(3);
+    const stop = new AbortController();
+    setTimeout(() => stop.abort(), 20);
+    const told = await reindex(world({ indexes: [idx("a")], busy: ["a load"] }).pool, opts({ waitMin: 5, pollMs: 60_000, signal: stop.signal }));
+    expect(told).toEqual({ ok: false, exitCode: 75, lines: ["· public.t waits, 5 min at most: a load", "⚠ reindex stops before public.t: it was told to stop"] });
+  });
+
+  it("a dump that starts during a rebuild cancels it, the copy goes, and beside the dump no other index is begun", async () => {
     const w: World = { indexes: [idx("a"), idx("b")], busy: [null, null, null, "a dump"] };
     w.reindex = () => {
       w.indexes = [...w.indexes, idx("a_ccnew", { valid: false })];
@@ -330,8 +369,9 @@ describe("the run", () => {
     expect(r.exitCode).toBe(75);
     expect(r.lines.slice(1)).toEqual([
       "✓ removed public.a_ccnew, 100 MB: the half-built copy of a rebuild that was broken off",
-      "⚠ reindex stops at public.a: a dump",
-      "⚠ reindex: 0 of 2 bloated index(es) rebuilt, 0 failed, 0 foreign leftover(s)",
+      "⚠ public.a is left for the next run: a dump",
+      "⚠ public.b is left for the next run: a dump",
+      "⚠ reindex: 0 of 2 bloated index(es) rebuilt, 0 failed, 0 foreign leftover(s), 2 left for the next run",
     ]);
     expect(p.sent.filter((s) => s.startsWith("reindex"))).toHaveLength(1);
     expect(changes(p.sent).at(-1)).toBe('comment on index "public"."a" is null');
@@ -341,7 +381,7 @@ describe("the run", () => {
     // It never ends by itself.
     const w = world({ indexes: [idx("a")], busy: [null, null, "a dump is running"], cancelFails: true, reindex: hangs });
     const r = await reindex(w.pool, opts());
-    expect([r.exitCode, r.lines[1]]).toEqual([75, "⚠ reindex stops at public.a: a dump is running"]);
+    expect([r.exitCode, r.lines[1]]).toEqual([75, "⚠ public.a is left for the next run: a dump is running"]);
     expect(w.sent.filter((s) => s.startsWith("select pg_cancel_backend"))).toHaveLength(1);
     // The rebuild's connection and, at the end, the run's own: a connection released twice throws.
     expect(w.sent.filter((s) => s === "released")).toHaveLength(2);
@@ -358,7 +398,7 @@ describe("the run", () => {
 
   it("a check that cannot be made during a rebuild ends it too", async () => {
     const w = world({ indexes: [idx("a")], busy: [null, null, "ERROR"], reindex: hangs });
-    expect((await reindex(w.pool, opts())).lines[1]).toBe("⚠ reindex stops at public.a: the check for a dump, a load or an import failed (no answer)");
+    expect((await reindex(w.pool, opts())).lines[1]).toBe("⚠ public.a is left for the next run: the check for a dump, a load or an import failed (no answer)");
   });
 
   it("stops when it is told to, before and during a rebuild, without waiting for the next look", async () => {
@@ -396,7 +436,7 @@ describe("the run", () => {
   it("a deadlock with a load that came to wait is a reason to give way, not a failure, and this session is the one that looks first", async () => {
     const w = world({ indexes: [idx("a"), idx("b")], busy: [null], reindex: () => Promise.reject(Object.assign(new Error("deadlock detected"), { code: "40P01" })) });
     const r = await reindex(w.pool, opts());
-    expect([r.exitCode, r.lines[1]]).toEqual([75, "⚠ reindex stops at public.a: a load came to wait for the GTFS write lock"]);
+    expect([r.exitCode, r.lines[1]]).toEqual([75, "⚠ public.a is left for the next run: a load came to wait for the GTFS write lock"]);
     expect(w.sent.indexOf("set deadlock_timeout = '10ms'")).toBeLessThan(w.sent.findIndex((s) => s.startsWith("reindex")));
     expect(w.sent).toContain("set deadlock_timeout = '10ms'");
   });

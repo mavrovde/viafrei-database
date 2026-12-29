@@ -53,6 +53,7 @@ versioning and how to verify the signature are in
 | `VF_DB_REINDEX_DISK_PATH` | unset (`reindex --apply` then exits 2) | A directory on the file system that holds the DATABASE's files, mounted into the job (read-only is enough). The free disk is read there. The run compares the machine and the device of the path with those of the server's data directory and exits 2 when they differ or cannot be read (the database role must be a superuser or hold `pg_read_server_files`) |
 | `VF_DB_REINDEX_RESERVE_GB` | 20 | The disk that must stay free beside the index being built |
 | `VF_DB_REINDEX_MAX_MIN` | 60 | The time limit of a run, 1 to 1440 minutes. A rebuild still going then is ended and its copy removed |
+| `VF_DB_REINDEX_WAIT_MIN` | 10 | How long `reindex` waits before an index for a dump, a migration, a load or an import to end, 0 to 1440 minutes; then it leaves the index for the next run and goes on with the next one. Every wait counts against `VF_DB_REINDEX_MAX_MIN` |
 | `VF_DB_REINDEX_CLEANUP_MIN` | 30 | How long removing a copy may take; it waits for every session that uses the table, a dump too. Give the job a deadline above the sum of both limits |
 | `VF_DB_REINDEX_YIELD_RUNS` | `delfi_static,gtfs_*,connect_gtfs,connect_gtfs_roll,connect_static,osm_*,osm-*` | `reindex` gives way to an open run of these names in `ingest_runs` or `ingestor.runs` (`*` for any characters). Name the loads that fill whole tables, never a feed that is read every minute (`connect_gtfs_rt`): its runs are open so often that no rebuild would ever end |
 | `VF_DB_REINDEX_YIELD_TABLES` | `osm_*,stop_times,trips,gtfs_*` | It gives way to a session that writes one of these tables too: an import that records its run only at the end shows there |
@@ -264,15 +265,24 @@ While PostgreSQL rebuilds a unique index concurrently, an `INSERT ... ON
 CONFLICT` on that table can fail with "duplicate key value violates unique
 constraint" although the statement resolves the conflict: for a moment there are
 two unique indexes, and one session settles its conflict on the first while
-another settles it on the second. So `reindex` names a bloated unique index and
-leaves it, unless `VF_DB_REINDEX_UNIQUE_TABLES` names the table.
+another settles it on the second. It takes two sessions that insert the same new
+key at the same time. So `reindex` names a bloated unique index and leaves it,
+unless `VF_DB_REINDEX_UNIQUE_TABLES` names the table.
 
 - **The timetable's tables** (`stop_times`, `trips`) may be named: their loader
   takes the GTFS write lock, and `reindex` holds it during each rebuild.
-- **A table that is upserted all day** (`delfi_siri_et_calls_latest` is one) may
-  be named only for a run in which its writer is stopped: stop the writer, run
-  `reindex --apply` with the table in both settings, start the writer. Its other
-  indexes need no such pause.
+- **A table whose key holds the writer's own source** may be named and is written all through the rebuild, when one
+  source has one run at a time: two sessions then never insert the same key. `delfi_siri_et_calls_latest` is such a
+  table as long as the ingestor alone writes it: `source_feed` is part of its key, a run writes the rows of its own
+  source, and the ingestor leases a source to one run. The rebuild waits for the transactions that are open, several
+  times; nobody waits for it.
+- **Any other table that is upserted** may be named only for a run in which its writer is stopped: stop the writer,
+  run `reindex --apply` with the table in both settings, start the writer. Its other indexes need no such pause.
+
+**Before you name a table, ask what the rebuild is worth.** In a table whose rows come and go within a day, a key's
+place in the index is filled and emptied again and again, and the index settles at two to three times the size of a
+fresh one, whatever its fill factor: one rebuilt is back there after about a day. That space is used again, not lost.
+A rebuild pays where rows were deleted for good, or after a day of far more rows than usual.
 
 ## The interface
 

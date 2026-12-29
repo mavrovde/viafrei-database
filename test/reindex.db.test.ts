@@ -28,6 +28,7 @@ describe.skipIf(url === undefined)("reindex", () => {
       bloatPct: 50,
       minMb: 1,
       maxMin: 1,
+      waitMin: 0,
       cleanupMin: 1,
       reserveGb: 1,
       diskPath: "/",
@@ -154,6 +155,43 @@ describe.skipIf(url === undefined)("reindex", () => {
     expect(Math.abs(size - (await estimate()))).toBeLessThanOrEqual(1);
   }, 60_000);
 
+  it("a primary key whose writers each write keys of their own is rebuilt while they upsert: no error, no row lost or twice", async () => {
+    await pool.query("drop table public.zz_calls");
+    await pool.query("create table public.zz_calls (stop text, n int, source text, seen int not null, primary key (stop, n, source)) with (autovacuum_enabled = false)");
+    await pool.query("insert into public.zz_calls select md5((g % 500)::text), g, 'old', 0 from generate_series(1, 60000) g");
+    await pool.query("delete from public.zz_calls where n % 20 <> 0");
+    await pool.query("vacuum (analyze) public.zz_calls");
+    let going = true;
+    let during = 0;
+    const errors: string[] = [];
+    // One session a source, as one run a source: half of a batch are keys it wrote before, half are new.
+    const write = async (source: string): Promise<number> => {
+      const c = new pg.Client({ connectionString: t.url });
+      await c.connect();
+      let top = 0;
+      for (let i = 1; going; i++) {
+        top += 50;
+        await c.query({ name: "put", text: "insert into public.zz_calls as z select md5((g % 500)::text), g, $1::text, $3::int from generate_series($2::int - 99, $2::int) g where g > 0 on conflict (stop, n, source) do update set seen = excluded.seen", values: [source, top, i] })
+          .then(() => during++, (e: unknown) => errors.push((e as Error).message));
+      }
+      await c.end();
+      return top;
+    };
+    const writers = ["a", "b", "c", "d"].map(write);
+    const done: ReindexResult[] = [];
+    try {
+      for (let i = 0; i < 5; i++) done.push(await run({ bloatPct: 0, minMb: 0 }));
+    } finally {
+      going = false;
+    }
+    const tops = await Promise.all(writers);
+    for (const r of done) expect(r.lines, r.lines.join("\n")).toContainEqual(expect.stringMatching(/^✓ rebuilt public\.zz_calls_pkey/));
+    expect(errors).toEqual([]);
+    expect(during).toBeGreaterThan(50);
+    expect((await rows<{ n: number }>(pool, "select count(*)::int as n from public.zz_calls where source <> 'old' group by source order by source")).map((x) => x.n)).toEqual(tops);
+    expect((await indexes()).map((i) => [i.name, i.valid])).toEqual([["zz_calls_pkey", true]]);
+  }, 60_000);
+
   it("told to stop in the middle, it gives way and leaves no copy and no mark (exit 75); readers and writers never waited", async () => {
     const before = await names();
     const w = await writer();
@@ -190,7 +228,7 @@ describe.skipIf(url === undefined)("reindex", () => {
       setTimeout(() => void w.end(), 600);
       const r = await going;
       expect(r.exitCode, r.lines.join("\n")).toBe(75);
-      expect(r.lines).toContain("⚠ reindex stops at public.zz_calls_ref: a dump or restore is running (pg_dump)");
+      expect(r.lines).toContain("⚠ public.zz_calls_ref is left for the next run: a dump or restore is running (pg_dump)");
     } finally {
       await dump.end();
     }
@@ -208,10 +246,10 @@ describe.skipIf(url === undefined)("reindex", () => {
       setTimeout(() => void w.end(), 600);
       const r = await going;
       expect(r.exitCode, r.lines.join("\n")).toBe(75);
-      expect(r.lines).toContain("⚠ reindex stops at public.zz_calls_ref: a timetable load waits for the GTFS write lock");
+      expect(r.lines).toContain("⚠ public.zz_calls_ref is left for the next run: a timetable load waits for the GTFS write lock");
       // The load has the lock once the rebuild is gone.
       await got;
-      expect((await run()).lines).toEqual(["⚠ reindex stops before public.zz_calls: a timetable load holds the GTFS write lock"]);
+      expect((await run()).lines[0]).toBe("⚠ public.zz_calls is left for the next run: a timetable load holds the GTFS write lock");
     } finally {
       await load.end();
     }
@@ -236,7 +274,7 @@ describe.skipIf(url === undefined)("reindex", () => {
       const r = await going;
       expect(await got).toBe("locked");
       expect(r.exitCode, r.lines.join("\n")).toBe(75);
-      expect(r.lines).toContain("⚠ reindex stops at public.zz_calls_ref: a load came to wait for the GTFS write lock");
+      expect(r.lines).toContain("⚠ public.zz_calls_ref is left for the next run: a load came to wait for the GTFS write lock");
     } finally {
       await load.end();
     }
@@ -350,17 +388,17 @@ describe.skipIf(url === undefined)("reindex", () => {
     await reader.query("select * from public.zz_osm_ways");
     expect(await why()).toMatch(/^– /);
     await reader.query("insert into public.zz_osm_ways values (1)");
-    expect(await why()).toBe("⚠ reindex stops before public.zz_calls: a session is writing zz_osm_ways");
+    expect(await why()).toBe("⚠ public.zz_calls is left for the next run: a session is writing zz_osm_ways");
     await reader.query("rollback");
     reader.release();
 
     const id = (await one<{ id: string }>(pool, "insert into public.ingest_runs (provider) values ('gtfs_roll') returning id::text")).id;
-    expect(await why()).toBe("⚠ reindex stops before public.zz_calls: a run of gtfs_roll is open");
+    expect(await why()).toBe("⚠ public.zz_calls is left for the next run: a run of gtfs_roll is open");
     await pool.query("delete from public.ingest_runs where id = $1::bigint", [id]);
 
     const migrating = await pool.connect();
     await migrating.query("select pg_advisory_lock($1::bigint)", [MIGRATE_LOCK_KEY]);
-    expect(await why()).toBe("⚠ reindex stops before public.zz_calls: a migration is running");
+    expect(await why()).toBe("⚠ public.zz_calls is left for the next run: a migration is running");
     migrating.release(true);
 
     const w = await writer();
@@ -368,7 +406,7 @@ describe.skipIf(url === undefined)("reindex", () => {
     await build.connect();
     const made = build.query("create index concurrently zz_calls_more on public.zz_calls (at)");
     await waiting();
-    expect(await why()).toBe("⚠ reindex stops before public.zz_calls: another index build is running on zz_calls");
+    expect(await why()).toBe("⚠ public.zz_calls is left for the next run: another index build is running on zz_calls");
     await w.end();
     await made;
     await build.end();
@@ -384,8 +422,12 @@ describe.skipIf(url === undefined)("reindex", () => {
   it("an open run of the ingestor's own ledger counts the same, and a missing or partitioned table is named", async () => {
     await pool.query("insert into ingestor.sources (id, name, domain, provider, config_sha256, status, publisher, country, added_in, licence_id, attribution, trust, schedule, registered_by) values ('gtfs_x', 'x', 'speed_cameras', 'test', repeat('0', 64), 'enabled', 'Test', 'DE', '0.0.1', 'CC-BY-4.0', 'Test', 1, '{}'::jsonb, 'test')");
     await pool.query("insert into ingestor.runs (source_id, status) values ('gtfs_x', 'running')");
-    expect((await run()).lines).toEqual(["⚠ reindex stops before public.zz_calls: a run of gtfs_x is open"]);
-    await pool.query("delete from ingestor.runs where source_id = 'gtfs_x'");
+    // It waits for the run's end, then rebuilds: a load of some minutes costs no night.
+    const waited = run({ waitMin: 1 });
+    setTimeout(() => void pool.query("delete from ingestor.runs where source_id = 'gtfs_x'"), 500);
+    const done = await waited;
+    expect([done.exitCode, done.lines[0]]).toEqual([0, "· public.zz_calls waits, 1 min at most: a run of gtfs_x is open"]);
+    expect(done.lines.filter((l) => l.startsWith("✓ rebuilt"))).toHaveLength(2);
     const r = await run({ tables: ["public.zz_none", "public.fuel_prices"], apply: false });
     expect(r.exitCode).toBe(1);
     expect(r.lines.slice(0, 2)).toEqual(["✗ public.zz_none: no such table", "✗ public.fuel_prices: not an ordinary table; name its partitions instead"]);

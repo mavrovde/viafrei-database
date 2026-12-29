@@ -92,6 +92,7 @@ function reindexSettings(env: NodeJS.ProcessEnv): ReindexSettings {
     bloatPct: int(env, "VF_DB_REINDEX_BLOAT_PCT", 50, 10, 99),
     minMb: int(env, "VF_DB_REINDEX_MIN_MB", 100, 1, 1_000_000),
     maxMin: int(env, "VF_DB_REINDEX_MAX_MIN", 60, 1, 1440),
+    waitMin: int(env, "VF_DB_REINDEX_WAIT_MIN", 10, 0, 1440),
     cleanupMin: int(env, "VF_DB_REINDEX_CLEANUP_MIN", 30, 1, 1440),
     reserveGb: int(env, "VF_DB_REINDEX_RESERVE_GB", 20, 1, 100_000),
     diskPath: opt(env, "VF_DB_REINDEX_DISK_PATH"),
