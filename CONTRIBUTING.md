@@ -39,7 +39,7 @@ checks that every such comment has one. What CI runs, and the fixtures for tests
 ## Writing a migration
 
 Migrations are plain SQL in `db/migrations/NNNN_slug.sql`, numbered after
-the baseline (`db/baseline/0293_baseline.sql`): the next is `0294`.
+the newest file there, with no gap. The baseline is `db/baseline/0293_baseline.sql`;
 `db/migrations/0293_neutral_texts.sql` is the baseline's own newest version,
 carried as a file so a database at 0292 can reach the head; its name and
 bytes must stay those `ledger.tsv` records. `db/baseline/` (the baseline and

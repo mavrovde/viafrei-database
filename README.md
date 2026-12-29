@@ -84,6 +84,7 @@ Then `docker rm -f pg && docker network rm vf`. How to run it for real, as a ser
 | [docs/schema.md](docs/schema.md) | what the schema holds, its roles, the facts of a source, partition names, the baseline |
 | [docs/commands.md](docs/commands.md) | every command in full, with its exit codes |
 | [docs/deployment.md](docs/deployment.md) | running it: settings, jobs, readiness, the interface, a Kubernetes example |
+| [docs/troubleshooting.md](docs/troubleshooting.md) | the messages it prints when something is wrong, and what to do |
 | [docs/checks.md](docs/checks.md) | what CI checks, schema coverage, test fixtures |
 | [docs/releasing.md](docs/releasing.md) | versions, tags, how to verify an image, when a release stops |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | the tests on your machine and the rules for a migration |
