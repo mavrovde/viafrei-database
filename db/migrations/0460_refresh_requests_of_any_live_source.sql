@@ -9,11 +9,11 @@
 --                                    id of at most 64 letters, digits, ':', '_' and '-', and is
 --                                    not the form in which a place asked from is written (pt:, cell:)
 --
--- What no row can hold, whatever its source: a decimal point or a comma, so no coordinate as a
--- person's device gives it; a blank, so no free text; a second value beside the id. What the
--- database can no longer tell for a source without a check of its own: whether the id is the id
--- of a public thing, or a place packed into letters and digits. That is asked where a source
--- is registered (the subject schema of the live ingestor's registry) and by viafrei-api, which
+-- What no row can hold, whatever its source: a decimal point, a comma or a blank, and a second
+-- value beside the id. A single word, or a place written in letters and digits, is not excluded
+-- here: for a source without a check of its own the database cannot tell whether the id is the
+-- id of a public thing. That is held where a source is registered (the anchored pattern of its
+-- subject in the live ingestor's registry, data steward 2026-12-29) and by viafrei-api, which
 -- resolves a place to a public id before it writes. A source whose subject says more than a
 -- public id gets a check of its own here, as the two of today have.
 --

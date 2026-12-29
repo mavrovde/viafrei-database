@@ -1,6 +1,6 @@
 /**
- * 0460: a refresh request of any live source, and what a request can never hold, whatever its source: a coordinate,
- * free text, a second value beside the public id. The two sources of 0315 keep their stricter checks
+ * 0460: a refresh request of any live source, and what a request can never hold, whatever its source: a decimal
+ * point, a comma, a blank, a second value beside the public id. The two sources of 0315 keep their stricter checks
  * (test/live-refresh.db.test.ts).
  *
  *   TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/empty npm run test:db
@@ -42,7 +42,7 @@ describe.skipIf(url === undefined)("0460 refresh requests of any live source", (
     });
   });
 
-  it("no request holds a coordinate, free text or anything beside the id, whatever its source", async () => {
+  it("no request holds a decimal point, a comma, a blank or a second value beside the id, whatever its source", async () => {
     await t.planted(async (c) => {
       const one = (key: string): Promise<string> => asked(c, "car-parks-de", { at: key }, key);
       for (const key of ["48.137,11.575", "48.137_11.575", "pt:48-137_11-575", "PT:1", "cell:48135:true", "München Hbf", "Marienplatz 1", "a b", "", "x".repeat(65), "a\nb"]) expect([SHAPE, "refresh_requests_subject_key_check"], key).toContain(await one(key));
