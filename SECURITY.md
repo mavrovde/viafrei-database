@@ -28,9 +28,40 @@ Until 1.0.0 only the newest release receives fixes.
 - the migrations, for example a grant wider than its comment says, or a
   security-definer function that can be misused.
 
-What the service promises is in the README's
-[security model](README.md#security-model). A way around any of it is a
-vulnerability.
+A way around anything the security model below promises is a vulnerability.
+
+## Security model
+
+- **Two allow-list layers.** Put the interface behind a reverse proxy that
+  allows only your addresses. The service checks a second allow-list itself
+  (`DB_ALLOW_CIDR`). It trusts `X-Forwarded-For` only from `DB_TRUSTED_PROXY_CIDR`,
+  read from the right. A refusal is `403` with an empty body: nothing about
+  what is behind it.
+- **The readiness port is separate** and never routed; only your workloads
+  reach it.
+- **Actions need a sign-in.** The token is never stored: only its SHA-256 is
+  (`DB_OWNER_TOKEN_SHA256`). A sign-in gets a `__Host-` session cookie
+  (Secure, HttpOnly, SameSite=Strict). Every POST checks Origin and a CSRF
+  token. Every action needs a confirmation that is bound to the action and its
+  subject, valid two minutes and usable once. Sign-in failures are rate-limited.
+- **Sign-out revokes.** The service remembers the sessions it issued; signing
+  out forgets the session, so a copied cookie stops working, and a restart
+  signs everyone out.
+- **One replica for the interface.** Sessions, single-use confirmations and
+  the sign-in rate limit live in the process. Run the interface on one
+  replica (see [docs/deployment.md](docs/deployment.md#replicas)).
+- **Strict headers.** The CSP is `default-src 'none'`; there is no script and
+  no framing. Every response also carries a Permissions-Policy and the
+  cross-origin isolation headers (COOP, COEP, CORP). The service itself speaks
+  plain HTTP, so it sends no HSTS: set `Strict-Transport-Security` on the
+  TLS-terminating proxy in front of the interface.
+- **Passwords never reach argv.** The database password goes to `psql` via
+  `PGPASSWORD`, never as an argument. Service-role passwords come from mounted
+  secret files as the first line of stdin, with statement logging off for that
+  session.
+- **A small, hardened image.** It runs as a non-root uid, works on a read-only
+  root file system with all capabilities dropped, and its base is pinned by
+  digest.
 
 ## Automated checks
 
@@ -79,8 +110,8 @@ that is not in the image (`npm prune --omit=dev`; `npm audit --omit=dev`
 reports none).
 
 Release images are signed with cosign (keyless) and carry a build-provenance
-attestation and an SPDX SBOM; the README's
-[Images and versions](README.md#images-and-versions) shows how to verify
+attestation and an SPDX SBOM;
+[Images and versions](docs/releasing.md#images-and-versions) shows how to verify
 them. An image that does not verify against that identity, or whose signing
 commit is not on `main`, is not ours.
 
@@ -114,7 +145,8 @@ on `main`". These controls close that gap:
   `main` or is not the commit the run was started for (the one the
   certificate records). The verify job checks the signature and both
   attestations against that commit (`--certificate-github-workflow-sha`,
-  `--source-digest`), and the README shows users how to check the signing
+  `--source-digest`), and
+  [docs/releasing.md](docs/releasing.md#images-and-versions) shows users how to check the signing
   commit against `main` themselves.
 
 ## The first release and the registry

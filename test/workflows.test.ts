@@ -312,23 +312,23 @@ describe("an image only for a confirmed release", () => {
     expect(env("ISSUER")).toBe("https://token.actions.githubusercontent.com");
   });
 
-  it("the README tells users to verify against the same identity, and that the signing commit is on main", () => {
-    const readme = readFileSync(join(REPO, "README.md"), "utf8");
-    expect(readme.split(`--certificate-identity-regexp '${env("IDENTITY")}'`).length - 1).toBe(2);
-    expect(readme).toContain("--output json | jq -r '.[0].optional.githubWorkflowSha')");
-    expect(readme).toContain('gh api "repos/mavrovde/viafrei-database/compare/main...$sha" --jq .status   # must print identical or behind');
+  it("the release document tells users to verify against the same identity, and that the signing commit is on main", () => {
+    const doc = readFileSync(join(REPO, "docs", "releasing.md"), "utf8");
+    expect(doc.split(`--certificate-identity-regexp '${env("IDENTITY")}'`).length - 1).toBe(2);
+    expect(doc).toContain("--output json | jq -r '.[0].optional.githubWorkflowSha')");
+    expect(doc).toContain('gh api "repos/mavrovde/viafrei-database/compare/main...$sha" --jq .status   # must print identical or behind');
   });
 
-  it("the README says which tag :latest follows, and SECURITY.md the tag ruleset and the first-release rule", () => {
-    expect(readFileSync(join(REPO, "README.md"), "utf8")).toContain("A tag whose release failed still counts");
+  it("the release document says which tag :latest follows, and SECURITY.md the tag ruleset and the first-release rule", () => {
+    const releasing = readFileSync(join(REPO, "docs", "releasing.md"), "utf8");
+    expect(releasing).toContain("A tag whose release failed still counts");
     const sec = readFileSync(join(REPO, "SECURITY.md"), "utf8");
     expect(sec).toContain("No one may move or delete a `v*` tag but a repository\n  administrator");
     expect(sec).toContain("scripts/ghcr-not-released.sh");
-    const contributing = readFileSync(join(REPO, "CONTRIBUTING.md"), "utf8");
     // The one repository setting the release-please path needs, with why it is safe, and the recoveries.
-    expect(contributing).toContain('"Allow GitHub Actions to\ncreate and approve pull requests")');
-    expect(contributing).toContain("`main` requires 0 approving reviews");
-    for (const r of ["`gh workflow run release.yml --ref vX.Y.Z`", "`gh run rerun <run-id> --failed`"]) expect(contributing).toContain(r);
+    expect(releasing).toContain('"Allow GitHub Actions to\ncreate and approve pull requests")');
+    expect(releasing).toContain("`main` requires 0 approving reviews");
+    for (const r of ["`gh workflow run release.yml --ref vX.Y.Z`", "`gh run rerun <run-id> --failed`"]) expect(releasing).toContain(r);
   });
 });
 
@@ -495,11 +495,11 @@ export function jobNames(text: string): string[] {
   return [...jobs.matchAll(/\n {2}[a-z][\w-]*:\n {4}name: (.+)\n/g)].map((m) => (m[1] ?? "").trim());
 }
 
-/** The README's Checks table as "Workflow | Job" pairs. */
-export function readmeChecks(readme: string): string[] {
-  const at = readme.indexOf("\n## Checks\n");
+/** The Checks table of docs/checks.md as "Workflow | Job" pairs. */
+export function listedChecks(doc: string): string[] {
+  const at = doc.indexOf("\n## Checks\n");
   if (at < 0) return [];
-  const section = readme.slice(at + 1, readme.indexOf("\n## ", at + 1));
+  const section = doc.slice(at + 1, doc.indexOf("\n## ", at + 1));
   return [...section.matchAll(/^\| ([^|]+?) \| ([^|]+?) \| /gm)].map((m) => `${m[1] ?? ""} | ${m[2] ?? ""}`).filter((r) => r !== "Workflow | Job" && !r.startsWith("---"));
 }
 
@@ -852,7 +852,8 @@ describe("mutation-nightly.yml", () => {
   it("its script passes its self-test", () => {
     const out = execFileSync("bash", [join(REPO, "scripts", "mutation-night.test.sh")], { encoding: "utf8" });
     expect(out).toMatch(/^mutation-night\.test\.sh: \d+ passed, 0 failed\n$/);
-  });
+    // 40 cases, each one a shell of its own: 0.8 s on a laptop, 2.7 s seen on a busy runner; the 2 s of a unit test do not fit.
+  }, 15_000);
 });
 
 describe("scripts/jobs-passed.sh", () => {
@@ -1034,9 +1035,10 @@ describe("the triggers SECURITY.md names", () => {
   });
 });
 
-describe("the checks the README names", () => {
+describe("the checks docs/checks.md names", () => {
   const read = (n: string): string => readFileSync(join(WF, n), "utf8");
   const readme = readFileSync(join(REPO, "README.md"), "utf8");
+  const checks = readFileSync(join(REPO, "docs", "checks.md"), "utf8");
   const expected = [
     ...jobNames(read("ci.yml")).map((j) => `CI | ${j}`),
     ...jobNames(read("security.yml")).map((j) => `Security | ${j}`),
@@ -1045,7 +1047,7 @@ describe("the checks the README names", () => {
     ...jobNames(read("mutation.yml")).map((j) => `Mutation | ${j}`),
   ];
 
-  it("the job names are pinned, so a renamed job is red here and in the README", () => {
+  it("the job names are pinned, so a renamed job is red here and in the document", () => {
     expect(expected).toEqual([
       "CI | Lint",
       "CI | Unit tests",
@@ -1066,21 +1068,21 @@ describe("the checks the README names", () => {
     expect(jobNames(release).slice(0, 4)).toEqual(["Release gate", "Mutants", "Build, check, sign, attest, publish", "Verify the published image"]);
   });
 
-  it("the README's Checks table lists exactly those jobs, in that order", () => {
-    expect(readmeChecks(readme)).toEqual(expected);
+  it("the Checks table lists exactly those jobs, in that order", () => {
+    expect(listedChecks(checks)).toEqual(expected);
   });
 
-  it("a renamed job makes the README stale (the comparison can say no)", () => {
+  it("a renamed job makes the document stale (the comparison can say no)", () => {
     const renamed = read("ci.yml").replace("    name: Unit tests\n", "    name: Unit\n");
     expect(jobNames(renamed)).toContain("Unit");
-    expect(readmeChecks(readme).slice(0, 6)).not.toEqual(jobNames(renamed).map((j) => `CI | ${j}`));
+    expect(listedChecks(checks).slice(0, 6)).not.toEqual(jobNames(renamed).map((j) => `CI | ${j}`));
   });
 
-  it("the README names the coverage thresholds the config enforces", () => {
+  it("the document names the coverage thresholds the config enforces", () => {
     const config = readFileSync(join(REPO, "vitest.coverage.config.ts"), "utf8");
     for (const k of ["lines", "branches", "functions", "statements"]) {
       const v = THRESHOLD(k).exec(config.slice(config.indexOf("thresholds:")))?.[1];
-      expect(readme, k).toContain(`${k} ${v ?? "?"}`);
+      expect(checks, k).toContain(`${k} ${v ?? "?"}`);
     }
   });
 

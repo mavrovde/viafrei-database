@@ -1,15 +1,32 @@
 # Deploying viafrei-database
 
-The image runs one long-lived process (`serve`). It migrates the database,
-creates the tick tables' daily partitions 30 days ahead and applies the
-service-role passwords. It then reports readiness, keeps the partitions ahead
-once a day, and serves the optional interface.
+There are two ways to run the image, and they can be combined.
+
+- **As a service** (`serve`, the default): one long-lived process. It migrates the database, creates the tick tables'
+  daily partitions 30 days ahead and applies the service-role passwords. It then reports readiness, keeps the
+  partitions ahead once a day, and serves the optional interface.
+- **As jobs:** one verb per run, for example from a scheduler. `serve` never drops, rebuilds or renames anything, so
+  retention, index rebuilds, page addresses and the reports are always jobs of their own.
+
+## Scheduled jobs
+
+| Job | Why |
+|---|---|
+| `partitions ensure --days 7` | a tick for a day without a partition is refused, so the days must exist ahead of time |
+| `partitions retain --apply` | drops the days past their retention |
+| `check` | says when the schema is behind or a day is missing |
+| `reindex --apply` | rebuilds bloated indexes |
+| `report` | names the tables whose vacuum lags and the indexes nobody uses |
+| `addresses --apply` | keeps the page addresses and the page lists |
+
+Each may meet another one: exit 75 means try again at the next turn. What each does, and its exit codes:
+[commands.md](commands.md).
 
 ## The image
 
 `ghcr.io/mavrovde/viafrei-database:<version>`: pin it by digest. Tags,
-versioning and how to verify the signature are in the README's
-[Images and versions](../README.md#images-and-versions).
+versioning and how to verify the signature are in
+[Images and versions](releasing.md#images-and-versions).
 
 - **User and file system.** It runs as uid/gid 10001 and needs no capability.
   The root file system can be read-only; mount a small tmpfs at `/tmp`
@@ -108,6 +125,42 @@ initContainers:
     securityContext: { runAsNonRoot: true, allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
 ```
 
+In Docker Compose, a service that ends once the schema is ready does the same:
+
+```yaml
+services:
+  db:
+    image: postgis/postgis:16-3.4  # pin by digest
+    environment: { POSTGRES_PASSWORD: "${OWNER_PASSWORD:?}" }
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+
+  schema:
+    image: ghcr.io/mavrovde/viafrei-database:<version>@sha256:<digest>
+    platform: linux/amd64
+    environment: { DATABASE_URL: "postgresql://postgres:${OWNER_PASSWORD:?}@db:5432/postgres" }
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on: [db]
+
+  wait-for-schema:
+    image: curlimages/curl:8.17.0  # pin by digest
+    command: ["sh", "-c", "until curl -fsS http://schema:8080/ready; do sleep 2; done"]
+    depends_on: [schema]
+
+  workload:
+    image: <your image>
+    depends_on:
+      wait-for-schema: { condition: service_completed_successfully }
+
+volumes:
+  pgdata:
+```
+
+Keep the password in an env file outside the repository. Port 8080 is not published: only the services of the network
+reach it.
+
 ## Example Kubernetes manifest
 
 The values in angle brackets are placeholders.
@@ -192,30 +245,18 @@ spec:
 Route the interface through your ingress with the same allow-list at the
 edge, so a refused address never reaches the pod. Never route port 8080.
 
-## Taking over the page addresses
+## Page addresses
 
-The day `addresses` takes over from the platform's own job:
+`addresses` keeps every address a page once had, so an old link leads to the page or says that it is gone.
 
-1. Stop the platform's job and keep it stopped: every run of it drops the
-   addresses of closed sites again. The lock both take only keeps them from
-   running at the same moment.
-2. `addresses --recover`: read the counts. How many closed sites get an address
-   back, how many are left out for their name, how many are handed over. Then
-   once with `--apply`. Once it has succeeded, do not repeat `--recover`: a
-   second run could give a site another address.
-3. Schedule `addresses --apply`.
-
-What to expect:
-
-- An address no table names, such as one of a site left out by `--recover`, is
-  answered with 404, not 410.
-- The addresses `--recover` gives back count as lost on the day the site closed.
-  A source that lost many within `VF_DB_ADDRESSES_WAIT_DAYS` is therefore held
-  (exit 4) as soon as it loses one more, until those days are over. In December
-  2026 that is `afir_road_stat`: 129 sites, 20.4 %, on 23 December, so until
-  about 6 January 2027. It needs no action if its reads are whole.
-- Exit 75 of a migration or of this job means that one met the other: run it
-  again.
+- On a database whose closed sites lost their addresses earlier, run `addresses --recover` once and read the counts:
+  how many closed sites get an address back, how many are left out for their name, how many are handed over. Then once
+  with `--apply`. Do not repeat `--recover` after it succeeded: a second run could give a site another address.
+- An address no table names, such as one of a site left out by `--recover`, is answered with 404, not 410.
+- A source that lost many addresses within `VF_DB_ADDRESSES_WAIT_DAYS` is held (exit 4) as soon as it loses one more,
+  until those days are over. The addresses `--recover` gives back count as lost on the day the site closed. It needs no
+  action when the source's reads are whole.
+- Exit 75 of a migration or of this job means that one met the other: run it again.
 
 ## Unique indexes of a table that is upserted
 
@@ -232,6 +273,28 @@ leaves it, unless `VF_DB_REINDEX_UNIQUE_TABLES` names the table.
   be named only for a run in which its writer is stopped: stop the writer, run
   `reindex --apply` with the table in both settings, start the writer. Its other
   indexes need no such pause.
+
+## The interface
+
+With `DB_HOST` set, port 8090 serves one small server-rendered page with no
+JavaScript. It shows:
+
+- readiness and the image and database heads, plus pending and mismatched files;
+- PostgreSQL and PostGIS versions, total size and the largest relations
+  (a partitioned table counts its partitions);
+- the partition window of every tick table, and whether its default partition
+  holds rows;
+- connections by role and state, queries running over 30 seconds (literals
+  hidden), and waiting locks with their blockers;
+- autovacuum activity, dead tuples, the oldest transaction ids, and the newest
+  rows of the migration ledger.
+
+`/api/status.json` serves the same as JSON. Every diagnostic runs in a
+read-only transaction with a statement timeout.
+
+**The safe actions.** Signed in, the owner can run **migrate**, **partitions ensure**, **analyze**
+and **check** from the page. Nothing drops, truncates or deletes. All four are
+idempotent and run one at a time.
 
 ## Replicas
 
