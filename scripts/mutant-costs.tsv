@@ -858,7 +858,6 @@
 115.9	db: reindex takes a reader of an import's table for a writer
 105.4	db: reindex waits for a finished run
 49.7	db: retain does not hand the limit on
-51.7	db: retain drops an archived day of another schema without looking for rows
 51.4	db: retain looks at schema public alone
 32.9	db: role limits are altered outside the one checked block
 21.3	db: the ACL read leaves out column grants
@@ -1215,10 +1214,8 @@
 0.4	report: an old transaction id is not seen
 1.0	retain: a limit of 0 switches it off
 0.9	retain: a lock on the parent goes down to every partition
-0.9	retain: a row that came to another schema's day is not looked for
 1.2	retain: an empty day the maker makes again is dropped
 3.2	retain: another schema's day is stamped in public's ledger
-1.2	retain: another schema's day with a row is dropped
 0.9	retain: the limit given is not the one set
 0.9	retain: the service keeps the setting to itself
 1.1	retain: the waits are not counted

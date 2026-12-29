@@ -261,11 +261,10 @@ describe.skipIf(url === undefined)("0322 and the maintenance commands", () => {
       await archive(7, null, null);
       for (const n of [40, 41, 42, 43, 44, 45]) await plant("fuel_prices", n, false);
       await archive(41, null, null);
-      // 44: the dump recorded one row, and a second was written after it: held, never dropped.
+      // The ledger says something else of each: no dump (40), a dump (41, 45), one of fewer rows (44), dropped (42), restored (43).
       await fuelRow(44, "st-1");
       await archive(44, null, null, 1);
       await fuelRow(44, "st-2");
-      // 45: a crash between the cold store's row and its drop (the drop-only day): its one row is the one recorded, so it goes.
       await fuelRow(45, "st-1");
       await archive(45, null, null, 1);
       await archive(42, "2026-01-02", null);
@@ -286,83 +285,98 @@ describe.skipIf(url === undefined)("0322 and the maintenance commands", () => {
       expect((await one<{ p: boolean }>(t.pool, "select inhdetachpending as p from pg_inherits where inhrelid = $1::regclass", [`public.${rel("transit_delays", 8)}`])).p).toBe(true);
     }, 120_000);
 
-    it("a dry run lists what it would drop, waits for the dumps, holds the day the ledger says is gone, and changes nothing (exit 4)", async () => {
+    const FUEL = [45, 44, 43, 42, 41, 40];
+
+    it("a dry run lists what it would drop, whatever the old ledger says of a day, and changes nothing (exit 0)", async () => {
       const s = service();
       try {
         const r = await s.retainPartitions("cli", false);
-        expect(r.exitCode).toBe(4);
+        expect(r.exitCode).toBe(0);
         expect(r.lines.filter((l) => /^[·⚠–]/.test(l))).toEqual([
-          `– ${rel("fuel_prices", 43)}: past its 28 days, waiting for the cold store to record its fresh dump (restored since its drop)`,
-          `⚠ ${rel("fuel_prices", 42)}: HELD — partition_archives says it was dropped and no restore since explains why it exists; not dropped until somebody has looked`,
-          `– ${rel("fuel_prices", 40)}: past its 28 days, waiting for the cold store to record its dump`,
           "– transit_delays_misc: not a <table>_YYYYMMDD partition of exactly that UTC day; not touched",
-          `· would drop ${rel("fuel_prices", 45)} (dump recorded)`,
-          `· would drop ${rel("fuel_prices", 44)} (dump recorded)`,
-          `· would drop ${rel("fuel_prices", 41)} (dump recorded)`,
-          `· would drop ${rel("transit_delays", 9)} (no archive)`,
-          `· would drop ${rel("transit_delays", 8)} (no archive)`,
-          `· would drop ${rel("transit_delays", 6)} (no archive)`,
+          ...FUEL.map((n) => `· would drop ${rel("fuel_prices", n)} (past its 28 days)`),
+          `· would drop ${rel("transit_delays", 9)} (past its 1 days)`,
+          `· would drop ${rel("transit_delays", 8)} (past its 1 days)`,
+          `· would drop ${rel("transit_delays", 6)} (past its 1 days)`,
           `· would drop ${rel("transit_delays", 7)} (detached leftover)`,
         ]);
-        expect(r.lines.at(-1)).toMatch(/^✓ partitions retain: 7 to drop, 0 failed, \d+ kept, 1 held \(dry run: nothing changed; --apply to act\)$/);
+        expect(r.lines.at(-1)).toMatch(/^✓ partitions retain: 10 to drop, 0 failed, \d+ kept, 0 left for the next run \(dry run: nothing changed; --apply to act\)$/);
       } finally {
         await endPool(s.pool, () => s.close());
       }
       for (const [tb, n] of [["fuel_prices", 41], ["transit_delays", 6], ["transit_delays", 7], ["transit_delays", 8], ["transit_delays", 9]] as const) expect(await exists(rel(tb, n))).toBe(true);
     });
 
-    it("an apply drops each day past its window, finalizing the pending detach first; a drop that cannot take its lock fails alone (exit 1) and the next apply finishes it", async () => {
+    it("an apply drops each day past its window, finalizing the pending detach first; a day a dump reads is left at once, one whose lock is not given fails alone (exit 1), and the next apply finishes both", async () => {
+      const days = async (): Promise<string[]> => (await rows<{ n: string }>(t.pool, "select relname as n from pg_class where relkind = 'r' and relname ~ '_[0-9]{8}$' order by 1")).map((x) => x.n);
+      const before = await days();
       const blocker = await t.pool.connect();
+      const dump = new pg.Client({ connectionString: t.url, application_name: "pg_dump" });
+      await dump.connect();
       try {
         await blocker.query("begin");
         await blocker.query(`lock table public.${rel("fuel_prices", 41)} in access share mode`);
+        // What pg_dump does to the day it dumps, from its first statement to its end.
+        await dump.query("begin isolation level repeatable read read only");
+        await dump.query(`lock table public.${rel("fuel_prices", 44)} in access share mode`);
         const r = await retain(t.pool, { apply: true, detachWaitMs: 2_000, dropLockMs: 400 });
         expect(r.exitCode).toBe(1);
-        expect(r.lines.filter((l) => /^[✓✗⚠] (dropped|fuel)/.test(l) || l.startsWith(`✗ ${rel("fuel_prices", 41)}`)).map(untimed)).toEqual([
-          `⚠ ${rel("fuel_prices", 42)}: HELD — partition_archives says it was dropped and no restore since explains why it exists; not dropped until somebody has looked`,
-          `✓ dropped ${rel("fuel_prices", 45)} (dump recorded)`,
-          `⚠ ${rel("fuel_prices", 44)}: HELD — it holds 2 row(s), its recorded dump 1; not dropped until somebody has looked`,
+        expect(r.lines.filter((l) => /^[✓✗] (dropped|fuel)/.test(l) || l.startsWith("– fuel")).map(untimed)).toEqual([
+          `✓ dropped ${rel("fuel_prices", 45)} (past its 28 days)`,
+          `– ${rel("fuel_prices", 44)}: a dump is reading it; left for the next run`,
+          `✓ dropped ${rel("fuel_prices", 43)} (past its 28 days)`,
+          `✓ dropped ${rel("fuel_prices", 42)} (past its 28 days)`,
           expect.stringMatching(new RegExp(`^✗ ${rel("fuel_prices", 41)}: canceling statement due to lock timeout: no access exclusive lock on ${rel("fuel_prices", 41)} within 400 ms$`)) as unknown,
-          `✓ dropped ${rel("transit_delays", 9)} (no archive)`,
-          `✓ dropped ${rel("transit_delays", 8)} (no archive)`,
-          `✓ dropped ${rel("transit_delays", 6)} (no archive)`,
+          `✓ dropped ${rel("fuel_prices", 40)} (past its 28 days)`,
+          `✓ dropped ${rel("transit_delays", 9)} (past its 1 days)`,
+          `✓ dropped ${rel("transit_delays", 8)} (past its 1 days)`,
+          `✓ dropped ${rel("transit_delays", 6)} (past its 1 days)`,
           `✓ dropped ${rel("transit_delays", 7)} (detached leftover)`,
         ]);
         // Every drop says how long it waited; a concurrent detach has a time of its own.
         for (const l of r.lines.filter((y) => y.startsWith("✓ dropped"))) {
-          expect(l).toMatch(l.includes("(no archive)") ? /\(no archive\), detached concurrently in \d+ ms, waited \d+ ms for the locks on the table and its day$/ : /\((dump recorded|detached leftover)\), waited \d+ ms for the locks on the table and its day$/);
+          expect(l).toMatch(l.includes("past its 1 days") ? /\), detached concurrently in \d+ ms, waited \d+ ms for the locks on the table and its day$/ : /\), waited \d+ ms for the locks on the table and its day$/);
         }
-        expect(r.lines.at(-1)).toMatch(/^✗ partitions retain: 5 dropped, 1 failed, \d+ kept, 2 held$/);
+        expect(r.lines.at(-1)).toMatch(/^✗ partitions retain: 8 dropped, 1 failed, \d+ kept, 1 left for the next run$/);
+        // The dump goes on: its day is there, both rows in it.
+        expect((await dump.query<{ n: number }>(`select count(*)::int as n from public.${rel("fuel_prices", 44)}`)).rows).toEqual([{ n: 2 }]);
       } finally {
         await blocker.query("rollback");
         blocker.release();
+        await dump.end();
       }
-      expect(await exists(rel("fuel_prices", 41))).toBe(true);
       const again = await retain(t.pool, { apply: true });
-      expect(again.exitCode).toBe(4);
-      expect(again.lines.filter((l) => l.startsWith("✓ dropped")).map(untimed)).toEqual([`✓ dropped ${rel("fuel_prices", 41)} (dump recorded)`]);
-      for (const [tb, n] of [["fuel_prices", 41], ["transit_delays", 6], ["transit_delays", 7], ["transit_delays", 8], ["transit_delays", 9]] as const) expect(await exists(rel(tb, n))).toBe(false);
-      for (const [tb, n] of [["fuel_prices", 40], ["fuel_prices", 42], ["fuel_prices", 43], ["fuel_prices", 44], ["transit_delays", 2], ["transit_delays", 3]] as const) expect(await exists(rel(tb, n)), rel(tb, n)).toBe(true);
-      expect(await exists(rel("fuel_prices", 45))).toBe(false);
-      // The held day is still a partition of its table, both rows in place, and held again by the second apply.
-      expect(await one(t.pool, `select count(*)::int as n from public.fuel_prices where observed_at >= '${d(44)}' and observed_at < '${d(43)}'`)).toEqual({ n: 2 });
-      expect(again.lines).toContain(`⚠ ${rel("fuel_prices", 44)}: HELD — it holds 2 row(s), its recorded dump 1; not dropped until somebody has looked`);
+      expect(again.exitCode).toBe(0);
+      expect(again.lines.filter((l) => l.startsWith("✓ dropped")).map(untimed)).toEqual([44, 41].map((n) => `✓ dropped ${rel("fuel_prices", n)} (past its 28 days)`));
+      for (const n of FUEL) expect(await exists(rel("fuel_prices", n)), String(n)).toBe(false);
+      for (const n of [6, 7, 8, 9]) expect(await exists(rel("transit_delays", n)), String(n)).toBe(false);
+      // Every other day of every table is where it was: inside its window, or empty and among the maker's.
+      expect(await days()).toEqual(before.filter((x) => ![...FUEL.map((n) => rel("fuel_prices", n)), ...[6, 7, 8, 9].map((n) => rel("transit_delays", n))].includes(x)));
+      expect(before).toEqual(expect.arrayContaining([rel("transit_delays", 2), rel("transit_delays", 3), rel("fuel_prices", 0)]));
       expect(await exists("transit_delays_misc")).toBe(true);
+      // The old ledger: a row of a day dropped now is stamped, one stamped before and never restored keeps its date, no row is made.
       const stamped = await rows<{ day: string; dropped: boolean }>(t.pool, "select to_char(day, 'YYYY-MM-DD') as day, dropped_at > now() - interval '1 hour' as dropped from partition_archives order by day desc");
-      expect(stamped).toEqual([
-        { day: d(6), dropped: true },
-        { day: d(7), dropped: true },
-        { day: d(40 + 1), dropped: true },
-        { day: d(42), dropped: false },
-        { day: d(43), dropped: false },
-        { day: d(44), dropped: null },
-        { day: d(45), dropped: true },
-      ]);
+      expect(stamped).toEqual([6, 7, 41, 42, 43, 44, 45].map((n) => ({ day: d(n), dropped: n !== 42 })));
       // A day partition the maker keeps three days back, empty, is left; with a row it would go.
       expect(await one(t.pool, `select count(*)::int as n from public.${rel("transit_delays", 2)}`)).toEqual({ n: 0 });
     });
 
-    it("schema domains: past its window a board day is dropped with its rows, an empty archived day too, one with a row stays; the jam history, kept days and public's ledger are untouched", async () => {
+    it("a table without a policy keeps every day, and a day inside the window stays with its rows", async () => {
+      await t.pool.query("create table public.unruled_ticks (observed_at timestamptz not null) partition by range (observed_at)");
+      try {
+        await t.pool.query(`create table public.${rel("unruled_ticks", 400)} partition of public.unruled_ticks for values from ('${d(400)}') to ('${d(399)}')`);
+        await plant("fuel_prices", 27, false);
+        await plant("fuel_prices", 28, false);
+        await fuelRow(27, "st-1");
+        const r = await retain(t.pool, { apply: true });
+        expect(r.lines.filter((l) => l.startsWith("✓ dropped")).map(untimed)).toEqual([`✓ dropped ${rel("fuel_prices", 28)} (past its 28 days)`]);
+        expect([await exists(rel("unruled_ticks", 400)), await exists(rel("fuel_prices", 27)), await exists(rel("fuel_prices", 28))]).toEqual([true, true, false]);
+      } finally {
+        await t.pool.query(`drop table public.unruled_ticks; alter table public.fuel_prices detach partition public.${rel("fuel_prices", 27)}; drop table public.${rel("fuel_prices", 27)}`);
+      }
+    });
+
+    it("schema domains: past its window a day is dropped with its rows, of every table it names; the jam history, kept days and public's ledger are untouched", async () => {
       const day = (table: string, n: number): Promise<unknown> => t.pool.query(`create table domains.${rel(table, n)} partition of domains.${table} for values from ('${d(n)}') to ('${d(n - 1)}')`);
       const there = async (r: string): Promise<boolean> => (await one<{ e: boolean }>(t.pool, "select to_regclass($1) is not null as e", [`domains.${r}`])).e;
       for (const n of [10, 20]) await day("train_board_departures", n);
@@ -376,12 +390,12 @@ describe.skipIf(url === undefined)("0322 and the maintenance commands", () => {
 
       const r = await retain(t.pool, { apply: true });
       expect(r.lines.filter((l) => l.includes("domains.")).map(untimed)).toEqual([
-        `– domains.${rel("parking_occupancy", 21)}: past its 14 days and holds rows; nobody dumps schema domains, so it stays`,
-        `✓ dropped domains.${rel("parking_occupancy", 20)} (empty, nothing to archive)`,
-        `✓ dropped domains.${rel("road_weather_forecast", 9)} (no archive)`,
-        `✓ dropped domains.${rel("train_board_departures", 20)} (no archive)`,
+        `✓ dropped domains.${rel("parking_occupancy", 21)} (past its 14 days)`,
+        `✓ dropped domains.${rel("parking_occupancy", 20)} (past its 14 days)`,
+        `✓ dropped domains.${rel("road_weather_forecast", 9)} (past its 1 days)`,
+        `✓ dropped domains.${rel("train_board_departures", 20)} (past its 14 days)`,
       ]);
-      expect([await there(rel("parking_occupancy", 21)), await there(rel("parking_occupancy", 20)), await there(rel("train_board_departures", 20)), await there(rel("train_board_departures", 10))]).toEqual([true, false, false, true]);
+      expect([await there(rel("parking_occupancy", 21)), await there(rel("parking_occupancy", 20)), await there(rel("train_board_departures", 20)), await there(rel("train_board_departures", 10))]).toEqual([false, false, false, true]);
       expect(await one(t.pool, "select count(*)::int as n from domains.train_board_departures")).toEqual({ n: 1 });
       expect(await one(t.pool, ledger)).toEqual(before);
       expect(await one(t.pool, "select 'public.autobahn_jam_hours'::regclass::oid::text as o, (select count(*)::int from public.autobahn_jam_hours) as n")).toEqual(jam);

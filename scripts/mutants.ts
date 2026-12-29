@@ -916,7 +916,8 @@ export const MUTANTS: readonly Mutant[] = [
   { name: "retain: the limit given is not the one set", file: at("src", "retain.ts"), tests: ["test/retain.test.ts"], from: "set local lock_timeout = ${String(lockTimeoutMs)}", to: "set local lock_timeout = ${String(DROP_LOCK_TIMEOUT_MS)}" },
   { name: "retain: a lock on the parent goes down to every partition", file: at("src", "retain.ts"), tests: ["test/retain.test.ts"], from: "`lock table only ${ident(schema, name)} in", to: "`lock table ${ident(schema, name)} in" },
   { name: "db: retain does not hand the limit on", config: DB, file: at("src", "retain.ts"), tests: ["test/db-owned-maintenance.db.test.ts"], from: "=== \"drop-archived\", opts.dropLockMs, schema)", to: "=== \"drop-archived\", undefined, schema)" },
-  { name: "retain: the service keeps the setting to itself", file: at("src", "service.ts"), tests: ["test/retain.test.ts"], from: "{ apply, dropLockMs: this.d.config.retainLockTimeoutMs }", to: "{ apply }" },
+  ...table("retain-window.json"),
+  { name: "retain: the service keeps the setting to itself", file: at("src", "service.ts"), tests: ["test/retain.test.ts"], from: "dropLockMs: this.d.config.retainLockTimeoutMs, ", to: "" },
   { name: "retain: the waits are not counted", file: at("src", "retain.ts"), tests: ["test/retain.test.ts"], from: "    waited += performance.now() - t0;\n", to: "" },
   { name: "retain: a limit of 0 switches it off", file: at("src", "config.ts"), tests: ["test/retain.test.ts"], from: "DROP_LOCK_TIMEOUT_MS, 100, 60_000)", to: "DROP_LOCK_TIMEOUT_MS, 0, 60_000)" },
   // #67, #69: the bloated indexes of the named tables rebuilt concurrently.
@@ -960,11 +961,8 @@ export const MUTANTS: readonly Mutant[] = [
   { name: "db: reindex leaves the copy", config: DB, file: at("src", "reindex.ts"), tests: ["test/reindex.db.test.ts"], from: "for (const i of own) await c.query(`drop index concurrently if exists ${q(i)}`);", to: "" },
   { name: "reindex: the service keeps the signal to itself", file: at("src", "service.ts"), tests: ["test/reindex.test.ts"], from: "...(signal === undefined ? {} : { signal })", to: "" },
   // #28: the days of every schema partition_retention names.
-  { name: "retain: another schema's day with a row is dropped", file: at("src", "retain.ts"), tests: ["test/retain.test.ts"], from: "      if (r.hasRow) lines.push(", to: "      if (r.hasRow && r.schema === \"\") lines.push(" },
-  { name: "retain: a row that came to another schema's day is not looked for", file: at("src", "retain.ts"), tests: ["test/retain.test.ts"], from: "schema !== \"public\" && n !== \"0\"", to: "schema === \"\" && n !== \"0\"" },
   { name: "retain: another schema's day is stamped in public's ledger", file: at("src", "retain.ts"), tests: ["test/retain.test.ts"], from: "if (schema === \"public\") await c.query(STAMP", to: "await c.query(STAMP" },
-  { name: "retain: an empty day the maker makes again is dropped", file: at("src", "retain.ts"), tests: ["test/retain.test.ts"], from: "      else if (day >= band) kept++;\n", to: "" },
-  { name: "db: retain drops an archived day of another schema without looking for rows", config: DB, file: at("src", "retain.ts"), tests: ["test/db-owned-maintenance.db.test.ts"], from: "p.hasRow || (p.archive && p.schema === \"public\")", to: "p.hasRow || p.archive" },
+  { name: "retain: an empty day the maker makes again is dropped", file: at("src", "retain.ts"), tests: ["test/retain.test.ts"], from: " || (day >= band && !r.hasRow)) kept++", to: ") kept++" },
   { name: "db: retain looks at schema public alone", config: DB, file: at("src", "retain.ts"), tests: ["test/db-owned-maintenance.db.test.ts"], from: " order by r.schema_name <> 'public', r.schema_name, c.relname, p.relname", to: " where r.schema_name = 'public'\n order by c.relname, p.relname" },
   { name: "reindex: a unique index of an upserted table is rebuilt", file: at("src", "reindex.ts"), tests: ["test/reindex.test.ts"], from: "index.unique && !o.uniqueTables.includes(name)", to: "index.unique && name === \"\"" },
   { name: "reindex: the disk of the path is taken on trust", file: at("src", "reindex.ts"), tests: ["test/reindex.test.ts"], from: "        await assertDatabaseDisk(c, o.diskPath);\n", to: "" },

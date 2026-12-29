@@ -52,24 +52,23 @@ writing `partition of`.
 partitions retain [--apply]
 ```
 
-The database's half of the tick retention, driven by `partition_retention`, in every schema it names (the cold
-store dumps schema `public` alone, so an archived table's day in another schema is dropped only when it is
-empty, and named when it is not): a no-archive day past `keep_days` on the Berlin calendar is detached
-concurrently (a pending detach of the parent finalized first) and dropped, an empty one inside the partition
-maker's three days back left alone, a detached leftover dropped too; an archived day past `keep_days` UTC days
-is dropped (its rows counted against the row count of its recorded dump under a SHARE lock, then detach, drop,
-`dropped_at` in one transaction) only once the cold store has recorded its dump as a `partition_archives` row
-with `dropped_at` NULL; a count that differs holds the day by name.
+Drops the day partitions past their window, in every schema `partition_retention` names. It is the only dropper of a
+tick partition. No day is archived: past its window it goes with its rows, whether or not a dump of it was ever
+recorded.
 
-A day the ledger says was dropped, with no restore since, is held too (exit 4). This is the only dropper of a
-tick partition: the cold store (the platform's partition-archive pass) dumps, checks the file and writes the
-`partition_archives` row, and detaches and drops nothing; a day whose drop a crash interrupted is finished
-here, the count standing in for the file's re-hash. The line of each day dropped says how long the drop waited
-for the locks on the table and its day; `VF_DB_RETAIN_LOCK_TIMEOUT_MS` (default 3000) is the limit of each
-wait.
+- **The window** is `keep_days` of the table's row. With `archive = false` it counts whole days before today in Berlin
+  (1 keeps today and yesterday), the day is detached concurrently and a detach left pending or a detached day left
+  behind is finished. With `archive = true` it counts UTC days, and the day is detached and dropped in one transaction.
+  The flag says nothing else any more.
+- **Never dropped**: today's day or a later one, a day of a table without a row in `partition_retention`, a partition
+  that is not exactly one UTC day, and an empty day of the last three, which `partitions ensure` would make again.
+- **Limits**: `VF_DB_RETAIN_MAX_DAYS` (default 60) days a run, the oldest first; `VF_DB_RETAIN_LOCK_TIMEOUT_MS` (default
+  3000) for each lock wait. The line of each day dropped says how long it waited.
+- **A dump in progress**: a day that a `pg_dump` is reading is named and left for the next run, before any lock is asked
+  for. A dump that starts later still cannot lose its day: it holds a lock the drop must wait for, up to the limit.
+- `partition_archives`, the ledger of the former archive, is not asked; a dropped day's row there gets its `dropped_at`.
 
-Without `--apply` it prints the plan and changes nothing. The dump, its verification and the restore read and
-write files and stay with the cold store; all they write here is a `partition_archives` row.
+Without `--apply` it prints the plan and changes nothing. Exit 0 done, 1 a day could not be dropped (the others were).
 
 ## reclaim
 

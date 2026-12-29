@@ -208,7 +208,7 @@ export class DatabaseService {
 
   /** `partitions retain`: the tick days past partition_retention's window (src/retain.ts). */
   retainPartitions(trigger: RunRecord["trigger"], apply: boolean): Promise<RunRecord> {
-    return this.exclusive("partitions", apply ? "retain apply" : "retain dry-run", trigger, () => retain(this.pool, { apply, dropLockMs: this.d.config.retainLockTimeoutMs }));
+    return this.exclusive("partitions", apply ? "retain apply" : "retain dry-run", trigger, () => retain(this.pool, { apply, dropLockMs: this.d.config.retainLockTimeoutMs, maxDays: this.d.config.retainMaxDays }));
   }
 
   /** `reclaim`: VACUUM (FULL, ANALYZE) of stop_times and trips, once the prune is done (src/reclaim.ts). */

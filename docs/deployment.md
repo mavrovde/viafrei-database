@@ -45,6 +45,7 @@ versioning and how to verify the signature are in
 | `VF_DB_PARTITION_DAYS` | 30 (`serve`), 7 (CLI) | Days ahead that partitions are created |
 | `VF_DB_PARTITIONS_EVERY_H` | 24 | How often `serve` re-runs partitions ensure |
 | `VF_DB_RETAIN_LOCK_TIMEOUT_MS` | 3000 | How long `partitions retain` waits for each lock of a drop, 100 to 60000. Readers of the table queue behind such a wait, so keep it below their time budget; a day whose lock was not given stays, the run exits 1, and the next run drops it. Keep 3000: an archived day's drop holds its parent closed to all readers while it waits for the next lock, so near the upper limit they can be shut out for that long |
+| `VF_DB_RETAIN_MAX_DAYS` | 60 | How many days one `partitions retain` drops at most, 1 to 1000, the oldest first. The days left are named by number and go with the next run |
 | `VF_DB_REINDEX_TABLES` | unset (`reindex` then exits 2) | The tables whose indexes `reindex` looks at, comma-separated, `table` or `schema.table`; ordinary tables, not partitioned ones |
 | `VF_DB_REINDEX_UNIQUE_TABLES` | unset (no unique index is rebuilt) | Those of the tables whose unique indexes, the primary key too, are rebuilt as well. See [Unique indexes of a table that is upserted](#unique-indexes-of-a-table-that-is-upserted) |
 | `VF_DB_REINDEX_CLIENT_CHECK_S` | 10 | How often the server looks whether the process that started a rebuild is still there, 1 to 600 seconds. A killed one no longer keeps the rebuild and the GTFS write lock until the time limit |

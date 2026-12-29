@@ -1,13 +1,13 @@
 /**
  * The pure rules of `partitions retain` (src/retain.ts) and of `reclaim`'s
  * preconditions (src/reclaim.ts): the windows on their calendars, the maker's
- * band, the archive ledger's four states, the leftovers, and each refusal.
+ * band, the limit of a run, the leftovers, and each refusal.
  * The statements themselves run against a database in db-owned-maintenance.db.test.ts.
  */
 import { describe, expect, it } from "vitest";
 import type pg from "pg";
 import { loadConfig } from "../src/config.js";
-import { addDays, archiveCutoff, berlinDay, dayOf, dropStamped, LEFTOVER_SQL, noArchiveCutoff, planRetain, SCAN_SQL, type Retained } from "../src/retain.js";
+import { addDays, archiveCutoff, berlinDay, dayOf, dropStamped, DUMPING_SQL, LEFTOVER_SQL, noArchiveCutoff, planRetain, retain, SCAN_SQL, type Retained } from "../src/retain.js";
 import { DatabaseService } from "../src/service.js";
 import { refusals } from "../src/reclaim.js";
 
@@ -21,7 +21,6 @@ const part = (parent: string, d: string, o: Partial<Retained> = {}): Retained =>
   archive: false,
   ...day(d),
   pending: false,
-  ledger: "none",
   hasRow: true,
   ...o,
 });
@@ -55,30 +54,49 @@ describe("planRetain", () => {
       now,
     );
     expect(p.steps.map((s) => (s.kind === "drop-leftover" ? s.l.relation : `${s.kind} ${s.r.partition}`))).toEqual(["drop-unarchived transit_delays_20261117", "drop-unarchived transit_delays_20261115"]);
-    expect({ kept: p.kept, held: p.held, lines: p.lines }).toEqual({ kept: 2, held: 0, lines: [] });
+    expect({ kept: p.kept, left: p.left, lines: p.lines }).toEqual({ kept: 2, left: 0, lines: [] });
   });
 
-  it("an archived day past keep_days UTC days is dropped only on a recorded dump; none and restored wait, dropped is HELD", () => {
+  const names = (p: ReturnType<typeof planRetain>): string[] => p.steps.map((s) => (s.kind === "drop-leftover" ? s.l.relation : `${s.kind} ${s.r.schema}.${s.r.partition}`));
+
+  it("a day of a table that was archived goes at keep_days UTC days, with its rows and with no dump asked for; the day before that stays", () => {
     const a = { archive: true, keepDays: 28 };
-    const p = planRetain(
-      [
-        part("fuel_prices", "2026-10-23", { ...a, ledger: "recorded" }),
-        part("fuel_prices", "2026-10-21", { ...a, ledger: "recorded" }),
-        part("fuel_prices", "2026-10-20", { ...a, ledger: "none" }),
-        part("fuel_prices", "2026-10-19", { ...a, ledger: "restored" }),
-        part("fuel_prices", "2026-10-18", { ...a, ledger: "dropped", hasRow: false }),
-      ],
-      [],
-      now,
-    );
-    expect(p.steps.map((s) => (s.kind === "drop-leftover" ? s.l.relation : `${s.kind} ${s.r.partition} ${s.day}`))).toEqual(["drop-archived fuel_prices_20261021 2026-10-21"]);
-    expect(p.kept).toBe(1);
-    expect(p.held).toBe(1);
-    expect(p.lines).toEqual([
-      "– fuel_prices_20261020: past its 28 days, waiting for the cold store to record its dump",
-      "– fuel_prices_20261019: past its 28 days, waiting for the cold store to record its fresh dump (restored since its drop)",
-      "⚠ fuel_prices_20261018: HELD — partition_archives says it was dropped and no restore since explains why it exists; not dropped until somebody has looked",
-    ]);
+    const p = planRetain([part("fuel_prices", "2026-10-23", a), part("fuel_prices", "2026-10-22", a), part("fuel_prices", "2026-10-21", a), part("parking_occupancy", "2026-11-05", { archive: true, keepDays: 14, schema: "domains" })], [], now);
+    expect(names(p)).toEqual(["drop-archived public.fuel_prices_20261022", "drop-archived public.fuel_prices_20261021", "drop-archived domains.parking_occupancy_20261105"]);
+    expect([p.kept, p.lines]).toEqual([1, []]);
+    expect(SCAN_SQL).not.toMatch(/partition_archives/);
+  });
+
+  it("never drops a day inside a window of any length, on either calendar", () => {
+    for (const hour of ["00:05", "23:30"]) {
+      const t = at(`2026-11-19T${hour}:00Z`);
+      for (const archive of [false, true]) {
+        for (const keepDays of [1, 14, 28]) {
+          const days = Array.from({ length: 40 }, (_, n) => addDays("2026-11-22", -n));
+          const gone = planRetain(days.map((d) => part("x_ticks", d, { archive, keepDays })), [], t, 1000).steps.map((x) => x.day);
+          const newest = archive ? addDays("2026-11-19", -keepDays) : addDays(berlinDay(t), -(keepDays + 1));
+          expect(gone, `${hour} ${String(archive)} ${String(keepDays)}`).toEqual(days.filter((d) => d <= newest));
+        }
+      }
+    }
+  });
+
+  it("never drops today's day or a later one, even for a window of no day", () => {
+    const late = at("2026-11-19T23:30:00Z");
+    const o = { keepDays: -5 };
+    const p = planRetain(["2026-11-21", "2026-11-20", "2026-11-19", "2026-11-18"].flatMap((d) => [part("a", d, o), part("b", d, { ...o, archive: true })]), [
+      { schema: "public", table: "a", relation: "a_20261119", keepDays: -5 },
+      { schema: "public", table: "a", relation: "a_20261118", keepDays: -5 },
+    ], late);
+    expect(names(p)).toEqual(["drop-unarchived public.a_20261118", "drop-archived public.b_20261118", "a_20261118"]);
+  });
+
+  it("drops so many days a run and no more, the oldest first, and says how many it left", () => {
+    const days = ["2026-11-10", "2026-11-08", "2026-11-09", "2026-11-07"];
+    const p = planRetain(days.map((d) => part("transit_delays", d)), [{ schema: "public", table: "x", relation: "x_20261106", keepDays: 1 }], now, 3);
+    expect(p.steps.map((s) => s.day)).toEqual(["2026-11-08", "2026-11-07", "2026-11-06"]);
+    expect([p.left, p.kept]).toEqual([2, 0]);
+    expect(planRetain(Array.from({ length: 70 }, (_, n) => part("a", addDays("2026-11-01", -n))), [], now).left).toBe(10);
   });
 
   it("touches no partition whose name is no day or whose range is not exactly that UTC day", () => {
@@ -112,14 +130,10 @@ describe("planRetain", () => {
     expect(p.steps).toEqual([{ kind: "drop-leftover", l: { schema: "public", table: "transit_delays", relation: "transit_delays_20261110", keepDays: 1 }, day: "2026-11-10" }]);
   });
 
-  it("another schema's archived day has no dump to wait for: an empty one past its window goes, one with a row stays and is named, the ledger is not asked", () => {
-    const dom = (d: string, o: Partial<Retained> = {}): Retained => part("parking_occupancy", d, { schema: "domains", keepDays: 14, archive: true, hasRow: false, ...o });
-    const gone = dom("2026-11-01", { ledger: "dropped" });
-    const p = planRetain([gone, dom("2026-11-02", { hasRow: true }), dom("2026-11-06"), dom("2026-11-17", { keepDays: 1 }), dom("2026-11-15", { keepDays: 1 })], [], now);
-    expect(p.steps.map((x) => (x.kind === "drop-leftover" ? "" : `${x.kind} ${x.r.partition}`))).toEqual(["drop-archived parking_occupancy_20261101", "drop-archived parking_occupancy_20261115"]);
-    expect(p.lines).toEqual(["– domains.parking_occupancy_20261102: past its 14 days and holds rows; nobody dumps schema domains, so it stays"]);
-    // 6 November is inside its 14 days; 17 November is empty and inside the maker's three days back.
-    expect([p.kept, p.held]).toEqual([2, 0]);
+  it("an empty day inside the maker's three days back stays, of a table that was archived too", () => {
+    const dom = (d: string): Retained => part("parking_occupancy", d, { schema: "domains", keepDays: 1, archive: true, hasRow: false });
+    const p = planRetain([dom("2026-11-17"), dom("2026-11-16"), dom("2026-11-15")], [], now);
+    expect([names(p), p.kept]).toEqual([["drop-archived domains.parking_occupancy_20261115"], 2]);
   });
 
   // A text guard only: the behaviour is proved by day 7 in db-owned-maintenance.db.test.ts.
@@ -177,7 +191,7 @@ describe("dropStamped", () => {
             sent.push(sql);
             const ms = Object.entries(slow).find(([k]) => sql.startsWith(k))?.[1] ?? 0;
             if (ms > 0) await new Promise((r) => setTimeout(r, ms));
-            return { rows: sql.startsWith("select count") ? [{ n: "2" }] : sql.startsWith("select rows") ? [{ rows: "2" }] : [] };
+            return { rows: [] };
           },
           release: () => undefined,
         }),
@@ -185,10 +199,9 @@ describe("dropStamped", () => {
 
   it("takes each lock by a statement of its own under the limit given, the parent's before the day's, and counts those waits alone", async () => {
     const sent: string[] = [];
-    const waited = await dropStamped(timed(sent, { 'lock table only "public"."fuel_prices" ': 60, "select count": 200, "drop table": 200 }), "fuel_prices_20261110", "fuel_prices", "2026-11-10", true, 750);
+    const waited = await dropStamped(timed(sent, { 'lock table only "public"."fuel_prices" ': 60, "alter table": 200, "drop table": 200 }), "fuel_prices_20261110", "fuel_prices", "2026-11-10", true, 750);
     expect(sent.filter((s) => /^(set|lock|alter|drop)/.test(s))).toEqual([
       "set local lock_timeout = 750",
-      'lock table only "public"."fuel_prices_20261110" in share mode',
       'lock table only "public"."fuel_prices" in access exclusive mode',
       'lock table only "public"."fuel_prices_20261110" in access exclusive mode',
       'alter table "public"."fuel_prices" detach partition "public"."fuel_prices_20261110"',
@@ -207,18 +220,15 @@ describe("dropStamped", () => {
     await expect(dropStamped(refusing("42P01"), "a_20261110", "a", "2026-11-10", false, 400)).rejects.toThrow(/^no$/);
   });
 
-  it("another schema's archived day: dropped in that schema when empty, held when a row came, the archive ledger never touched", async () => {
-    const world = (n: string): { sent: string[]; pool: pg.Pool } => {
-      const sent: string[] = [];
-      return { sent, pool: { connect: () => Promise.resolve({ query: (sql: string) => (sent.push(sql), Promise.resolve({ rows: sql.startsWith("select count") ? [{ n }] : [] })), release: () => undefined }) } as unknown as pg.Pool };
-    };
-    const empty = world("0");
-    await dropStamped(empty.pool, "a_20261110", "a", "2026-11-10", true, 400, "domains");
-    expect(empty.sent).toContain('drop table "domains"."a_20261110"');
-    expect(empty.sent.join("\n")).not.toMatch(/partition_archives|"public"/);
-    const filled = world("3");
-    await expect(dropStamped(filled.pool, "a_20261110", "a", "2026-11-10", true, 400, "domains")).rejects.toThrow("HELD — it holds 3 row(s) by now, and nobody dumps schema domains; it stays");
-    expect(filled.sent.join("\n")).not.toMatch(/drop table|detach/);
+  it("reads no row of the day, stamps the old ledger for a day of schema public, and never touches it for another schema's", async () => {
+    const sent: string[] = [];
+    await dropStamped(timed(sent, {}), "a_20261110", "a", "2026-11-10", true, 400, "domains");
+    expect(sent).toContain('drop table "domains"."a_20261110"');
+    expect(sent.join("\n")).not.toMatch(/partition_archives|"public"|count\(/);
+    sent.length = 0;
+    await dropStamped(timed(sent, {}), "a_20261110", "a", "2026-11-10", true, 400);
+    expect(sent.filter((x) => x.includes("partition_archives"))).toEqual([expect.stringMatching(/^update public\.partition_archives set dropped_at = now\(\)/)]);
+    expect(sent.join("\n")).not.toMatch(/count\(/);
   });
 
   it("without a limit given waits 3 s at most for each lock, and a day already detached locks itself alone", async () => {
@@ -241,6 +251,33 @@ describe("the limit of retain's lock waits", () => {
     const r = await s.retainPartitions("cli", true);
     expect(sent).toContain("set local lock_timeout = 750");
     expect(r.lines).toContainEqual(expect.stringMatching(/^✓ dropped transit_delays_20261110 \(detached leftover\), waited \d+ ms for the locks on the table and its day$/));
+  });
+
+  it("a day a dump is reading is named and left before any lock is asked for; the others go, and the run is no failure", async () => {
+    const sent: string[] = [];
+    const query = (sql: string, args?: readonly unknown[]): Promise<{ rows: unknown[] }> => {
+      sent.push(sql);
+      if (sql === SCAN_SQL) return Promise.resolve({ rows: [part("a", "2026-11-01", { archive: true }), part("b", "2026-11-01", { archive: true })] });
+      return Promise.resolve({ rows: sql === DUMPING_SQL && args?.[0] === '"public"."a_20261101"' ? [{}] : [] });
+    };
+    const pool = { query, connect: () => Promise.resolve({ query, release: () => undefined }) } as unknown as pg.Pool;
+    const res = await retain(pool, { apply: true, now: at("2026-11-19T12:00:00Z") });
+    expect(res.lines[0]).toBe("– a_20261101: a dump is reading it; left for the next run");
+    expect(res.lines.at(-1)).toBe("✓ partitions retain: 1 dropped, 0 failed, 0 kept, 1 left for the next run");
+    expect(res.exitCode).toBe(0);
+    expect(sent.filter((x) => x.includes("a_20261101"))).toEqual([]);
+    expect(sent).toContain('drop table "public"."b_20261101"');
+  });
+
+  it("the service hands the most days of a run on: a setting from 1 to 1000, 60 without one", async () => {
+    const query = (sql: string): Promise<{ rows: unknown[] }> => Promise.resolve({ rows: sql === SCAN_SQL ? [part("a", "2026-11-01"), part("a", "2026-11-02")] : [] });
+    const pool = { query, connect: () => Promise.resolve({ query, release: () => undefined }) } as unknown as pg.Pool;
+    const log = { info: () => undefined, warn: () => undefined, error: () => undefined };
+    const config = (v?: string): ReturnType<typeof loadConfig> => loadConfig({ DATABASE_URL: "postgresql://x@127.0.0.1/x", ...(v === undefined ? {} : { VF_DB_RETAIN_MAX_DAYS: v }) });
+    const run = await new DatabaseService({ config: config("1"), log, pool, files: [] }).retainPartitions("cli", false);
+    expect(run.lines).toEqual(["· would drop a_20261101 (past its 1 days)", "✓ partitions retain: 1 to drop, 0 failed, 0 kept, 1 left for the next run (dry run: nothing changed; --apply to act)"]);
+    expect([config().retainMaxDays, config("1000").retainMaxDays]).toEqual([60, 1000]);
+    for (const bad of ["0", "1001", "x"]) expect(() => config(bad), bad).toThrow(/^VF_DB_RETAIN_MAX_DAYS must be/);
   });
 
   const limit = (v?: string): number => loadConfig({ DATABASE_URL: "postgresql://x@127.0.0.1/x", ...(v === undefined ? {} : { VF_DB_RETAIN_LOCK_TIMEOUT_MS: v }) }).retainLockTimeoutMs;

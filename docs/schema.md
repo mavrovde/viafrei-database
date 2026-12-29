@@ -5,9 +5,8 @@ The migrations are the reference; each names what it changes and why. This page 
 ## What it holds
 
 Real-time ticks are append-only and partitioned by day. Each table keeps its days for the time that
-`partition_retention` states, from one day to four weeks; a day past it is dropped, and where the row says so only
-after the cold store has a checked dump of it. Reference data is what the ticks are about, kept current by the loaders
-and stamped with when it was first and last seen. Every time is stored as `timestamptz` in UTC. Prices are `numeric`,
+`partition_retention` states, from one day to four weeks; a day past it is dropped, and no copy of it is kept.
+Reference data is what the ticks are about, kept current by the loaders and stamped with when it was first and last seen. Every time is stored as `timestamptz` in UTC. Prices are `numeric`,
 never floating point. Places are mostly `geography(Point, 4326)` with a GiST index, and some `geometry`, including
 EPSG:25832.
 
