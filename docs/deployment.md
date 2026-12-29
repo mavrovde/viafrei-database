@@ -8,8 +8,6 @@ There are two ways to run the image, and they can be combined.
 - **As jobs:** one verb per run, for example from a scheduler. `serve` never drops, rebuilds or renames anything, so
   retention, index rebuilds, page addresses and the reports are always jobs of their own.
 
-ViaFrei's own installation runs jobs only, today without `serve` and its interface.
-
 ## Scheduled jobs
 
 | Job | Why |
@@ -126,6 +124,42 @@ initContainers:
     command: ["sh", "-c", "until curl -fsS http://viafrei-database:8080/ready; do sleep 2; done"]
     securityContext: { runAsNonRoot: true, allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
 ```
+
+In Docker Compose, a service that ends once the schema is ready does the same:
+
+```yaml
+services:
+  db:
+    image: postgis/postgis:16-3.4  # pin by digest
+    environment: { POSTGRES_PASSWORD: "${OWNER_PASSWORD:?}" }
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+
+  schema:
+    image: ghcr.io/mavrovde/viafrei-database:<version>@sha256:<digest>
+    platform: linux/amd64
+    environment: { DATABASE_URL: "postgresql://postgres:${OWNER_PASSWORD:?}@db:5432/postgres" }
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on: [db]
+
+  wait-for-schema:
+    image: curlimages/curl:8.17.0  # pin by digest
+    command: ["sh", "-c", "until curl -fsS http://schema:8080/ready; do sleep 2; done"]
+    depends_on: [schema]
+
+  workload:
+    image: <your image>
+    depends_on:
+      wait-for-schema: { condition: service_completed_successfully }
+
+volumes:
+  pgdata:
+```
+
+Keep the password in an env file outside the repository. Port 8080 is not published: only the services of the network
+reach it.
 
 ## Example Kubernetes manifest
 

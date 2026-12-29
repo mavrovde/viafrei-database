@@ -34,9 +34,9 @@ You need Docker and an empty PostGIS database. This makes one, applies every mig
 docker network create vf
 docker run -d --name pg --network vf -e POSTGRES_PASSWORD=dev postgis/postgis:16-3.4
 until docker exec pg pg_isready -q -h 127.0.0.1 -U postgres; do sleep 1; done
-docker run --rm --network vf -e DATABASE_URL=postgresql://postgres:dev@pg:5432/postgres \
+docker run --rm --platform linux/amd64 --network vf -e DATABASE_URL=postgresql://postgres:dev@pg:5432/postgres \
   ghcr.io/mavrovde/viafrei-database migrate          # apply every migration
-docker run --rm --network vf -e DATABASE_URL=postgresql://postgres:dev@pg:5432/postgres \
+docker run --rm --platform linux/amd64 --network vf -e DATABASE_URL=postgresql://postgres:dev@pg:5432/postgres \
   ghcr.io/mavrovde/viafrei-database head             # READY <head>
 ```
 

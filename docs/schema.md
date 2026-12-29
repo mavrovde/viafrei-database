@@ -28,7 +28,7 @@ EPSG:25832.
 | Train boards (`domains.train_board_departures`) | ticks: the DB Timetables departure boards fetched for a person, one row per departure per fetch, appended by the live ingestor alone; `contract.train_board` publishes each station's newest fetch |
 | The API's access store (`access`) | plans, keys (stored as MACs, never secrets), terms acceptances, hourly usage, an append-only audit and the owner console's passkeys, written by `api_access` alone |
 | Refreshes on demand (`live`) | requests that viafrei-api records and the live ingestor claims and settles; see [Refreshes on demand](#refreshes-on-demand) |
-| The API's kept answers (`live.kept_answers`) | an answer one process of viafrei-api has read, kept for its other processes; see [Kept answers](#kept-answers) |
+| The API's kept answers (`live.kept_answers`) | ready for answers that one process of viafrei-api reads and its other processes take over; nothing released uses it yet: see [Kept answers](#kept-answers) |
 
 ## The service roles
 
@@ -38,7 +38,7 @@ One login role per service, each granted only what it reads or writes. The migra
 |---|---|---|
 | `api_reader` | viafrei-api | read the contract views and, named one by one, the tables its answers need; of the page addresses the charging rows alone by row-level security, and of the former ones those of exits, stops and filling stations too |
 | `api_access` | viafrei-api | write the access store and record refresh requests |
-| `viafrei_kept` | viafrei-api | write and clean the kept answers |
+| `viafrei_kept` | nothing released yet | write and clean the kept answers |
 | `viafrei_translate` | viafrei-translator | read and write the stored translations, read streets and places |
 | `viafrei_ingestor` | the ingestor | write its sources' tables, as `ingestor.target_tables` lists them |
 | `viafrei_live_ingestor` | the live ingestor | claim and settle a refresh request, write the train boards and the fuel price path's tables, call the request budget's functions, record when a filling station was first reported missing, and withdraw one |
@@ -55,10 +55,11 @@ days ago. No provider data passes through these two tables.
 
 ## Kept answers
 
-`live.kept_answers` lets a background read run once and not once in every process of the API. It is unlogged: empty
-after a crash, and a process that finds no row reads for itself. An answer holds 4 MiB at most; a new key is refused at
+The table `live.kept_answers` and the role `viafrei_kept` are ready; no released viafrei-api uses them yet. They are
+there so that a background read runs once and not once in every process of the API. The table is unlogged: empty after
+a crash, and a process that finds no row is to read for itself. An answer holds 4 MiB at most; a new key is refused at
 2,000 rows or 512 MiB, and an answer that would grow past the 512 MiB is not stored. A clean restart or a restore keeps
-the rows, so a reader checks the age of `read_at`.
+the rows, so a reader has to check the age of `read_at`.
 
 ## Maintenance functions
 
