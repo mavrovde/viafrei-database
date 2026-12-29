@@ -852,7 +852,8 @@ describe("mutation-nightly.yml", () => {
   it("its script passes its self-test", () => {
     const out = execFileSync("bash", [join(REPO, "scripts", "mutation-night.test.sh")], { encoding: "utf8" });
     expect(out).toMatch(/^mutation-night\.test\.sh: \d+ passed, 0 failed\n$/);
-  });
+    // 40 cases, each one a shell of its own: 0.8 s on a laptop, 2.7 s seen on a busy runner; the 2 s of a unit test do not fit.
+  }, 15_000);
 });
 
 describe("scripts/jobs-passed.sh", () => {
