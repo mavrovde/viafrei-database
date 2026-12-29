@@ -11,6 +11,18 @@ own format (a version heading linking the comparison, entries linking their
 commits) under the Keep a Changelog section names; a released section is not
 edited by hand.
 
+## [0.47.0](https://github.com/mavrovde/viafrei-database/compare/v0.46.0...v0.47.0) (2026-12-29)
+
+
+### Added
+
+* retention without a dump, live refreshes of any source, a rebuild that waits ([#294](https://github.com/mavrovde/viafrei-database/issues/294)) ([dccb324](https://github.com/mavrovde/viafrei-database/commit/dccb3248902ca46562d982f11db5e95d58be2a96))
+
+
+### Documentation
+
+* a short README, details in documents of their own, a check of links ([#292](https://github.com/mavrovde/viafrei-database/issues/292)) ([e33a831](https://github.com/mavrovde/viafrei-database/commit/e33a831841d2a0c629c3dfdd81a1f70a27d9d5a8))
+
 ## [0.46.0](https://github.com/mavrovde/viafrei-database/compare/v0.45.1...v0.46.0) (2026-12-28)
 
 
