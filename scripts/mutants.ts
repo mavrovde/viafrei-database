@@ -1103,6 +1103,7 @@ export const MUTANTS: readonly Mutant[] = [
   ...table("registered-feed-keys.json"),
   ...table("refresh-any-source.json"),
   ...table("retention-texts.json"),
+  ...table("place-facts.json"),
   { name: "lint: two ids may become one neutral id", file: at("src", "lint", "check-migrations.ts"), tests: ["test/private-source-ids.test.ts"], from: "    if ((to.get(x) ?? y) !== y || (from.get(y) ?? x) !== x) return false;\n", to: "" },
   { name: "settings.sql leaves out 0321's owner work_mem, so a re-run keeps the baseline's", file: at("db", "roles", "settings.sql"), tests: ["test/roles.test.ts", "test/memory-bound.test.ts"], from: "DO $$ BEGIN EXECUTE format('ALTER ROLE CURRENT_USER IN DATABASE %I SET work_mem TO ''32MB''', current_database()); END $$;\n", to: "" },
   { name: "roles: api_reader's password is fatal", file: at("src", "roles.ts"), tests: ["test/roles.test.ts"], from: '{ role: "api_reader", sqlFile: "api-reader-role-password.sql", fatal: false }', to: '{ role: "api_reader", sqlFile: "api-reader-role-password.sql", fatal: true }' },

@@ -123,6 +123,47 @@ registers no place that has another provider's state; where the platform does, t
 without such facts is answered. Migrations write no value there; `answers` is null and
 `may_translate` false until the configuration states them.
 
+## The facts of a place
+
+What a place says of itself beside its name and address stands in the table of the place, under the same names
+everywhere (0462 to 0467). An empty column says "not stated", never "no"; so does a key that is missing in `payment` or
+`facts`.
+
+| Column | What it holds |
+|---|---|
+| `opening_hours` | the hours as stated, in the notation of OpenStreetMap's `opening_hours`, local time; whether a place is open now is worked out by the reader |
+| `phone`, `website` | contact data, only where the contact rule allows it: no mobile number, no number of a small practice or a one-person firm. What the rule refuses is not stored, and no e-mail address is |
+| `wheelchair` | `yes`, `limited`, `no` or `designated` |
+| `fee` | `yes`, `no`, or the condition as stated |
+| `price_text` | the price in the words of the source, with its currency and unit |
+| `payment` | an object of means and answer, `{"cash": "yes"}`, at most 4096 bytes |
+| `facts_stated_on` | the day the facts were last confirmed, where the source gives one |
+| `facts` | what one kind of place has of its own, an object with one key a fact and the unit in the key (`max_stay_min`, `max_height_cm`), at most 16384 bytes |
+
+| Table | Its facts |
+|---|---|
+| `osm_pois`, `parking_facilities_sid` | all of them |
+| `parking_facilities`, `parking_facilities_bysa`, `parking_facilities_odbl` | all but `opening_hours`: their hours are in `opening`, as the source sends them; see below |
+| `charging_sites` | `opening_hours`, `phone` (the hotline), `wheelchair`, `payment`, `facts`; prices are in `charging_points` |
+| `fuel_stations`, `hydrogen_stations`, `db_stations` | none of these columns: their own hold what their sources state |
+
+In those three tables `opening` holds the hours alone. Its other keys, `fees` and `max_stay`, are old and get no new
+writer: a price goes to `price_text`, whether there is a fee to `fee`, a longest stay to `max_stay_min` in `facts`. A
+source moves its old key in the same change of its configuration that fills the new column. Until then a reader takes the
+new column first, then the old key.
+
+The checks ask for the form alone; units and wording are made one by the configuration of the program that writes. One
+bad value is refused with everything written beside it, which for OpenStreetMap is a whole Land. So the configuration
+has to:
+
+- trim every text and make an empty one null (`trim`, `null_if_empty`);
+- map the words of `wheelchair` to the four, with null for any other;
+- leave out an object of `payment` or `facts` that has no key.
+
+Facts of OpenStreetMap (ODbL) stay in `osm_pois` and fill no gap in another table. A car park of `osm_pois`
+(`amenity`, `parking`) may have no name: `name` and `name_norm` are then both empty, and every reader of that table
+has to expect it, `contract.poi` included.
+
 ## New kinds, charging feeds and target tables
 
 | What is new | What it takes |

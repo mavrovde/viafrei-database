@@ -1340,6 +1340,12 @@ check	public.bw_detours.bw_detours_autobahn_shape	test/checks.db.test.ts > every
 check	public.bw_detours.bw_detours_sheet_row_body	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.charging_sites.charging_sites_point_count	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.charging_sites.charging_sites_postcode_five_digits	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
+check	public.charging_sites.charging_sites_facts_form	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
+check	public.charging_sites.charging_sites_facts_form	test/place-facts-0462.db.test.ts > the checks ask for the form alone: the words of wheelchair, an object of a bounded size, no blank
+check	public.charging_sites.charging_sites_facts_not_blank	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
+check	public.charging_sites.charging_sites_facts_not_blank	test/place-facts-0462.db.test.ts > the checks ask for the form alone: the words of wheelchair, an object of a bounded size, no blank
+check	public.charging_sites.charging_sites_wheelchair_known	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
+check	public.charging_sites.charging_sites_wheelchair_known	test/place-facts-0462.db.test.ts > the checks ask for the form alone: the words of wheelchair, an object of a bounded size, no blank
 check	public.charging_status_runs.charging_status_runs_ticks_check	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.city_traffic_pulls.city_traffic_pulls_listing	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.city_traffic_pulls.city_traffic_pulls_segments	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
@@ -1619,6 +1625,14 @@ check	public.osm_pois.osm_pois_category_value_not_blank	test/checks.db.test.ts >
 check	public.osm_pois.osm_pois_name_not_blank	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.osm_pois.osm_pois_source_is_osm	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.osm_pois.osm_pois_type_known	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
+check	public.osm_pois.osm_pois_facts_form	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
+check	public.osm_pois.osm_pois_facts_form	test/place-facts-0462.db.test.ts > the checks ask for the form alone: the words of wheelchair, an object of a bounded size, no blank
+check	public.osm_pois.osm_pois_facts_not_blank	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
+check	public.osm_pois.osm_pois_facts_not_blank	test/place-facts-0462.db.test.ts > the checks ask for the form alone: the words of wheelchair, an object of a bounded size, no blank
+check	public.osm_pois.osm_pois_name_unless_car_park	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
+check	public.osm_pois.osm_pois_name_unless_car_park	test/place-facts-0462.db.test.ts > a car park may have no name, nothing else may, and the two forms of a name are empty together
+check	public.osm_pois.osm_pois_wheelchair_known	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
+check	public.osm_pois.osm_pois_wheelchair_known	test/place-facts-0462.db.test.ts > the checks ask for the form alone: the words of wheelchair, an object of a bounded size, no blank
 check	public.osm_replication_state.osm_replication_state_sequence_positive	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.osm_replication_state.osm_replication_state_source_known	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.osm_speed_cameras.osm_speed_cameras_enforces	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
@@ -1639,10 +1653,28 @@ check	public.parking_facilities.parking_facilities_facilities_source	test/checks
 check	public.parking_facilities.parking_facilities_facilities_source_nonempty	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.parking_facilities.parking_facilities_facilities_vocabulary	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.parking_facilities.parking_facilities_kind	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
+check	public.parking_facilities.parking_facilities_facts_form	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
+check	public.parking_facilities.parking_facilities_facts_form	test/place-facts-0462.db.test.ts > the checks ask for the form alone: the words of wheelchair, an object of a bounded size, no blank
+check	public.parking_facilities.parking_facilities_facts_not_blank	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
+check	public.parking_facilities.parking_facilities_facts_not_blank	test/place-facts-0462.db.test.ts > the checks ask for the form alone: the words of wheelchair, an object of a bounded size, no blank
+check	public.parking_facilities.parking_facilities_wheelchair_known	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
+check	public.parking_facilities.parking_facilities_wheelchair_known	test/place-facts-0462.db.test.ts > the checks ask for the form alone: the words of wheelchair, an object of a bounded size, no blank
 check	public.parking_facilities_bysa.parking_facilities_bysa_capacity	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.parking_facilities_bysa.parking_facilities_bysa_kind	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
+check	public.parking_facilities_bysa.parking_facilities_bysa_facts_form	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
+check	public.parking_facilities_bysa.parking_facilities_bysa_facts_form	test/place-facts-0462.db.test.ts > the checks ask for the form alone: the words of wheelchair, an object of a bounded size, no blank
+check	public.parking_facilities_bysa.parking_facilities_bysa_facts_not_blank	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
+check	public.parking_facilities_bysa.parking_facilities_bysa_facts_not_blank	test/place-facts-0462.db.test.ts > the checks ask for the form alone: the words of wheelchair, an object of a bounded size, no blank
+check	public.parking_facilities_bysa.parking_facilities_bysa_wheelchair_known	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
+check	public.parking_facilities_bysa.parking_facilities_bysa_wheelchair_known	test/place-facts-0462.db.test.ts > the checks ask for the form alone: the words of wheelchair, an object of a bounded size, no blank
 check	public.parking_facilities_odbl.parking_facilities_odbl_capacity	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.parking_facilities_odbl.parking_facilities_odbl_kind	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
+check	public.parking_facilities_odbl.parking_facilities_odbl_facts_form	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
+check	public.parking_facilities_odbl.parking_facilities_odbl_facts_form	test/place-facts-0462.db.test.ts > the checks ask for the form alone: the words of wheelchair, an object of a bounded size, no blank
+check	public.parking_facilities_odbl.parking_facilities_odbl_facts_not_blank	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
+check	public.parking_facilities_odbl.parking_facilities_odbl_facts_not_blank	test/place-facts-0462.db.test.ts > the checks ask for the form alone: the words of wheelchair, an object of a bounded size, no blank
+check	public.parking_facilities_odbl.parking_facilities_odbl_wheelchair_known	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
+check	public.parking_facilities_odbl.parking_facilities_odbl_wheelchair_known	test/place-facts-0462.db.test.ts > the checks ask for the form alone: the words of wheelchair, an object of a bounded size, no blank
 check	public.parking_facilities_sid.parking_facilities_sid_address	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.parking_facilities_sid.parking_facilities_sid_capacity	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.parking_facilities_sid.parking_facilities_sid_facilities_absent_vocabulary	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
@@ -1650,6 +1682,12 @@ check	public.parking_facilities_sid.parking_facilities_sid_facilities_disjoint	t
 check	public.parking_facilities_sid.parking_facilities_sid_facilities_source	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.parking_facilities_sid.parking_facilities_sid_facilities_vocabulary	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.parking_facilities_sid.parking_facilities_sid_kind	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
+check	public.parking_facilities_sid.parking_facilities_sid_facts_form	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
+check	public.parking_facilities_sid.parking_facilities_sid_facts_form	test/place-facts-0462.db.test.ts > the checks ask for the form alone: the words of wheelchair, an object of a bounded size, no blank
+check	public.parking_facilities_sid.parking_facilities_sid_facts_not_blank	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
+check	public.parking_facilities_sid.parking_facilities_sid_facts_not_blank	test/place-facts-0462.db.test.ts > the checks ask for the form alone: the words of wheelchair, an object of a bounded size, no blank
+check	public.parking_facilities_sid.parking_facilities_sid_wheelchair_known	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
+check	public.parking_facilities_sid.parking_facilities_sid_wheelchair_known	test/place-facts-0462.db.test.ts > the checks ask for the form alone: the words of wheelchair, an object of a bounded size, no blank
 check	public.parking_facility_refusals.parking_facility_refusals_is_array	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.parking_forecast_profiles.parking_forecast_profiles_attribution	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.parking_forecast_profiles.parking_forecast_profiles_band	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
