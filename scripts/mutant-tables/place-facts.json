@@ -1,0 +1,19 @@
+[
+  { "file": "db/migrations/0462_osm_place_facts.sql", "tests": ["test/place-facts-0462.db.test.ts"], "db": true, "mutants": [
+    ["db: 0462 any place may have no name"," and category = 'amenity' and category_value = 'parking')) not valid",")) not valid"],
+    ["db: 0462 the search form may be missing alone","(name is null and name_norm is null and category","(name is null and category"],
+    ["db: 0462 any word says how a wheelchair gets in","check (wheelchair in ('yes', 'limited', 'no', 'designated'))","check (wheelchair <> '')"],
+    ["db: 0462 the facts may be a list","      and jsonb_typeof(facts) = 'object' and octet_length","      and octet_length"],
+    ["db: 0462 the facts have no limit"," and octet_length(facts::text) <= 16384) not valid",") not valid"],
+    ["db: 0462 a fee may be blank"," and fee <> '' and price_text <> '') not valid"," and price_text <> '') not valid"],
+    ["db: 0462 the way back leaves the car parks without a name","--   delete from public.osm_pois where name is null;\n",""]
+  ] },
+  { "file": "db/migrations/0463_published_place_facts.sql", "tests": ["test/place-facts-0462.db.test.ts"], "db": true, "mutants": [
+    ["db: 0463 a published price may be blank","parking_facilities_bysa_facts_not_blank check (phone <> '' and website <> '' and fee <> '' and price_text <> '')","parking_facilities_bysa_facts_not_blank check (phone <> '' and website <> '' and fee <> '')"],
+    ["db: 0463 the charging sites do not say what empty means","'parking_facilities_sid', 'charging_sites')","'parking_facilities_sid')"],
+    ["db: 0463 the way back leaves the text of the hours","--   comment on column public.parking_facilities_bysa.opening is null;\n",""]
+  ] },
+  { "file": "db/migrations/0464_place_facts_validated.sql", "tests": ["test/place-facts-0462.db.test.ts"], "db": true, "mutants": [
+    ["db: 0464 the rows of before are not read","validate constraint osm_pois_facts_form, ",""]
+  ] }
+]

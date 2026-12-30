@@ -1838,6 +1838,11 @@ public.charging_sites	column	operator_tokens	text[] generated public.charging_op
 public.charging_sites	column	street_key	text generated public.charging_street_key(street)
 public.charging_sites	column	house_key	text generated public.charging_house_key(street, house_number)
 public.charging_sites	column	access_private	boolean generated (COALESCE(name, ''::text) ~* '((?<![[:alpha:]])privat(e|er|es)?(?![[:alpha:]])(?![ _-]+((fach)?hochschulen?|universit(ä|ae)t(en)?|uni|kliniken|klinik(um)?|krankenh(a|ä|ae)us(er)?|schulen?|akademie|gymnasium|bank|brauerei|university|school|clinic|hospital|college)(?![[:alpha:]]))|(?<![[:alpha:]])privat(parkpl(a|ä|ae)tz(e|es)?|grundst(ü|ue)ck(e|es|s)?|gel(ä|ae)nde(s)?|einfahrt(en)?)(?![[:alpha:]])|nicht[ _-]?(ö|oe)ffentlich|kein(e|en)?[ _-](ö|oe)ffentlich|(?<![[:alpha:]])not[ _](for[ _])?public(?![[:alpha:]])|(?<![[:alpha:]])non[ _-]public(?![[:alpha:]])|nur[ _]f(ü|ue)r[ _](mitarbeiter|bewohner|anwohner|mieter))'::text)
+public.charging_sites	column	opening_hours	text
+public.charging_sites	column	phone	text
+public.charging_sites	column	wheelchair	text
+public.charging_sites	column	payment	jsonb
+public.charging_sites	column	facts	jsonb
 public.charging_sites	constraint	charging_sites_pkey	p PRIMARY KEY (source_feed, site_id)
 public.charging_sites	index	charging_sites_closed_geom_gist	CREATE INDEX charging_sites_closed_geom_gist ON public.charging_sites USING gist (geom) WHERE (closed_at IS NOT NULL)
 public.charging_sites	index	charging_sites_deleted	CREATE INDEX charging_sites_deleted ON public.charging_sites USING btree (deleted_at) WHERE (deleted_at IS NOT NULL)
@@ -3378,8 +3383,8 @@ public.osm_boundary_de	index	osm_boundary_de_pkey	CREATE UNIQUE INDEX osm_bounda
 public.osm_pois	column	id	bigint not null identity always
 public.osm_pois	column	osm_type	text not null
 public.osm_pois	column	osm_id	bigint not null
-public.osm_pois	column	name	text not null
-public.osm_pois	column	name_norm	text not null
+public.osm_pois	column	name	text
+public.osm_pois	column	name_norm	text
 public.osm_pois	column	category	text not null
 public.osm_pois	column	category_value	text not null
 public.osm_pois	column	brand	text
@@ -3397,6 +3402,15 @@ public.osm_pois	column	last_seen_at	timestamp with time zone not null default no
 public.osm_pois	column	closed_at	timestamp with time zone
 public.osm_pois	column	land	text
 public.osm_pois	column	access	text
+public.osm_pois	column	opening_hours	text
+public.osm_pois	column	phone	text
+public.osm_pois	column	website	text
+public.osm_pois	column	wheelchair	text
+public.osm_pois	column	fee	text
+public.osm_pois	column	price_text	text
+public.osm_pois	column	payment	jsonb
+public.osm_pois	column	facts_stated_on	date
+public.osm_pois	column	facts	jsonb
 public.osm_pois	constraint	osm_pois_osm_type_osm_id_key	u UNIQUE (osm_type, osm_id)
 public.osm_pois	constraint	osm_pois_pkey	p PRIMARY KEY (id)
 public.osm_pois	index	osm_pois_bigrams_gin	CREATE INDEX osm_pois_bigrams_gin ON public.osm_pois USING gin (public.contract_bigrams(name_norm, lower(brand))) WHERE (closed_at IS NULL)
@@ -3504,6 +3518,14 @@ public.parking_facilities	column	facilities_absent	text[] not null default '{}':
 public.parking_facilities	column	facilities_extra	text[] not null default '{}'::text[]
 public.parking_facilities	column	facilities_source	text
 public.parking_facilities	column	managed	boolean
+public.parking_facilities	column	phone	text
+public.parking_facilities	column	website	text
+public.parking_facilities	column	wheelchair	text
+public.parking_facilities	column	fee	text
+public.parking_facilities	column	price_text	text
+public.parking_facilities	column	payment	jsonb
+public.parking_facilities	column	facts_stated_on	date
+public.parking_facilities	column	facts	jsonb
 public.parking_facilities	constraint	parking_facilities_pkey	p PRIMARY KEY (id)
 public.parking_facilities	constraint	parking_facilities_source_key	u UNIQUE (source_feed, external_id)
 public.parking_facilities	index	parking_facilities_contract_location	CREATE INDEX parking_facilities_contract_location ON public.parking_facilities USING gist ((((public.st_pointonsurface((geom)::public.geometry))::public.geometry(Point,4326))::public.geography)) WHERE (closed_at IS NULL)
@@ -3536,6 +3558,14 @@ public.parking_facilities_bysa	column	provider_updated_at	timestamp with time zo
 public.parking_facilities_bysa	column	created_at	timestamp with time zone not null default now()
 public.parking_facilities_bysa	column	updated_at	timestamp with time zone not null default now()
 public.parking_facilities_bysa	column	confidentiality	text
+public.parking_facilities_bysa	column	phone	text
+public.parking_facilities_bysa	column	website	text
+public.parking_facilities_bysa	column	wheelchair	text
+public.parking_facilities_bysa	column	fee	text
+public.parking_facilities_bysa	column	price_text	text
+public.parking_facilities_bysa	column	payment	jsonb
+public.parking_facilities_bysa	column	facts_stated_on	date
+public.parking_facilities_bysa	column	facts	jsonb
 public.parking_facilities_bysa	constraint	parking_facilities_bysa_pkey	p PRIMARY KEY (id)
 public.parking_facilities_bysa	constraint	parking_facilities_bysa_source_key	u UNIQUE (source_feed, external_id)
 public.parking_facilities_bysa	index	parking_facilities_bysa_contract_location	CREATE INDEX parking_facilities_bysa_contract_location ON public.parking_facilities_bysa USING gist ((((public.st_pointonsurface((geom)::public.geometry))::public.geometry(Point,4326))::public.geography)) WHERE (closed_at IS NULL)
@@ -3566,6 +3596,14 @@ public.parking_facilities_odbl	column	provider_updated_at	timestamp with time zo
 public.parking_facilities_odbl	column	created_at	timestamp with time zone not null default now()
 public.parking_facilities_odbl	column	updated_at	timestamp with time zone not null default now()
 public.parking_facilities_odbl	column	confidentiality	text
+public.parking_facilities_odbl	column	phone	text
+public.parking_facilities_odbl	column	website	text
+public.parking_facilities_odbl	column	wheelchair	text
+public.parking_facilities_odbl	column	fee	text
+public.parking_facilities_odbl	column	price_text	text
+public.parking_facilities_odbl	column	payment	jsonb
+public.parking_facilities_odbl	column	facts_stated_on	date
+public.parking_facilities_odbl	column	facts	jsonb
 public.parking_facilities_odbl	constraint	parking_facilities_odbl_pkey	p PRIMARY KEY (id)
 public.parking_facilities_odbl	constraint	parking_facilities_odbl_source_key	u UNIQUE (source_feed, external_id)
 public.parking_facilities_odbl	index	parking_facilities_odbl_geom_gist	CREATE INDEX parking_facilities_odbl_geom_gist ON public.parking_facilities_odbl USING gist (geom)
@@ -3595,6 +3633,15 @@ public.parking_facilities_sid	column	facilities	text[] not null default '{}'::te
 public.parking_facilities_sid	column	facilities_absent	text[] not null default '{}'::text[]
 public.parking_facilities_sid	column	facilities_extra	text[] not null default '{}'::text[]
 public.parking_facilities_sid	column	facilities_source	text
+public.parking_facilities_sid	column	opening_hours	text
+public.parking_facilities_sid	column	phone	text
+public.parking_facilities_sid	column	website	text
+public.parking_facilities_sid	column	wheelchair	text
+public.parking_facilities_sid	column	fee	text
+public.parking_facilities_sid	column	price_text	text
+public.parking_facilities_sid	column	payment	jsonb
+public.parking_facilities_sid	column	facts_stated_on	date
+public.parking_facilities_sid	column	facts	jsonb
 public.parking_facilities_sid	constraint	parking_facilities_sid_pkey	p PRIMARY KEY (id)
 public.parking_facilities_sid	constraint	parking_facilities_sid_source_key	u UNIQUE (source_feed, external_id)
 public.parking_facilities_sid	index	parking_facilities_sid_geom_gist	CREATE INDEX parking_facilities_sid_geom_gist ON public.parking_facilities_sid USING gist (geom)
