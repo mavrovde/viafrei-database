@@ -19,7 +19,7 @@ requireDb("the views' columns");
 
 /** The views whose leading-columns shape is chosen, not frozen: view -> the relation, and why. */
 const PROJECTIONS: Record<string, { readonly of: string; readonly why: string }> = {
-  "public.charging_sites_live": { of: "public.charging_sites", why: "every column but the facts of a site (0463), which a reader takes from the table" },
+  "public.charging_sites_live": { of: "public.charging_sites", why: "every column but the facts of a site (0467), which a reader takes from the table" },
   "public.city_traffic_pulls_live": { of: "public.city_traffic_pulls", why: "the newest pull of each feed without its bookkeeping (source_run_id, updated_at)" },
   "public.motorway_register_live": { of: "public.autobahn_roads", why: "the road names alone" },
   "public.parking_facilities_live": { of: "public.parking_facilities", why: "every column but managed (0439) and the facts of a car park (0463), which a reader takes from the table" },

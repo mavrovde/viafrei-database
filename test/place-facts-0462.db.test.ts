@@ -1,11 +1,12 @@
 /**
- * 0462, 0463 and 0464: the facts of a place in osm_pois, the four tables of car parks and charging_sites.
+ * 0462 to 0468: the facts of a place in osm_pois, the four tables of car parks and charging_sites.
  *
  *  - each table has the columns its migration names, of one type and with one comment everywhere, none with a default, and
  *    no second column for the hours where the table has `opening`;
  *  - a car park of OpenStreetMap may have no name, no other place may, and name and name_norm are empty together;
  *  - the checks ask for the form: the words of wheelchair, an object of a bounded size, no blank;
  *  - every role holds on a new column what it holds on the column beside it, and the ingestor and the API use them;
+ *  - no file closes more than one table, none waits long for its lock, and an autovacuum gives way to it;
  *  - the checks are validated, the files applied again change nothing, and the way back gives the tables of before.
  *
  *   TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/empty npm run test:db
@@ -22,7 +23,15 @@ import { migratedSuite } from "./no-transaction-index.js";
 const url = process.env["TEST_DATABASE_URL"];
 requireDatabase(url, "0462 facts of a place", "0462");
 
-const FILES = ["0462_osm_place_facts.sql", "0463_published_place_facts.sql", "0464_place_facts_validated.sql"] as const;
+const FILES = [
+  "0462_osm_place_facts.sql",
+  "0463_parking_facilities_facts.sql",
+  "0464_parking_facilities_bysa_facts.sql",
+  "0465_parking_facilities_odbl_facts.sql",
+  "0466_parking_facilities_sid_facts.sql",
+  "0467_charging_sites_facts.sql",
+  "0468_place_facts_validated.sql",
+] as const;
 const text = (file: string): string => readFileSync(new URL(`../db/migrations/${file}`, import.meta.url), "utf8");
 /** The statements of a file's way back, in order, without its transaction. */
 const wayBack = (file: string): string[] => {
@@ -66,10 +75,11 @@ const SAMPLE: Readonly<Record<string, string>> = {
 const NAMES = Object.keys(TABLES)
   .map((n) => `'${n}'`)
   .join(", ");
-/** Columns, checks and comments of the six tables: what a second run must leave and the way back must restore. */
+/** Columns, checks and comments of the six tables, and what contract.poi says of a name: what a second run must leave and the way back must restore. */
 const STATE = `select c.relname t, a.attname::text n, format_type(a.atttypid, a.atttypmod) || case when a.attnotnull then ' not null' else '' end d, col_description(c.oid, a.attnum) says
    from pg_class c join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped where c.relnamespace = 'public'::regnamespace and c.relname in (${NAMES})
   union all select c.relname, k.conname::text, pg_get_constraintdef(k.oid), k.convalidated::text from pg_class c join pg_constraint k on k.conrelid = c.oid and k.contype = 'c' where c.relnamespace = 'public'::regnamespace and c.relname in (${NAMES})
+  union all select 'contract.poi', a.attname, '', col_description(a.attrelid, a.attnum) from pg_attribute a where a.attrelid = 'contract.poi'::regclass and a.attname in ('name', 'name_fold')
   union all select c.relname, 'table', '', obj_description(c.oid, 'pg_class') from pg_class c where c.relnamespace = 'public'::regnamespace and c.relname in (${NAMES}) order by 1, 2`;
 type Held = { t: string; n: string; d: string; says: string | null };
 
@@ -102,10 +112,16 @@ describe.skipIf(url === undefined)("0462 facts of a place", () => {
       }
       // the hours stand in one column
       expect([of(table, "opening"), of(table, "opening_hours")].filter((h) => h !== undefined), table).toHaveLength(1);
-      if (of(table, "opening") !== undefined) expect(of(table, "opening")?.says, table).toMatch(/Empty = not stated/);
+      // one home a fact: the hours in opening, and what its old keys hold named where it goes
+      if (of(table, "opening") !== undefined) {
+        expect(of(table, "opening")?.says, table).toMatch(/hours alone.+old and get no new writer: a price goes to price_text, .+ to fee, a longest stay to max_stay_min in facts\. .+ the new column first, then the old key\. Empty = not stated/);
+        for (const [c, old] of [["fee", "opening.fees"], ["price_text", "opening.fees"], ["facts", "opening.max_stay"]] as const) expect(of(table, c)?.says, `${table}.${c}`).toContain(`stands in ${old}: the reader takes`);
+      }
       if (x.cols.includes("phone")) expect(of(table, "phone")?.says).toMatch(/contact rule .+ no mobile number/);
     }
     for (const c of ["name", "name_norm"]) expect(of("osm_pois", c)?.says).toMatch(/^The name .+\. Empty /);
+    expect(of("contract.poi", "name")?.says).toMatch(/Can be empty .+ for a car park/);
+    expect(of("contract.poi", "name_fold")?.says).toMatch(/Empty exactly where name is/);
     const defaults = await t.pool.query(`select 1 from pg_attribute a join pg_class c on c.oid = a.attrelid where c.relnamespace = 'public'::regnamespace and c.relname in (${NAMES}) and a.attname = any($1) and a.atthasdef`, [ALL]);
     expect(defaults.rowCount).toBe(0);
   });
@@ -137,7 +153,7 @@ describe.skipIf(url === undefined)("0462 facts of a place", () => {
           expect(await set(col, sized(limit)), `${table}.${col}`).toBe("ok");
           for (const v of [sized(limit + 1), "[]", '"yes"', "null", "1"]) expect(await set(col, v), `${table}.${col} ${v.slice(0, 9)}`).toBe(`${table}_facts_form`);
         }
-        for (const col of x.cols.filter((k) => TYPES[k] === "text" && k !== "wheelchair")) expect(await set(col, ""), `${table}.${col}`).toBe(`${table}_facts_not_blank`);
+        for (const col of x.cols.filter((k) => TYPES[k] === "text" && k !== "wheelchair")) for (const v of ["", " ", "   "]) expect(await set(col, v), `${table}.${col} "${v}"`).toBe(`${table}_facts_not_blank`);
       }
     });
   });
@@ -171,7 +187,33 @@ describe.skipIf(url === undefined)("0462 facts of a place", () => {
     });
   });
 
-  it("the checks are validated, and the three files applied again change nothing", async () => {
+  it("a file closes one table at a time, waits for it no longer than a reader can, and gives an autovacuum the sign to stop", async () => {
+    for (const f of FILES.slice(0, -1)) {
+      await t.planted(async (c) => {
+        await c.query(text(f));
+        const locked = (await c.query<{ r: string }>("select distinct relation::regclass::text r from pg_locks where pid = pg_backend_pid() and mode = 'AccessExclusiveLock' and relation in (select oid from pg_class where relkind in ('r', 'v'))")).rows;
+        expect(locked, f).toHaveLength(1);
+        expect((await c.query("select current_setting('lock_timeout') l, current_setting('deadlock_timeout') d")).rows, f).toEqual([{ l: "200ms", d: "50ms" }]);
+      });
+      // beside a transaction that stays, the file gives up at once and leaves nothing
+      const table = /^alter table public\.(\w+)/mu.exec(text(f))?.[1] ?? "none";
+      const other = await t.pool.connect();
+      try {
+        await other.query("begin");
+        await other.query(`select 1 from public.${table} limit 1`);
+        await t.planted(async (c) => {
+          const t0 = performance.now();
+          expect((await refusal(c.query(text(f))))?.code, f).toBe("55P03");
+          expect(performance.now() - t0, f).toBeLessThan(1000);
+        });
+      } finally {
+        await other.query("rollback");
+        other.release();
+      }
+    }
+  });
+
+  it("the checks are validated, and the files applied again change nothing", async () => {
     const before = await held();
     const checks = before.filter((r) => /_(?:name_unless_car_park|wheelchair_known|facts_form|facts_not_blank)$/.test(r.n));
     expect(checks).toHaveLength(19);
@@ -190,18 +232,20 @@ describe.skipIf(url === undefined)("0462 facts of a place", () => {
       await plant(c, "osm_pois");
       for (const f of [...FILES].reverse()) for (const l of wayBack(f)) await c.query(l);
       expect((await c.query("select name from public.osm_pois")).rows).toEqual([{ name: "Test" }]);
-      expect((await c.query("select 1 from schema_migrations where version between 462 and 464")).rowCount).toBe(0);
+      expect((await c.query("select 1 from schema_migrations where version between 462 and 468")).rowCount).toBe(0);
       const was = await held(c);
       expect(was.filter(mine)).toEqual([]);
       const at = (rows: readonly Held[], table: string, n: string): Held | undefined => rows.find((r) => r.t === table && r.n === n);
       for (const n of ["name", "name_norm"]) expect(at(was, "osm_pois", n)).toMatchObject({ d: "text not null", says: null });
+      for (const n of ["name", "name_fold"]) expect(at(was, "contract.poi", n)?.says).toBeNull();
+      expect(at(was, "osm_pois", "osm_pois_named")).toBeUndefined();
       const older = text("0303_carried_comments.sql");
       const quoted = (s: string | null | undefined): string => `'${(s ?? "none").replaceAll("'", "''")}'`;
       expect(older).toContain(`COMMENT ON TABLE public.osm_pois IS ${quoted(at(was, "osm_pois", "table")?.says)};`);
       expect(older).toContain(`COMMENT ON COLUMN public.parking_facilities.opening IS ${quoted(at(was, "parking_facilities", "opening")?.says)};`);
       for (const x of ["bysa", "odbl"]) expect(at(was, `parking_facilities_${x}`, "opening")?.says).toBeNull();
       // nothing else of the six tables moved
-      const texts = new Set(["osm_pois.table", "osm_pois.name", "osm_pois.name_norm", "parking_facilities.opening", "parking_facilities_bysa.opening", "parking_facilities_odbl.opening"]);
+      const texts = new Set(["osm_pois.table", "contract.poi.name", "contract.poi.name_fold", "osm_pois.name", "osm_pois.name_norm", "parking_facilities.opening", "parking_facilities_bysa.opening", "parking_facilities_odbl.opening"]);
       const rest = (rows: readonly Held[]): Held[] => rows.filter((r) => !mine(r) && !texts.has(`${r.t}.${r.n}`));
       expect(rest(was)).toEqual(rest(before));
       for (const f of FILES) await c.query(text(f));

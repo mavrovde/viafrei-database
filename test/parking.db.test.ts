@@ -359,7 +359,7 @@ describe.skipIf(url === undefined)("the parking domains", () => {
     expect(r.rows).toEqual([{ a: ["x", "y"], b: [], c: null }]);
   });
 
-  it("leaves the old tables as the baseline made them: the same columns and constraints, but for the checks of the sources' names, which 0422 and 0433 drop, the column managed of 0439 and the facts of 0463", async () => {
+  it("leaves the old tables as the baseline made them: the same columns and constraints, but for the checks of the sources' names, which 0422 and 0433 drop, the column managed of 0439 and the facts of 0463 to 0466", async () => {
     const gone: Readonly<Record<string, string[]>> = {
       parking_facilities_bysa: ["parking_facilities_bysa_licence"],
       parking_facilities_odbl: ["parking_facilities_odbl_licence"],

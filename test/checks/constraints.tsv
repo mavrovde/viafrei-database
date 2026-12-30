@@ -381,7 +381,7 @@ public.charging_feed_register	charging_feed_register_writer_check	CHECK ((writer
 public.charging_points	charging_points_price_per_minute_check	CHECK ((price_per_minute >= (0)::numeric)) NOT VALID	{"price_per_minute":"-1"}
 public.charging_points	charging_points_price_per_session_check	CHECK ((price_per_session >= (0)::numeric)) NOT VALID	{"price_per_session":"-1"}
 public.charging_sites	charging_sites_facts_form	CHECK (((jsonb_typeof(payment) = 'object'::text) AND (octet_length((payment)::text) <= 4096) AND (jsonb_typeof(facts) = 'object'::text) AND (octet_length((facts)::text) <= 16384)))	{"payment":"[]"}
-public.charging_sites	charging_sites_facts_not_blank	CHECK (((opening_hours <> ''::text) AND (phone <> ''::text)))	{"opening_hours":""}
+public.charging_sites	charging_sites_facts_not_blank	CHECK (((btrim(opening_hours) <> ''::text) AND (btrim(phone) <> ''::text)))	{"opening_hours":""}
 public.charging_sites	charging_sites_point_count	CHECK ((COALESCE(point_count, 0) >= 0))	{"point_count":"-1"}
 public.charging_sites	charging_sites_postcode_five_digits	CHECK ((postcode ~ '^[0-9]{5}$'::text))	{"postcode":""}
 public.charging_sites	charging_sites_wheelchair_known	CHECK ((wheelchair = ANY (ARRAY['yes'::text, 'limited'::text, 'no'::text, 'designated'::text])))	{"wheelchair":""}
@@ -689,7 +689,7 @@ public.osm_boundary_de	osm_boundary_de_source_is_osm	CHECK ((source_id = 'osm'::
 public.osm_pois	osm_pois_category_known	CHECK ((category = ANY (ARRAY['office'::text, 'amenity'::text, 'shop'::text, 'tourism'::text, 'healthcare'::text, 'leisure'::text, 'industrial'::text, 'historic'::text, 'natural'::text, 'highway'::text, 'building'::text, 'railway'::text])))	{"category":""}
 public.osm_pois	osm_pois_category_value_not_blank	CHECK ((category_value <> ''::text))	{"category_value":""}
 public.osm_pois	osm_pois_facts_form	CHECK (((jsonb_typeof(payment) = 'object'::text) AND (octet_length((payment)::text) <= 4096) AND (jsonb_typeof(facts) = 'object'::text) AND (octet_length((facts)::text) <= 16384)))	{"payment":"[]"}
-public.osm_pois	osm_pois_facts_not_blank	CHECK (((opening_hours <> ''::text) AND (phone <> ''::text) AND (website <> ''::text) AND (fee <> ''::text) AND (price_text <> ''::text)))	{"opening_hours":""}
+public.osm_pois	osm_pois_facts_not_blank	CHECK (((btrim(opening_hours) <> ''::text) AND (btrim(phone) <> ''::text) AND (btrim(website) <> ''::text) AND (btrim(fee) <> ''::text) AND (btrim(price_text) <> ''::text)))	{"opening_hours":""}
 public.osm_pois	osm_pois_name_not_blank	CHECK (((name <> ''::text) AND (name_norm <> ''::text)))	{"name":""}
 public.osm_pois	osm_pois_name_unless_car_park	CHECK ((((name IS NOT NULL) AND (name_norm IS NOT NULL)) OR ((name IS NULL) AND (name_norm IS NULL) AND (category = 'amenity'::text) AND (category_value = 'parking'::text))))	{"name":""}
 public.osm_pois	osm_pois_source_is_osm	CHECK ((source_id = 'osm'::text))	{"source_id":""}
@@ -715,17 +715,17 @@ public.parking_facilities	parking_facilities_facilities_source	CHECK (((faciliti
 public.parking_facilities	parking_facilities_facilities_source_nonempty	CHECK (((facilities_source IS NULL) OR (facilities_source <> ''::text)))	{"facilities_source":""}
 public.parking_facilities	parking_facilities_facilities_vocabulary	CHECK ((facilities <@ ARRAY['toilet'::text, 'accessible_toilet'::text, 'shower'::text, 'restaurant'::text, 'snack'::text, 'cafe'::text, 'shop'::text, 'fuel'::text, 'charging'::text, 'drinking_water'::text, 'picnic'::text, 'playground'::text, 'wifi'::text, 'security'::text]))	{"facilities":"{zz-not-allowed}"}
 public.parking_facilities	parking_facilities_facts_form	CHECK (((jsonb_typeof(payment) = 'object'::text) AND (octet_length((payment)::text) <= 4096) AND (jsonb_typeof(facts) = 'object'::text) AND (octet_length((facts)::text) <= 16384)))	{"payment":"[]"}
-public.parking_facilities	parking_facilities_facts_not_blank	CHECK (((phone <> ''::text) AND (website <> ''::text) AND (fee <> ''::text) AND (price_text <> ''::text)))	{"phone":""}
+public.parking_facilities	parking_facilities_facts_not_blank	CHECK (((btrim(phone) <> ''::text) AND (btrim(website) <> ''::text) AND (btrim(fee) <> ''::text) AND (btrim(price_text) <> ''::text)))	{"phone":""}
 public.parking_facilities	parking_facilities_kind	CHECK ((kind = ANY (ARRAY['rest_area'::text, 'car_park'::text, 'park_and_ride'::text, 'truck'::text, 'other'::text])))	{"kind":""}
 public.parking_facilities	parking_facilities_wheelchair_known	CHECK ((wheelchair = ANY (ARRAY['yes'::text, 'limited'::text, 'no'::text, 'designated'::text])))	{"wheelchair":""}
 public.parking_facilities_bysa	parking_facilities_bysa_capacity	CHECK (((COALESCE(capacity_total, 0) >= 0) AND (COALESCE(capacity_truck, 0) >= 0) AND (COALESCE(capacity_disabled, 0) >= 0)))	{"capacity_total":"-1"}
 public.parking_facilities_bysa	parking_facilities_bysa_facts_form	CHECK (((jsonb_typeof(payment) = 'object'::text) AND (octet_length((payment)::text) <= 4096) AND (jsonb_typeof(facts) = 'object'::text) AND (octet_length((facts)::text) <= 16384)))	{"payment":"[]"}
-public.parking_facilities_bysa	parking_facilities_bysa_facts_not_blank	CHECK (((phone <> ''::text) AND (website <> ''::text) AND (fee <> ''::text) AND (price_text <> ''::text)))	{"phone":""}
+public.parking_facilities_bysa	parking_facilities_bysa_facts_not_blank	CHECK (((btrim(phone) <> ''::text) AND (btrim(website) <> ''::text) AND (btrim(fee) <> ''::text) AND (btrim(price_text) <> ''::text)))	{"phone":""}
 public.parking_facilities_bysa	parking_facilities_bysa_kind	CHECK ((kind = ANY (ARRAY['rest_area'::text, 'car_park'::text, 'park_and_ride'::text, 'truck'::text, 'other'::text])))	{"kind":""}
 public.parking_facilities_bysa	parking_facilities_bysa_wheelchair_known	CHECK ((wheelchair = ANY (ARRAY['yes'::text, 'limited'::text, 'no'::text, 'designated'::text])))	{"wheelchair":""}
 public.parking_facilities_odbl	parking_facilities_odbl_capacity	CHECK (((COALESCE(capacity_total, 0) >= 0) AND (COALESCE(capacity_truck, 0) >= 0) AND (COALESCE(capacity_disabled, 0) >= 0)))	{"capacity_total":"-1"}
 public.parking_facilities_odbl	parking_facilities_odbl_facts_form	CHECK (((jsonb_typeof(payment) = 'object'::text) AND (octet_length((payment)::text) <= 4096) AND (jsonb_typeof(facts) = 'object'::text) AND (octet_length((facts)::text) <= 16384)))	{"payment":"[]"}
-public.parking_facilities_odbl	parking_facilities_odbl_facts_not_blank	CHECK (((phone <> ''::text) AND (website <> ''::text) AND (fee <> ''::text) AND (price_text <> ''::text)))	{"phone":""}
+public.parking_facilities_odbl	parking_facilities_odbl_facts_not_blank	CHECK (((btrim(phone) <> ''::text) AND (btrim(website) <> ''::text) AND (btrim(fee) <> ''::text) AND (btrim(price_text) <> ''::text)))	{"phone":""}
 public.parking_facilities_odbl	parking_facilities_odbl_kind	CHECK ((kind = ANY (ARRAY['rest_area'::text, 'car_park'::text, 'park_and_ride'::text, 'truck'::text, 'other'::text])))	{"kind":""}
 public.parking_facilities_odbl	parking_facilities_odbl_wheelchair_known	CHECK ((wheelchair = ANY (ARRAY['yes'::text, 'limited'::text, 'no'::text, 'designated'::text])))	{"wheelchair":""}
 public.parking_facilities_sid	parking_facilities_sid_address	CHECK (((address IS NULL) OR ((jsonb_typeof(address) = 'object'::text) AND ((address - ARRAY['street'::text, 'house_number'::text, 'postcode'::text, 'city'::text]) = '{}'::jsonb))))	{"address":"\"x\""}
@@ -735,7 +735,7 @@ public.parking_facilities_sid	parking_facilities_sid_facilities_disjoint	CHECK (
 public.parking_facilities_sid	parking_facilities_sid_facilities_source	CHECK (((facilities_source IS NULL) = ((cardinality(facilities) = 0) AND (cardinality(facilities_absent) = 0))))	{"facilities":"{zz-not-allowed}"}
 public.parking_facilities_sid	parking_facilities_sid_facilities_vocabulary	CHECK ((facilities <@ ARRAY['toilet'::text, 'accessible_toilet'::text, 'shower'::text, 'restaurant'::text, 'snack'::text, 'cafe'::text, 'shop'::text, 'fuel'::text, 'charging'::text, 'drinking_water'::text, 'picnic'::text, 'playground'::text, 'wifi'::text, 'security'::text]))	{"facilities":"{zz-not-allowed}"}
 public.parking_facilities_sid	parking_facilities_sid_facts_form	CHECK (((jsonb_typeof(payment) = 'object'::text) AND (octet_length((payment)::text) <= 4096) AND (jsonb_typeof(facts) = 'object'::text) AND (octet_length((facts)::text) <= 16384)))	{"payment":"[]"}
-public.parking_facilities_sid	parking_facilities_sid_facts_not_blank	CHECK (((opening_hours <> ''::text) AND (phone <> ''::text) AND (website <> ''::text) AND (fee <> ''::text) AND (price_text <> ''::text)))	{"opening_hours":""}
+public.parking_facilities_sid	parking_facilities_sid_facts_not_blank	CHECK (((btrim(opening_hours) <> ''::text) AND (btrim(phone) <> ''::text) AND (btrim(website) <> ''::text) AND (btrim(fee) <> ''::text) AND (btrim(price_text) <> ''::text)))	{"opening_hours":""}
 public.parking_facilities_sid	parking_facilities_sid_kind	CHECK ((kind = ANY (ARRAY['rest_area'::text, 'car_park'::text, 'park_and_ride'::text, 'truck'::text, 'other'::text])))	{"kind":""}
 public.parking_facilities_sid	parking_facilities_sid_wheelchair_known	CHECK ((wheelchair = ANY (ARRAY['yes'::text, 'limited'::text, 'no'::text, 'designated'::text])))	{"wheelchair":""}
 public.parking_facility_refusals	parking_facility_refusals_is_array	CHECK ((jsonb_typeof(refusals) = 'array'::text))	{"refusals":"\"x\""}
