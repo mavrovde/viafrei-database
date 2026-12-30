@@ -24,7 +24,8 @@
 -- Locks: ACCESS EXCLUSIVE on osm_pois alone, until the commit, for changes of the catalogue: no column
 -- has a default, the check constraints are added NOT VALID (0468 validates them), no row is read or written.
 -- While the file waits for the lock, every reader that comes after it waits too, so it waits 200 ms at most,
--- then fails holding nothing and is run again. An autovacuum of the table gives way to it (deadlock_timeout).
+-- then fails holding nothing. The deploy and serve run it again; a run from the command line makes one attempt and
+-- needs DB_MIGRATE_LOCK_ATTEMPTS=10. An autovacuum of the table gives way to it (deadlock_timeout).
 -- Applied again, it changes nothing but the checks, which 0468 then has to validate anew.
 --
 -- What must not run beside 0462 to 0468: an import of OpenStreetMap (one long transaction a Land), a backup
