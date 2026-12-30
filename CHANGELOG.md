@@ -11,6 +11,13 @@ own format (a version heading linking the comparison, entries linking their
 commits) under the Keep a Changelog section names; a released section is not
 edited by hand.
 
+## [0.48.0](https://github.com/mavrovde/viafrei-database/compare/v0.47.0...v0.48.0) (2026-12-30)
+
+
+### Added
+
+* room for all facts of a place, and car parks without a name ([#296](https://github.com/mavrovde/viafrei-database/issues/296)) ([23dd11d](https://github.com/mavrovde/viafrei-database/commit/23dd11d080a3fb457127e8eb1887f71dd96a1052))
+
 ## [0.47.0](https://github.com/mavrovde/viafrei-database/compare/v0.46.0...v0.47.0) (2026-12-29)
 
 
