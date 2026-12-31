@@ -467,8 +467,8 @@ export function mutantsFaults(mutation: string): string[] {
 export function verifyFaults(release: string): string[] {
   const faults: string[] = [];
   const v = job(release, "verify");
-  if (!v.includes('\n        run: gh attestation verify "oci://$IMAGE@$DIGEST" --repo "$GH_REPO" --signer-workflow mavrovde/viafrei-database/.github/workflows/release.yml --source-ref "$GITHUB_REF" --source-digest "$COMMIT"\n')) faults.push("verify does not run gh attestation verify on the digest");
-  if (!v.includes('\n        run: cosign verify-attestation "$IMAGE@$DIGEST" --type spdxjson --certificate-identity-regexp "$IDENTITY" --certificate-oidc-issuer "$ISSUER" --certificate-github-workflow-sha "$COMMIT" > /dev/null\n')) faults.push("verify does not check the SBOM attestation");
+  if (!v.includes('\n        run: scripts/again.sh gh attestation verify "oci://$IMAGE@$DIGEST" --repo "$GH_REPO" --signer-workflow mavrovde/viafrei-database/.github/workflows/release.yml --source-ref "$GITHUB_REF" --source-digest "$COMMIT"\n')) faults.push("verify does not run gh attestation verify on the digest");
+  if (!v.includes('\n        run: scripts/again.sh cosign verify-attestation "$IMAGE@$DIGEST" --type spdxjson --certificate-identity-regexp "$IDENTITY" --certificate-oidc-issuer "$ISSUER" --certificate-github-workflow-sha "$COMMIT" > /dev/null\n')) faults.push("verify does not check the SBOM attestation");
   if (!v.includes("\n          IMAGE_REF: ${{ env.IMAGE }}@${{ needs.publish.outputs.digest }}\n        run: IMAGE=\"$IMAGE_REF\" scripts/image-smoke.sh\n")) faults.push("verify does not smoke the published digest");
   if (!job(release, "tag").includes("\n    needs: [gate, publish, verify]\n")) faults.push("the tag job does not wait for verify");
   return faults;
@@ -883,6 +883,18 @@ describe("mutation-nightly.yml", () => {
     expect(out).toMatch(/^night\.test\.sh: \d+ passed, 0 failed\n$/);
     // about a hundred cases, each one a shell of its own: 7 s on a laptop; the 2 s of a unit test do not fit.
   }, 60_000);
+});
+
+describe("scripts/again.sh", () => {
+  it("asks an outside service again: its self-test passes", () => {
+    const out = execFileSync("bash", [join(REPO, "scripts", "again.test.sh")], { encoding: "utf8" });
+    expect(out).toMatch(/^again\.test\.sh: \d+ passed, 0 failed\n$/);
+  });
+  it("is what every workflow asks the registry, the signing service and the package mirror with", () => {
+    const once = /^ +(?:run: )?(?:cosign (?:sign|attest|verify)|gh attestation verify|docker pull|docker buildx imagetools create|sudo apt-get)[^\n]*/gm;
+    for (const n of workflows) expect(readFileSync(join(WF, n), "utf8").match(once), n).toBeNull();
+    expect("        run: docker pull x\n".match(once)).not.toBeNull();
+  });
 });
 
 describe("scripts/jobs-passed.sh", () => {
