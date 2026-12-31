@@ -36,11 +36,10 @@ a release pull request open that bumps `package.json` and writes the
 merge of the release pull request into main
   -> CI and Security succeed on that commit
   -> a draft GitHub release, then the annotated tag vX.Y.Z on that commit
-     (CI and Security checked again first; an existing tag is refused)
+     (CI and Security checked again first, and that no night is red; an
+     existing tag is refused)
   -> the release workflow, started on that tag:
-     gate, the change's mutants (npm run mutate, in parallel shards), build,
-     push by digest, sign,
-     attest, verify, tag the image
+     gate, build, push by digest, sign, attest, verify, tag the image
   -> the draft release is published with the image digest and how to verify it
 ```
 
@@ -59,11 +58,8 @@ suffix: an `rc` tag publishes nothing) whose version equals `package.json`,
 whose commit is on `main` and whose CI and Security workflows concluded
 successfully on that commit (the newest run of each, a push to `main`), every
 required job of them run and green: a skipped job is no evidence.
-Every mutant of `npm run mutate` that the change since the last published
-release can have moved ([which](#the-mutants)) must then be killed on
-that commit (Mutation shard jobs in parallel, gathered by the Mutation check
-job); a survivor stops the release before anything is built. The whole set runs once a night on `main`,
-and no release starts while the issue of a red night is open.
+No night may be red either: every mutant is judged [once a night](#the-mutants)
+on `main`, and by no release.
 Each image is built for `linux/amd64` only (0.39.0 is the last with
 `linux/arm64`; on an ARM machine pull and run it with
 `--platform linux/amd64`), carries the OCI
@@ -104,33 +100,41 @@ from `main`'s history: do not run it.
 
 ## The mutants
 
-After the gate and before anything is built, the
-release runs (mutation.yml), on the tagged commit, every mutant of
-`npm run mutate` that the change since the last published release can have
-moved, in parallel Mutation shard jobs (`--shard k/n`), gathered by the Mutation
-check job that the build waits for. scripts/mutant-scope.ts lists them: the
-mutant is new or was edited; its file changed; one of its tests changed, or
-something such a test imports or reads; or, for a mutant of a migration, a
-changed SQL file touches what the mutant's own statement touches, under any name
-it had. Those whose own file changed, and the new and edited ones, are always
-judged; the others as far as one wave of fourteen shards holds them, about eight
-minutes. What the wave does not hold is left to the nightly run,
-and so is every mutant after a change of the mutation runner (its scripts, or
-vitest, tsx, pg or typescript in package-lock.json) or a migration that changes
-something under a name built at run time. The head of that script lists
-what it does not see.
+Every mutant of `npm run mutate` is judged once a night on `main`, and nowhere
+else: no pull request, no release, no tag and no push runs one.
 
-Every mutant is judged once a night on `main`
-(mutation-nightly.yml, at most eight shards at a time), unless that commit passed
-already; by hand with `gh workflow run mutation-nightly.yml --ref main`. A
-survivor there is a weak test: the night opens the issue "The nightly mutation run
-is red", or comments it while it is open (scripts/mutation-night.sh), and the test
-is repaired on `main`. No release starts that run or waits for it, but the release
-gate refuses, with its number, while that issue is open: close it with the repair
-and re-run the failed job; no second full run is needed. It refuses too when the
-newest completed run on `main` is older than 48 hours or there is none, and when it
-did not succeed and its report job did not either: start one by hand then, as before
-the first night.
+| Workflow | Starts (Berlin) | Runs | Machines | About |
+|---|---|---|---|---|
+| `mutation-nightly.yml` | 00:37 | every mutant (part `mutants`) | 16 | 70 min, by two hours on 8 machines in December 2026; not yet run so |
+
+GitHub may start a scheduled run up to 45 minutes late. The account's 20 jobs are
+shared by several repositories, whose nights follow one another: this one,
+viafrei-mcp 02:47, viafrei-web 04:07, viafrei-api 05:17.
+
+`scripts/night.sh` decides (`scripts/night.test.sh`):
+
+- A night is left out, and counts as green, when the newest run passed and judged
+  every mutant on this very commit.
+- What was cut by its time limit, or lost its machine, is repeated once by itself:
+  the mutants that were not killed yet.
+- A red night opens one issue, "The night is red: Mutation nightly", or comments it
+  while it is open. The next green run closes it.
+- **A red night stops every release**, and so does one that did not run for 48
+  hours or never ran. There is no exception. Repair it on `main`, repeat it there,
+  and release then:
+  `gh workflow run mutation-nightly.yml --ref main -f repeat=<run id>`.
+- The repeat judges what was not killed in that run and what the change since can
+  have moved, and holds both, with the names that were killed before, to the whole
+  list. `scripts/mutant-scope.ts` says what a change can move, when it judges every
+  mutant instead, and what it does not see; the next night judges every mutant.
+- A finding is not repeated away: on its own commit the repeat is refused. (A whole
+  night by hand, `gh workflow run mutation-nightly.yml --ref main`, and GitHub's own
+  "Re-run" judge anew and are not refused.)
+
+A green night speaks for the commit it ran on. A release may hold changes merged
+since, which no night has seen yet; the next one judges them, and a finding then
+stops the release after. So a pull request that adds or changes a mutant, or what
+one is planted in, proves it with `npm run mutate -- --only <text>`.
 
 The shards are cut by cost
 (scripts/mutate-run.ts planShards): scripts/mutant-costs.tsv holds the seconds
@@ -141,34 +145,43 @@ the mutants are dealt dearest first to the shard that ends cheapest, a shard
 paying a few seconds of its control run for each test file. test/mutants.test.ts proves the
 shards are disjoint and together the whole set, and that by the committed file
 a shard ends in 8 minutes on the slowest runner, of the 15 every job has; only a
-mutant that is dearer than a whole shard has one of its own and may take longer. At most fourteen
-run at a time. Each shard uploads the seconds it measured; the Mutation check
-writes them into that commit's cost file and uploads it as the artifact
-`mutant-costs`. **After each release, commit that artifact as
-scripts/mutant-costs.tsv.**
+mutant that is dearer than a whole shard has one of its own and may take longer. At most sixteen
+run at a time. A shard that is cut twice needs a smaller `BUDGET_S` in
+scripts/mutant-scope.ts, never a `timeout-minutes` over 15, which
+test/workflows.test.ts refuses. Each shard uploads the seconds it measured; the
+Mutation check writes them into that commit's cost file and uploads it as the
+artifact `mutant-costs`. **Before each release, commit that artifact of the last
+whole night as scripts/mutant-costs.tsv.**
 
 A survivor in any shard, a shard that does not finish, a mutant whose pattern no longer matches
 or matches more than one place (test/mutants.test.ts refuses both first), or a unit or database run that fails before any mutant is planted (each
-test file is run once, unmutated, first) stops the release. That run is
-the tally: there is no separate local run of the full set before a release,
-and no pull request or push runs it. A pull request that adds or changes a
-mutant proves it with `npm run mutate -- --only <text>`. A release stopped by
-a survivor is the last case of the next section: the fault is in the tagged commit.
+test file is run once, unmutated, first) makes the night red.
 
 ## When a release stops
 
 A version tag is never reused, moved or deleted, so
 which recovery applies depends on how far the release got:
 
-- **Nothing published yet** (no `:X.Y.Z` image tag; the gate, the mutation
-  check (a timeout, not a survivor), the build, the push or the verification
-  failed for a reason outside the tagged commit, such as a registry or runner
-  outage): start the release again on its tag,
-  `gh workflow run release.yml --ref vX.Y.Z`. The gate runs again in full. A
-  run on the same tag repeats the same time limit and the same shards,
-  so a mutation shard that times out again on that commit needs a new patch
-  release with a smaller `BUDGET_S` in scripts/mutant-scope.ts (never a `timeout-minutes` over 15, which
-  test/workflows.test.ts refuses); a tag is never reused.
+- **A night is red** (the tag job refuses and names the run, before the tag
+  exists). What was at fault decides:
+  - *Only a test, or the machine.* Repair the test on `main`, repeat the night
+    there ([The mutants](#the-mutants)), and once that is green re-run the
+    failed job, `gh run rerun <run-id> --failed`, as long as only the test was
+    repaired since: then the database of the release commit is the one the night
+    passed.
+  - *A migration or the program.* Do not re-run the job: it would tag the old
+    commit, with the fault in it, behind a green gate. A pull request repairs the
+    fault and reverts the release commit (every file it changed: the versions,
+    `CHANGELOG.md`, the manifest), and the draft release is deleted by hand:
+    without the tag of the manifest's version, release-please counts from
+    bootstrap-sha and proposes a wrong version. After the merge repeat the night.
+    The next release pull request is the same version again, with the repair in it.
+- **Nothing published yet** (no `:X.Y.Z` image tag; the gate, the build, the
+  push or the verification failed for a reason outside the tagged commit, such
+  as a registry or runner outage, or a night that turned red after the tag, was
+  at fault in a test alone and is green again): start the release
+  again on its tag, `gh workflow run release.yml --ref vX.Y.Z`. The gate runs
+  again in full.
 - **The image is tagged but the release page is not published** (the
   `release-page` job failed): re-run only the failed job of that run,
   `gh run rerun <run-id> --failed`. A new run would be refused, because
@@ -190,7 +203,7 @@ which recovery applies depends on how far the release got:
   release pull request, or start it now with
   `gh workflow run release-please.yml --ref main`.
 - **The fault is in the tagged commit itself** (the version, the schema head
-  or a check of the image is wrong): none of the above; fix it on `main` and
+  or a check of the image is wrong, or a night found it after the tag): none of the above; fix it on `main` and
   release a new patch. The failed tag still counts for `:latest` and `:X.Y`.
 
 ## Settings of the repository

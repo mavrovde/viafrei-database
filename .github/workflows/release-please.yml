@@ -204,6 +204,13 @@ jobs:
         run: |
           gh api --paginate --slurp "repos/$GH_REPO/actions/runs?head_sha=$SHA&per_page=100" > "$RUNNER_TEMP/runs.json"
           node scripts/ci-gate.ts "$SHA" "$GH_REPO" < "$RUNNER_TEMP/runs.json"
+      # before the tag exists, so a release over a red night spends no version
+      - name: No night is red
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          GITHUB_SHA: ${{ needs.release-please.outputs.sha }}
+        run: scripts/night.sh clear
       - name: Create the annotated tag (an existing tag is refused, never moved)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

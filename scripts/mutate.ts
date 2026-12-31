@@ -12,14 +12,17 @@
  *   npm run mutate -- --only <text>      the mutants whose name contains <text>
  *   npm run mutate -- --shard <k>/<n>    shard k of n (scripts/mutate-run.ts shardOf), cut
  *                                        by the costs in scripts/mutant-costs.tsv, each
- *                                        shard with its own controls; the release runs the
+ *                                        shard with its own controls; the night runs the
  *                                        n shards as parallel jobs
  *   npm run mutate -- --from <f>         only the mutants named in <f>, one a line, before any
  *                                        shard is cut (scripts/mutant-scope.ts writes it)
  *   npm run mutate -- --costs-out <f>    also write each judged mutant's seconds to <f>, in
- *                                        the cost file's shape (the release uploads the
+ *                                        the cost file's shape (the night uploads the
  *                                        shards' files as one artifact, mutant-costs, the
  *                                        next cost file)
+ *   npm run mutate -- --killed-out <f>   also add each killed mutant's name to <f>, a line each,
+ *                                        as it is killed: the repeat of a red night judges
+ *                                        the others (scripts/mutant-scope.ts --killed)
  *
  * A mutant with `config: DB` (every schema behaviour mutant has it) runs its
  * tests with vitest.db.config.ts and VF_REQUIRE_DB=1, so it needs
@@ -30,7 +33,7 @@
  * failing test, which already kills it. The set itself is scripts/mutants.ts.
  */
 import { spawnSync } from "node:child_process";
-import { accessSync, constants, readFileSync, writeFileSync } from "node:fs";
+import { accessSync, appendFileSync, constants, readFileSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, isAbsolute, join, relative } from "node:path";
 import { FILE, MUTANTS, TESTS } from "./mutants.js";
 import { dirtyFiles, formatCosts, mutantFiles, parseCosts, parseShard, restoreOnSignals, runMutants, shardOf } from "./mutate-run.js";
@@ -77,8 +80,9 @@ const shardArg = process.argv.includes("--shard") ? process.argv[process.argv.in
 const shard = shardArg === null ? null : parseShard(shardArg);
 const fromFile = process.argv.includes("--from") ? process.argv[process.argv.indexOf("--from") + 1] ?? "" : null;
 const costsOut = process.argv.includes("--costs-out") ? process.argv[process.argv.indexOf("--costs-out") + 1] ?? "" : null;
-if (costsOut === "") {
-  console.log("✗ refused: --costs-out takes a file");
+const killedOut = process.argv.includes("--killed-out") ? process.argv[process.argv.indexOf("--killed-out") + 1] ?? "" : null;
+if (costsOut === "" || killedOut === "") {
+  console.log("✗ refused: --costs-out and --killed-out take a file");
   process.exit(2);
 }
 if (shardArg !== null && shard === null) {
@@ -129,6 +133,7 @@ const result = runMutants(selected, { file: FILE, tests: TESTS }, {
   write: (f, text) => writeFileSync(f, text),
   log: (line) => console.log(line),
   cost: (name, seconds) => measured.set(name, seconds),
+  killed: (name) => (killedOut === null ? undefined : appendFileSync(killedOut, `${name}\n`)),
 }, originals);
 if (costsOut !== null) writeFileSync(costsOut, formatCosts(measured));
 process.exit(result.code);

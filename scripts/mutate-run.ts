@@ -25,6 +25,8 @@ export type MutateIo = {
   readonly log: (line: string) => void;
   /** told each judged mutant's seconds (its plant, run and restore), for --costs-out. */
   readonly cost?: (name: string, seconds: number) => void;
+  /** told each mutant a test failed on, for --killed-out. */
+  readonly killed?: (name: string) => void;
   /** Milliseconds, for `cost`; Date.now when absent. */
   readonly clock?: () => number;
 };
@@ -81,7 +83,7 @@ export function parseCosts(text: string): Map<string, number> {
 /** The cost file's text: sorted by name, one decimal, so a regenerated file diffs by line. */
 export function formatCosts(costs: Costs): string {
   const names = [...costs.keys()].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
-  return `# seconds\tmutant (npm run mutate -- --costs-out; regenerated at each release)\n${names.map((n) => `${(costs.get(n) ?? 0).toFixed(1)}\t${n}`).join("\n")}\n`;
+  return `# seconds\tmutant (npm run mutate -- --costs-out; regenerated from a night)\n${names.map((n) => `${(costs.get(n) ?? 0).toFixed(1)}\t${n}`).join("\n")}\n`;
 }
 
 const median = (values: readonly number[]): number => {
@@ -248,6 +250,7 @@ export function runMutants(mutants: readonly Mutant[], defaults: { readonly file
         survived += 1;
       } else {
         io.log(`  ✓ killed: ${m.name}`);
+        io.killed?.(m.name);
         killed += 1;
       }
     }
