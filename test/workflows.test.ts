@@ -802,6 +802,28 @@ describe("scripts/same-tree.sh", () => {
   });
 });
 
+/** The steps of the night that judge the code: one of them red is a finding, which stops a release. */
+const JUDGING = ["Every mutant of the shard", "Every mutant of the list was killed, in this run or in the one it repeats"];
+
+/** Each step of a night is a judging one, or has a name that scripts/night.sh knows as no finding (its BROKEN, read from it). */
+export function stepFaults(texts: readonly string[], script: string): string[] {
+  const reportStep = /^REPORT_STEP='(.+)'$/m.exec(script)?.[1];
+  const pattern = /^BROKEN="(.+)"$/m.exec(script)?.[1];
+  if (reportStep === undefined || pattern === undefined) return ["scripts/night.sh does not say which steps are no finding"];
+  const broken = new RegExp(pattern.replace("$REPORT_STEP", () => reportStep).replaceAll("\\$", () => "$"));
+  const faults: string[] = [];
+  const judged = new Set<string>();
+  for (const step of texts.flatMap((t) => t.split(/^ {6}- /m).slice(1))) {
+    const uses = /^(?: {8})?uses: (\S+)/m.exec(step)?.[1];
+    // GitHub calls an action without a name "Run <action>"; a command without one is never known.
+    const name = /^(?: {8})?name: (.+)$/m.exec(step)?.[1] ?? (uses === undefined ? "" : `Run ${uses}`);
+    if (JUDGING.includes(name) && uses === undefined) judged.add(name);
+    else if (!broken.test(name)) faults.push(`the step '${name}' neither judges nor says that it does not`);
+  }
+  for (const name of JUDGING) if (!judged.has(name)) faults.push(`no step '${name}' judges`);
+  return faults;
+}
+
 /** Every mutant once a night: by one schedule and by hand, as scripts/night.sh says, its red reported by the one job that may write. */
 export function nightFaults(wf: (name: string) => string): string[] {
   const faults: string[] = [];
@@ -841,6 +863,20 @@ describe("mutation-nightly.yml", () => {
     expect(plant("release.yml", "night.sh clear\n", "night.sh plan\n")).toEqual(["the release gate does not refuse over a red night"]);
     expect(plant("release-please.yml", "run: scripts/night.sh clear\n", "run: true\n")).toEqual(["the tag is made over a red night"]);
     expect(plant("release.yml", "\n  release-page:\n", '\n  full:\n    steps:\n      - run: gh workflow run mutation-nightly.yml --ref "$TAG"\n  release-page:\n')).toEqual(["release.yml starts the run of every mutant"]);
+  });
+  it("every step judges the code, or has a name by which its failure is no finding", () => {
+    const night = wf("mutation-nightly.yml");
+    const script = readFileSync(join(REPO, "scripts", "night.sh"), "utf8");
+    expect(stepFaults([night, mutation], script)).toEqual([]);
+    const plant = (from: string, to: string): string[] => {
+      expect(mutation, from).toContain(from);
+      return stepFaults([night, mutation.replace(from, () => to)], script);
+    };
+    expect(plant("- name: Prepare the list of the mutants to judge\n", "- name: The mutants to judge\n")).toEqual(["the step 'The mutants to judge' neither judges nor says that it does not"]);
+    expect(plant("- name: Prepare the shard's", "- name: The shard's")).toEqual(["the step 'The shard's measured costs for the next cost file' neither judges nor says that it does not"]);
+    expect(plant("- name: Every mutant of the shard\n", "- name: Prepare every mutant of the shard\n")).toEqual(["no step 'Every mutant of the shard' judges"]);
+    expect(plant("      - name: Pull psql 16\n        run:", "      - run:")).toEqual(["the step '' neither judges nor says that it does not"]);
+    expect(stepFaults([night, mutation], "")).toEqual(["scripts/night.sh does not say which steps are no finding"]);
   });
   it("its script passes its self-test", () => {
     const out = execFileSync("bash", [join(REPO, "scripts", "night.test.sh")], { encoding: "utf8" });

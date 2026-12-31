@@ -1,5 +1,5 @@
 # Every mutant, once a night on main (mutation-nightly.yml, its one caller): no pull request, no release and no push
-# runs it. One that survives is a weak test and makes the night red, which stops every release until the repaired test's
+# runs it. One that survives is a weak test and is a finding, which stops every release until the repaired test's
 # repeat, or a whole night, is green.
 #
 # The repeat of a red night (inputs) judges what was not killed there, a survivor or a mutant of a shard that was cut,
@@ -49,7 +49,7 @@ jobs:
           node-version: 26.15.0
       - name: Pull the packages
         run: npm ci --ignore-scripts
-      - name: The mutants to judge
+      - name: Prepare the list of the mutants to judge
         id: scope
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -107,7 +107,7 @@ jobs:
       - name: Pull psql 16
         run: sudo apt-get install -y --no-install-recommends postgresql-client-16 && psql --version
       # A plain create database (from template1), as in ci.yml's Coverage shard jobs.
-      - name: An empty database
+      - name: Prepare an empty database
         run: PGPASSWORD=ci psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d postgres -c 'create database viafrei_empty'
       - name: Pull the packages
         run: npm ci --ignore-scripts
@@ -126,7 +126,7 @@ jobs:
           COUNT: ${{ needs.plan.outputs.count }}
         run: npm run mutate -- --from "$RUNNER_TEMP/mutant-selection.txt" --shard "$SHARD/$COUNT" --costs-out "mutant-costs-$SHARD.tsv" --killed-out "mutant-killed-$SHARD.txt"
       # What this shard killed, also when it failed: a repeat judges the others.
-      - name: The mutants the shard killed
+      - name: Prepare the list of what the shard killed for a repeat
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -135,7 +135,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
       # The seconds this shard measured, also when it failed: the next cost file.
-      - name: The shard's measured costs
+      - name: Prepare the shard's measured costs for the next cost file
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -195,7 +195,7 @@ jobs:
       - name: Pull the packages
         if: needs.plan.outputs.count != '0'
         run: npm ci --ignore-scripts
-      - name: The next cost file
+      - name: Prepare the next cost file
         if: needs.plan.outputs.count != '0'
         run: |
           shopt -s nullglob
