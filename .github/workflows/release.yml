@@ -26,7 +26,7 @@
 #   - CI and Security concluded success on that commit, from a push to main
 #     of this repository (scripts/ci-gate.ts), and every required job of them
 #     ran and succeeded, for a skipped job is no evidence (scripts/jobs-passed.sh);
-#   - no issue of a red nightly mutation run is open (scripts/mutation-night.sh
+#   - no night is red, and none is older than two days (scripts/night.sh
 #     clear): no release goes out over a known survivor;
 #   - the tag has no published release page yet (a draft is expected).
 # Before the push: :X.Y.Z must not exist yet (a release is never rebuilt or
@@ -35,13 +35,6 @@
 # in db/.
 #
 # Then, in this order, so a failure at any step leaves no tag behind:
-#   0. mutants: the mutation check (mutation.yml) on the gate's commit: every
-#      mutant the change since the last PUBLISHED release can have moved
-#      (scripts/mutant-scope.ts) as far as fourteen shards hold them; one
-#      surviving mutant, a mutant whose pattern no longer matches or matches
-#      more than one place, a unit or database run that fails before any mutant
-#      is planted (its control), or a shard that does not finish fails it, and
-#      the release, before anything is built;
 #   1. publish: linux/amd64 pushed BY DIGEST only (no tag; an image index of
 #      one platform and its provenance),
 #      signed keyless with cosign, SLSA build provenance and an SPDX SBOM
@@ -58,7 +51,7 @@
 #   4. release-page: the tag's draft release (release-please's, or a new one
 #      for a hand-made tag) gets the image digest and the verify commands in
 #      its notes and is published;
-# Every mutant is judged once a night (mutation-nightly.yml), and by no release.
+# Every mutant is judged once a night (mutation-nightly.yml), and none by a release.
 #
 # One release at a time: every run shares the single concurrency group
 # `release`, whatever the tag. A running release is never cancelled; a run
@@ -95,8 +88,7 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
-      actions: read # the workflow runs on the tagged commit (scripts/ci-gate.ts)
-      issues: read # the issue of a red night
+      actions: read # the workflow runs on the tagged commit (scripts/ci-gate.ts), and the nights
     outputs:
       publish: ${{ steps.tag.outputs.publish }}
       version: ${{ steps.tag.outputs.version }}
@@ -167,12 +159,12 @@ jobs:
           gh api --paginate --slurp "repos/$GH_REPO/actions/runs?head_sha=$SHA&per_page=100" > "$RUNNER_TEMP/runs.json"
           node scripts/ci-gate.ts "$SHA" "$GH_REPO" < "$RUNNER_TEMP/runs.json"
           scripts/jobs-passed.sh "$SHA"
-      - name: No red night is open
+      - name: No night is red
         if: steps.tag.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
-        run: scripts/mutation-night.sh clear
+        run: scripts/night.sh clear
       - name: The schema head of the tree
         id: head
         if: steps.tag.outputs.publish == 'true'
@@ -188,26 +180,10 @@ jobs:
           (( head > 0 )) || { echo "::error::the tree carries no schema version"; exit 1; }
           echo "head=$head" >> "$GITHUB_OUTPUT"
 
-  # The mutants this change can have moved, judged before anything is built as far
-  # as one wave of fourteen shards holds them (mutation.yml, called; its Mutation
-  # check is its result). The others are left to the nightly run
-  # (mutation-nightly.yml), and the release page says how many.
-  mutants:
-    name: Mutants
-    needs: gate
-    if: needs.gate.outputs.publish == 'true'
-    permissions:
-      contents: read
-    uses: ./.github/workflows/mutation.yml
-    with:
-      commit: ${{ needs.gate.outputs.commit }}
-
   publish:
     name: Build, check, sign, attest, publish
-    needs: [gate, mutants]
-    # !cancelled(): the shards are skipped when the change moves no mutant, and a skipped ancestor would
-    # otherwise skip this job. The mutation check itself must have succeeded, never been skipped.
-    if: ${{ !cancelled() && needs.gate.result == 'success' && needs.gate.outputs.publish == 'true' && needs.mutants.result == 'success' }}
+    needs: gate
+    if: ${{ !cancelled() && needs.gate.result == 'success' && needs.gate.outputs.publish == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -388,7 +364,7 @@ jobs:
 
   release-page:
     name: Publish the release page
-    needs: [gate, mutants, publish, tag]
+    needs: [gate, publish, tag]
     if: ${{ !cancelled() && needs.publish.result == 'success' && needs.tag.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -405,10 +381,7 @@ jobs:
           COMMIT: ${{ needs.gate.outputs.commit }}
           HIGHEST: ${{ needs.gate.outputs.highest }}
           HIGHEST_IN_MINOR: ${{ needs.gate.outputs.highest_in_minor }}
-          JUDGED: ${{ needs.mutants.outputs.selected }}
-          LEFT: ${{ needs.mutants.outputs.left }}
         run: |
-          [[ $JUDGED =~ ^[0-9]+$ && $LEFT =~ ^[0-9]+$ ]] || { echo "::error::the mutation check does not say how many mutants it judged ('$JUDGED') and left ('$LEFT')"; exit 1; }
           find_releases() { gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"$TAG\") | \"\(.id) \(.draft)\""; }
           found=$(find_releases)
           if [[ -z $found ]]; then
@@ -430,8 +403,6 @@ jobs:
             printf '%s\n\n## Container image\n\n' "$body"
             printf '\x60%s@%s\x60\n\n' "$IMAGE" "$DIGEST" # \x60 is a backquote
             printf 'Tags %s, for linux/amd64, built from %s.\n\n' "$tags" "$COMMIT"
-            printf '## Mutation tests\n\n%s mutants judged before the image was built, none survived. ' "$JUDGED"
-            if (( LEFT > 0 )); then printf '%s more that this change can have moved are left to the nightly run of every mutant.\n\n' "$LEFT"; else printf 'None that this change is known to have moved is left for later.\n\n'; fi
             printf '## Verify\n\n```sh\n'
             printf "cosign verify %s@%s \\\\\n  --certificate-identity-regexp '%s' \\\\\n  --certificate-oidc-issuer %s \\\\\n  --certificate-github-workflow-sha %s\n" "$IMAGE" "$DIGEST" "$IDENTITY" "$ISSUER" "$COMMIT"
             printf "gh attestation verify oci://%s@%s --repo %s \\\\\n  --signer-workflow %s/.github/workflows/release.yml \\\\\n  --source-ref %s --source-digest %s\n" "$IMAGE" "$DIGEST" "$GH_REPO" "$GH_REPO" "$GITHUB_REF" "$COMMIT"

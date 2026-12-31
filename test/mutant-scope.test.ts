@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join, relative } from "node:path";
-import { dynamicOf, renamesOf, runnerPackages, scopeOf, shardCount, statementAt, touchedBy, waveOf, withRenames, type Moved, type Tree } from "../scripts/mutant-scope.js";
+import { dynamicOf, renamesOf, repeatOf, runnerPackages, scopeOf, shardCount, statementAt, touchedBy, withRenames, type Tree } from "../scripts/mutant-scope.js";
 import { FILE, MUTANTS, TESTS } from "../scripts/mutants.js";
 import type { Mutant } from "../scripts/mutate-run.js";
 import { REPO } from "./helpers.js";
@@ -35,8 +35,6 @@ describe("the mutants a change can have moved", () => {
     expect(scope(["test/helper.ts"])).toEqual(["unit: test/plan.test.ts imports test/helper.ts, which changed"]);
     expect(scope(["test/acl/expected.tsv"])).toEqual(["unit: test/helper.ts reads test/acl/expected.tsv, which changed"]);
     expect(scope([], (m) => m.name !== "view")).toEqual(["view: the mutant is new or was edited"]);
-    const ranks = (changed: string[], known = true): number[] => scopeOf({ mutants: [unit, view], defaults: { file: "src/plan.ts", tests: ["test/plan.test.ts"] }, changed: new Set(changed), known: () => known, tree, sql: [] }).map((s) => s.rank);
-    expect([ranks(["src/plan.ts"]), ranks([], false), ranks(["test/plan.test.ts"]), ranks(["db/migrations/0009_new.sql"]), ranks(["test/helper.ts"]), ranks(["test/acl/expected.tsv"])]).toEqual([[0], [0, 0], [1], [1], [2], [2]]);
   });
   it("a module of src moves the mutants of src whose tests import it, and none of a migration", () => {
     expect(scope(["src/deep.ts"])).toEqual(["unit: test/plan.test.ts imports src/deep.ts, which changed"]);
@@ -204,23 +202,14 @@ describe("the number of shards", () => {
   });
 });
 
-describe("what a release judges at once", () => {
-  const costs = new Map(Array.from({ length: 60 }, (_, i) => [`m${String(i)}`, 10]));
-  const d = { tests: ["test/plan.test.ts"] };
-  const moved = (ranks: readonly Moved["rank"][]): Moved[] => ranks.map((rank, i) => ({ mutant: { name: `m${String(i)}`, from: "a", to: "b" }, why: "x", rank }));
-  // Fourteen shards of 26 s hold two mutants of 10 s and their control of 6 s each.
-  it("is everything the change can have moved while one wave holds it", () => {
-    const w = waveOf(moved(Array.from({ length: 28 }, () => 2)), costs, d, 26);
-    expect([w.judged.length, w.left]).toEqual([28, 0]);
-    expect(waveOf([], costs, d, 26)).toEqual({ judged: [], left: 0 });
+describe("what the repeat of a red night judges", () => {
+  const list = ["a", "b", "c", "d"].map((name): Mutant => ({ name, from: "a", to: "b" }));
+  const names = (r: ReturnType<typeof repeatOf>): unknown => [r.judged.map((m) => `${m.mutant.name}: ${m.why}`), r.kept.map((m) => m.name)];
+  it("is what was not killed there, a survivor or one of a shard that was cut, and what the change can have moved", () => {
+    expect(names(repeatOf(list, new Set(["a", "b", "c"]), [{ mutant: list[1] as Mutant, why: "x changed" }]))).toEqual([["b: x changed", "d: not killed in the night that is repeated"], ["a", "c"]]);
   });
-  it("is the changed ones first, then those of a changed test or statement, then the rest, and says how many are left", () => {
-    const w = waveOf(moved([...Array.from({ length: 20 }, () => 2 as const), ...Array.from({ length: 10 }, () => 1 as const), ...Array.from({ length: 10 }, () => 0 as const)]), costs, d, 26);
-    expect([w.judged.length, w.left]).toEqual([28, 12]);
-    expect(w.judged.slice(0, 20).map((m) => Number(m.name.slice(1)))).toEqual([30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29]);
-  });
-  it("never leaves a changed one, however many shards they take", () => {
-    const w = waveOf(moved([...Array.from({ length: 40 }, () => 0 as const), 1]), costs, d, 26);
-    expect([w.judged.length, w.left]).toEqual([40, 1]);
+  it("is every mutant when the night left no name, and none when each was killed and nothing moved", () => {
+    expect(repeatOf(list, new Set(), []).judged).toHaveLength(4);
+    expect(names(repeatOf(list, new Set(["a", "b", "c", "d", "gone"]), []))).toEqual([[], ["a", "b", "c", "d"]]);
   });
 });

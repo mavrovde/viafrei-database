@@ -133,8 +133,9 @@ them ahead, and `check` and `/ready` require today and tomorrow covered.
 
 ## Releases
 
-A merged release pull request releases by itself: [docs/releasing.md](docs/releasing.md) says what it publishes, which
-mutants it judges, and what to do when it stops on the way.
+A merged release pull request releases by itself: [docs/releasing.md](docs/releasing.md) says what it publishes, what
+runs at night, and what to do when it stops on the way. Merge it only when CI is green and no night is red (no issue
+"The night is red" is open, and the newest night on `main` is younger than 48 hours).
 
 ## Code of conduct
 

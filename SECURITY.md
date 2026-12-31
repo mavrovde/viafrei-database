@@ -101,7 +101,7 @@ tag and its digest, in every place listed.
 | `rhysd/actionlint` | actionlint (with shellcheck) in the Lint job | `.github/workflows/ci.yml` |
 | `aquasec/trivy` | the image scan | `.github/workflows/ci.yml` |
 | `zricethezav/gitleaks` | the history scan | `.github/workflows/security.yml` |
-| `postgis/postgis` | the service container of the integration test and of the release's mutation check, the smoke and the baseline proof | `.github/workflows/ci.yml`, `.github/workflows/mutation.yml`, `scripts/image-smoke.sh`, `scripts/baseline.sh` |
+| `postgis/postgis` | the service container of the integration test and of the nightly mutation check, the smoke and the baseline proof | `.github/workflows/ci.yml`, `.github/workflows/mutation.yml`, `scripts/image-smoke.sh`, `scripts/baseline.sh` |
 | `curlimages/curl` | the smoke's requests from outside the allow-list | `scripts/image-smoke.sh` |
 
 Known advisory: GHSA-g3hv-75wg-m249 (minimatch, moderate) is reached only

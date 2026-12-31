@@ -1,9 +1,11 @@
 /**
- * Which mutants a release judges, and in how many shards.
+ * Which mutants a night judges, and in how many shards.
  *
- *   tsx scripts/mutant-scope.ts [--base vA.B.C] [--max N] [--out FILE]
+ *   tsx scripts/mutant-scope.ts [--base COMMIT --killed DIR] [--max N] [--out FILE] [--kept-out FILE]
  *
- * Every mutant without --base (a full run, or the first release). Otherwise the mutants the change since the base can have moved:
+ * Every mutant without --base. With it, the repeat of the red night of COMMIT, whose killed mutants (`--killed-out` of
+ * scripts/mutate.ts, a name a line) lie in the files of DIR: every mutant that was not killed there, and of the others
+ * those the change since COMMIT can have moved:
  *   - its file changed, or it is new or was itself edited (its entry differs from the base's);
  *   - one of its tests changed, or a file of test/ such a test imports or names (a .tsv it reads);
  *   - for a mutant of src/ or scripts/: also a module its tests import from there;
@@ -11,15 +13,13 @@
  *     rows of something the mutant's own statement does too, under any name it had, for that file can now hide what the
  *     mutant changes.
  * A migration never changes once it is released (rule 4 of the migration lint), so a mutant of an old one with the same
- * tests ends as it did in the release that judged it.
+ * tests ends as it did in the night that judged it. The names not judged again go to --kept-out.
  *
- * The first kind (its file changed, it is new or edited) is always judged. The others are judged as far as one wave of
- * PARALLEL shards holds them; what it does not hold is left to the nightly run of every mutant
- * (mutation-nightly.yml). So is every mutant when the runner that judges them changed (RUNNER,
- * or a package of RUNNER_PACKAGES in package-lock.json), and when a changed SQL file changes something whose name cannot
- * be read from it (dynamic SQL, `drop owned by`; dynamicOf()).
+ * A repeat judges every mutant when the runner that judges them changed (RUNNER, or a package of RUNNER_PACKAGES in
+ * package-lock.json), and when a changed SQL file changes something whose name cannot be read from it (dynamic SQL,
+ * `drop owned by`; dynamicOf()).
  *
- * NOT seen, and left without a word to the nightly run:
+ * NOT seen by a repeat, and left without a word to the next night, which judges every mutant:
  *   - a change of src/ or of the image that hides a mutant of a migration from tests that did not change;
  *   - another version of any package that is not in RUNNER_PACKAGES, of Node or of PostGIS;
  *   - a new caller that goes round an old helper function, whose mutants then change nothing anybody runs;
@@ -29,10 +29,10 @@
  * The number of shards is the smallest whose plans (scripts/mutant-costs.tsv, planShards) all fit BUDGET_S. More than
  * --max is a refusal.
  *
- * Writes `selected=`, `left=`, `count=` and `shards=` (a JSON list) to $GITHUB_OUTPUT and the names to --out, one a line.
+ * Writes `selected=`, `total=`, `count=` and `shards=` (a JSON list) to $GITHUB_OUTPUT and the names to --out, one a line.
  */
 import { execFileSync } from "node:child_process";
-import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, delimiter, dirname, join, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseCosts, planShards, type Costs, type Mutant } from "./mutate-run.js";
@@ -51,8 +51,8 @@ export const SUITE_S = 73;
 export const SLOWEST = 1.45;
 /** What a shard plans at most, in seconds of its mutants and control files on the middle runner. */
 export const BUDGET_S = Math.floor((TARGET_S - SETUP_S) / SLOWEST - SUITE_S);
-/** How many shards of a release run at a time (mutation.yml's max-parallel; the nightly run takes fewer). */
-export const PARALLEL = 14;
+/** How many shards run at a time (mutation.yml's max-parallel): of the account's 20 machines that no other night uses at that hour. */
+export const PARALLEL = 16;
 
 /** The files that decide how a mutant is judged: a change of one of them may move any mutant. */
 export const RUNNER = ["scripts/mutate.ts", "scripts/mutate-run.ts", "scripts/mutant-scope.ts", "vitest.config.ts", "vitest.db.config.ts"];
@@ -329,8 +329,8 @@ export type ScopeInput = {
   readonly sql: readonly string[];
 };
 
-/** A mutant the change can have moved; `rank` 0 is always judged, 1 comes before 2 where not all of them fit. */
-export type Moved = { readonly mutant: Mutant; readonly why: string; readonly rank: 0 | 1 | 2 };
+/** A mutant the change can have moved. */
+export type Moved = { readonly mutant: Mutant; readonly why: string };
 
 /** The mutants the change can have moved, each with the reason, in the list's order. */
 export function scopeOf(input: ScopeInput): Moved[] {
@@ -349,19 +349,18 @@ export function scopeOf(input: ScopeInput): Moved[] {
   const named = new Map<string, Set<string>>();
   const renames = renamesOf(input.sql);
   const out: Moved[] = [];
-  type Why = Omit<Moved, "mutant">;
   for (const m of input.mutants) {
     const file = m.file ?? defaults.file;
-    const why = ((): Why | null => {
-      if (changed.has(file)) return { why: `${file} changed`, rank: 0 };
-      if (!input.known(m)) return { why: "the mutant is new or was edited", rank: 0 };
+    const why = ((): string | null => {
+      if (changed.has(file)) return `${file} changed`;
+      if (!input.known(m)) return "the mutant is new or was edited";
       for (const t of m.tests ?? defaults.tests) {
         for (const f of reachOf(t)) {
           if (isSql(file) && !f.startsWith("test/")) continue;
-          if (changed.has(f)) return f === t ? { why: `${t} changed`, rank: 1 } : { why: `${t} imports ${f}, which changed`, rank: 2 };
+          if (changed.has(f)) return f === t ? `${t} changed` : `${t} imports ${f}, which changed`;
           const text = tree.read(f) ?? "";
           const d = f.endsWith(".ts") ? data.find((x) => text.includes(basename(x))) : undefined;
-          if (d !== undefined) return { why: `${f} reads ${d}, which changed`, rank: 2 };
+          if (d !== undefined) return `${f} reads ${d}, which changed`;
         }
       }
       if (isSql(file)) {
@@ -372,12 +371,12 @@ export function scopeOf(input: ScopeInput): Moved[] {
         const key = of.size > 0 && dynamicOf(statement).open === null ? `${file}\0${statement}` : file;
         const own = named.get(key) ?? withRenames(key === file ? allTouched(text, true) : of, renames);
         named.set(key, own);
-        for (const s of sql) for (const o of own) if (s.touches.has(o)) return { why: `${s.f} touches ${o}`, rank: 1 };
+        for (const s of sql) for (const o of own) if (s.touches.has(o)) return `${s.f} touches ${o}`;
       }
-      if (limits !== undefined && /\bconnection\s+limit\b/i.test(tree.read(file) ?? "")) return { why: `${limits.f} sets a connection limit, and so does ${file}`, rank: 1 };
+      if (limits !== undefined && /\bconnection\s+limit\b/i.test(tree.read(file) ?? "")) return `${limits.f} sets a connection limit, and so does ${file}`;
       return null;
     })();
-    if (why !== null) out.push({ mutant: m, ...why });
+    if (why !== null) out.push({ mutant: m, why });
   }
   return out;
 }
@@ -397,19 +396,12 @@ export function shardCount(mutants: readonly Mutant[], costs: Costs, defaults: D
   return null;
 }
 
-/** What a release judges of the mutants its change can have moved: every one of rank 0, and of the others, rank 1 first, as many as one wave of shards holds. */
-export function waveOf(moved: readonly Moved[], costs: Costs, defaults: Defaults, budget: number = BUDGET_S): { readonly judged: readonly Mutant[]; readonly left: number } {
-  const sorted = [...moved].sort((a, b) => a.rank - b.rank).map((m) => m.mutant);
-  const fits = (n: number): boolean => shardCount(sorted.slice(0, n), costs, defaults, PARALLEL, budget) !== null;
-  // The first `held` fit (or must be judged anyway), the first `over` do not.
-  let held = moved.filter((m) => m.rank === 0).length;
-  let over = sorted.length + 1;
-  while (over - held > 1) {
-    const mid = Math.floor((held + over) / 2);
-    if (fits(mid)) held = mid;
-    else over = mid;
-  }
-  return { judged: sorted.slice(0, held), left: sorted.length - held };
+/** What the repeat of a red night judges: what was not killed there and what the change since can have moved, each with the reason; the others are kept. */
+export function repeatOf(mutants: readonly Mutant[], killed: ReadonlySet<string>, moved: readonly Moved[]): { readonly judged: readonly Moved[]; readonly kept: readonly Mutant[] } {
+  const why = new Map(moved.map((m) => [m.mutant.name, m.why]));
+  const judged = mutants.flatMap((mutant) => (killed.has(mutant.name) ? (why.has(mutant.name) ? [{ mutant, why: why.get(mutant.name) ?? "" }] : []) : [{ mutant, why: "not killed in the night that is repeated" }]));
+  const again = new Set(judged.map((j) => j.mutant.name));
+  return { judged, kept: mutants.filter((m) => !again.has(m.name)) };
 }
 
 const ROOT = join(import.meta.dirname, "..");
@@ -442,9 +434,10 @@ async function baseEntries(base: string): Promise<Set<string>> {
 async function main(argv: readonly string[]): Promise<number> {
   const arg = (name: string): string | undefined => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : undefined);
   const base = arg("--base") ?? "";
+  const killedIn = arg("--killed") ?? "";
   const max = Number(arg("--max") ?? "250"); // a matrix holds 256 jobs
-  if (!Number.isInteger(max) || max < 1 || (base !== "" && !/^v\d+\.\d+\.\d+$/.test(base))) {
-    console.log("usage: mutant-scope.ts [--base vA.B.C] [--max N] [--out FILE]");
+  if (!Number.isInteger(max) || max < 1 || (base !== "" && !/^[0-9a-f]{40}$/.test(base)) || (base === "") !== (killedIn === "")) {
+    console.log("usage: mutant-scope.ts [--base COMMIT --killed DIR] [--max N] [--out FILE] [--kept-out FILE]");
     return 2;
   }
   const { FILE, MUTANTS, TESTS } = await import("./mutants.js");
@@ -460,24 +453,25 @@ async function main(argv: readonly string[]): Promise<number> {
     return what === null ? [] : [`${f} changes what cannot be read from it: ${what}`];
   });
   const costs = parseCosts(readFileSync(join(ROOT, "scripts", "mutant-costs.tsv"), "utf8"));
-  // What only the nightly run judges.
-  const nightly = [...(runner.length > 0 ? [`${runner.join(", ")} changed`] : []), ...dynamic];
+  // What a repeat cannot follow: then it judges every mutant, as a night does.
+  const whole = [...(runner.length > 0 ? [`${runner.join(", ")} changed`] : []), ...dynamic];
   let selected: readonly Mutant[] = mutants;
-  let left = 0;
-  if (base !== "") {
+  let kept: readonly Mutant[] = [];
+  for (const why of whole) console.log(`every mutant: ${why}`);
+  if (base !== "" && whole.length === 0) {
     const known = await baseEntries(base);
     const texts = new Map<string, string | null>();
     const cached = (f: string): string | null => {
       if (!texts.has(f)) texts.set(f, read(f));
       return texts.get(f) ?? null;
     };
-    const scope = scopeOf({ mutants, defaults, changed, known: (m) => known.has(entry(m)), tree: { read: cached }, sql: git(["ls-files", "db"]).split("\n").filter(isSql).map((f) => cached(f) ?? "") });
-    const wave = waveOf(scope, costs, defaults);
-    selected = wave.judged;
-    left = wave.left;
-    if (left > 0) nightly.push(`${String(left)} of the ${String(scope.length)} mutants the change can have moved do not fit this one`);
+    const moved = scopeOf({ mutants, defaults, changed, known: (m) => known.has(entry(m)), tree: { read: cached }, sql: git(["ls-files", "db"]).split("\n").filter(isSql).map((f) => cached(f) ?? "") });
+    const killed = new Set(readdirSync(killedIn, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).flatMap((f) => readFileSync(join(f.parentPath, f.name), "utf8").split("\n")));
+    const again = repeatOf(mutants, killed, moved);
+    selected = again.judged.map((m) => m.mutant);
+    kept = again.kept;
     const by = new Map<string, number>();
-    for (const s of scope) by.set(s.why, (by.get(s.why) ?? 0) + 1);
+    for (const s of again.judged) by.set(s.why, (by.get(s.why) ?? 0) + 1);
     for (const [why, n] of [...by].sort((a, b) => b[1] - a[1])) console.log(`  ${String(n)}: ${why}`);
   }
   const n = shardCount(selected, costs, defaults, max);
@@ -485,13 +479,14 @@ async function main(argv: readonly string[]): Promise<number> {
     console.log(`✗ refused: ${String(selected.length)} mutants do not fit ${String(max)} shards of ${String(BUDGET_S)} s`);
     return 2;
   }
-  for (const why of nightly) console.log(`left to the nightly run of every mutant: ${why}`);
-  console.log(`${base === "" ? "every mutant" : `the change since ${base}`}: ${String(selected.length)} of ${String(mutants.length)} mutants in ${String(n)} shard(s)`);
+  console.log(`${selected.length === mutants.length ? "every mutant" : `the repeat of the night of ${base}`}: ${String(selected.length)} of ${String(mutants.length)} mutants in ${String(n)} shard(s)`);
   const out = arg("--out");
   if (out !== undefined) writeFileSync(out, selected.map((m) => `${m.name}\n`).join(""));
+  const keptOut = arg("--kept-out");
+  if (keptOut !== undefined) writeFileSync(keptOut, kept.map((m) => `${m.name}\n`).join(""));
   const gh = process.env["GITHUB_OUTPUT"];
   if (gh !== undefined && gh !== "") {
-    appendFileSync(gh, `selected=${String(selected.length)}\nleft=${String(left)}\ncount=${String(n)}\nshards=${JSON.stringify(Array.from({ length: n }, (_, i) => i + 1))}\n`);
+    appendFileSync(gh, `selected=${String(selected.length)}\ntotal=${String(mutants.length)}\ncount=${String(n)}\nshards=${JSON.stringify(Array.from({ length: n }, (_, i) => i + 1))}\n`);
   }
   return 0;
 }
