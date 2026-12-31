@@ -15,7 +15,8 @@ branch=${1:-}
 : "${GH_REPO:?GH_REPO must name the repository}"
 pr=$(gh api "repos/$GH_REPO/pulls?state=open&head=${GH_REPO%%/*}:$branch&per_page=100" --jq '.[].number')
 [[ $pr =~ ^[0-9]+$ ]] || { echo "FAIL: not exactly one open pull request of $branch: '${pr//$'\n'/ }'" >&2; exit 2; }
-gh api -X PATCH "repos/$GH_REPO/pulls/$pr" -f state=closed > /dev/null
+# an error may come after GitHub closed it: whatever the answer, the opening follows
+gh api -X PATCH "repos/$GH_REPO/pulls/$pr" -f state=closed > /dev/null || echo "closing pull request $pr was answered with an error" >&2
 for try in 1 2 3 4 5; do
   # a closed release pull request would be forgotten: it is opened, or the run is red and says so
   if [[ $(gh api -X PATCH "repos/$GH_REPO/pulls/$pr" -f state=open --jq .state) == open ]]; then

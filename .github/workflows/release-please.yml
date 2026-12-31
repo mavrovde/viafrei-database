@@ -173,8 +173,8 @@ jobs:
         run: |
           branch=$(jq -r '.headBranchName // empty' <<<"$PR")
           rc=0; scripts/approve-release-runs.sh "$branch" || rc=$?
-          # 1: GitHub started no run for this commit, and none will come by waiting: the pull request is opened anew
-          if [[ $rc == 1 ]]; then
+          # 3: GitHub started no run for this commit, and none will come by waiting: the pull request is opened anew
+          if [[ $rc == 3 ]]; then
             scripts/reopen-release-pr.sh "$branch"
             rc=0; scripts/approve-release-runs.sh "$branch" || rc=$?
           fi

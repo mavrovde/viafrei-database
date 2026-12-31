@@ -16,8 +16,9 @@
 #
 # Needs GH_TOKEN (actions: write) and GH_REPO. APPROVE_WAIT_S bounds the wait
 # (default 180 s), APPROVE_POLL_S the pause between reads (default 10 s).
-# Exit 0 approved or nothing to approve, 1 no run by the deadline, 2 a usage
-# error or a branch that is not release-please's.
+# Exit 0 approved or nothing to approve, 1 GitHub did not answer (a failed list
+# is asked again until the deadline), 2 a usage error or a branch that is not
+# release-please's, 3 GitHub answered, and lists no run by the deadline.
 set -euo pipefail
 
 branch=${1:?usage: approve-release-runs.sh BRANCH}
@@ -31,11 +32,16 @@ echo "release branch $branch at $sha"
 
 for wf in CI Security; do
   while :; do
-    runs=$(gh api "repos/$GH_REPO/actions/runs?event=pull_request&head_sha=$sha&per_page=100" |
+    missing=3
+    if runs=$(gh api "repos/$GH_REPO/actions/runs?event=pull_request&head_sha=$sha&per_page=100" |
       jq --arg wf "$wf" --arg repo "$GH_REPO" --arg branch "$branch" \
-        '[.workflow_runs[] | select(.name == $wf and .head_repository.full_name == $repo and .head_branch == $branch and .actor.login == "github-actions[bot]") | {id, status, conclusion}]')
-    [[ $(jq length <<<"$runs") -gt 0 ]] && break
-    (( SECONDS < deadline )) || { echo "FAIL: no pull_request run of $wf on $sha by the deadline" >&2; exit 1; }
+        '[.workflow_runs[] | select(.name == $wf and .head_repository.full_name == $repo and .head_branch == $branch and .actor.login == "github-actions[bot]") | {id, status, conclusion}]'); then
+      [[ $(jq length <<<"$runs") -gt 0 ]] && break
+    else
+      echo "the runs of $sha could not be read" >&2
+      missing=1 # no answer is not "no run"
+    fi
+    (( SECONDS < deadline )) || { echo "FAIL: no pull_request run of $wf on $sha by the deadline" >&2; exit "$missing"; }
     sleep "${APPROVE_POLL_S:-10}"
   done
   for id in $(jq -r '.[] | select(.conclusion == "action_required") | .id' <<<"$runs"); do
