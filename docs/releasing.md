@@ -203,11 +203,15 @@ which recovery applies depends on how far the release got:
   the failed job, `gh run rerun <run-id> --failed`; it creates the tag, starts
   the release on it and builds the next release pull request.
 - **The tag job failed after the tag existed, before release.yml started**
-  (reading the tag back, or the dispatch): a re-run of the tag job is refused,
-  because the tag exists. Start the release on the tag,
+  (reading the tag back, which is tried five times, or the dispatch): a re-run
+  of the tag job is refused, because the tag exists. Start the release on the tag,
   `gh workflow run release.yml --ref vX.Y.Z`. The next push to main builds the
   release pull request, or start it now with
   `gh workflow run release-please.yml --ref main`.
+- **GitHub started no run of CI or Security for the release pull request:** the
+  approval job waits 180 s, then closes and opens the pull request once
+  (`scripts/reopen-release-pr.sh`), which is the event the runs start on, and
+  waits again. Red after that: re-run the failed job once the runs are listed.
 - **The fault is in the tagged commit itself** (the version, the schema head
   or a check of the image is wrong, or a night found it after the tag): none of the above; fix it on `main` and
   release a new patch. The failed tag still counts for `:latest` and `:X.Y`.

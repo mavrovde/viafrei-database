@@ -127,10 +127,10 @@ const cases: Record<string, { runs: Run[]; ok: (r: ReturnType<typeof approve>) =
     ok: (r) => r.code === 0 && r.approved.join() === "1,2",
     mutant: without(' and .actor.login == "github-actions[bot]"'),
   },
-  "fails at the deadline when a workflow has no run (exit 1)": {
+  "fails at the deadline when a workflow has no run (exit 3)": {
     runs: [{ id: 1 }],
     wait: "0",
-    ok: (r) => r.code === 1 && r.out.includes("no pull_request run of Security") && r.approved.join() === "1",
+    ok: (r) => r.code === 3 && r.out.includes("no pull_request run of Security") && r.approved.join() === "1",
     mutant: without(/^ {4}\(\( SECONDS < deadline \)\)[^\n]*\n/m),
   },
 };
