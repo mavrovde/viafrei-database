@@ -7,7 +7,8 @@
 -- both set or both empty. osm_pois_name_not_blank stays. A reader that takes a name for granted has to change before the
 -- first such row is written; this file writes none.
 --
--- No index and no column: the indexes over name_norm hold no words of a row without a name.
+-- No index and no column. The indexes over name_norm hold an entry for a row without a name, but no words of it: they
+-- grow with such rows and find none of them.
 --
 -- Locks: ACCESS EXCLUSIVE on osm_pois alone, until the commit, for changes of the catalogue: the check is added
 -- NOT VALID (0470 validates it), no row is read or written. While the file waits for the lock, every reader that comes
@@ -19,12 +20,15 @@
 -- rollback: 0470 first. In this order, or a Land is lost:
 -- 1. The configuration goes back to places with a name only, and is in use. A program that still writes another place
 -- without a name is refused, and with that row the whole Land it is writing.
--- 2. The places without a name are deleted, but for car parks, in a transaction of their own.
+-- 2. The places without a name are deleted, but for car parks: they can be millions, so in portions, each its own
+-- transaction (the statement below again and again, until it deletes none), then VACUUM. In one piece it would be one long
+-- transaction and leave the table bloated.
 -- 3. The check of 0462 comes back, and is validated in a transaction of its own.
 -- The deleted places come back with the next FULL read of each Land alone, which can be weeks away.
 --   begin;
---   delete from public.osm_pois where name is null and not (category = 'amenity' and category_value = 'parking');
+--   delete from public.osm_pois where id in (select id from public.osm_pois where name is null and not (category = 'amenity' and category_value = 'parking') limit 50000);
 --   commit;
+--   vacuum (analyze) public.osm_pois;
 --   begin; set local lock_timeout = '200ms';
 --   alter table public.osm_pois drop constraint if exists osm_pois_name_whole_or_empty, drop constraint if exists osm_pois_name_unless_car_park, add constraint osm_pois_name_unless_car_park check ((name is not null and name_norm is not null) or (name is null and name_norm is null and category = 'amenity' and category_value = 'parking')) not valid;
 --   comment on column public.osm_pois.name is 'The name as mapped. Empty for a car park without a name and for nothing else; what such a place is called is for the reader to say.';

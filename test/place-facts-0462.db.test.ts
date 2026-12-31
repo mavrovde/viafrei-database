@@ -38,7 +38,7 @@ const text = (file: string): string => readFileSync(new URL(`../db/migrations/${
 /** The statements of a file's way back, in order, without its transaction. */
 const wayBack = (file: string): string[] => {
   const sql = text(file);
-  return [...sql.slice(sql.indexOf("-- rollback:")).matchAll(/^-- {3}(.*)$/gmu)].map((m) => m[1] ?? "").filter((l) => !/^(?:begin;|commit;)/u.test(l));
+  return [...sql.slice(sql.indexOf("-- rollback:")).matchAll(/^-- {3}(.*)$/gmu)].map((m) => m[1] ?? "").filter((l) => !/^(?:begin;|commit;|vacuum )/u.test(l));
 };
 
 const TYPES: Readonly<Record<string, string>> = {

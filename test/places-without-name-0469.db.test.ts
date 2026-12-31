@@ -24,9 +24,9 @@ requireDatabase(url, "0469 places without a name", "0469");
 const text = (file: string): string => readFileSync(new URL(`../db/migrations/${file}`, import.meta.url), "utf8");
 const FILE = text("0469_places_without_name.sql");
 const VALIDATED = text("0470_places_without_name_validated.sql");
-/** The statements of a file's way back, in order, without its transactions. */
+/** The statements of a file's way back, in order, without its transactions and the VACUUM, which runs in none. */
 const wayBack = (sql: string): string[] =>
-  [...sql.slice(sql.indexOf("-- rollback:")).matchAll(/^-- {3}(.*)$/gmu)].map((m) => m[1] ?? "").filter((l) => !/^(?:begin;|commit;)/u.test(l));
+  [...sql.slice(sql.indexOf("-- rollback:")).matchAll(/^-- {3}(.*)$/gmu)].map((m) => m[1] ?? "").filter((l) => !/^(?:begin;|commit;|vacuum )/u.test(l));
 
 const PUT = `insert into public.osm_pois (osm_type, osm_id, name, name_norm, category, category_value, operator, brand, geom, extract_date)
   values ('node', $1, $2, $3, $4, $5, $6, $7, 'SRID=4326;POINT(9 50)', '2026-12-31')`;
