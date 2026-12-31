@@ -1250,6 +1250,42 @@ export function typescriptBoundFaults(dependabot: string, lock: string): string[
   return faults;
 }
 
+/** What in .github/dependabot.yml would let its pull requests take the machines from our own work. */
+export function dependabotFaults(text: string): string[] {
+  const entries = text.split(/^ {2}- (?=package-ecosystem: )/mu).slice(1);
+  if (entries.length === 0) return ["it watches nothing"];
+  return entries.flatMap((e) => {
+    const name = /^package-ecosystem: (\S+)/u.exec(e)?.[1] ?? "?";
+    const faults: string[] = [];
+    if (!/^ {4}rebase-strategy: disabled$/mu.test(e)) faults.push(`${name}: every merge restarts its pull requests`);
+    if (!/^ {6}time: "2[23]:\d\d"\n {6}timezone: Europe\/Berlin$/mu.test(e)) faults.push(`${name}: it does not run in its slot at night`);
+    if (!/^ {4}open-pull-requests-limit: [0-3]\b/mu.test(e)) faults.push(`${name}: more than three of its pull requests may be open`);
+    if (name === "npm" && !/^ {8}patterns: \["vitest", "@vitest\/\*"\]$/mu.test(e)) faults.push(`${name}: a new major of the test runner comes without its coverage part`);
+    if (!/^ {8}applies-to: security-updates\n {8}patterns: \["\*"\]$/mu.test(e)) faults.push(`${name}: each security update is a pull request of its own`);
+    if (name === "github-actions" && !/^ {8}patterns: \["github\/codeql-action\*"\]$/mu.test(e)) faults.push(`${name}: the parts of CodeQL come one by one, and each alone is red`);
+    return faults;
+  });
+}
+
+describe("dependabot.yml", () => {
+  it("takes no machine from our own work", () => {
+    const text = readFileSync(join(REPO, ".github", "dependabot.yml"), "utf8");
+    expect(dependabotFaults(text)).toEqual([]);
+    expect(dependabotFaults("version: 2\nupdates: []\n")).toEqual(["it watches nothing"]);
+    for (const [from, to, said] of [
+      ["    rebase-strategy: disabled\n", "", "npm: every merge restarts its pull requests"],
+      ["time: \"22:", "time: \"12:", "npm: it does not run in its slot at night"],
+      ["open-pull-requests-limit: 3", "open-pull-requests-limit: 5", "npm: more than three of its pull requests may be open"],
+      ['patterns: ["vitest", "@vitest/*"]', 'patterns: ["vitest"]', "npm: a new major of the test runner comes without its coverage part"],
+      ["applies-to: security-updates", "applies-to: version-updates", "npm: each security update is a pull request of its own"],
+      ['patterns: ["github/codeql-action*"]', 'patterns: ["github/codeql-action/init"]', "github-actions: the parts of CodeQL come one by one, and each alone is red"],
+    ] as const) {
+      expect(text, from).toContain(from);
+      expect(dependabotFaults(text.replace(from, () => to))).toEqual([said]);
+    }
+  });
+});
+
 describe("the TypeScript bound in dependabot.yml", () => {
   const dependabot = readFileSync(join(REPO, ".github", "dependabot.yml"), "utf8");
   const lock = readFileSync(join(REPO, "package-lock.json"), "utf8");
