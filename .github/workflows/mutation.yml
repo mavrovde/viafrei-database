@@ -49,7 +49,7 @@ jobs:
           node-version: 26.15.0
       - name: Pull the packages
         run: npm ci --ignore-scripts
-      - name: The mutants to judge
+      - name: Prepare the list of the mutants to judge
         id: scope
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -126,7 +126,7 @@ jobs:
           COUNT: ${{ needs.plan.outputs.count }}
         run: npm run mutate -- --from "$RUNNER_TEMP/mutant-selection.txt" --shard "$SHARD/$COUNT" --costs-out "mutant-costs-$SHARD.tsv" --killed-out "mutant-killed-$SHARD.txt"
       # What this shard killed, also when it failed: a repeat judges the others.
-      - name: The mutants the shard killed
+      - name: Prepare the list of what the shard killed for a repeat
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -135,7 +135,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
       # The seconds this shard measured, also when it failed: the next cost file.
-      - name: The shard's measured costs
+      - name: Prepare the shard's measured costs for the next cost file
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
