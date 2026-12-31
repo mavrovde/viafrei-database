@@ -1,7 +1,5 @@
 [
   { "file": "db/migrations/0462_osm_place_facts.sql", "tests": ["test/place-facts-0462.db.test.ts"], "db": true, "mutants": [
-    ["db: 0462 any place may have no name"," and category = 'amenity' and category_value = 'parking')) not valid",")) not valid"],
-    ["db: 0462 the search form may be missing alone","(name is null and name_norm is null and category","(name is null and category"],
     ["db: 0462 any word says how a wheelchair gets in","check (wheelchair in ('yes', 'limited', 'no', 'designated'))","check (wheelchair <> '')"],
     ["db: 0462 the facts may be a list","      and jsonb_typeof(facts) = 'object' and octet_length","      and octet_length"],
     ["db: 0462 the facts have no limit"," and octet_length(facts::text) <= 16384) not valid",") not valid"],
@@ -21,5 +19,14 @@
   ] },
   { "file": "db/migrations/0468_place_facts_validated.sql", "tests": ["test/place-facts-0462.db.test.ts"], "db": true, "mutants": [
     ["db: 0468 the rows of before are not read","validate constraint osm_pois_facts_form, ",""]
+  ] },
+  { "file": "db/migrations/0469_places_without_name.sql", "tests": ["test/places-without-name-0469.db.test.ts"], "db": true, "mutants": [
+    ["db: 0469 one form of a name may be missing alone","check ((name is null) = (name_norm is null)) not valid","check (name is null or name_norm is not null) not valid"],
+    ["db: 0469 only a car park may have no name","  drop constraint if exists osm_pois_name_unless_car_park,\n  drop","  drop"],
+    ["db: 0469 the file waits for its lock as long as a reader never would","\nset local lock_timeout = '200ms';","\nset local lock_timeout = '5s';"],
+    ["db: 0469 the way back takes the car parks too"," and not (category = 'amenity' and category_value = 'parking');",";"]
+  ] },
+  { "file": "db/migrations/0470_places_without_name_validated.sql", "tests": ["test/places-without-name-0469.db.test.ts"], "db": true, "mutants": [
+    ["db: 0470 the rows of before are not read","alter table public.osm_pois validate constraint osm_pois_name_whole_or_empty;","select 1;"]
   ] }
 ]

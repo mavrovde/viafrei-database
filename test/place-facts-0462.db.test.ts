@@ -3,11 +3,11 @@
  *
  *  - each table has the columns its migration names, of one type and with one comment everywhere, none with a default, and
  *    no second column for the hours where the table has `opening`;
- *  - a car park of OpenStreetMap may have no name, no other place may, and name and name_norm are empty together;
  *  - the checks ask for the form: the words of wheelchair, an object of a bounded size, no blank;
  *  - every role holds on a new column what it holds on the column beside it, and the ingestor and the API use them;
  *  - no file closes more than one table, none waits long for its lock, and an autovacuum gives way to it;
- *  - the checks are validated, the files applied again change nothing, and the way back gives the tables of before.
+ *  - the checks are validated, the files applied again change nothing, and the way back gives the tables of before
+ *    (both through 0469 and 0470 too, which let every place be without a name: places-without-name-0469).
  *
  *   TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/empty npm run test:db
  *
@@ -32,6 +32,8 @@ const FILES = [
   "0467_charging_sites_facts.sql",
   "0468_place_facts_validated.sql",
 ] as const;
+/** The files up to the head that changed the same table later: a second run and the way back go through them too. */
+const TO_HEAD = [...FILES, "0469_places_without_name.sql", "0470_places_without_name_validated.sql"] as const;
 const text = (file: string): string => readFileSync(new URL(`../db/migrations/${file}`, import.meta.url), "utf8");
 /** The statements of a file's way back, in order, without its transaction. */
 const wayBack = (file: string): string[] => {
@@ -120,23 +122,10 @@ describe.skipIf(url === undefined)("0462 facts of a place", () => {
       if (x.cols.includes("phone")) expect(of(table, "phone")?.says).toMatch(/contact rule .+ no mobile number/);
     }
     for (const c of ["name", "name_norm"]) expect(of("osm_pois", c)?.says).toMatch(/^The name .+\. Empty /);
-    expect(of("contract.poi", "name")?.says).toMatch(/Can be empty .+ for a car park/);
+    expect(of("contract.poi", "name")?.says).toMatch(/Can be empty .+: a reader has to expect it/);
     expect(of("contract.poi", "name_fold")?.says).toMatch(/Empty exactly where name is/);
     const defaults = await t.pool.query(`select 1 from pg_attribute a join pg_class c on c.oid = a.attrelid where c.relnamespace = 'public'::regnamespace and c.relname in (${NAMES}) and a.attname = any($1) and a.atthasdef`, [ALL]);
     expect(defaults.rowCount).toBe(0);
-  });
-
-  it("a car park may have no name, nothing else may, and the two forms of a name are empty together", async () => {
-    const put = "insert into public.osm_pois (osm_type, osm_id, name, name_norm, category, category_value, geom, extract_date) values ('way', 9000000463, $1, $2, $3, $4, 'SRID=4326;POINT(9 50)', '2026-12-30')";
-    const RULE = "osm_pois_name_unless_car_park";
-    await t.planted(async (c) => {
-      expect(await tried(c, put, [null, null, "amenity", "parking"])).toBe("ok");
-      expect(await tried(c, put, ["P1", "p1", "amenity", "parking"])).toBe("ok");
-      expect(await tried(c, put, ["Test", "test", "shop", "bakery"])).toBe("ok");
-      for (const kind of [["amenity", "toilets"], ["amenity", "bicycle_parking"], ["building", "parking"], ["shop", "bakery"]]) expect(await tried(c, put, [null, null, ...kind]), kind.join("=")).toBe(RULE);
-      for (const names of [["P1", null], [null, "p1"]]) for (const value of ["parking", "cafe"]) expect(await tried(c, put, [...names, "amenity", value]), JSON.stringify(names)).toBe(RULE);
-      for (const names of [["", "p1"], ["P1", ""]]) expect(await tried(c, put, [...names, "amenity", "parking"])).toBe("osm_pois_name_not_blank");
-    });
   });
 
   it("the checks ask for the form alone: the words of wheelchair, an object of a bounded size, no blank", async () => {
@@ -215,24 +204,24 @@ describe.skipIf(url === undefined)("0462 facts of a place", () => {
 
   it("the checks are validated, and the files applied again change nothing", async () => {
     const before = await held();
-    const checks = before.filter((r) => /_(?:name_unless_car_park|wheelchair_known|facts_form|facts_not_blank)$/.test(r.n));
+    const checks = before.filter((r) => /_(?:name_whole_or_empty|name_unless_car_park|wheelchair_known|facts_form|facts_not_blank)$/.test(r.n));
     expect(checks).toHaveLength(19);
     expect(checks.filter((r) => r.says !== "true")).toEqual([]);
     await t.planted(async (c) => {
-      for (const f of FILES) await c.query(text(f));
+      for (const f of TO_HEAD) await c.query(text(f));
       expect(await held(c)).toEqual(before);
     });
   });
 
   it("the way back drops the facts and the car parks without a name, and gives each text back; the files applied after it give this head again", async () => {
     const before = await held();
-    const mine = (r: Held): boolean => ALL.includes(r.n) || /_(?:name_unless_car_park|wheelchair_known|facts_form|facts_not_blank)$/.test(r.n);
+    const mine = (r: Held): boolean => ALL.includes(r.n) || /_(?:name_whole_or_empty|name_unless_car_park|wheelchair_known|facts_form|facts_not_blank)$/.test(r.n);
     await t.planted(async (c) => {
       await c.query("insert into public.osm_pois (osm_type, osm_id, category, category_value, geom, extract_date) values ('way', 9000000464, 'amenity', 'parking', 'SRID=4326;POINT(9 50)', '2026-12-30')");
       await plant(c, "osm_pois");
-      for (const f of [...FILES].reverse()) for (const l of wayBack(f)) await c.query(l);
+      for (const f of [...TO_HEAD].reverse()) for (const l of wayBack(f)) await c.query(l);
       expect((await c.query("select name from public.osm_pois")).rows).toEqual([{ name: "Test" }]);
-      expect((await c.query("select 1 from schema_migrations where version between 462 and 468")).rowCount).toBe(0);
+      expect((await c.query("select 1 from schema_migrations where version between 462 and 470")).rowCount).toBe(0);
       const was = await held(c);
       expect(was.filter(mine)).toEqual([]);
       const at = (rows: readonly Held[], table: string, n: string): Held | undefined => rows.find((r) => r.t === table && r.n === n);
@@ -248,7 +237,7 @@ describe.skipIf(url === undefined)("0462 facts of a place", () => {
       const texts = new Set(["osm_pois.table", "contract.poi.name", "contract.poi.name_fold", "osm_pois.name", "osm_pois.name_norm", "parking_facilities.opening", "parking_facilities_bysa.opening", "parking_facilities_odbl.opening"]);
       const rest = (rows: readonly Held[]): Held[] => rows.filter((r) => !mine(r) && !texts.has(`${r.t}.${r.n}`));
       expect(rest(was)).toEqual(rest(before));
-      for (const f of FILES) await c.query(text(f));
+      for (const f of TO_HEAD) await c.query(text(f));
       expect(await held(c)).toEqual(before);
     });
   });

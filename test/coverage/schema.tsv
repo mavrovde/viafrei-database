@@ -1629,8 +1629,8 @@ check	public.osm_pois.osm_pois_facts_form	test/checks.db.test.ts > every check o
 check	public.osm_pois.osm_pois_facts_form	test/place-facts-0462.db.test.ts > the checks ask for the form alone: the words of wheelchair, an object of a bounded size, no blank
 check	public.osm_pois.osm_pois_facts_not_blank	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.osm_pois.osm_pois_facts_not_blank	test/place-facts-0462.db.test.ts > the checks ask for the form alone: the words of wheelchair, an object of a bounded size, no blank
-check	public.osm_pois.osm_pois_name_unless_car_park	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
-check	public.osm_pois.osm_pois_name_unless_car_park	test/place-facts-0462.db.test.ts > a car park may have no name, nothing else may, and the two forms of a name are empty together
+check	public.osm_pois.osm_pois_name_whole_or_empty	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
+check	public.osm_pois.osm_pois_name_whole_or_empty	test/places-without-name-0469.db.test.ts > a place of every kind may have no name, and the two forms of a name are set together or empty together
 check	public.osm_pois.osm_pois_wheelchair_known	test/checks.db.test.ts > every check of schema public refuses its plant with its own name
 check	public.osm_pois.osm_pois_wheelchair_known	test/place-facts-0462.db.test.ts > the checks ask for the form alone: the words of wheelchair, an object of a bounded size, no blank
 check	public.osm_replication_state.osm_replication_state_sequence_positive	test/checks.db.test.ts > every check of schema public refuses its plant with its own name

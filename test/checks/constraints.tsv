@@ -691,7 +691,7 @@ public.osm_pois	osm_pois_category_value_not_blank	CHECK ((category_value <> ''::
 public.osm_pois	osm_pois_facts_form	CHECK (((jsonb_typeof(payment) = 'object'::text) AND (octet_length((payment)::text) <= 4096) AND (jsonb_typeof(facts) = 'object'::text) AND (octet_length((facts)::text) <= 16384)))	{"payment":"[]"}
 public.osm_pois	osm_pois_facts_not_blank	CHECK (((btrim(opening_hours) <> ''::text) AND (btrim(phone) <> ''::text) AND (btrim(website) <> ''::text) AND (btrim(fee) <> ''::text) AND (btrim(price_text) <> ''::text)))	{"opening_hours":""}
 public.osm_pois	osm_pois_name_not_blank	CHECK (((name <> ''::text) AND (name_norm <> ''::text)))	{"name":""}
-public.osm_pois	osm_pois_name_unless_car_park	CHECK ((((name IS NOT NULL) AND (name_norm IS NOT NULL)) OR ((name IS NULL) AND (name_norm IS NULL) AND (category = 'amenity'::text) AND (category_value = 'parking'::text))))	{"name":""}
+public.osm_pois	osm_pois_name_whole_or_empty	CHECK (((name IS NULL) = (name_norm IS NULL)))	{"name":""}
 public.osm_pois	osm_pois_source_is_osm	CHECK ((source_id = 'osm'::text))	{"source_id":""}
 public.osm_pois	osm_pois_type_known	CHECK ((osm_type = ANY (ARRAY['node'::text, 'way'::text, 'relation'::text])))	{"osm_type":""}
 public.osm_pois	osm_pois_wheelchair_known	CHECK ((wheelchair = ANY (ARRAY['yes'::text, 'limited'::text, 'no'::text, 'designated'::text])))	{"wheelchair":""}
