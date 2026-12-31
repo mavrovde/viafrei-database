@@ -160,9 +160,14 @@ has to:
 - map the words of `wheelchair` to the four, with null for any other;
 - leave out an object of `payment` or `facts` that has no key.
 
-Facts of OpenStreetMap (ODbL) stay in `osm_pois` and fill no gap in another table. A car park of `osm_pois`
-(`amenity`, `parking`) may have no name: `name` and `name_norm` are then both empty, and every reader of that table
-has to expect it, `contract.poi` included.
+Facts of OpenStreetMap (ODbL) stay in `osm_pois` and fill no gap in another table.
+
+## A place without a name
+
+A place of `osm_pois`, of any kind, may have no name of its own (0469; car parks since 0462): `name` and `name_norm`
+are then both empty, and every reader of that table has to expect it, `contract.poi` included. The operator and the
+brand stand in their own columns and are never written into `name`. What such a place is called is for the reader to
+say.
 
 ## New kinds, charging feeds and target tables
 
