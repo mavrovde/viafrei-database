@@ -1247,7 +1247,8 @@ export function dependabotFaults(text: string): string[] {
     const faults: string[] = [];
     if (!/^ {4}rebase-strategy: disabled$/mu.test(e)) faults.push(`${name}: every merge restarts its pull requests`);
     if (!/^ {6}time: "2[23]:\d\d"\n {6}timezone: Europe\/Berlin$/mu.test(e)) faults.push(`${name}: it does not run in its slot at night`);
-    if (!/^ {4}open-pull-requests-limit: [0-2]\b/mu.test(e)) faults.push(`${name}: more than two of its pull requests may be open`);
+    if (!/^ {4}open-pull-requests-limit: [0-3]\b/mu.test(e)) faults.push(`${name}: more than three of its pull requests may be open`);
+    if (name === "npm" && !/^ {8}patterns: \["vitest", "@vitest\/\*"\]$/mu.test(e)) faults.push(`${name}: a new major of the test runner comes without its coverage part`);
     if (!/^ {8}applies-to: security-updates\n {8}patterns: \["\*"\]$/mu.test(e)) faults.push(`${name}: each security update is a pull request of its own`);
     if (name === "github-actions" && !/^ {8}patterns: \["github\/codeql-action\*"\]$/mu.test(e)) faults.push(`${name}: the parts of CodeQL come one by one, and each alone is red`);
     return faults;
@@ -1262,7 +1263,8 @@ describe("dependabot.yml", () => {
     for (const [from, to, said] of [
       ["    rebase-strategy: disabled\n", "", "npm: every merge restarts its pull requests"],
       ["time: \"22:", "time: \"12:", "npm: it does not run in its slot at night"],
-      ["open-pull-requests-limit: 2", "open-pull-requests-limit: 5", "npm: more than two of its pull requests may be open"],
+      ["open-pull-requests-limit: 3", "open-pull-requests-limit: 5", "npm: more than three of its pull requests may be open"],
+      ['patterns: ["vitest", "@vitest/*"]', 'patterns: ["vitest"]', "npm: a new major of the test runner comes without its coverage part"],
       ["applies-to: security-updates", "applies-to: version-updates", "npm: each security update is a pull request of its own"],
       ['patterns: ["github/codeql-action*"]', 'patterns: ["github/codeql-action/init"]', "github-actions: the parts of CodeQL come one by one, and each alone is red"],
     ] as const) {
