@@ -159,6 +159,7 @@ jobs:
     permissions:
       contents: read
       actions: write # approves CI and Security on the release pull request
+      pull-requests: write # opens it anew when GitHub started no run for it
     steps:
       # The approval script is read from main's checkout, not the release branch.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -171,7 +172,13 @@ jobs:
           PR: ${{ needs.release-please.outputs.pr }}
         run: |
           branch=$(jq -r '.headBranchName // empty' <<<"$PR")
-          scripts/approve-release-runs.sh "$branch"
+          rc=0; scripts/approve-release-runs.sh "$branch" || rc=$?
+          # 1: GitHub started no run for this commit, and none will come by waiting: the pull request is opened anew
+          if [[ $rc == 1 ]]; then
+            scripts/reopen-release-pr.sh "$branch"
+            rc=0; scripts/approve-release-runs.sh "$branch" || rc=$?
+          fi
+          exit "$rc"
 
   tag:
     name: Annotated tag
@@ -217,6 +224,10 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.release-please.outputs.tag }}
           SHA: ${{ needs.release-please.outputs.sha }}
+          # a ref just created can answer 404 for a moment (v0.44.0, 2026-12-26: the tag stood, its read-back failed
+          # and release.yml was never started); it is read back this many times, this many seconds apart, before a refusal
+          READBACK_ATTEMPTS: "5"
+          READBACK_PAUSE_S: "3"
         run: |
           if out=$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq .object.sha 2>&1); then
             echo "::error::tag $TAG exists already ($out); a tag is never moved or reused"; exit 1
@@ -228,7 +239,13 @@ jobs:
             -f "tagger[date]=$(date -u +%Y-%m-%dT%H:%M:%SZ)" --jq .sha)
           # Creating the ref fails when the tag appeared meanwhile: refused, not moved.
           gh api -X POST "repos/$GH_REPO/git/refs" -f ref="refs/tags/$TAG" -f sha="$obj" > /dev/null
-          [[ $(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq .object.type) == tag ]] || { echo "::error::$TAG is not an annotated tag"; exit 1; }
+          type="" last="no answer" err=$(mktemp)
+          for ((i = 1; i <= READBACK_ATTEMPTS; i++)); do
+            type=$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq .object.type 2>"$err") && break
+            last=$(<"$err"); echo "read-back $i of $READBACK_ATTEMPTS: $last"; type=""
+            if (( i < READBACK_ATTEMPTS )); then sleep "$READBACK_PAUSE_S"; fi
+          done
+          [[ $type == tag ]] || { echo "::error::$TAG is not an annotated tag (read back: ${type:-$last})"; exit 1; }
           [[ $(gh api "repos/$GH_REPO/git/tags/$obj" --jq .object.sha) == "$SHA" ]] || { echo "::error::$TAG does not name $SHA"; exit 1; }
           echo "created the annotated tag $TAG on $SHA" >> "$GITHUB_STEP_SUMMARY"
       - name: Start release.yml on the tag, and see its run start

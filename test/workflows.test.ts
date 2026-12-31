@@ -5,7 +5,7 @@
  * every assertion names the line it depends on.
  */
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -348,7 +348,7 @@ describe("permissions", () => {
     expect(jobNamesById(releasePlease)).toEqual(["ready", "release-please", "approve", "tag"]);
     expect(permissions(job(releasePlease, "ready"))).toEqual(["contents: read", "actions: read"]);
     expect(permissions(job(releasePlease, "release-please"))).toEqual(["contents: write", "pull-requests: write"]);
-    expect(permissions(job(releasePlease, "approve"))).toEqual(["contents: read", "actions: write"]);
+    expect(permissions(job(releasePlease, "approve"))).toEqual(["contents: read", "actions: write", "pull-requests: write"]);
     expect(permissions(job(releasePlease, "tag"))).toEqual(["contents: write", "actions: write"]);
     expect(releasePlease).not.toMatch(/packages: write|id-token: write|attestations: write/);
   });
@@ -572,7 +572,7 @@ export function releasePleaseFaults(rp: string, wf: (name: string) => string): s
   if (gate < 0 || create < 0 || gate > create) faults.push("the tag is created before CI is checked on the release commit");
   if (exists < 0 || exists > create || !t.includes("*\"HTTP 404\"*")) faults.push("an existing tag is not refused");
   if (!t.includes('-f object="$SHA" -f type=commit') || !t.includes('-f ref="refs/tags/$TAG" -f sha="$obj"')) faults.push("the tag is not an annotated tag on the release commit");
-  if (!t.includes('--jq .object.type) == tag ]]') || !t.includes('--jq .object.sha) == "$SHA" ]]')) faults.push("the tag is not read back");
+  if (!t.includes('[[ $type == tag ]] || {') || !t.includes('--jq .object.sha) == "$SHA" ]]')) faults.push("the tag is not read back");
   for (const id of jobNamesById(rp)) {
     const j = job(rp, id);
     const checkouts = j.split("uses: actions/checkout@").length - 1;
@@ -1019,6 +1019,88 @@ describe("the release-please path", () => {
     expect(releasePageFaults(release.replace(" --source-ref %s --source-digest %s", " --source-ref %s"))).toEqual(["the notes lack --source-ref %s --source-digest %s"]);
     expect(releasePageFaults(release.replace('grep -qF "$DIGEST"', "true"))).toEqual(["the published page is not read back"]);
     expect(releasePageFaults(release.replace(' -f make_latest="$HIGHEST"', ""))).toEqual(["the page is published without saying whether it is the latest"]);
+  });
+});
+
+describe("release-please.yml creates the annotated tag and reads it back", () => {
+  const SHA = "f".repeat(40);
+  // The step's own shell text (its `run:` block), run behind a stub gh; `lag` read-backs of the new ref answer 404 first.
+  const createStep = (): string => {
+    const lines = releasePlease.split("\n");
+    const at = lines.findIndex((l) => l.includes("- name: Create the annotated tag"));
+    const run = lines.findIndex((l, i) => i > at && l.trim() === "run: |");
+    expect(at).toBeGreaterThanOrEqual(0);
+    const indent = (lines[run + 1] ?? "").search(/\S/u);
+    const body: string[] = [];
+    for (const l of lines.slice(run + 1)) {
+      if (l.trim() !== "" && l.search(/\S/u) < indent) break;
+      body.push(l.slice(indent));
+    }
+    return body.join("\n");
+  };
+  const runCreate = (lag: number, opts: { exists?: boolean; noise?: boolean } = {}): { status: number | null; out: string; calls: string } => {
+    const dir = mkdtempSync(join(tmpdir(), "rp-create-"));
+    writeFileSync(join(dir, "gh"), [
+      "#!/usr/bin/env bash",
+      `d="${dir}"`,
+      'echo "$*" >> "$d/calls"',
+      ...(opts.exists === true ? ['touch "$d/made"'] : []),
+      ...(opts.noise === true ? ['echo "A new release of gh is available" >&2'] : []),
+      'case "$*" in',
+      '  *"-X POST"*git/tags*) echo obj1;;',
+      '  *"-X POST"*git/refs*) touch "$d/made";;',
+      '  *git/ref/tags*)',
+      '    [ -e "$d/made" ] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }',
+      '    n=$(cat "$d/n" 2>/dev/null || echo 0); echo $((n + 1)) > "$d/n"',
+      `    [ "$n" -ge ${String(lag)} ] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }`,
+      "    echo tag;;",
+      `  *git/tags/obj1*) echo ${SHA};;`,
+      "esac",
+    ].join("\n"));
+    try {
+      chmodSync(join(dir, "gh"), 0o755);
+      writeFileSync(join(dir, "step.sh"), createStep());
+      const r = spawnSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", join(dir, "step.sh")], {
+        env: { ...process.env, PATH: `${dir}:${process.env.PATH ?? ""}`, GH_REPO: "o/r", TAG: "v9.9.9", SHA, GITHUB_STEP_SUMMARY: join(dir, "summary"), READBACK_ATTEMPTS: "3", READBACK_PAUSE_S: "0" },
+        encoding: "utf8",
+      });
+      const calls = existsSync(join(dir, "calls")) ? readFileSync(join(dir, "calls"), "utf8") : "";
+      return { status: r.status, out: r.stdout + r.stderr, calls };
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+
+  it("a new ref that answers 404 for a moment is read again, and the step passes (v0.44.0: one 404 failed it)", () => {
+    expect(runCreate(0).status).toBe(0);
+    const late = runCreate(2);
+    expect(late.status, late.out).toBe(0);
+    expect(late.out).toContain("read-back 1 of 3");
+  });
+
+  it("a ref still unread after every attempt fails the step, logging each answer and naming the last", () => {
+    const r = runCreate(3);
+    expect(r.status).not.toBe(0);
+    expect(r.out).toContain("read-back 3 of 3: gh: Not Found (HTTP 404)");
+    expect(r.out).toContain("is not an annotated tag (read back: gh: Not Found (HTTP 404))");
+  });
+
+  it("a notice gh writes to stderr beside a good answer does not refuse the tag", () => {
+    const r = runCreate(0, { noise: true });
+    expect(r.status, r.out).toBe(0);
+  });
+
+  it("a tag that exists already is refused and never moved: nothing is created", () => {
+    const r = runCreate(0, { exists: true });
+    expect(r.status).not.toBe(0);
+    expect(r.out).toContain("exists already");
+    expect(r.calls).not.toContain("-X POST");
+  });
+
+  it("the attempts and the pause are the step's named settings", () => {
+    const step = releasePlease;
+    expect(step).toMatch(/READBACK_ATTEMPTS: "\d+"/u);
+    expect(step).toMatch(/READBACK_PAUSE_S: "\d+"/u);
   });
 });
 
