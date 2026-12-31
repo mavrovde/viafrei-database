@@ -36,7 +36,7 @@ a release pull request open that bumps `package.json` and writes the
 merge of the release pull request into main
   -> CI and Security succeed on that commit
   -> a draft GitHub release, then the annotated tag vX.Y.Z on that commit
-     (CI and Security checked again first, and that no night is red; an
+     (CI and Security checked again first, and that no night has an open fault; an
      existing tag is refused)
   -> the release workflow, started on that tag:
      gate, build, push by digest, sign, attest, verify, tag the image
@@ -58,8 +58,8 @@ suffix: an `rc` tag publishes nothing) whose version equals `package.json`,
 whose commit is on `main` and whose CI and Security workflows concluded
 successfully on that commit (the newest run of each, a push to `main`), every
 required job of them run and green: a skipped job is no evidence.
-No night may be red either: every mutant is judged [once a night](#the-mutants)
-on `main`, and by no release.
+No night may have an open fault either: every mutant is judged
+[once a night](#the-mutants) on `main`, and by no release.
 Each image is built for `linux/amd64` only (0.39.0 is the last with
 `linux/arm64`; on an ARM machine pull and run it with
 `--platform linux/amd64`), carries the OCI
@@ -119,10 +119,16 @@ viafrei-mcp 02:47, viafrei-web 04:07, viafrei-api 05:17.
   the mutants that were not killed yet.
 - A red night opens one issue, "The night is red: Mutation nightly", or comments it
   while it is open. The next green run closes it.
-- **A red night stops every release**, and so does one that did not run for 48
-  hours or never ran. There is no exception. Repair it on `main`, repeat it there,
-  and release then:
-  `gh workflow run mutation-nightly.yml --ref main -f repeat=<run id>`.
+- **A release goes out when it is ready; the night is its insurance.** It waits for
+  no night. Only a fault a night found stops it, because a known fault is not ready:
+  repair it on `main`, repeat the night there, and release then:
+  `gh workflow run mutation-nightly.yml --ref main -f repeat=<run id>`. That holds
+  until a later run is green, however old the finding is and whatever was cut or
+  cancelled since.
+- **Everything else is a notice** in the summary of the release's job, and the
+  release goes on: a night that never ran, is still running, was cut, was cancelled
+  or lost its machine, a last green night older than 48 hours, an answer GitHub does
+  not give.
 - The repeat judges what was not killed in that run and what the change since can
   have moved, and holds both, with the names that were killed before, to the whole
   list. `scripts/mutant-scope.ts` says what a change can move, when it judges every
@@ -132,8 +138,8 @@ viafrei-mcp 02:47, viafrei-web 04:07, viafrei-api 05:17.
   "Re-run" judge anew and are not refused.)
 
 A green night speaks for the commit it ran on. A release may hold changes merged
-since, which no night has seen yet; the next one judges them, and a finding then
-stops the release after. So a pull request that adds or changes a mutant, or what
+since, which no night has seen yet; the next one judges them, and what it finds
+then stops the release after. So a pull request that adds or changes a mutant, or what
 one is planted in, proves it with `npm run mutate -- --only <text>`.
 
 The shards are cut by cost
@@ -162,9 +168,9 @@ test file is run once, unmutated, first) makes the night red.
 A version tag is never reused, moved or deleted, so
 which recovery applies depends on how far the release got:
 
-- **A night is red** (the tag job refuses and names the run, before the tag
-  exists). What was at fault decides:
-  - *Only a test, or the machine.* Repair the test on `main`, repeat the night
+- **A night found a fault** (the tag job refuses and names the run, before the tag
+  exists; a night that was only cut stops nothing). What was at fault decides:
+  - *Only a test.* Repair the test on `main`, repeat the night
     there ([The mutants](#the-mutants)), and once that is green re-run the
     failed job, `gh run rerun <run-id> --failed`, as long as only the test was
     repaired since: then the database of the release commit is the one the night
@@ -178,8 +184,8 @@ which recovery applies depends on how far the release got:
     The next release pull request is the same version again, with the repair in it.
 - **Nothing published yet** (no `:X.Y.Z` image tag; the gate, the build, the
   push or the verification failed for a reason outside the tagged commit, such
-  as a registry or runner outage, or a night that turned red after the tag, was
-  at fault in a test alone and is green again): start the release
+  as a registry or runner outage, or a finding of a night after the tag that was
+  a test's fault alone and is repaired and green): start the release
   again on its tag, `gh workflow run release.yml --ref vX.Y.Z`. The gate runs
   again in full.
 - **The image is tagged but the release page is not published** (the
