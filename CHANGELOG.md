@@ -11,6 +11,22 @@ own format (a version heading linking the comparison, entries linking their
 commits) under the Keep a Changelog section names; a released section is not
 edited by hand.
 
+## [0.49.0](https://github.com/mavrovde/viafrei-database/compare/v0.48.0...v0.49.0) (2026-12-31)
+
+
+### Added
+
+* a place of OpenStreetMap may have no name, whatever its kind ([#306](https://github.com/mavrovde/viafrei-database/issues/306)) ([1d87f6e](https://github.com/mavrovde/viafrei-database/commit/1d87f6eaca044c3419af844ff72daa596a6d7621))
+
+
+### Build and CI
+
+* a release goes out when it is ready, the nights are its insurance ([#300](https://github.com/mavrovde/viafrei-database/issues/300)) ([8049234](https://github.com/mavrovde/viafrei-database/commit/8049234b72153f3b64903a1345aa9e7e99c7e368))
+* an outside service is asked again inside the step ([#302](https://github.com/mavrovde/viafrei-database/issues/302)) ([79f77e3](https://github.com/mavrovde/viafrei-database/commit/79f77e364fd7d88690edb35bc4ccdd0e946b7ac5))
+* automatic updates take no machine from a release ([#301](https://github.com/mavrovde/viafrei-database/issues/301)) ([0544801](https://github.com/mavrovde/viafrei-database/commit/054480133293728f908bb83f0a17e7ff69c4e491))
+* heavy tests run once a night, a release waits for none of them ([#298](https://github.com/mavrovde/viafrei-database/issues/298)) ([8d4f9cc](https://github.com/mavrovde/viafrei-database/commit/8d4f9ccd34ea55f2a1658b8f1aa89071b45386c8))
+* the causes of jobs that were red once and then green ([#305](https://github.com/mavrovde/viafrei-database/issues/305)) ([2556eba](https://github.com/mavrovde/viafrei-database/commit/2556eba77b5e51b0ef3d4a4b1b75ba713de32526))
+
 ## [0.48.0](https://github.com/mavrovde/viafrei-database/compare/v0.47.0...v0.48.0) (2026-12-30)
 
 
