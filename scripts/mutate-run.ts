@@ -214,8 +214,9 @@ export function runMutants(mutants: readonly Mutant[], defaults: { readonly file
     const files = [...new Set(runs.flat())];
     if (io.run(config, files, true) !== 0) {
       const batch = failureOf(io.said?.() ?? "");
-      // the batch ends at its first failing test, which its output names; then, or where it names none, each run is asked alone
-      const alone = runs.filter((tests) => batch.files.length === 0 || batch.files.some((f) => tests.includes(f)));
+      // the batch ends at its first failing test, which its output names: the runs with it are asked alone, or every run where it names none of theirs
+      const named = runs.filter((tests) => batch.files.some((f) => tests.includes(f)));
+      const alone = named.length === 0 ? runs : named;
       const red = alone.find((tests) => io.run(config, tests) !== 0);
       // a batch that is red though the run alone is green is a refusal as well
       if (red === undefined) return refuse(`${batch.files.length === 0 ? files.join(" ") : batch.files.join(" ")} fails in the run over all ${String(files.length)} files, and passes alone,`, batch.lines);

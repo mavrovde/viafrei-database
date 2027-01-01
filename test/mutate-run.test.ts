@@ -110,6 +110,17 @@ describe("the mutation runner", () => {
     ]);
   });
 
+  it("asks every run alone when the batch names a file that is in none of them", () => {
+    const f = fake([]);
+    const asked: string[] = [];
+    const run = (_c: string | undefined, tests: readonly string[]): number => {
+      asked.push(tests.join(" "));
+      return tests.length > 1 ? 1 : 0;
+    };
+    expect(runMutants(MUTANTS, DEFAULTS, { ...f.io, run, said: () => " FAIL  test/elsewhere.test.ts > x" }).code).toBe(2);
+    expect(asked).toEqual(["test/plan.test.ts test/cli.test.ts", "test/plan.test.ts", "test/cli.test.ts"]);
+  });
+
   it("names the one failing file of a run over several, and prints that run's words", () => {
     const f = fake(["test/b.test.ts"]);
     const two: Mutant[] = [{ name: "two", from: "a", to: "A", tests: ["test/a.test.ts", "test/b.test.ts"] }];

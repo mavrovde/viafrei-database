@@ -127,10 +127,13 @@ describe.skipIf(url === undefined)("domains.hydrogen_stations and the domains ti
     await t.planted(async (c) => {
       const notes: string[] = [];
       c.on("notice", (m) => notes.push(m.message ?? ""));
-      // the first run brings a database that was made before midnight to the transaction's day
+      const none = /^ensure_daily_partitions: \d+ table\(s\) on the daily schedule in schema\(s\) public, domains, days .* 0 partition\(s\) created/;
       await c.query("select ensure_daily_partitions(30)");
+      // serve's boot made every day of both schemas; only for a database made before midnight the first run adds today's last day
+      const today = (await c.query<{ d: string }>("select to_char(current_date, 'YYYY-MM-DD') as d")).rows[0]?.d;
+      if (today === t.madeOn) expect(notes.at(-1)).toMatch(none);
       await c.query("select ensure_daily_partitions(30)");
-      expect(notes.at(-1)).toMatch(/^ensure_daily_partitions: \d+ table\(s\) on the daily schedule in schema\(s\) public, domains, days .* 0 partition\(s\) created/);
+      expect(notes.at(-1)).toMatch(none);
       const day = (await c.query<{ d: string }>("select to_char(current_date + 5, 'YYYYMMDD') as d")).rows[0]?.d ?? "";
       await c.query(`alter table ${S} detach partition domains.parking_occupancy_${day}`);
       await c.query(`drop table domains.parking_occupancy_${day}`);

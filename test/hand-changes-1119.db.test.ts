@@ -239,6 +239,7 @@ describe.skipIf(url === undefined)("0319-0321 hand changes of 2026-11-19", () =>
     own.pathname = `/${name}`;
     const dir = mkdtempSync(join(tmpdir(), "vfdb-hist1119-"));
     let pool: pg.Pool | undefined;
+    let madeOn = "";
     let migrated: Awaited<ReturnType<DatabaseService["migrate"]>> | undefined;
     let built: { parts: string[]; failed: string; loose: string; looseOid: number } | undefined;
 
@@ -258,7 +259,7 @@ describe.skipIf(url === undefined)("0319-0321 hand changes of 2026-11-19", () =>
       writeFileSync(join(roles, "settings.sql"), readFileSync(join(REPO, "db", "roles", "settings.sql"), "utf8").split("\n").filter((l) => !later.has(l)).join("\n"));
 
       // within one day: the days the hand changes saw are then the days the last migration leaves
-      await withinOneDay(async () => {
+      madeOn = await withinOneDay(async () => {
         if (pool !== undefined) await endPool(pool);
         await admin.query(`drop database if exists ${name} with (force)`);
         await admin.query(`create database ${name}`);
@@ -333,11 +334,13 @@ describe.skipIf(url === undefined)("0319-0321 hand changes of 2026-11-19", () =>
     it("ends in the schema the clean server's migration builds: indexes, attachments, compression and role settings", async () => {
       if (pool === undefined) throw new Error("no history database");
       if (clean === undefined) throw new Error("no clean database");
-      // The two were made one after the other: over midnight UTC each has a day the other has not, which says nothing here.
+      // Made on the same UTC day the two have the same days. Over midnight the clean one keeps its oldest day alone and this
+      // one its newest, and nothing else may differ.
+      const later = (Date.parse(madeOn) - Date.parse(t.madeOn)) / 86_400_000;
       const days = await partitionsOf(pool);
-      const alone = new Set([...days.filter((d) => !cleanDays.includes(d)), ...cleanDays.filter((d) => !days.includes(d))]);
+      const alone = new Set([...cleanDays.filter((d) => !days.includes(d)), ...days.filter((d) => !cleanDays.includes(d))]);
+      expect([...alone]).toEqual([...cleanDays.slice(0, later), ...days.slice(days.length - later)]);
       const shared = (c: Awaited<ReturnType<typeof catalogue>>) => ({ ...c, indexes: c.indexes.filter((x) => !alone.has(x.tbl)) });
-      expect(alone.size).toBeLessThanOrEqual(2);
       expect(shared(await catalogue(pool))).toEqual(shared(clean));
     });
 
