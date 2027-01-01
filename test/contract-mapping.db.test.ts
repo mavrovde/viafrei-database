@@ -498,16 +498,16 @@ describe("rules and coverage", () => {
   it("rule_topic and rule_statement: the curated topics and facts, German first, English appended, each with its legal basis, review date and to-verify note", async () => {
     const t = await read("select topic_code, title, title_en, reviewed_on::text as rev, source_ref, display_class, audience from contract.rule_topic order by 1");
     expect(t.map((x) => x["topic_code"] as string)).toEqual(["alcohol", "emergency", "equipment", "ev", "lez", "speed", "toll", "truck_ban", "winter"]);
-    expect(t.find((x) => x["topic_code"] === "speed")).toEqual({ topic_code: "speed", title: "Geschwindigkeiten", title_en: "Speed limits", rev: "2026-09-19", source_ref: "viafrei_rules", display_class: "open", audience: "public" });
+    expect(t.find((x) => x["topic_code"] === "speed")).toEqual({ topic_code: "speed", title: "Geschwindigkeiten", title_en: "Speed limits", rev: "2027-01-01", source_ref: "viafrei_rules", display_class: "open", audience: "public" });
     expect(
       await read("select statement_id, topic_code, position, body, legal_basis, body_en, legal_basis_url, to_verify, headline from contract.rule_statement where statement_id = 'speed.rural'"),
     ).toEqual([
-      { statement_id: "speed.rural", topic_code: "speed", position: 3, body: "Außerorts 100 km/h für Pkw und Krafträder.", legal_basis: "§ 3 StVO", body_en: "100 km/h for cars and motorcycles on roads outside built-up areas.", legal_basis_url: "https://www.gesetze-im-internet.de/stvo_2013/__3.html", to_verify: null, headline: false },
+      { statement_id: "speed.rural", topic_code: "speed", position: 3, body: "Außerorts 100 km/h für Pkw, Krafträder und andere Kraftfahrzeuge bis 3,5 t ohne Anhänger. Das gilt nicht auf Autobahnen, auf Straßen mit baulich getrennten Fahrbahnen und auf Straßen mit mindestens zwei markierten Fahrstreifen je Richtung. Dort gilt die Richtgeschwindigkeit 130 km/h, wenn kein Schild etwas anderes anordnet.", legal_basis: "§ 3 Abs. 3 StVO; Autobahn-Richtgeschwindigkeits-V", body_en: "Outside built-up areas 100 km/h for cars, motorcycles and other motor vehicles up to 3.5 t without a trailer. This does not apply on the Autobahn, on roads with physically separated carriageways or on roads with at least two marked lanes per direction. There the advisory speed of 130 km/h applies where no sign says otherwise.", legal_basis_url: "https://www.gesetze-im-internet.de/stvo_2013/__3.html", to_verify: null, headline: false },
     ]);
     const n = await read<{ n: number; topics: number; verify: number }>(
       "select count(*)::int as n, count(distinct topic_code)::int as topics, count(to_verify)::int as verify from contract.rule_statement",
     );
-    expect(n).toEqual([{ n: 74, topics: 9, verify: 24 }]);
+    expect(n).toEqual([{ n: 74, topics: 9, verify: 10 }]);
   });
 
   it("message_coverage: every Land carried by the NMS relay as measured, Berlin, BW and SH by their own feeds, BW current-only", async () => {
