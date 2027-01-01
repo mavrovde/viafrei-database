@@ -11,6 +11,13 @@ own format (a version heading linking the comparison, entries linking their
 commits) under the Keep a Changelog section names; a released section is not
 edited by hand.
 
+## [0.51.0](https://github.com/mavrovde/viafrei-database/compare/v0.50.1...v0.51.0) (2027-01-01)
+
+
+### Added
+
+* pairs of road works written by the ingestor, and the last two road feeds (0474) ([#313](https://github.com/mavrovde/viafrei-database/issues/313)) ([8def1da](https://github.com/mavrovde/viafrei-database/commit/8def1da25be871e3a3731a9b952872648ec23256))
+
 ## [0.50.1](https://github.com/mavrovde/viafrei-database/compare/v0.50.0...v0.50.1) (2027-01-01)
 
 
