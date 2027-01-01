@@ -5,6 +5,7 @@
  */
 import pg from "pg";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { utcDay } from "../src/retain.js";
 import { DomainDb } from "./domain-db.js";
 import { templateDb } from "./template-db.js";
 
@@ -42,9 +43,10 @@ describe.skipIf(url === undefined)("the template database", () => {
     await admin.end();
   });
 
-  it.skipIf(process.env["VF_DB_TEMPLATE"] === "0")("is one per tree: asked again, the same finished database, which nobody connects to", async () => {
-    const name = await templateDb(at);
-    expect(await templateDb(at)).toBe(name);
+  it.skipIf(process.env["VF_DB_TEMPLATE"] === "0")("is one per tree and day: asked again, the same finished database, which nobody connects to", async () => {
+    const day = utcDay(new Date());
+    const name = await templateDb(at, day);
+    expect(await templateDb(at, day)).toBe(name);
     const r = await admin.query("select datname, datistemplate, datallowconn from pg_database where starts_with(datname, 'test_vfdb_tpl_')");
     expect(r.rows).toEqual([{ datname: name, datistemplate: true, datallowconn: false }]);
   });

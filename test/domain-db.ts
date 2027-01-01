@@ -10,6 +10,7 @@ import { join } from "node:path";
 import pg from "pg";
 import { expect } from "vitest";
 import { loadConfig } from "../src/config.js";
+import { utcDay } from "../src/retain.js";
 import { DatabaseService } from "../src/service.js";
 import { endPool } from "../scripts/end-pool.js";
 import { byCodeUnit } from "./generator-input.js";
@@ -63,6 +64,19 @@ export async function rerunIsNoop(t: DomainDb, file: string, probe: string): Pro
   expect((await t.pool.query(probe)).rows).toEqual(before);
 }
 
+/**
+ * Makes a database within one UTC day, again when midnight passed meanwhile, and says the day. A migration and serve's
+ * boot make the day partitions around the day they run on: a database made on two days has the partitions of both, and
+ * one that is read after midnight still has those of the day before (the night of 31 December 2026).
+ */
+export async function withinOneDay(make: () => Promise<void>, today: () => string = () => utcDay(new Date())): Promise<string> {
+  for (;;) {
+    const day = today();
+    await make();
+    if (today() === day) return day;
+  }
+}
+
 export class DomainDb {
   readonly name: string;
   private readonly adminUrl: string;
@@ -70,6 +84,7 @@ export class DomainDb {
   private readonly own: URL;
   private svc: DatabaseService | undefined;
   private p: pg.Pool | undefined;
+  private day: string | undefined;
 
   constructor(url: string, suffix: string) {
     this.name = `test_vfdb_${suffix}_${String(process.pid)}`;
@@ -89,6 +104,12 @@ export class DomainDb {
     return this.p;
   }
 
+  /** The UTC day the database was made on, which its day partitions count from. */
+  get madeOn(): string {
+    if (this.day === undefined) throw new Error("the test database was not made");
+    return this.day;
+  }
+
   get files(): DatabaseService["files"] {
     if (this.svc === undefined) throw new Error("the test database was not made");
     return this.svc.files;
@@ -96,11 +117,15 @@ export class DomainDb {
 
   async make(sources: readonly Source[]): Promise<void> {
     const log = { info: () => undefined, warn: () => undefined, error: () => undefined };
-    await this.admin.query(`drop database if exists ${this.name} with (force)`);
-    const template = await templateDb(this.adminUrl);
-    await this.admin.query(`create database ${this.name}${template === null ? "" : ` template ${template}`}`);
-    this.svc = new DatabaseService({ config: loadConfig({ DATABASE_URL: this.own.toString(), DB_MIGRATE_LOCK_PAUSE_S: "1" }, "serve"), log });
-    await this.svc.boot(1_000);
+    this.day = await withinOneDay(async () => {
+      const before = this.svc;
+      if (before !== undefined) await endPool(before.pool, () => before.close());
+      await this.admin.query(`drop database if exists ${this.name} with (force)`);
+      const template = await templateDb(this.adminUrl);
+      await this.admin.query(`create database ${this.name}${template === null ? "" : ` template ${template}`}`);
+      this.svc = new DatabaseService({ config: loadConfig({ DATABASE_URL: this.own.toString(), DB_MIGRATE_LOCK_PAUSE_S: "1" }, "serve"), log });
+      await this.svc.boot(1_000);
+    });
     this.p = new pg.Pool({ connectionString: this.own.toString(), max: 2 });
     for (const [id, domain, trust] of sources) {
       await this.p.query(

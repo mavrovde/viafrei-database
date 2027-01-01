@@ -5,6 +5,7 @@ import {
   CONTROL_S,
   controlRuns,
   dirtyFiles,
+  failureOf,
   formatCosts,
   type Mutant,
   type MutateIo,
@@ -84,11 +85,41 @@ describe("the mutation runner", () => {
   it("refuses when the batch is red though each run alone is green, and when a database run fails from empty only", () => {
     const f = fake([]);
     expect(runMutants(MUTANTS, DEFAULTS, { ...f.io, run: (_c, tests) => (tests.length > 1 ? 1 : 0) })).toEqual({ code: 2, killed: 0, survived: 0 });
-    expect(f.lines.at(-1)).toContain("test/plan.test.ts test/cli.test.ts fail together, each run alone passes, UNMUTATED");
+    expect(f.lines.at(-1)).toContain("test/plan.test.ts test/cli.test.ts fails in the run over all 2 files, and passes alone, UNMUTATED");
     const g = fake([]);
     expect(runMutants(MUTANTS, DEFAULTS, { ...g.io, run: (c, _t, batch) => (c !== undefined && batch !== true ? 1 : 0) })).toEqual({ code: 2, killed: 0, survived: 0 });
     expect(g.lines.at(-1)).toContain("test/x.db.test.ts, from an empty database, fails UNMUTATED under vitest.db.config.ts");
     expect(g.writes).toEqual([]);
+  });
+
+  it("names the one failing file of a batch and prints its test and message, and asks that file alone, not the others", () => {
+    const said = "\u001B[31m ✓ test/plan.test.ts\u001B[39m\n\n\u001B[31m FAIL \u001B[39m test/cli.test.ts > cli > counts the days\nAssertionError: expected 19 to be +0\n ❯ test/cli.test.ts:4:5\n";
+    const f = fake([]);
+    const asked: string[] = [];
+    const run = (_c: string | undefined, tests: readonly string[]): number => {
+      asked.push(tests.join(" "));
+      return tests.length > 1 ? 1 : 0;
+    };
+    expect(runMutants(MUTANTS, DEFAULTS, { ...f.io, run, said: () => said })).toEqual({ code: 2, killed: 0, survived: 0 });
+    expect(asked).toEqual(["test/plan.test.ts test/cli.test.ts", "test/cli.test.ts"]);
+    expect(f.lines.slice(-4)).toEqual([
+      "    |  FAIL  test/cli.test.ts > cli > counts the days",
+      "    | AssertionError: expected 19 to be +0",
+      "    |  ❯ test/cli.test.ts:4:5",
+      "✗ refused: test/cli.test.ts fails in the run over all 2 files, and passes alone, UNMUTATED under the unit config — no mutant of it can be judged",
+    ]);
+  });
+
+  it("names the one failing file of a run over several, and prints that run's words", () => {
+    const f = fake(["test/b.test.ts"]);
+    const two: Mutant[] = [{ name: "two", from: "a", to: "A", tests: ["test/a.test.ts", "test/b.test.ts"] }];
+    expect(runMutants(two, DEFAULTS, { ...f.io, said: () => " FAIL  test/b.test.ts > b > is right\nError: no" })).toEqual({ code: 2, killed: 0, survived: 0 });
+    expect(f.lines).toEqual(["    |  FAIL  test/b.test.ts > b > is right", "    | Error: no", "✗ refused: test/b.test.ts fails UNMUTATED under the unit config — no mutant of it can be judged"]);
+  });
+
+  it("takes the last lines of a run that names no failing test, and no more than asked of one that does", () => {
+    expect(failureOf("a\nb\n\nc\n", 2)).toEqual({ files: [], lines: ["b", "c"] });
+    expect(failureOf(" FAIL  x.test.ts > a\n1\n2\n FAIL  y.test.ts > b\n", 2)).toEqual({ files: ["x.test.ts", "y.test.ts"], lines: [" FAIL  x.test.ts > a", "1"] });
   });
 
   it("with green controls, kills each mutant and restores every file", () => {

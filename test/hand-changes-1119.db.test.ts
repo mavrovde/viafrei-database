@@ -29,7 +29,7 @@ import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadConfig } from "../src/config.js";
 import { DatabaseService } from "../src/service.js";
-import { DIGEST_ROLE_AS_BASELINE, endPool } from "./domain-db.js";
+import { DIGEST_ROLE_AS_BASELINE, endPool, withinOneDay } from "./domain-db.js";
 import { REPO } from "./helpers.js";
 import { migratedSuite, reapply } from "./no-transaction-index.js";
 import { settingStatements } from "./role-settings.js";
@@ -95,7 +95,7 @@ const memory = (s: Record<string, string[]>): Record<string, string[]> =>
   );
 
 /** The schema these files decide, in a shape two databases can be compared in (a partition index named as either path names it). */
-const catalogue = async (q: Q): Promise<unknown> => ({
+const catalogue = async (q: Q) => ({
   indexes: (await geomIndexes(q)).map(({ tbl, ix, def, valid, attached_to }) => ({
     tbl,
     ix: ix.replace(/_geom_(gist|idx)$/, "_geom_*"),
@@ -111,11 +111,13 @@ describe.skipIf(url === undefined)("0319-0321 hand changes of 2026-11-19", () =>
   const { t, service } = migratedSuite(url ?? "postgresql://x@127.0.0.1/x", "hand1119");
 
   // The clean server's schema as migrate built it, before the tests below change anything.
-  let clean: unknown;
+  let clean: Awaited<ReturnType<typeof catalogue>> | undefined;
+  let cleanDays: string[] = [];
 
   describe("1 — a clean server: an empty database migrated from the first file", () => {
     beforeAll(async () => {
       clean = await catalogue(t.pool);
+      cleanDays = await partitionsOf(t.pool);
     });
 
     it("holds the parent's GiST index, valid, and every day partition's, valid and attached to it", async () => {
@@ -255,48 +257,52 @@ describe.skipIf(url === undefined)("0319-0321 hand changes of 2026-11-19", () =>
       const later = new Set(settingStatements(readFileSync(join(REPO, "db", "migrations", "0321_role_memory_k3s.sql"), "utf8")));
       writeFileSync(join(roles, "settings.sql"), readFileSync(join(REPO, "db", "roles", "settings.sql"), "utf8").split("\n").filter((l) => !later.has(l)).join("\n"));
 
-      await admin.query(`drop database if exists ${name} with (force)`);
-      await admin.query(`create database ${name}`);
-      const old = svc({ VF_DB_MIGRATIONS_DIR: mig, VF_DB_ROLES_SQL_DIR: roles });
-      try {
-        await old.boot(1_000);
-      } finally {
-        await endPool(old.pool, () => old.close());
-      }
-      pool = new pg.Pool({ connectionString: own.toString(), max: 2 });
-      expect((await pool.query<{ v: number }>("select max(version)::int as v from schema_migrations")).rows[0]?.v).toBe(318);
-      expect(memory(await roleSettings(pool))["owner"]).toEqual(["hash_mem_multiplier=1.0", "maintenance_work_mem=64MB", "work_mem=16MB"]);
-      expect(await compression(pool)).toBe("");
+      // within one day: the days the hand changes saw are then the days the last migration leaves
+      await withinOneDay(async () => {
+        if (pool !== undefined) await endPool(pool);
+        await admin.query(`drop database if exists ${name} with (force)`);
+        await admin.query(`create database ${name}`);
+        const old = svc({ VF_DB_MIGRATIONS_DIR: mig, VF_DB_ROLES_SQL_DIR: roles });
+        try {
+          await old.boot(1_000);
+        } finally {
+          await endPool(old.pool, () => old.close());
+        }
+        pool = new pg.Pool({ connectionString: own.toString(), max: 2 });
+        expect((await pool.query<{ v: number }>("select max(version)::int as v from schema_migrations")).rows[0]?.v).toBe(318);
+        expect(memory(await roleSettings(pool))["owner"]).toEqual(["hash_mem_multiplier=1.0", "maintenance_work_mem=64MB", "work_mem=16MB"]);
+        expect(await compression(pool)).toBe("");
 
-      // The hand changes, with production's statements and names: the parent ON ONLY, each partition's index
-      // built and attached — one build failed (INVALID, never attached), one built and not attached yet.
-      const parts = await partitionsOf(pool);
-      const [failed, loose] = parts;
-      if (failed === undefined || loose === undefined) throw new Error("too few autobahn_events partitions");
-      await pool.query("create index if not exists autobahn_events_geom_gist on only public.autobahn_events using gist ((geom::geometry))");
-      for (const p of parts) {
-        await pool.query(`create index concurrently if not exists ${p}_geom_gist on public.${p} using gist ((geom::geometry))`);
-        if (p !== failed && p !== loose) await pool.query(`alter index public.autobahn_events_geom_gist attach partition public.${p}_geom_gist`);
-      }
-      await pool.query(`update pg_index set indisvalid = false where indexrelid = 'public.${failed}_geom_gist'::regclass`);
-      await pool.query("set lock_timeout = '5s'");
-      await pool.query("alter table public.road_events alter column payload set compression lz4");
-      for (const [role, settings] of [
-        ["current_user", ["work_mem = '64MB'", "hash_mem_multiplier = 2", "effective_cache_size = '40GB'", "maintenance_work_mem = '256MB'"]],
-        ["viafrei_digest", ["work_mem = '64MB'", "hash_mem_multiplier = 2", "effective_cache_size = '40GB'"]],
-        ["viafrei_mcp", ["work_mem = '64MB'", "hash_mem_multiplier = 2", "effective_cache_size = '40GB'"]],
-      ] as const) {
-        for (const s of settings) await pool.query(`alter role ${role} in database ${name} set ${s}`);
-      }
-      const looseOid = (await pool.query<{ oid: number }>(`select 'public.${loose}_geom_gist'::regclass::oid::int as oid`)).rows[0]?.oid ?? 0;
-      built = { parts, failed, loose, looseOid };
+        // The hand changes, with production's statements and names: the parent ON ONLY, each partition's index
+        // built and attached — one build failed (INVALID, never attached), one built and not attached yet.
+        const parts = await partitionsOf(pool);
+        const [failed, loose] = parts;
+        if (failed === undefined || loose === undefined) throw new Error("too few autobahn_events partitions");
+        await pool.query("create index if not exists autobahn_events_geom_gist on only public.autobahn_events using gist ((geom::geometry))");
+        for (const p of parts) {
+          await pool.query(`create index concurrently if not exists ${p}_geom_gist on public.${p} using gist ((geom::geometry))`);
+          if (p !== failed && p !== loose) await pool.query(`alter index public.autobahn_events_geom_gist attach partition public.${p}_geom_gist`);
+        }
+        await pool.query(`update pg_index set indisvalid = false where indexrelid = 'public.${failed}_geom_gist'::regclass`);
+        await pool.query("set lock_timeout = '5s'");
+        await pool.query("alter table public.road_events alter column payload set compression lz4");
+        for (const [role, settings] of [
+          ["current_user", ["work_mem = '64MB'", "hash_mem_multiplier = 2", "effective_cache_size = '40GB'", "maintenance_work_mem = '256MB'"]],
+          ["viafrei_digest", ["work_mem = '64MB'", "hash_mem_multiplier = 2", "effective_cache_size = '40GB'"]],
+          ["viafrei_mcp", ["work_mem = '64MB'", "hash_mem_multiplier = 2", "effective_cache_size = '40GB'"]],
+        ] as const) {
+          for (const s of settings) await pool.query(`alter role ${role} in database ${name} set ${s}`);
+        }
+        const looseOid = (await pool.query<{ oid: number }>(`select 'public.${loose}_geom_gist'::regclass::oid::int as oid`)).rows[0]?.oid ?? 0;
+        built = { parts, failed, loose, looseOid };
 
-      const head = svc({});
-      try {
-        migrated = await head.migrate("cli");
-      } finally {
-        await endPool(head.pool, () => head.close());
-      }
+        const head = svc({});
+        try {
+          migrated = await head.migrate("cli");
+        } finally {
+          await endPool(head.pool, () => head.close());
+        }
+      });
     }, 900_000);
 
     afterAll(async () => {
@@ -326,8 +332,13 @@ describe.skipIf(url === undefined)("0319-0321 hand changes of 2026-11-19", () =>
 
     it("ends in the schema the clean server's migration builds: indexes, attachments, compression and role settings", async () => {
       if (pool === undefined) throw new Error("no history database");
-      expect(clean).toBeDefined();
-      expect(await catalogue(pool)).toEqual(clean);
+      if (clean === undefined) throw new Error("no clean database");
+      // The two were made one after the other: over midnight UTC each has a day the other has not, which says nothing here.
+      const days = await partitionsOf(pool);
+      const alone = new Set([...days.filter((d) => !cleanDays.includes(d)), ...cleanDays.filter((d) => !days.includes(d))]);
+      const shared = (c: Awaited<ReturnType<typeof catalogue>>) => ({ ...c, indexes: c.indexes.filter((x) => !alone.has(x.tbl)) });
+      expect(alone.size).toBeLessThanOrEqual(2);
+      expect(shared(await catalogue(pool))).toEqual(shared(clean));
     });
 
     it("runs again as a no-op", async () => {

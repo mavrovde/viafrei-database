@@ -127,6 +127,8 @@ describe.skipIf(url === undefined)("domains.hydrogen_stations and the domains ti
     await t.planted(async (c) => {
       const notes: string[] = [];
       c.on("notice", (m) => notes.push(m.message ?? ""));
+      // the first run brings a database that was made before midnight to the transaction's day
+      await c.query("select ensure_daily_partitions(30)");
       await c.query("select ensure_daily_partitions(30)");
       expect(notes.at(-1)).toMatch(/^ensure_daily_partitions: \d+ table\(s\) on the daily schedule in schema\(s\) public, domains, days .* 0 partition\(s\) created/);
       const day = (await c.query<{ d: string }>("select to_char(current_date + 5, 'YYYYMMDD') as d")).rows[0]?.d ?? "";
