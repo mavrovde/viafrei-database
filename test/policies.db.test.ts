@@ -95,7 +95,7 @@ describe("the policy table", () => {
     const tables = await db.pool.query<{ n: string }>(
       "select count(*) n from pg_class c join pg_namespace s on s.oid = c.relnamespace where s.nspname in ('public', 'domains') and c.relrowsecurity and c.relkind in ('r', 'p')",
     );
-    expect(Number(tables.rows[0]?.n)).toBe(46); // 0405 +2, 0406 +4, 0407 +2, 0408 +5, 0409 +3 domain tables; 0390 +3 public charging tables, 0392 -2 domain ones, 0394 feed_runs and charging_feed_register, 0397 transit_punctuality, 0456 energy_page_slug_history
+    expect(Number(tables.rows[0]?.n)).toBe(47); // 0405 +2, 0406 +4, 0407 +2, 0408 +5, 0409 +3 domain tables; 0390 +3 public charging tables, 0392 -2 domain ones, 0394 feed_runs and charging_feed_register, 0397 transit_punctuality, 0456 energy_page_slug_history, 0474 road_event_twins
     const stray = await db.pool.query<{ stray: string }>(RLS_UNCOVERED_SQL);
     expect(stray.rows.map((r) => r.stray)).toEqual([]);
   });

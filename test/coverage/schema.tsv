@@ -4312,3 +4312,10 @@ grant	viafrei_live_ingestor@public.fuel_station_watch	test/fuel-station-missing-
 grant	viafrei_live_ingestor@public.fuel_stations	test/fuel-station-missing-since-0458.db.test.ts > viafrei_live_ingestor records the first word, withdraws the station and takes both back
 grant	viafrei_live_ingestor@public.fuel_stations	test/fuel-station-missing-since-0458.db.test.ts > viafrei_live_ingestor writes no other column of either table than before, and deletes no row
 table	public.fuel_station_watch	test/fuel-station-missing-since-0458.db.test.ts > a watched station is not reported missing until somebody says so
+grant	viafrei_ingestor@public.road_event_twins	test/last-road-sources-0474.db.test.ts > the ingestor pairs rows of its own feeds, from the run of either, and ends such a pair
+grant	viafrei_ingestor@public.road_event_twins	test/last-road-sources-0474.db.test.ts > it writes no pair with a row of the platform's, with no row, or without a source of its own
+policy	public.road_event_twins.road_event_twins_ingestor_insert	test/last-road-sources-0474.db.test.ts > the ingestor pairs rows of its own feeds, from the run of either, and ends such a pair
+policy	public.road_event_twins.road_event_twins_ingestor_insert	test/last-road-sources-0474.db.test.ts > it writes no pair with a row of the platform's, with no row, or without a source of its own
+policy	public.road_event_twins.road_event_twins_ingestor_delete	test/last-road-sources-0474.db.test.ts > the ingestor pairs rows of its own feeds, from the run of either, and ends such a pair
+policy	public.road_event_twins.road_event_twins_ingestor_delete	test/last-road-sources-0474.db.test.ts > it deletes no pair with a row of the platform's, none without a source of its own, and one whose rows are gone
+policy	public.road_event_twins.road_event_twins_read	test/last-road-sources-0474.db.test.ts > every reader reads every pair, and its plan is the one without row-level security
