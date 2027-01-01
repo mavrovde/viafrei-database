@@ -20,7 +20,7 @@ import { requireDatabase } from "./charging-status-fixture.js";
 import { rerunIsNoop } from "./domain-db.js";
 import { REPO } from "./helpers.js";
 import { migratedSuite } from "./no-transaction-index.js";
-import { changed, factsOf, HELD, registeredSource, type Json } from "./source-facts-fixture.js";
+import { asRole, changed, factsOf, HELD, registeredSource, type Json } from "./source-facts-fixture.js";
 
 const url = process.env["TEST_DATABASE_URL"];
 requireDatabase(url, "0474 last road sources", "0474");
@@ -45,23 +45,9 @@ describe.skipIf(url === undefined)("0474 last road sources", () => {
   const { t } = migratedSuite(url ?? "postgresql://x@127.0.0.1/x", "roads0474");
   const q = async <T>(c: pg.PoolClient | pg.Pool, sql: string, p: unknown[] = []): Promise<T[]> => (await c.query(sql, p)).rows as T[];
 
-  /** Runs one statement as `role` under `source`, inside a savepoint kept only when it succeeds. */
-  const as = async (c: pg.PoolClient, role: string, source: string, sql: string, p: unknown[] = []): Promise<unknown[]> => {
-    await c.query("savepoint s");
-    try {
-      await c.query("select set_config('viafrei.source_id', $1, true)", [source]);
-      await c.query(`set local role ${role}`);
-      const r = await c.query<Record<string, unknown>>(sql, p);
-      await c.query("reset role");
-      return r.rows;
-    } catch (e) {
-      await c.query("rollback to savepoint s");
-      throw e;
-    }
-  };
-  const mine = (c: pg.PoolClient, sql: string, source = TWIN): Promise<unknown[]> => as(c, "viafrei_ingestor", source, sql);
+  const mine = (c: pg.PoolClient, sql: string, source = TWIN): Promise<unknown[]> => asRole(c, "viafrei_ingestor", source, sql);
   const register = (c: pg.PoolClient, id: string, changes: Readonly<Record<string, Json>> = {}): Promise<unknown[]> =>
-    as(c, "viafrei_ingestor", id, "select ingestor.register_source($1::jsonb)", [JSON.stringify(changed(factsOf(id), changes))]);
+    asRole(c, "viafrei_ingestor", id, "select ingestor.register_source($1::jsonb)", [JSON.stringify(changed(factsOf(id), changes))]);
 
   /** Two lists of the ingestor (rows 1, 2 and 11, 12) and one of the platform (21, 22), in a transaction rolled back after. */
   const planted = (fn: (c: pg.PoolClient) => Promise<void>): Promise<void> =>
@@ -113,10 +99,10 @@ describe.skipIf(url === undefined)("0474 last road sources", () => {
   it("every reader reads every pair, and its plan is the one without row-level security", async () => {
     await planted(async (c) => {
       for (const sql of [PAIR(21, 1), PAIR(98, 99)]) await c.query(sql);
-      const plan = async (role: string): Promise<unknown[]> => as(c, role, "", `explain (costs off) select origin_id from ${TWINS} where twin_id = 21`);
+      const plan = async (role: string): Promise<unknown[]> => asRole(c, role, "", `explain (costs off) select origin_id from ${TWINS} where twin_id = 21`);
       const secured: unknown[][] = [];
       for (const role of ["api_reader", "viafrei_mcp", "viafrei_ingestor"]) {
-        expect(await as(c, role, "", `select twin_id::int t from ${TWINS} order by 1`), role).toEqual([{ t: 21 }, { t: 98 }]);
+        expect(await asRole(c, role, "", `select twin_id::int t from ${TWINS} order by 1`), role).toEqual([{ t: 21 }, { t: 98 }]);
         secured.push(await plan(role));
       }
       await c.query(`alter table ${TWINS} disable row level security`);

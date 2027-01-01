@@ -18,7 +18,7 @@ import type pg from "pg";
 import { describe, expect, it } from "vitest";
 import { REPO } from "./helpers.js";
 import { migratedSuite } from "./no-transaction-index.js";
-import { changed, factsOf, HELD, registeredSource, type Facts, type Json } from "./source-facts-fixture.js";
+import { asRole, changed, factsOf, HELD, registeredSource, type Facts, type Json } from "./source-facts-fixture.js";
 
 const url = process.env["TEST_DATABASE_URL"];
 
@@ -48,25 +48,11 @@ const READ = `select s.source_feed feed, t.vehicles_available::int n from public
 describe.skipIf(url === undefined)("0429 ingestor sharing targets", () => {
   const { t } = migratedSuite(url ?? "postgresql://x@127.0.0.1/x", "sharing0429");
 
-  /** Runs one statement as `role` under `source`, inside a savepoint kept only when it succeeds. */
-  const as = async (c: pg.PoolClient, role: string, source: string, sql: string, p: unknown[] = []): Promise<unknown[]> => {
-    await c.query("savepoint s");
-    try {
-      await c.query("select set_config('viafrei.source_id', $1, true)", [source]);
-      await c.query(`set local role ${role}`);
-      const r = await c.query<Record<string, unknown>>(sql, p);
-      await c.query("reset role");
-      return r.rows;
-    } catch (e) {
-      await c.query("rollback to savepoint s");
-      throw e;
-    }
-  };
-  const mine = (c: pg.PoolClient, sql: string): Promise<unknown[]> => as(c, "viafrei_ingestor", ID, sql);
+  const mine = (c: pg.PoolClient, sql: string): Promise<unknown[]> => asRole(c, "viafrei_ingestor", ID, sql);
   const register = async (c: pg.PoolClient, id: string, changes: Readonly<Record<string, Json>> = {}): Promise<void> => {
     const facts: Facts = changed(factsOf(id), changes);
     await registeredSource(c, id);
-    await as(c, "viafrei_ingestor", id, "select ingestor.register_source($1::jsonb)", [JSON.stringify(facts)]);
+    await asRole(c, "viafrei_ingestor", id, "select ingestor.register_source($1::jsonb)", [JSON.stringify(facts)]);
   };
   const refused = (word: string): object => ({ code: "42501", message: expect.stringContaining(word) as string });
 
@@ -74,7 +60,7 @@ describe.skipIf(url === undefined)("0429 ingestor sharing targets", () => {
     await t.planted(async (c) => {
       await register(c, ID);
       for (const sql of [SYSTEM(ID, "sys1"), STATION(ID, "sys1"), COUNT("sys1")]) await mine(c, sql);
-      expect(await as(c, "api_reader", "", READ)).toEqual([{ feed: ID, n: 3 }]);
+      expect(await asRole(c, "api_reader", "", READ)).toEqual([{ feed: ID, n: 3 }]);
       await mine(c, "update public.gbfs_systems set status_seen_at = now() where system_id = 'sys1'");
       for (const sql of ["update public.gbfs_station_status set vehicles_available = 0", "delete from public.gbfs_station_status", "delete from public.gbfs_systems"]) {
         await expect(mine(c, sql), sql).rejects.toMatchObject({ code: "42501" });
@@ -86,13 +72,13 @@ describe.skipIf(url === undefined)("0429 ingestor sharing targets", () => {
     await t.planted(async (c) => {
       await register(c, ID);
       await register(c, OTHER);
-      await as(c, "viafrei_ingestor", OTHER, SYSTEM(OTHER, "sys2"));
+      await asRole(c, "viafrei_ingestor", OTHER, SYSTEM(OTHER, "sys2"));
       await expect(mine(c, SYSTEM(OTHER, "sys3"))).rejects.toMatchObject(refused("ingestor.guard_owner"));
       await expect(mine(c, "update public.gbfs_systems set name = 'y' where system_id = 'sys2'")).rejects.toMatchObject(refused("ingestor.guard_owner"));
       for (const system of ["sys2", "sys_unknown"]) await expect(mine(c, COUNT(system)), system).rejects.toMatchObject(refused(`system ${system} is of`));
-      await as(c, "viafrei_ingestor", OTHER, COUNT("sys2"));
+      await asRole(c, "viafrei_ingestor", OTHER, COUNT("sys2"));
       await c.query(SYSTEM("gbfs_nextbike", "sys4"));
-      await expect(as(c, "viafrei_ingestor", "gbfs_nextbike", COUNT("sys4"))).rejects.toMatchObject(refused("gbfs_nextbike is not the ingestor's"));
+      await expect(asRole(c, "viafrei_ingestor", "gbfs_nextbike", COUNT("sys4"))).rejects.toMatchObject(refused("gbfs_nextbike is not the ingestor's"));
       await c.query(COUNT("sys4"));
       for (const [what, changes] of HELD) {
         await register(c, ID, changes);
@@ -107,8 +93,8 @@ describe.skipIf(url === undefined)("0429 ingestor sharing targets", () => {
         await register(c, ID);
         for (const sql of [SYSTEM(ID, "sys1"), STATION(ID, "sys1"), COUNT("sys1")]) await mine(c, sql);
         await register(c, ID, changes);
-        expect(await as(c, "api_reader", "", READ), what).toEqual([]);
-        expect(await as(c, "api_reader", "", "select 1 from public.source_rules where priority < 0 and $1 ~ pattern", [ID]), what).toHaveLength(1);
+        expect(await asRole(c, "api_reader", "", READ), what).toEqual([]);
+        expect(await asRole(c, "api_reader", "", "select 1 from public.source_rules where priority < 0 and $1 ~ pattern", [ID]), what).toHaveLength(1);
         await expect(mine(c, "update public.gbfs_systems set status_seen_at = now()"), what).rejects.toMatchObject(refused("ingestor.guard_shown_kept"));
         await mine(c, "update public.gbfs_systems set admitted = false, licence_basis = null, refused_reason = 'held'");
         expect((await c.query("select admitted from public.gbfs_systems where system_id = 'sys1'")).rows, what).toEqual([{ admitted: false }]);
@@ -122,7 +108,7 @@ describe.skipIf(url === undefined)("0429 ingestor sharing targets", () => {
       await expect(mine(c, SYSTEM(ID, "sys1").replace("'CC0-1.0'", "'CC-BY-4.0'"))).rejects.toMatchObject({ code: "23514", constraint: "gbfs_systems_admitted_licence" });
       await mine(c, SYSTEM(ID, "sys1", false));
       await mine(c, STATION(ID, "sys1"));
-      expect(await as(c, "api_reader", "", READ)).toEqual([]);
+      expect(await asRole(c, "api_reader", "", READ)).toEqual([]);
       for (const feed of ["gbfs_nextbike", "gbfs_donkey"]) await c.query(SYSTEM(feed, feed));
       await expect(c.query(SYSTEM("gbfs_unknown", "sys9"))).rejects.toMatchObject(refused("ingestor.guard_shown_kept"));
     });

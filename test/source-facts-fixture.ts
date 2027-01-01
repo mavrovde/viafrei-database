@@ -69,3 +69,18 @@ export async function registeredSource(c: pg.PoolClient, id: string): Promise<vo
     [id],
   );
 }
+
+/** Runs one statement as `role` under `source`, inside a savepoint kept only when it succeeds. */
+export async function asRole(c: pg.PoolClient, role: string, source: string, sql: string, p: unknown[] = []): Promise<unknown[]> {
+  await c.query("savepoint s");
+  try {
+    await c.query("select set_config('viafrei.source_id', $1, true)", [source]);
+    await c.query(`set local role ${role}`);
+    const r = await c.query<Record<string, unknown>>(sql, p);
+    await c.query("reset role");
+    return r.rows;
+  } catch (e) {
+    await c.query("rollback to savepoint s");
+    throw e;
+  }
+}
