@@ -11,6 +11,18 @@ own format (a version heading linking the comparison, entries linking their
 commits) under the Keep a Changelog section names; a released section is not
 edited by hand.
 
+## [0.50.0](https://github.com/mavrovde/viafrei-database/compare/v0.49.0...v0.50.0) (2027-01-01)
+
+
+### Added
+
+* indexes for places by name around a point and by operator ([#309](https://github.com/mavrovde/viafrei-database/issues/309)) ([28183c4](https://github.com/mavrovde/viafrei-database/commit/28183c4c230c2754168d2e8fd9c07f52a3f797c0))
+
+
+### Fixed
+
+* **test:** a suite that runs over midnight counts from its database's day ([#308](https://github.com/mavrovde/viafrei-database/issues/308)) ([8f7a139](https://github.com/mavrovde/viafrei-database/commit/8f7a1392a28a23e0112c5db910852815d575d41b))
+
 ## [0.49.0](https://github.com/mavrovde/viafrei-database/compare/v0.48.0...v0.49.0) (2026-12-31)
 
 
