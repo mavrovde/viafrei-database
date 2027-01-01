@@ -73,7 +73,7 @@ const gitBin = (): string => {
   return found;
 };
 const vitest = (args: readonly string[], env: NodeJS.ProcessEnv) =>
-  spawnSync(process.execPath, [VITEST, "run", ...args], { cwd: ROOT, encoding: "utf8", env: { ...env, PATH: FIXED_PATH, ...(psqlBin === null ? {} : { VF_DB_PSQL: psqlBin }) } });
+  spawnSync(process.execPath, [VITEST, "run", ...args], { cwd: ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, env: { ...env, PATH: FIXED_PATH, ...(psqlBin === null ? {} : { VF_DB_PSQL: psqlBin }) } });
 
 const only = process.argv.includes("--only") ? process.argv[process.argv.indexOf("--only") + 1] ?? "" : null;
 const shardArg = process.argv.includes("--shard") ? process.argv[process.argv.indexOf("--shard") + 1] ?? "" : null;
@@ -127,8 +127,14 @@ if (dirty.length > 0) {
   process.exit(2);
 }
 const measured = new Map<string, number>();
+let said = "";
 const result = runMutants(selected, { file: FILE, tests: TESTS }, {
-  run: (config, tests, batch) => vitest([...(config === undefined ? [] : ["--config", config]), "--bail=1", ...tests], config === undefined ? process.env : { ...process.env, VF_REQUIRE_DB: "1", ...(batch === true ? {} : { VF_DB_TEMPLATE: "0" }) }).status,
+  run: (config, tests, batch) => {
+    const r = vitest([...(config === undefined ? [] : ["--config", config]), "--bail=1", ...tests], config === undefined ? process.env : { ...process.env, VF_REQUIRE_DB: "1", ...(batch === true ? {} : { VF_DB_TEMPLATE: "0" }) });
+    said = `${r.stdout}\n${r.stderr}`;
+    return r.status;
+  },
+  said: () => said,
   read: (f) => readFileSync(f, "utf8"),
   write: (f, text) => writeFileSync(f, text),
   log: (line) => console.log(line),

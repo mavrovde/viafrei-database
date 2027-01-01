@@ -220,10 +220,11 @@ describe.skipIf(url === undefined)("0322 and the maintenance commands", () => {
   });
 
   describe("3 — partitions retain", () => {
-    const T = utcDay(new Date());
-    // The clock stands still at noon of T: the planted days count from T, and a run that passed midnight UTC between planting
-    // and pruning found one more day due (the night run of 27 December 2026).
+    // The clock stands still at noon of T, the day the database was made on: its own days and the planted ones count from T.
+    // A run that passed midnight UTC between planting and pruning found one more day due (the night run of 27 December 2026).
+    let T = "";
     beforeAll(() => {
+      T = t.madeOn;
       vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${T}T12:00:00Z`) });
     });
     afterAll(() => {

@@ -27,7 +27,7 @@ beforeAll(async () => {
   } finally {
     c.release();
   }
-});
+}, 900_000);
 afterAll(async () => {
   await db.drop();
 });

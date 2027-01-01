@@ -3,7 +3,8 @@ import { appendFileSync, mkdtempSync, mkdirSync, renameSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { templateDb, treeKey } from "./template-db.js";
+import { withinOneDay } from "./domain-db.js";
+import { templateDb, templateName, treeKey } from "./template-db.js";
 
 const roots: string[] = [];
 afterEach(() => {
@@ -42,6 +43,26 @@ describe("the template database's key", () => {
     const before = treeKey(r, ["db", "src"]);
     change(r);
     expect(treeKey(r, ["db", "src"])).not.toBe(before);
+  });
+
+  it("names a template after its tree and its UTC day, so that none is used over midnight", () => {
+    const names = [templateName("a".repeat(16), "2026-12-31"), templateName("a".repeat(16), "2027-01-01"), templateName("b".repeat(16), "2027-01-01")];
+    expect(new Set(names).size).toBe(3);
+    // with the suffix of an unfinished one it is still a name PostgreSQL keeps whole (63 bytes)
+    for (const n of names) expect(`${n}_making`).toMatch(/^test_vfdb_tpl_[a-z0-9_]{1,49}$/);
+  });
+
+  it("a database whose making passed midnight is made again, and the day said is the one it was made on", async () => {
+    const days = ["2026-12-31", "2027-01-01", "2027-01-01", "2027-01-01"];
+    let made = 0;
+    const day = await withinOneDay(
+      () => {
+        made += 1;
+        return Promise.resolve();
+      },
+      () => days.shift() ?? "asked too often",
+    );
+    expect([day, made]).toEqual(["2027-01-01", 2]);
   });
 
   it("VF_DB_TEMPLATE=0 makes and names none, and asks no server", async () => {

@@ -20,6 +20,8 @@ export type Mutant = { readonly name: string; readonly from: string; readonly to
 export type MutateIo = {
   /** One vitest run; `config` undefined is the unit suite; `batch` is a control over many files. The status is the process's. */
   readonly run: (config: string | undefined, tests: readonly string[], batch?: boolean) => number | null;
+  /** What the last run printed: a refused control names its failing test from it. */
+  readonly said?: () => string;
   readonly read: (file: string) => string;
   readonly write: (file: string, text: string) => void;
   readonly log: (line: string) => void;
@@ -84,6 +86,14 @@ export function parseCosts(text: string): Map<string, number> {
 export function formatCosts(costs: Costs): string {
   const names = [...costs.keys()].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   return `# seconds\tmutant (npm run mutate -- --costs-out; regenerated from a night)\n${names.map((n) => `${(costs.get(n) ?? 0).toFixed(1)}\t${n}`).join("\n")}\n`;
+}
+
+/** What a vitest run says of its failing tests: the files, and the lines from its first FAIL on, without colours, at most `most`. */
+export function failureOf(said: string, most = 30): { readonly files: readonly string[]; readonly lines: readonly string[] } {
+  const lines = said.replace(/\u001B\[[0-9;]*m/g, "").split("\n").map((l) => l.trimEnd()).filter((l) => l !== "");
+  const files = new Set(lines.map((l) => /^\s*FAIL\s+(\S+)/.exec(l)?.[1]).filter((f) => f !== undefined));
+  const at = lines.findIndex((l) => /^\s*FAIL\s/.test(l));
+  return { files: [...files], lines: at < 0 ? lines.slice(-most) : lines.slice(at, at + most) };
 }
 
 const median = (values: readonly number[]): number => {
@@ -196,21 +206,28 @@ export function runMutants(mutants: readonly Mutant[], defaults: { readonly file
   for (const [config, tests] of controlRuns(mutants, defaults)) bySuite.set(config, [...(bySuite.get(config) ?? []), tests]);
   for (const [config, runs] of bySuite) {
     const under = config ?? "the unit config";
-    const refuse = (what: string): MutateResult => {
+    const refuse = (what: string, why: readonly string[]): MutateResult => {
+      for (const l of why) io.log(`    | ${l}`);
       io.log(`✗ refused: ${what} UNMUTATED under ${under}${config === undefined ? "" : " (TEST_DATABASE_URL and psql set?)"} — no mutant of it can be judged`);
       return { code: 2, killed: 0, survived: 0 };
     };
     const files = [...new Set(runs.flat())];
     if (io.run(config, files, true) !== 0) {
-      // named one by one; a batch that is red though each run alone is green is a refusal as well
-      const red = runs.find((tests) => io.run(config, tests) !== 0);
-      return refuse(red === undefined ? `${files.join(" ")} fail together, each run alone passes,` : `${red.join(" ")} fails`);
+      const batch = failureOf(io.said?.() ?? "");
+      // the batch ends at its first failing test, which its output names: the runs with it are asked alone, or every run where it names none of theirs
+      const named = runs.filter((tests) => batch.files.some((f) => tests.includes(f)));
+      const alone = named.length === 0 ? runs : named;
+      const red = alone.find((tests) => io.run(config, tests) !== 0);
+      // a batch that is red though the run alone is green is a refusal as well
+      if (red === undefined) return refuse(`${batch.files.length === 0 ? files.join(" ") : batch.files.join(" ")} fails in the run over all ${String(files.length)} files, and passes alone,`, batch.lines);
+      const own = failureOf(io.said?.() ?? "");
+      return refuse(`${(own.files.length === 0 ? red : own.files).join(" ")} fails`, own.lines);
     }
     io.log(`  control: ${files.join(" ")} pass${files.length === 1 ? "es" : ""} unmutated under ${under}`);
     // a database mutant's run migrates from empty, not from the template: one such run must pass as well
     const first = runs[0];
     if (config === undefined || first === undefined) continue;
-    if (io.run(config, first) !== 0) return refuse(`${first.join(" ")}, from an empty database, fails`);
+    if (io.run(config, first) !== 0) return refuse(`${first.join(" ")}, from an empty database, fails`, failureOf(io.said?.() ?? "").lines);
     io.log(`  control: ${first.join(" ")} passes unmutated from an empty database`);
   }
   const restore = (): void => {
