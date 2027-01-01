@@ -66,20 +66,29 @@ describe.skipIf(url === undefined)("0473 driving rules", () => {
   it("states the thresholds, sums and exceptions of the law in both languages", async () => {
     const rule = Object.fromEntries((await t.pool.query<Fact>(FACTS)).rows.map((r) => [r.fact_key, r]));
     const says: readonly [string, RegExp, RegExp][] = [
-      ["toll.truck", /mehr als 3,5 t .*unter 7,5 t/u, /more than 3\.5 t.*under 7\.5 t/u],
+      ["toll.truck", /mehr als 3,5 t .*unter 7,5 t.*nicht gewerblich/u, /more than 3\.5 t.*under 7\.5 t.*not commercial haulage/u],
+      ["alcohol.novice", /jedem ausländischen Führerschein, die Probezeit auch mit einem EU- oder EWR-Führerschein/u, /any foreign licence; the probationary period also applies with an EU or EEA licence/u],
+      ["alcohol.bicycle", /ab 1,6 ‰.*ab 0,3 ‰/u, /from 1\.6 ‰.*0\.3 ‰/u],
       ["alcohol.penalty", /ab 0,5 ‰ .*500 €, zwei Punkte und einen Monat/u, /from 0\.5 ‰ .*€500, two points and a one-month/u],
       ["equipment.first_aid_kit", /Januar 1998 oder Januar 2014/u, /January 1998 or January 2014/u],
-      ["equipment.foreign_licence", /solange sie selbst gültig sind.*sechs Monate.*Pflicht/u, /as long as they are valid themselves.*six months.*compulsory/u],
-      ["equipment.lights", /die Sicht erheblich behindert/u, /considerably impairs visibility/u],
+      ["equipment.foreign_licence", /solange sie selbst gültig sind.*sechs Monate.*Lernführerscheine.*18 Jahre.*Pflicht/u, /as long as they are valid themselves.*six months.*Learner.*18 for cars.*compulsory/u],
+      ["equipment.lights", /im Tunnel .*die Sicht erheblich behindert/u, /in tunnels .*considerably impairs visibility/u],
       ["ev.e_kennzeichen", /höchstens 50 g .*mindestens 80 km/u, /at most 50 g .*at least 80 km/u],
       ["ev.green_plakette", /ohne Feinstaubplakette in die Umweltzone/u, /enter the Umweltzone without a Feinstaubplakette/u],
-      ["speed.trailer_truck", /Wohnmobile über 3,5 t bis 7,5 t .*auf der Autobahn 100 km\/h/u, /Motorhomes over 3\.5 t up to 7\.5 t .*100 km\/h on the Autobahn/u],
+      ["ev.price_shape", /Ab 50 kW .*an der Station selbst/u, /From 50 kW.*at the station itself/u],
+      ["lez.penalty", /zu fahren oder zu parken .*100 €, wenn das Fahrzeug nicht ausgenommen ist/u, /Driving or parking .*€100, unless the vehicle is exempt/u],
+      ["speed.trailer_truck", /mit Anhänger oder über 7,5 t außerorts 60 km\/h\. Wohnmobile über 3,5 t bis 7,5 t .*auf der Autobahn 100 km\/h/u, /60 km\/h on rural roads with a trailer or over 7\.5 t\. Motorhomes over 3\.5 t up to 7\.5 t .*100 km\/h on the Autobahn/u],
       ["truck_ban.sunday", /geschäftsmäßig oder gegen Entgelt.*Leerfahrten/u, /commercially or for payment.*empty runs/u],
       ["winter.situational", /auch im Winter mit Sommerreifen/u, /on summer tyres even in winter/u],
     ];
     for (const [key, de, en] of says) {
       expect(rule[key]?.body_de, key).toMatch(de);
       expect(rule[key]?.body_en, key).toMatch(en);
+    }
+    // Three rules speak of foreign plates and stickers: they say the same.
+    for (const key of ["lez.foreign_stickers", "ev.green_plakette", "ev.e_kennzeichen"]) {
+      expect(rule[key]?.body_de, key).toMatch(/Kennzeichen und Plaketten, die andere Staaten eigens für Elektrofahrzeuge ausgeben/u);
+      expect(rule[key]?.body_en, key).toMatch(/plates and stickers that other countries issue specifically for electric vehicles/u);
     }
   });
 
