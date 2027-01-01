@@ -9,6 +9,7 @@
     ["db: 0474 the readers see no pair","for select using (true);","for select to viafrei_ingestor using (true);"],
     ["db: 0474 the strategies on motorways are refused","known_feeds || array['autobahn', 'routing_bab']","known_feeds || array['autobahn']"],
     ["db: 0474 the messages of the motorways are refused","known_feeds || array['autobahn', 'routing_bab']","known_feeds || array['routing_bab']"],
-    ["db: 0474 the feeds known before are lost","unnest(known_feeds || array","unnest(array"]
+    ["db: 0474 the feeds known before are lost","unnest(known_feeds || array","unnest(array"],
+    ["db: 0474 readers wait two seconds behind the change","\nset local lock_timeout = '200ms';","\nset local lock_timeout = '2s';"]
   ] }
 ]

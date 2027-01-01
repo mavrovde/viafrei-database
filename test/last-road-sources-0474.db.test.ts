@@ -173,6 +173,13 @@ describe.skipIf(url === undefined)("0474 last road sources", () => {
       (select known_feeds from ingestor.target_tables where table_name = 'public.road_events') known, (select count(*)::int from ingestor.target_tables) tables
     from pg_class c where c.oid = '${TWINS}'::regclass`;
 
+  it("a reader waits behind the change for 200 ms at most", async () => {
+    await t.planted(async (c) => {
+      await c.query(FILE);
+      expect((await c.query("select current_setting('lock_timeout') l")).rows).toEqual([{ l: "200ms" }]);
+    });
+  });
+
   it("applied again, changes nothing, and keeps the feeds the list had", async () => {
     await rerunIsNoop(t, NAME, STATE);
     await t.planted(async (c) => {

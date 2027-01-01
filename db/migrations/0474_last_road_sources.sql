@@ -19,18 +19,18 @@
 --      autobahn     its messages stand in public.autobahn_events, and the ingestor writes them here.
 --    Both pass ingestor.guard_shown unless their facts hold them back, as the others do; without
 --    this their first row would be refused (42501). The switch readers_ask_rule stays off. What
---    a reader may do with a row is in the source's facts: a reader of this table asks them.
+--    a reader may do with a row is in the source's facts: the API asks them, the three old views do not.
 --
 -- Nothing a reader sees changes by this file: no row of a reader's table is written, and neither
 -- feed is the ingestor's before ingestor.take_feed.
 --
 -- Locks, until the commit: ACCESS EXCLUSIVE on road_event_twins, some dozen rows, none of them
 -- read, and one row of ingestor.target_tables, which only the ingestor reads.
--- lock_timeout ends the wait behind an open statement after 2 s, and the migrator tries the file again. Run again,
--- the file changes nothing.
+-- While it waits behind an open statement every later reader of the table waits too: lock_timeout ends that
+-- after 200 ms, and the migrator tries the file again. Run again, the file changes nothing.
 --
 -- rollback: first no source of the ingestor writes pairs, and neither feed is the ingestor's; then
---   begin; set local lock_timeout = '2s';
+--   begin; set local lock_timeout = '200ms';
 --   update ingestor.target_tables set known_feeds = array_remove(array_remove(known_feeds, 'routing_bab'), 'autobahn') where table_name = 'public.road_events';
 --   delete from ingestor.target_tables where table_name = 'public.road_event_twins';
 --   revoke select, insert, delete on public.road_event_twins from viafrei_ingestor;
@@ -40,8 +40,9 @@
 --   drop policy road_event_twins_ingestor_delete on public.road_event_twins;
 --   delete from schema_migrations where version = 474;
 --   commit;
+-- The comment on known_feeds stays as this file writes it.
 
-set local lock_timeout = '2s';
+set local lock_timeout = '200ms';
 
 update ingestor.target_tables
    set known_feeds = array(select distinct f from unnest(known_feeds || array['autobahn', 'routing_bab']) f order by f)
