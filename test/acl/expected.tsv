@@ -435,6 +435,7 @@ viafrei_ingestor	relation	public.road_context_features	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.road_event_locations	INSERT,SELECT
 viafrei_ingestor	relation	public.road_event_record_types	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.road_event_ticks	INSERT,SELECT
+viafrei_ingestor	relation	public.road_event_twins	DELETE,INSERT,SELECT
 viafrei_ingestor	relation	public.road_events	INSERT,SELECT,UPDATE
 viafrei_ingestor	relation	public.road_weather_forecast	DELETE,INSERT,SELECT
 viafrei_ingestor	relation	public.road_weather_stations	INSERT,SELECT,UPDATE

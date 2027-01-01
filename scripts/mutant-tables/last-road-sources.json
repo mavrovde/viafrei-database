@@ -1,0 +1,14 @@
+[
+  { "file": "db/migrations/0474_last_road_sources.sql", "tests": ["test/last-road-sources-0474.db.test.ts"], "db": true, "mutants": [
+    ["db: 0474 a pair without a source of its own","  with check (ingestor.owns_feed(current_setting('viafrei.source_id', true))\n","  with check (true\n"],
+    ["db: 0474 a pair whose twin is the platform's","e.id = road_event_twins.twin_id and ingestor.owns_feed(e.feed_key)","e.id = road_event_twins.twin_id"],
+    ["db: 0474 a pair whose origin is the platform's","e.id = road_event_twins.origin_id and ingestor.owns_feed(e.feed_key)","e.id = road_event_twins.origin_id"],
+    ["db: 0474 a pair is deleted without a source of its own","  using (ingestor.owns_feed(current_setting('viafrei.source_id', true))\n","  using (true\n"],
+    ["db: 0474 a pair with an origin of the platform's is deleted","e.id in (road_event_twins.twin_id, road_event_twins.origin_id)","e.id in (road_event_twins.twin_id)"],
+    ["db: 0474 a pair may be changed","grant select, insert, delete on","grant select, insert, update, delete on"],
+    ["db: 0474 the readers see no pair","for select using (true);","for select to viafrei_ingestor using (true);"],
+    ["db: 0474 the strategies on motorways are refused","known_feeds || array['autobahn', 'routing_bab']","known_feeds || array['autobahn']"],
+    ["db: 0474 the messages of the motorways are refused","known_feeds || array['autobahn', 'routing_bab']","known_feeds || array['routing_bab']"],
+    ["db: 0474 the feeds known before are lost","unnest(known_feeds || array","unnest(array"]
+  ] }
+]
