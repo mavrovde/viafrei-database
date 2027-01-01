@@ -11,6 +11,13 @@ own format (a version heading linking the comparison, entries linking their
 commits) under the Keep a Changelog section names; a released section is not
 edited by hand.
 
+## [0.50.1](https://github.com/mavrovde/viafrei-database/compare/v0.50.0...v0.50.1) (2027-01-01)
+
+
+### Fixed
+
+* the driving rules say what the law says on 1 January 2027 ([#311](https://github.com/mavrovde/viafrei-database/issues/311)) ([4f4813c](https://github.com/mavrovde/viafrei-database/commit/4f4813cd217e4748827117c81af099e2896d87f3))
+
 ## [0.50.0](https://github.com/mavrovde/viafrei-database/compare/v0.49.0...v0.50.0) (2027-01-01)
 
 
