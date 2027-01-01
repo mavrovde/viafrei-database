@@ -102,7 +102,7 @@ describe("the partitioned tables of schema public", () => {
 
   it("serve's boot covers today-3 … today+30 for every daily tick, one partition per UTC day named <table>_YYYYMMDD, and nothing else", async () => {
     const want: string[] = [];
-    const today = new Date(`${new Date().toISOString().slice(0, 10)}T00:00:00Z`);
+    const today = new Date(`${db.madeOn}T00:00:00Z`);
     for (let i = -BACK; i <= AHEAD; i++) want.push(new Date(today.getTime() + i * 86_400_000).toISOString().slice(0, 10));
     const wrong: string[] = [];
     for (const t of daily()) {

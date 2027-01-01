@@ -341,9 +341,16 @@ describe("3 — partitions ensure --days-back / --from (0304)", () => {
     expect(back.code).toBe(0);
     const d45 = (await copy.query<{ d: string }>("select to_char(current_date - 45, 'YYYY-MM-DD') as d")).rows[0]?.d ?? "";
     expect((await partitionsOn(copy, d45)).with).toBe(before.covered);
-    const d4 = (await pool.query<{ d: string }>("select to_char(current_date - 4, 'YYYY-MM-DD') as d")).rows[0]?.d ?? "";
-    await pool.query("select ensure_daily_partitions(1)");
-    expect((await partitionsOn(pool, d4)).with).toBe(0);
+    // One transaction, so one current_date. A day further back is not made; a database migrated before midnight has it already.
+    await inTx(async (c) => {
+      const on = async (n: number): Promise<number> =>
+        (await partitionsOn(c, (await c.query<{ d: string }>("select to_char(current_date - $1::int, 'YYYY-MM-DD') as d", [n])).rows[0]?.d ?? "")).with;
+      const older = [await on(4), await on(5)];
+      expect(older[1]).toBe(0);
+      await c.query("select ensure_daily_partitions(1)");
+      expect([await on(4), await on(5)]).toEqual(older);
+      expect(await on(3)).toBe(before.covered);
+    });
   });
 
   it("refuses a start date in the future and a count past 400, naming the bound", async () => {
