@@ -18,7 +18,7 @@ import type pg from "pg";
 import { describe, expect, it } from "vitest";
 import { REPO } from "./helpers.js";
 import { migratedSuite } from "./no-transaction-index.js";
-import { changed, factsOf, HELD, registeredSource, type Json } from "./source-facts-fixture.js";
+import { asRole, changed, factsOf, HELD, registeredSource, type Json } from "./source-facts-fixture.js";
 
 const url = process.env["TEST_DATABASE_URL"];
 
@@ -62,25 +62,11 @@ const READ = {
 describe.skipIf(url === undefined)("0430 ingestor level of service", () => {
   const { t } = migratedSuite(url ?? "postgresql://x@127.0.0.1/x", "los0430");
 
-  /** Runs one statement as `role` under `source`, inside a savepoint kept only when it succeeds. */
-  const as = async (c: pg.PoolClient, role: string, source: string, sql: string, p: unknown[] = []): Promise<unknown[]> => {
-    await c.query("savepoint s");
-    try {
-      await c.query("select set_config('viafrei.source_id', $1, true)", [source]);
-      await c.query(`set local role ${role}`);
-      const r = await c.query<Record<string, unknown>>(sql, p);
-      await c.query("reset role");
-      return r.rows;
-    } catch (e) {
-      await c.query("rollback to savepoint s");
-      throw e;
-    }
-  };
-  const mine = (c: pg.PoolClient, sql: string): Promise<unknown[]> => as(c, "viafrei_ingestor", ID, sql);
-  const read = (c: pg.PoolClient, sql: string): Promise<unknown[]> => as(c, "api_reader", "", sql);
+  const mine = (c: pg.PoolClient, sql: string): Promise<unknown[]> => asRole(c, "viafrei_ingestor", ID, sql);
+  const read = (c: pg.PoolClient, sql: string): Promise<unknown[]> => asRole(c, "api_reader", "", sql);
   const register = async (c: pg.PoolClient, id: string, changes: Readonly<Record<string, Json>> = {}): Promise<void> => {
     await registeredSource(c, id);
-    await as(c, "viafrei_ingestor", id, "select ingestor.register_source($1::jsonb)", [JSON.stringify(changed(factsOf(id), changes))]);
+    await asRole(c, "viafrei_ingestor", id, "select ingestor.register_source($1::jsonb)", [JSON.stringify(changed(factsOf(id), changes))]);
   };
   const refused = (word: string): object => ({ code: "42501", message: expect.stringContaining(word) as string });
 
@@ -101,7 +87,7 @@ describe.skipIf(url === undefined)("0430 ingestor level of service", () => {
     await t.planted(async (c) => {
       await register(c, ID);
       await register(c, OTHER);
-      for (const sql of [STATE(OTHER, "mq.2"), LANE_STATE(OTHER, "fs.2", "mq.2"), TICK("mq.2"), TICK("fs.2")]) await as(c, "viafrei_ingestor", OTHER, sql);
+      for (const sql of [STATE(OTHER, "mq.2"), LANE_STATE(OTHER, "fs.2", "mq.2"), TICK("mq.2"), TICK("fs.2")]) await asRole(c, "viafrei_ingestor", OTHER, sql);
       for (const sql of [STATE(OTHER, "mq.3"), LANE_STATE(OTHER, "fs.3", "mq.3"), "update public.los_state set status = 'x'", "update public.los_lane_state set status = 'x'"]) {
         await expect(mine(c, sql), sql).rejects.toMatchObject(refused("ingestor.guard_owner"));
       }
@@ -110,7 +96,7 @@ describe.skipIf(url === undefined)("0430 ingestor level of service", () => {
       await expect(mine(c, STATE(ID, "fs.2"))).rejects.toMatchObject(refused("ingestor.guard_los_id"));
       await expect(mine(c, LANE_STATE(ID, "mq.2", "mq.1"))).rejects.toMatchObject(refused("ingestor.guard_los_id"));
       await c.query(STATE("los_nrw", "mq.4"));
-      await expect(as(c, "viafrei_ingestor", "los_nrw", TICK("mq.4"))).rejects.toMatchObject(refused("los_nrw is not the ingestor's"));
+      await expect(asRole(c, "viafrei_ingestor", "los_nrw", TICK("mq.4"))).rejects.toMatchObject(refused("los_nrw is not the ingestor's"));
       for (const [what, changes] of HELD) {
         await register(c, ID, changes);
         for (const sql of [STATE(ID, "mq.5"), LANE_STATE(ID, "fs.5", "mq.5")]) await expect(mine(c, sql), what).rejects.toMatchObject(refused("ingestor.guard_shown_kept"));

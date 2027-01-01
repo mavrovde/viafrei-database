@@ -1111,6 +1111,7 @@ export const MUTANTS: readonly Mutant[] = [
   { name: "db: 0457 the way back leaves the index", config: DB, file: at("db", "migrations", "0457_page_addresses_of_exits_and_stops.sql"), tests: ["test/page-addresses-of-exits-and-stops-0457.db.test.ts"], from: "--   drop index if exists public.energy_page_slug_history_item;\n", to: "" },
   ...table("fuel-missing-since.json"),
   ...table("registered-feed-keys.json"),
+  ...table("last-road-sources.json"),
   ...table("refresh-any-source.json"),
   ...table("retention-texts.json"),
   ...table("place-facts.json"),

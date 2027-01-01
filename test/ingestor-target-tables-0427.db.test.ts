@@ -18,7 +18,7 @@ import type pg from "pg";
 import { describe, expect, it } from "vitest";
 import { REPO } from "./helpers.js";
 import { migratedSuite } from "./no-transaction-index.js";
-import { changed, factsOf, HELD, registeredSource, type Facts, type Json } from "./source-facts-fixture.js";
+import { asRole, changed, factsOf, HELD, registeredSource, type Facts, type Json } from "./source-facts-fixture.js";
 
 const url = process.env["TEST_DATABASE_URL"];
 
@@ -130,22 +130,8 @@ describe.skipIf(url === undefined)("0427 ingestor target tables", () => {
   const q = async <T>(c: pg.PoolClient | pg.Pool, sql: string, p: unknown[] = []): Promise<T[]> => (await c.query(sql, p)).rows as T[];
   const targets = (): Promise<Target[]> => q<Target>(t.pool, "select * from ingestor.target_tables order by 1");
 
-  /** Runs one statement as `role` under `source`, inside a savepoint kept only when it succeeds. */
-  const as = async (c: pg.PoolClient, role: string, source: string, sql: string, p: unknown[] = []): Promise<unknown[]> => {
-    await c.query("savepoint s");
-    try {
-      await c.query("select set_config('viafrei.source_id', $1, true)", [source]);
-      await c.query(`set local role ${role}`);
-      const r = await c.query<Record<string, unknown>>(sql, p);
-      await c.query("reset role");
-      return r.rows;
-    } catch (e) {
-      await c.query("rollback to savepoint s");
-      throw e;
-    }
-  };
-  const mine = (c: pg.PoolClient, sql: string, p: unknown[] = []): Promise<unknown[]> => as(c, "viafrei_ingestor", ID, sql, p);
-  const register = (c: pg.PoolClient, facts: Facts): Promise<unknown[]> => as(c, "viafrei_ingestor", facts["id"] as string, "select ingestor.register_source($1::jsonb)", [JSON.stringify(facts)]);
+  const mine = (c: pg.PoolClient, sql: string, p: unknown[] = []): Promise<unknown[]> => asRole(c, "viafrei_ingestor", ID, sql, p);
+  const register = (c: pg.PoolClient, facts: Facts): Promise<unknown[]> => asRole(c, "viafrei_ingestor", facts["id"] as string, "select ingestor.register_source($1::jsonb)", [JSON.stringify(facts)]);
   const refused = (word: string): object => ({ code: "42501", message: expect.stringContaining(word) as string });
 
   /** Two sources of the ingestor with open facts, in a transaction rolled back after. */
@@ -244,7 +230,7 @@ describe.skipIf(url === undefined)("0427 ingestor target tables", () => {
   it("the ingestor writes a road event with its stretches, tick and record type under its own source, and an event of another feed not at all", async () => {
     await planted(async (c) => {
       for (const sql of [EVENT(ID, "p1"), STRETCH(ID), TICK(ID), TYPE(ID)]) {
-        await expect(as(c, "viafrei_ingestor", OTHER, sql), sql).rejects.toMatchObject({ code: "42501" });
+        await expect(asRole(c, "viafrei_ingestor", OTHER, sql), sql).rejects.toMatchObject({ code: "42501" });
         await mine(c, sql);
       }
       await c.query(EVENT("vf_platform", "p2", 2));
@@ -273,7 +259,7 @@ describe.skipIf(url === undefined)("0427 ingestor target tables", () => {
       await registeredSource(c, "vf0427_taken");
       await c.query("insert into public.feed_catalog (feed_key, provider, display_name, licence_id, published_by) values ('vf0427_taken', 't', 'T', 'x', 'platform')");
       await c.query(EVENT("vf0427_taken", "p1"));
-      const write = (): Promise<unknown[]> => as(c, "viafrei_ingestor", "vf0427_taken", "update public.road_events set version = 2, last_seen_at = now() where id = 1 returning version");
+      const write = (): Promise<unknown[]> => asRole(c, "viafrei_ingestor", "vf0427_taken", "update public.road_events set version = 2, last_seen_at = now() where id = 1 returning version");
       await expect(write()).rejects.toMatchObject(refused("guard_owner"));
       await c.query("select ingestor.take_feed('vf0427_taken', 'vf0427_taken')");
       await register(c, changed(factsOf("vf0427_taken"), {}));
@@ -290,8 +276,8 @@ describe.skipIf(url === undefined)("0427 ingestor target tables", () => {
       await expect(mine(c, "delete from public.road_event_locations")).rejects.toMatchObject({ code: "42501" });
       const clear = "select ingestor.clear_event_locations($1::bigint[])::int n";
       await expect(mine(c, clear, [[1, 2]])).rejects.toMatchObject(refused("event 2 is not of this transaction's source"));
-      await expect(as(c, "viafrei_ingestor", "vf_platform", clear, [[2]])).rejects.toMatchObject(refused("is not the ingestor's"));
-      await expect(as(c, "viafrei_ingestor", "", clear, [[1]])).rejects.toMatchObject(refused("is not the ingestor's"));
+      await expect(asRole(c, "viafrei_ingestor", "vf_platform", clear, [[2]])).rejects.toMatchObject(refused("is not the ingestor's"));
+      await expect(asRole(c, "viafrei_ingestor", "", clear, [[1]])).rejects.toMatchObject(refused("is not the ingestor's"));
       expect(await mine(c, clear, [[1]])).toEqual([{ n: 1 }]);
       expect(await q(c, "select road_event_id::int e from public.road_event_locations")).toEqual([{ e: 2 }]);
       const run = await q<{ r: string }>(c, "select rolname r from pg_roles where not rolsuper and rolname !~ '^pg_' and has_function_privilege(oid, 'ingestor.clear_event_locations(bigint[])', 'execute') order by 1");
@@ -356,7 +342,7 @@ describe.skipIf(url === undefined)("0427 ingestor target tables", () => {
         const with_ = (changes: Record<string, Json>): Facts => changed(factsOf(OTHER), { "licence.id": feed, "licence.use_classes": classes, ...changes });
         const write = async (changes: Record<string, Json>): Promise<unknown> => {
           await register(c, with_(changes));
-          return as(c, "viafrei_ingestor", OTHER, row);
+          return asRole(c, "viafrei_ingestor", OTHER, row);
         };
         // share-alike is the licence's own, and the table credits it: DELFI's gives no commercial use either
         await write({ "licence.share_alike": !classes.includes("commercial") });
@@ -364,13 +350,13 @@ describe.skipIf(url === undefined)("0427 ingestor target tables", () => {
         for (const u of classes) await expect(write({ "licence.use_classes": classes.filter((x) => x !== u) }), `${table} without ${u}`).rejects.toMatchObject(refused("guard_delay_feed"));
         await write({});
         await c.query("delete from public.source_facts where source_id = $1", [OTHER]);
-        await expect(as(c, "viafrei_ingestor", OTHER, row), table).rejects.toMatchObject(refused("guard_delay_feed"));
+        await expect(asRole(c, "viafrei_ingestor", OTHER, row), table).rejects.toMatchObject(refused("guard_delay_feed"));
 
         // open facts, and a ruling on the source that the feed does not have
         for (const [columns, values] of RULINGS) {
           await write({});
           await c.query(`insert into public.source_rules (priority, pattern, excluded, ${columns}) values (0, '^${OTHER}$', ${values})`);
-          await expect(as(c, "viafrei_ingestor", OTHER, row), `${table} ruled ${values}`).rejects.toMatchObject(refused("guard_delay_feed"));
+          await expect(asRole(c, "viafrei_ingestor", OTHER, row), `${table} ruled ${values}`).rejects.toMatchObject(refused("guard_delay_feed"));
           await c.query("delete from public.source_rules where priority = 0");
         }
 
@@ -381,12 +367,12 @@ describe.skipIf(url === undefined)("0427 ingestor target tables", () => {
         await c.query("delete from public.source_rules where priority = 0");
 
         // the feed itself, first the platform's, then handed over: its readers ask its own rule
-        await expect(as(c, "viafrei_ingestor", feed, row), table).rejects.toMatchObject(refused("is not the ingestor's"));
+        await expect(asRole(c, "viafrei_ingestor", feed, row), table).rejects.toMatchObject(refused("is not the ingestor's"));
         await registeredSource(c, feed);
         await c.query("insert into public.feed_catalog (feed_key, provider, display_name, licence_id, published_by) values ($1, 't', 'T', 'x', 'ingestor')", [feed]);
-        await as(c, "viafrei_ingestor", feed, row);
+        await asRole(c, "viafrei_ingestor", feed, row);
         await register(c, changed(factsOf(feed), { "display.shown": false, "display.hold_reason": "held" }));
-        await expect(as(c, "viafrei_ingestor", feed, row), table).rejects.toMatchObject(refused("is held back"));
+        await expect(asRole(c, "viafrei_ingestor", feed, row), table).rejects.toMatchObject(refused("is held back"));
       }
     });
   });
@@ -398,7 +384,7 @@ describe.skipIf(url === undefined)("0427 ingestor target tables", () => {
       await c.query(FILE);
       await registeredSource(c, "vf0427_old");
       await c.query("insert into public.feed_catalog (feed_key, provider, display_name, licence_id, published_by) values ('vf0427_old', 't', 'T', 'x', 'ingestor')");
-      const write = (): Promise<unknown[]> => as(c, "viafrei_ingestor", "vf0427_old", "update public.road_events set last_seen_at = now(), closed_at = null where id = 1");
+      const write = (): Promise<unknown[]> => asRole(c, "viafrei_ingestor", "vf0427_old", "update public.road_events set last_seen_at = now(), closed_at = null where id = 1");
       await write();
       await register(c, changed(factsOf("vf0427_old"), { "display.shown": false, "display.hold_reason": "held" }));
       await expect(write()).rejects.toMatchObject(refused("ingestor.guard_shown"));
